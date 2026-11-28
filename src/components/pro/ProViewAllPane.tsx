@@ -70,6 +70,7 @@ export default function ProViewAllPane({ kind, visible, onClose }: {
     >
       {kind === 'posts' ? (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={postList}
           keyExtractor={(p) => p.internal_id}
           renderItem={({ item }) => (
@@ -89,6 +90,7 @@ export default function ProViewAllPane({ kind, visible, onClose }: {
         />
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={carList}
           keyExtractor={(c) => c.internal_id}
           renderItem={({ item }) => (

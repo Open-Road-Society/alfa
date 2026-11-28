@@ -262,6 +262,7 @@ export default function SummaryModal({
   actionPill = false,
   actionRounded = false,
   actionColor,
+  actionAside,
   stacked,
   header,
   onClosed,
@@ -310,6 +311,11 @@ export default function SummaryModal({
   actionRounded?: boolean;
   /** The bottom button's fill, instead of the brand colour — gold for a purchase. */
   actionColor?: string;
+  /**
+   * A smaller button to the right of the bottom one, sharing its row — the
+   * car summary's Follow. The bottom button takes what's left of the width.
+   */
+  actionAside?: React.ReactNode;
   /**
    * A second summary to present over this one — see "Stacking" above. Render
    * it here rather than next to this panel, or it won't appear on iOS.
@@ -573,6 +579,11 @@ export default function SummaryModal({
     // before the box moves. (It was two, with the contents held a further
     // 300ms: from tap to readable was most of a second.)
     requestAnimationFrame(() => {
+      // Closed in the frame we waited: starting the open now would cut the
+      // close's fade short, and the close only takes the Modal down when its
+      // fade finishes — an invisible Modal left over the app, taking every
+      // touch.
+      if (!wasVisible.current) return;
       Animated.parallel([
         // The box fades in and eases up from a touch under full size, on the
         // native driver. It used to morph from the tapped row's rectangle —
@@ -657,7 +668,12 @@ export default function SummaryModal({
         useNativeDriver: true,
       }),
     ]).start(({ finished }) => {
-      if (!finished) return;
+      // Cut short by a reopen: that reopen has the Modal now. Cut short by
+      // anything else — an open fade that started late, a stray animation on
+      // the same values — the close still has to finish. Bailing here left a
+      // see-through Modal over the whole app: nothing could be scrolled or
+      // tapped, the header's tabs included.
+      if (!finished && wasVisible.current) return;
       presented.current = false;
       // Hidden first, and the rest once it's gone: a screen pushed, or
       // another modal presented, while iOS is still taking this one down is
@@ -872,8 +888,9 @@ export default function SummaryModal({
               style={[styles.footer, { borderTopColor: colors.border }]}
               onLayout={(e) => setFooterH(e.nativeEvent.layout.height)}
             >
+              <View style={styles.actionRow}>
               <TouchableOpacity
-                style={[styles.actionBtn, actionPill && styles.actionPill, actionRounded && styles.actionRounded, { backgroundColor: actionColor ?? brand }]}
+                style={[styles.actionBtn, styles.actionMain, actionPill && styles.actionPill, actionRounded && styles.actionRounded, { backgroundColor: actionColor ?? brand }]}
                 onPress={runAction}
                 activeOpacity={0.85}
                 accessibilityRole="button"
@@ -890,6 +907,8 @@ export default function SummaryModal({
                   {actionLabel}
                 </Text>
               </TouchableOpacity>
+              {actionAside}
+              </View>
             </View>
           )}
         </Animated.View>
@@ -990,6 +1009,8 @@ const styles = StyleSheet.create({
 
   // No rule over the button: the panel's one ground runs to its foot.
   footer:    { padding: 14 },
+  actionRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  actionMain: { flex: 1 },
   actionBtn: {
     borderRadius: COMMON_RADIUS, paddingVertical: 14,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

@@ -80,6 +80,7 @@ export default function GroupCarsScreen({ route }: GroupsScreenProps<'GroupCars'
   return (
     <SafeAreaView style={ss.fill} edges={['bottom']}>
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={allCars}
         keyExtractor={(c) => c.internal_id}
         renderItem={({ item }) => (

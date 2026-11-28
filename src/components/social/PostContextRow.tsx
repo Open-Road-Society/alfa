@@ -21,9 +21,11 @@ import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import { firstGalleryUrl, carHeroUrl } from '../../utils/image';
 import type { Post } from '../../types/api';
-import { PILL_RADIUS, COLOR_BLACK } from '../../constants/config';
+import { PILL_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import SpotActions from '../photography/SpotActions';
+import SteeringWheel from '../ui/SteeringWheel';
+import { isProGroup } from '../groups/GroupCard';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 /** The card's own horizontal inset — tiles line up with everything else on it. */
@@ -78,7 +80,7 @@ const KIND_ICON = {
  * of a phone's width a badge and a name on one line leave the name about four
  * characters, and the name is the half that matters.
  */
-function Tile({ kind, name, image, picture, width, compact, solo, onPress }: {
+function Tile({ kind, name, image, picture, width, compact, solo, pro, onPress }: {
   kind: Kind;
   name: string;
   image?: string | null;
@@ -90,6 +92,11 @@ function Tile({ kind, name, image, picture, width, compact, solo, onPress }: {
   compact?: boolean;
   /** Alone in the row: as wide as its name, capped, rather than the full width. */
   solo?: boolean;
+  /**
+   * Pro Drivers: the tile in the Pro red with black words, a black badge, and
+   * the wheel before the name — as the group's own card wears it (GroupCard).
+   */
+  pro?: boolean;
   onPress: (origin: SummaryOrigin | null) => void;
 }) {
   const c = useColors();
@@ -101,7 +108,7 @@ function Tile({ kind, name, image, picture, width, compact, solo, onPress }: {
     // press handler so the panel it opens can grow out of this tile rather
     // than appearing from nowhere.
     <SummaryTouchable
-      style={[styles.tile, solo ? styles.tileSolo : width != null ? { width } : styles.tileShare]}
+      style={[styles.tile, pro && styles.tilePro, solo ? styles.tileSolo : width != null ? { width } : styles.tileShare]}
       onPress={onPress}
       activeOpacity={0.85}
       accessibilityLabel={`${badge.label}: ${name}`}
@@ -121,10 +128,16 @@ function Tile({ kind, name, image, picture, width, compact, solo, onPress }: {
         </View>
       )}
       <View style={[styles.body, solo && styles.bodySolo]}>
-        <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-          <Text style={styles.badgeText}>{badge.label}</Text>
+        <View style={[styles.badge, pro ? styles.badgePro : { backgroundColor: badge.bg }]}>
+          <Text style={[styles.badgeText, pro && styles.badgeTextPro]}>{badge.label}</Text>
         </View>
-        <Text style={[styles.name, { color: c.grey }, compact && styles.nameCompact]} numberOfLines={1}>{name}</Text>
+        <View style={styles.nameRow}>
+          {pro ? <SteeringWheel size={compact ? 12 : 13} color={COLOR_BLACK} strokeWidth={2.4} /> : null}
+          <Text
+            style={[styles.name, { color: pro ? COLOR_BLACK : c.grey }, compact && styles.nameCompact, pro && styles.namePro]}
+            numberOfLines={1}
+          >{name}</Text>
+        </View>
       </View>
     </SummaryTouchable>
   );
@@ -148,6 +161,7 @@ function GroupTile({ id, width, compact, solo, onOpen }: TileProps) {
       width={width}
       compact={compact}
       solo={solo}
+      pro={isProGroup(group)}
       onPress={onOpen}
     />
   );
@@ -452,6 +466,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
     flexDirection: 'row', alignItems: 'center',
   },
+  tilePro: { backgroundColor: colors.pro },
   tileShare: { flex: 1 },
   tileSolo: { maxWidth: '65%' },
   // The picture fills the tile's left end, square. Its outer corners are
@@ -482,6 +497,11 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 8, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK,
   },
+  // Solid, not at 80%: on the red a see-through black goes muddy.
+  badgePro: { backgroundColor: COLOR_BLACK, opacity: 1 },
+  badgeTextPro: { color: COLOR_WHITE },
+  // The name, with the wheel before it on Pro Drivers.
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
   // Regular weight: the badge above it is already doing the emphasis, and two
   // bold things stacked read as one loud block.
   name: {
@@ -491,4 +511,6 @@ const styles = StyleSheet.create({
   // Two or more across: less room per name, so smaller — and bolder, so the
   // smaller size still carries.
   nameCompact: { fontSize: 11.5, fontFamily: FONT_INTER.semibold },
+  // Bolder on the red, as the group card's title is.
+  namePro: { fontFamily: FONT_INTER.bold, flexShrink: 1 },
 });

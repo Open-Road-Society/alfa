@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { Image as ExpoImage, type ImageProps } from 'expo-image';
 
@@ -19,7 +19,14 @@ import { Image as ExpoImage, type ImageProps } from 'expo-image';
  */
 export function Image({ small, ...props }: ImageProps & { small?: boolean }) {
   const uri = sourceUri(props.source);
-  const seen = uri ? shownUris.has(uri) : false;
+  // Decided once per picture, not on every render. The load itself marks the
+  // picture seen, and anything the load sets off — a carousel taking the
+  // photo's shape — renders again mid-fade; asked afresh, `transition` would
+  // flip from 200 to 0 under a fade in progress, which on Android left the
+  // photo stuck invisible: a black post card until a swipe remounted it.
+  const seenRef = useRef<{ uri: string | null; seen: boolean } | null>(null);
+  if (seenRef.current?.uri !== uri) seenRef.current = { uri, seen: uri ? shownUris.has(uri) : false };
+  const { seen } = seenRef.current;
   const { onLoad } = props;
   return (
     <ExpoImage

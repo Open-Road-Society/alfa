@@ -25,6 +25,71 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '1.93': {
+    date: 'November 2026',
+    groups: [
+      {
+        title: 'Improvements',
+        items: [
+          'Non-Pro members can play the Daily Games for the month of December.',
+          'Notifications when someone you follow posts a Pro video.',
+          'The Pro Drivers group is shown in red where a post is tagged with it.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Fixed getting push notifications for an account you used to be signed in to.',
+          'Fixed the video message banner not showing when the app first opened.',
+          'Trying to fix the comment count on a garage car card not updating after you commented.',
+        ],
+      },
+    ],
+  },
+  '1.92': {
+    date: 'November 2026',
+    groups: [
+      {
+        title: 'Improvements',
+        items: [
+          'More fluid header tab animation.',
+          'A Follow button beside "View Car" in the car summary.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Further addressing an issue where home feed cards wouldn\'t show the first image.',
+          'Fixed the crash when tapping a notification that someone you follow added a car to their garage.',
+          'Fixed the Daily Games modal on the Home screen staying open when you went to play the game.',
+          'Trying to fix an issue where tapping a header tab would sometimes freeze the app.',
+        ],
+      },
+    ],
+  },
+  '1.91': {
+    date: 'November 2026',
+    groups: [
+      {
+        title: 'PRO',
+        items: [
+          'Show watched count on the PRO videos.',
+          'Adding a Finds section to the PRO area, with Sam\'s marketplace listings.',
+          'Updating the game leaderboards, history, etc.',
+          'Add you to the played games header if you participated.',
+          'Daily push notifications for new PRO games.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Fixing an issue with setting the co-owner of a car.',
+          'Fixing an issue where the first images wouldn\'t be visible in the cards.',
+          'Fixing an issue where the video message in the header would play without being activated.',
+        ],
+      },
+    ],
+  },
   '1.90': {
     date: 'November 2026',
     groups: [

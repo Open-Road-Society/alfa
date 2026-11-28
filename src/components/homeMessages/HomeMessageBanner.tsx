@@ -85,6 +85,18 @@ export default function HomeMessageBanner({ top, fadeOver }: {
   const [watching, setWatching] = useState<HomeMessage | null>(null);
   const open = useBannerOpen();
 
+  // Arriving after the feed has already opened the banner — the message comes
+  // from the server, the opening animation runs at launch — the new view drew
+  // the collapse's stale native value: an empty gap where the banner should be
+  // until a scroll set the value again. Setting it to what it already is pushes
+  // it to the views now attached.
+  const shown = !!message;
+  useEffect(() => {
+    if (!shown) return;
+    homeMessageCollapse.stopAnimation((v) => homeMessageCollapse.setValue(v));
+    headerOffset.stopAnimation((v) => headerOffset.setValue(v));
+  }, [shown]);
+
   if (!message) {
     // The viewer stays up if the banner goes (dismissed elsewhere) mid-watch.
     return watching ? <HomeMessageViewer message={watching} onClose={() => setWatching(null)} /> : null;

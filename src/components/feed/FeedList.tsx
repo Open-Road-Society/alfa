@@ -483,6 +483,7 @@ export default function FeedList({
   return (
     <>
       <FlatList
+        keyboardShouldPersistTaps="handled"
         ref={listRef}
         // Nothing but the stand-ins until the posts are in: the garage and
         // group rows can land first, and would otherwise show alone, then be

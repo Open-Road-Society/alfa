@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Modal, FlatList, Pressable, StyleSheet, ActivityIndicator, Platform } from 'react-native';
+import { View, Modal, FlatList, Pressable, TouchableHighlight, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Search, X } from 'lucide-react-native';
 import { Text, TextInput } from '../../theme/Text';
@@ -10,8 +10,16 @@ import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import ModelLabel from './ModelLabel';
 import { GAME_BG, GAME_CARD, GAME_GUTTER } from './game';
 
-/** The list's rows sit further in than the page's gutter — easier to read and to tap. */
-const ROW_PAD = 20;
+/** Inside the list's card: the room before each name, and where the dividers start. */
+const ROW_PAD = 16;
+/** The list's card corners. */
+const LIST_RADIUS = 14;
+/**
+ * A row under a finger: a solid step lighter than the card. The underlay
+ * replaces the row's own fill, so a see-through white would show the darker
+ * sheet through it and press *darker*.
+ */
+const ROW_PRESSED = '#333333';
 
 /**
  * Pick one name from a list, by typing to narrow it: a sheet of its own
@@ -114,20 +122,42 @@ export default function OptionPicker({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           initialNumToRender={20}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+          contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 16 }]}
           ListEmptyComponent={<View style={styles.empty}>{empty}</View>}
-          ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: colors.border }]} />}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => onPick(item)}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: item === value }}
-            >
-              <ModelLabel value={item} style={[styles.rowText, { color: colors.fg }]} />
-              {item === value ? <Check size={18} color={brand} /> : null}
-            </Pressable>
+          // The divider sits on the card's ground, inset to line up with the names.
+          ItemSeparatorComponent={() => (
+            <View style={styles.separatorWrap}>
+              <View style={[styles.separator, { backgroundColor: colors.border }]} />
+            </View>
           )}
+          renderItem={({ item, index }) => {
+            const picked = item === value;
+            const last = index === matches.length - 1;
+            return (
+              // A plain style, not Pressable's `({ pressed }) => …`: NativeWind's
+              // wrapper drops a style function, and the rows came out unstyled —
+              // no height, no inset, names jammed against the screen's edge.
+              <TouchableHighlight
+                onPress={() => onPick(item)}
+                underlayColor={ROW_PRESSED}
+                style={[
+                  styles.row,
+                  index === 0 && styles.rowFirst,
+                  last && styles.rowLast,
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: picked }}
+              >
+                <View style={styles.rowInner}>
+                  <ModelLabel
+                    value={item}
+                    style={[styles.rowText, { color: picked ? brand : colors.fg }, picked && styles.rowTextPicked]}
+                  />
+                  {picked ? <Check size={18} color={brand} strokeWidth={2.6} /> : null}
+                </View>
+              </TouchableHighlight>
+            );
+          }}
         />
       </KeyboardAvoidingView>
     </Modal>
@@ -153,12 +183,18 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, height: '100%', paddingVertical: 0, fontSize: 16 },
   action: { fontSize: 16, fontWeight: '600' },
   list: { flex: 1 },
-  row: {
+  // The rows make one rounded card, in from the sheet's edges like the search.
+  listContent: { paddingHorizontal: GAME_GUTTER, paddingTop: 4 },
+  row: { backgroundColor: GAME_CARD },
+  rowFirst: { borderTopLeftRadius: LIST_RADIUS, borderTopRightRadius: LIST_RADIUS },
+  rowLast: { borderBottomLeftRadius: LIST_RADIUS, borderBottomRightRadius: LIST_RADIUS },
+  rowInner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    minHeight: 50, paddingHorizontal: ROW_PAD,
+    minHeight: 52, paddingHorizontal: ROW_PAD,
   },
-  rowPressed: { backgroundColor: 'rgba(255,255,255,0.08)' },
-  rowText: { flex: 1, fontSize: 16, fontWeight: '500' },
+  rowText: { flex: 1, fontSize: 16, fontWeight: '600' },
+  rowTextPicked: { fontWeight: '800' },
+  separatorWrap: { backgroundColor: GAME_CARD },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: ROW_PAD },
   empty: { alignItems: 'center', gap: 12, paddingHorizontal: 24, paddingTop: 40 },
   emptyText: { fontSize: 14, fontWeight: '600', textAlign: 'center' },

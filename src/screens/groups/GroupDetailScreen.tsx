@@ -937,6 +937,7 @@ export default function GroupDetailScreen() {
           viewport, the way the profile screen's cover does. */}
       <AppHeader />
       <FlatList
+        keyboardShouldPersistTaps="handled"
         ref={listRef}
         refreshControl={refreshControl}
         data={rows}
@@ -986,6 +987,7 @@ export default function GroupDetailScreen() {
         </View>
         <Text style={[styles.sheetHint, { color: c.grey }]}>Tap a car to add or remove it from this group.</Text>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={myCars}
           keyExtractor={(car: GarageCar) => car.internal_id}
           contentContainerStyle={{ paddingBottom: 32 }}

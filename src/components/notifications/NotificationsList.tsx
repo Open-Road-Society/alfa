@@ -223,6 +223,12 @@ function NotificationRow({
    * that two lines always hold.
    */
   const fromApp = !notification.sender && notification.type === 'system';
+  /**
+   * About something of Pro's — a new Pro video from someone you follow. The
+   * Pro wheel, on a Pro-red disc, rides the face's corner so the row reads as
+   * Pro's at a glance.
+   */
+  const isPro = notification.metadata?.pro === true || notification.content_type === 'provideo';
   const colon = message && !fromApp ? message.indexOf(': ') : -1;
   const action = colon > 0 ? message.slice(0, colon) : message;
   const subject = colon > 0 ? message.slice(colon + 2) : null;
@@ -303,10 +309,17 @@ function NotificationRow({
           <SteeringWheel size={20} color={contrastText(brand)} strokeWidth={2.4} />
         </View>
       ) : (
-        <Avatar
-          user={notification.sender}
-          size={38}
-        />
+        <View>
+          <Avatar
+            user={notification.sender}
+            size={38}
+          />
+          {isPro ? (
+            <View style={styles.proMark} accessibilityLabel="Pro">
+              <SteeringWheel size={11} color={COLOR_BLACK} strokeWidth={2.6} />
+            </View>
+          ) : null}
+        </View>
       )}
       <View style={styles.rowContent}>
         <Text style={[styles.message, isUnread ? styles.messageUnread : styles.messageRead]} numberOfLines={fromApp ? undefined : 2}>
@@ -785,6 +798,13 @@ const styles = StyleSheet.create({
   rowContent:  { flex: 1 },
   // The Avatar's size and shape, for a notice from the app itself.
   appMark:     { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  // The Pro wheel on the face's bottom-right corner, ringed in the card's own grey.
+  proMark: {
+    position: 'absolute', right: -4, bottom: -4,
+    width: 20, height: 20, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.pro, borderWidth: 2, borderColor: SURFACE_MID,
+  },
   message:     { fontSize: 13, lineHeight: 18 },
   // The action's ink: a step back from the name either way, further on read rows.
   messageUnread: { color: 'rgba(255,255,255,0.82)' },

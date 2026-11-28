@@ -307,6 +307,7 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
     <>
       <View style={styles.content}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           ref={scrollRef}
           data={publicGroups}
           keyExtractor={(g) => g.internal_id}

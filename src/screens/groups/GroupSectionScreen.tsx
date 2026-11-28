@@ -928,6 +928,7 @@ export default function GroupSectionScreen() {
         </View>
       ) : (
         <Animated.FlatList
+          keyboardShouldPersistTaps="handled"
           refreshControl={refreshControl}
           ref={listRef}
           data={flatData}
@@ -956,6 +957,7 @@ export default function GroupSectionScreen() {
           </View>
           <Text style={[styles.modalSub, { color: c.grey }]}>Toggle a car to add or remove it from this group.</Text>
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={garageData?.entries ?? []}
             keyExtractor={(item) => item.internal_id}
             contentContainerStyle={{ paddingBottom: 40 }}

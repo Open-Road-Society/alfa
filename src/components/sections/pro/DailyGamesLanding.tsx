@@ -2,8 +2,6 @@ import React from 'react';
 import { View, ScrollView, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Countdown from '../../games/Countdown';
 import DailyGameTiles from '../../games/DailyGameTiles';
-import TodayResults from '../../games/TodayResults';
-import { GamesLeaderboard } from './LeaderboardsScreen';
 import { useDayTurnover } from '../../games/useDayTurnover';
 import {
   HIT, MISS, auctionGrade, gradeWord, isNoGame,
@@ -84,8 +82,10 @@ export function useAuctionStatus(): Status & { refetch: () => Promise<unknown> }
  * its game full screen (DailyGameScreen), then today's results from the other
  * Pro players, a tab per game.
  */
-export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onScroll }: {
+export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onScroll, notice }: {
   scrollRef?: React.RefObject<ScrollView | null>;
+  /** Above the games — the Games tab's "open to everyone for now". */
+  notice?: React.ReactNode;
   headerPad: number;
   bottomPad: number;
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -103,17 +103,15 @@ export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onS
       onScroll={onScroll}
       scrollEventThrottle={16}
       refreshControl={refreshControl}
+      keyboardShouldPersistTaps="handled"
     >
-      <DailyGameTiles />
+      {notice}
+      <DailyGameTiles stacked />
       {sharedNext ? <Countdown nextAt={sharedNext} label="Resets in" small /> : null}
-      <View style={styles.results}><TodayResults /></View>
-      {/* The standings, under today's results — all time unless another window's picked. */}
-      <View style={styles.results}><GamesLeaderboard /></View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: GUTTER + 8, gap: 14 },
-  results: { marginTop: 14 },
 });

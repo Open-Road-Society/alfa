@@ -1,5 +1,5 @@
 import type { AppStackParamList } from '../navigation/types';
-import { PRO_GAMES_SUB } from '../components/games/openDailyGames';
+import { dailyGamesParams } from '../components/games/openDailyGames';
 
 export interface NotificationRef {
   type?: string;
@@ -75,7 +75,7 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
   if (n.type === 'pro_games_daily' || kind === 'pro_games') {
     return {
       name: 'MainTabs',
-      params: { screen: 'FeedTab', params: { screen: 'Feed', params: { tab: 'pro', sub: PRO_GAMES_SUB, at: Date.now() } } },
+      params: { screen: 'FeedTab', params: { screen: 'Feed', params: dailyGamesParams() } },
     };
   }
 

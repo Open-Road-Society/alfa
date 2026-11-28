@@ -1,10 +1,10 @@
 import React, { useCallback, useState , useRef} from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
-import { Car as CarIcon } from 'lucide-react-native';
+import { Car as CarIcon, Plus, Check, ChevronRight } from 'lucide-react-native';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
 import UserByline from '../members/UserByline';
 import { Skeleton, SkeletonLine, FadeIn } from '../ui/Skeleton';
@@ -12,6 +12,8 @@ import {
   useGetCarWithUserQuery,
   useGetUserByIdQuery,
   useGetCarFollowerCountQuery,
+  useGetCarFollowStatusQuery,
+  useFollowCarMutation,
 } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import type { GarageCar } from '../../types/api';
@@ -25,15 +27,17 @@ import { FONT_INTER } from '../../constants/fonts'
 import CarCountBadges, { CAR_COUNTS_CLEARANCE } from './CarCountBadges';
 import CarActivitySummaryModal, { type CarActivityTab } from './CarActivitySummaryModal';
 
+/** The owner's photo in their row — a step up, so whose car it is reads at a glance. */
+const OWNER_AVATAR = 40;
+
 /**
- * One person on the car — the owner, or the second name on a shared one.
- *
- * A chip rather than a row, so two of them fit on one line where a stacked
- * name-and-avatar pair for each would have taken two.
+ * One person on the car — the owner, or the second name on a shared one — as
+ * a full-width row: photo, name, and which of the two they are, opening their
+ * profile.
  */
-function OwnerChip({ user, co, onOpen }: {
+function OwnerRow({ user, co, onOpen }: {
   user?: { user_id: string; username?: string } | null;
-  /** Marks the second name, so a shared car says which is which. */
+  /** The second name on a shared car. */
   co?: boolean;
   onOpen: (user: { user_id: string; username?: string }) => void;
 }) {
@@ -42,17 +46,15 @@ function OwnerChip({ user, co, onOpen }: {
   return (
     <UserByline
       user={user as any}
-      size={26}
+      size={OWNER_AVATAR}
       fallback="owner"
-      gap={6}
-      style={styles.ownerChip}
+      gap={12}
+      sub={co ? 'Co-owner' : 'Owner'}
+      nameStyle={styles.ownerName}
+      style={styles.ownerRow}
       onPress={() => onOpen(user)}
     >
-      {co ? (
-        <View style={[styles.coTag, { backgroundColor: colors.segment }]}>
-          <Text style={[styles.coTagText, { color: colors.grey }]}>CO</Text>
-        </View>
-      ) : null}
+      <ChevronRight size={18} color={colors.grey} strokeWidth={2.4} style={styles.ownerChevron} />
     </UserByline>
   );
 }
@@ -186,6 +188,7 @@ export default function CarSummaryModal({
       actionIcon={CarIcon}
       actionRounded
       onAction={carId ? () => nav.navigate('CarDetail', { carId }) : undefined}
+      actionAside={car ? <FollowAside key={car.internal_id} car={car} /> : null}
       stacked={car ? (
         <CarActivitySummaryModal car={car} tab={activity?.tab ?? null} origin={activity?.origin} onClose={() => setActivity(null)} />
       ) : null}
@@ -211,12 +214,14 @@ export default function CarSummaryModal({
               {preview?.subtitle ? <Text style={styles.heroSub} numberOfLines={1}>{preview.subtitle}</Text> : null}
             </View>
           </View>
-          <View style={styles.row}>
-            <View style={styles.owners}>
-              <Skeleton width={28} height={28} radius={14} />
-              <SkeletonLine width={90} height={12} />
+          <View style={styles.owners}>
+            <View style={styles.ownerRow}>
+              <Skeleton width={OWNER_AVATAR} height={OWNER_AVATAR} radius={OWNER_AVATAR / 2} />
+              <View style={{ gap: 6 }}>
+                <SkeletonLine width={110} height={14} />
+                <SkeletonLine width={50} height={10} />
+              </View>
             </View>
-            <Skeleton width={34} height={34} radius={17} />
           </View>
           <View style={styles.placeholderLines}>
             <SkeletonLine width="92%" />
@@ -246,7 +251,7 @@ export default function CarSummaryModal({
             />
             {/* The car card's arrangement, at panel scale: the name, the
                 year/make/model under it as a small tracked-out line, and the
-                coloured type badges below that. It was a dark pill above a
+                type badges in their own row under the photo. It was a dark pill above a
                 title before, which is a shape nothing else in the app uses for
                 a car. */}
             <View style={styles.heroText}>
@@ -255,20 +260,6 @@ export default function CarSummaryModal({
               <Text style={styles.heroTitle} numberOfLines={2}>{title}</Text>
               {subtitle ? (
                 <Text style={styles.heroSub} numberOfLines={1}>{subtitle}</Text>
-              ) : null}
-              {(typeLabel || categoryLabel) ? (
-                <View style={styles.badges}>
-                  {typeLabel && typeBadge ? (
-                    <View style={[styles.badge, { backgroundColor: typeBadge.bg }]}>
-                      <Text style={[styles.badgeText, { color: typeBadge.text }]}>{typeLabel}</Text>
-                    </View>
-                  ) : null}
-                  {categoryLabel ? (
-                    <View style={[styles.badge, styles.badgeDark, car.category && CATEGORY_COLORS[car.category] ? { backgroundColor: CATEGORY_COLORS[car.category].bg } : null]}>
-                      <Text style={[styles.badgeText, { color: (car.category && CATEGORY_COLORS[car.category]?.text) || COLOR_WHITE }]}>{categoryLabel}</Text>
-                    </View>
-                  ) : null}
-                </View>
               ) : null}
             </View>
             {/* What's been logged against it, down the photo's right — the
@@ -282,15 +273,29 @@ export default function CarSummaryModal({
             />
           </View>
 
-          <View style={styles.row}>
-            {/* Whose car this is — both people when it's shared. A co-owner was
-                simply absent before, which on a jointly-owned car is the panel
-                answering "whose is this" with half the answer. */}
-            <View style={styles.owners}>
-              <OwnerChip user={car.user} onOpen={openUser} />
-              {coowner ? <OwnerChip user={coowner} co onOpen={openUser} /> : null}
+          {/* The type and category, under the photo rather than on it —
+              there they crowded the name and fought the picture. */}
+          {(typeLabel || categoryLabel) ? (
+            <View style={styles.badges}>
+              {typeLabel && typeBadge ? (
+                <View style={[styles.badge, { backgroundColor: typeBadge.bg }]}>
+                  <Text style={[styles.badgeText, { color: typeBadge.text }]}>{typeLabel}</Text>
+                </View>
+              ) : null}
+              {categoryLabel ? (
+                <View style={[styles.badge, styles.badgeDark, car.category && CATEGORY_COLORS[car.category] ? { backgroundColor: CATEGORY_COLORS[car.category].bg } : null]}>
+                  <Text style={[styles.badgeText, { color: (car.category && CATEGORY_COLORS[car.category]?.text) || COLOR_WHITE }]}>{categoryLabel}</Text>
+                </View>
+              ) : null}
             </View>
+          ) : null}
 
+          {/* Whose car this is — both people when it's shared, a row each. A
+              co-owner was simply absent before, which on a jointly-owned car
+              is the panel answering "whose is this" with half the answer. */}
+          <View style={styles.owners}>
+            <OwnerRow user={car.user} onOpen={openUser} />
+            {coowner ? <OwnerRow user={coowner} co onOpen={openUser} /> : null}
           </View>
 
           {/* One line that scrolls, rather than a block that wraps. Six specs
@@ -351,31 +356,23 @@ const styles = StyleSheet.create({
   heroSub: {
     fontSize: 13, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.82)',
   },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 3 },
-  badge:  { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  // Under the photo, in from the panel's edge like the owners below.
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 16, paddingTop: 12 },
+  badge:  { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   badgeDark: {
     backgroundColor: 'rgba(0,0,0,0.55)',
     borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)',
   },
   badgeText: {
-    fontSize: 10, fontFamily: FONT_INTER.extrabold,
+    fontSize: 11, fontFamily: FONT_INTER.extrabold,
   },
 
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingTop: 12,
-  },
-  // Wraps, so a car with two owners and a follower count doesn't squeeze the
-  // Follow button off the end of the line.
-  owners: {
-    flex: 1, minWidth: 0,
-    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6,
-  },
-  ownerChip: { maxWidth: '100%' },
-  coTag:     { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3 },
-  coTagText: { fontSize: 9, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.4 },
-
-  // At the row's end, opposite the owners.
+  // One row per owner, stacked.
+  owners: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  ownerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
+  ownerName: { fontSize: 16 },
+  // Pushed to the row's far end.
+  ownerChevron: { marginLeft: 'auto' },
 
   specsScroll: { flexGrow: 0, flexShrink: 0 },
   specs: {
@@ -387,4 +384,68 @@ const styles = StyleSheet.create({
   specValue: { fontSize: 14, fontFamily: FONT_INTER.semibold, marginTop: 2 },
 
   body: { fontSize: 13, lineHeight: 19, paddingHorizontal: 16, paddingTop: 16 },
+});
+
+/**
+ * Follow, beside View Car — offered only on a car you don't already follow
+ * (and not on your own, or one you co-own). Once tapped it stays, as
+ * Following, until the panel closes, so the tap has somewhere to land; the
+ * next time the car's opened it's gone.
+ */
+function FollowAside({ car }: { car: GarageCar }) {
+  const colors = useColors();
+  const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
+  const isOwner = !!myId && (myId === car.user_id || myId === car.coowner_id);
+  const { data: status } = useGetCarFollowStatusQuery(car.internal_id, { skip: isOwner || !myId });
+  const [followCar, { isLoading: busy }] = useFollowCarMutation();
+  /** Followed from this button, this time the panel's open. */
+  const [followed, setFollowed] = useState(false);
+  if (isOwner || !myId) return null;
+  // Not until the status says you aren't — no button flashing up and away.
+  if (!followed && (!status || status.following)) return null;
+
+  const follow = async () => {
+    if (busy || followed) return;
+    try {
+      await followCar({ car_id: car.internal_id }).unwrap();
+      setFollowed(true);
+    } catch {
+      Alert.alert("Couldn't follow", 'Please try again.');
+    }
+  };
+
+  return (
+    <TouchableOpacity
+      style={[
+        followStyles.btn,
+        followed
+          ? { backgroundColor: colors.segment, borderColor: colors.border }
+          : { borderColor: colors.primaryAlt },
+        busy && followStyles.busy,
+      ]}
+      onPress={follow}
+      disabled={busy || followed}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityState={{ selected: followed, busy }}
+      accessibilityLabel={followed ? 'Following this car' : 'Follow this car'}
+    >
+      {followed
+        ? <Check size={15} color={colors.fg} strokeWidth={3} />
+        : <Plus size={15} color={colors.primaryAlt} strokeWidth={3} />}
+      <Text style={[followStyles.text, { color: followed ? colors.fg : colors.primaryAlt }]}>
+        {followed ? 'Following' : 'Follow'}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+const followStyles = StyleSheet.create({
+  // A pill like View Car (actionRounded), outlined, sized to its word.
+  btn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingHorizontal: 18, borderRadius: 999, borderWidth: 1.5,
+  },
+  busy: { opacity: 0.6 },
+  text: { fontSize: 15, fontFamily: FONT_INTER.semibold },
 });

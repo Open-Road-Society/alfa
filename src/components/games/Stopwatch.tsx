@@ -9,23 +9,24 @@ import { formatElapsed, GAME_INSET } from './game';
 const seenKey = (day: string) => `daily_game_seen_${day}`;
 
 /**
- * The stopwatch's zero: when this game's photo showed. A new game (`fresh`,
- * nothing guessed yet) starts from now. Once a guess is in, the zero is kept
- * on the phone, so leaving mid-game and coming back picks the same clock up.
+ * The stopwatch's zero: when this game's photo first showed today. Kept on
+ * the phone from that first moment, so backing out to the home screen and
+ * coming back picks the same clock up — guess or no guess. It used to restart
+ * on every visit until the first guess was in (and the auction's on every
+ * visit, full stop), which read as the timer forgetting. The time away
+ * counts: the photo has been seen, and a clock that paused while you were
+ * gone would be one you could stop.
+ *
+ * `_fresh` is no longer consulted; kept so callers needn't change.
  * Null until `running` first turns true.
  */
-export function useStopwatchStart(day: string, running: boolean, fresh: boolean): number | null {
+export function useStopwatchStart(day: string, running: boolean, _fresh?: boolean): number | null {
   const [start, setStart] = useState<number | null>(null);
   const asked = useRef(false);
   useEffect(() => {
     if (!running || asked.current) return;
     asked.current = true;
     const now = Date.now();
-    if (fresh) {
-      setStart(now);
-      SecureStore.setItemAsync(seenKey(day), String(now)).catch(() => {});
-      return;
-    }
     SecureStore.getItemAsync(seenKey(day))
       .then((saved) => {
         const at = Number(saved);
@@ -35,7 +36,7 @@ export function useStopwatchStart(day: string, running: boolean, fresh: boolean)
       })
       // No storage: this visit's clock is better than none.
       .catch(() => setStart(now));
-  }, [day, running, fresh]);
+  }, [day, running]);
   return start;
 }
 

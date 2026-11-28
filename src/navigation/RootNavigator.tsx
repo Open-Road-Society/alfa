@@ -8,6 +8,7 @@ import { restoreSession, logout } from '../store/authSlice';
 import { apiService, useGetLoggedInUserQuery, useRegisterDeviceTokenMutation, useGetBadgesQuery } from '../api/apiService';
 import { setCredentials } from '../store/authSlice';
 import { registerForPushNotifications } from '../utils/pushNotifications';
+import { setCurrentPushToken } from '../notifications/pushToken';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
 import Spinner from '../components/ui/Spinner';
@@ -70,6 +71,8 @@ const linking = {
       RallyDetailModal: 'rally/:rallyId',
       UserDetail:       'user/:userId',
       ArticleDetail:    'article/:articleId',
+      // The website's /group/:id — group emails (joins, approvals, news) link there.
+      GroupDetail:      'group/:groupId',
     },
   },
 };
@@ -156,6 +159,8 @@ function AuthGate() {
     if (!isLoggedIn) return;
     registerForPushNotifications().then((token) => {
       if (token) {
+        // Remembered for sign-out, which hands it back (store/authSlice logout).
+        setCurrentPushToken(token);
         registerDeviceToken({ token, platform: Platform.OS });
       }
     });

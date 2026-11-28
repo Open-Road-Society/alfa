@@ -2,7 +2,10 @@ import React, { useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Wrench, Users, Images, Tag, MessageCircle } from 'lucide-react-native';
-import { useGetCarModsPageQuery, useGetCarGalleriesPageQuery, useGetCarTaggedPostsQuery } from '../../api/apiService';
+import { skipToken } from '@reduxjs/toolkit/query';
+import {
+  apiService, useGetCarModsPageQuery, useGetCarGalleriesPageQuery, useGetCarTaggedPostsQuery, useGetCommentCountQuery,
+} from '../../api/apiService';
 import { SummaryTouchable, measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
 import AnimatedHeart from '../social/AnimatedHeart';
 import { usePostLike } from '../../hooks/usePostLike';
@@ -65,6 +68,12 @@ export default function CarCountBadges({ car, followers, onOpen, only, bookmark 
   const { data: mods } = useGetCarModsPageQuery({ carId, page: 0, limit: 1 }, { skip: off('mods') });
   const { data: albums } = useGetCarGalleriesPageQuery({ carId, page: 0, limit: 1 }, { skip: off('galleries') });
   const { data: tagged } = useGetCarTaggedPostsQuery({ carId, page: 0, limit: 1 }, { skip: off('posts') });
+  // The live comment count once a comment's been posted or deleted here — the
+  // comment mutations fetch it for this car — over the car payload's snapshot,
+  // which stayed at its old number after you commented. As CommentButton does.
+  const countArg = carId ? { id: carId } : skipToken;
+  const { data: liveComments } = apiService.endpoints.getCommentCount.useQueryState(countArg);
+  useGetCommentCountQuery(countArg, { skip: liveComments === undefined });
   type Count = { key: CarActivityTab; Icon: typeof Wrench; n: number; label: (n: number) => string };
   const counts: Count[] = ([
     { key: 'mods', Icon: Wrench, n: mods?.total ?? 0, label: (n: number) => (n === 1 ? 'mod' : 'mods') },
@@ -72,7 +81,7 @@ export default function CarCountBadges({ car, followers, onOpen, only, bookmark 
     { key: 'posts', Icon: Tag, n: tagged?.total ?? 0, label: (n: number) => (n === 1 ? 'post' : 'posts') },
   ] as Count[]).filter((c) => c.n > 0).concat([
     { key: 'followers', Icon: Users, n: followers, label: (n: number) => (n === 1 ? 'follower' : 'followers') },
-    { key: 'comments', Icon: MessageCircle, n: car.comment_count ?? 0, label: (n: number) => (n === 1 ? 'comment' : 'comments') },
+    { key: 'comments', Icon: MessageCircle, n: liveComments ?? car.comment_count ?? 0, label: (n: number) => (n === 1 ? 'comment' : 'comments') },
   ]).filter((c) => !only || only.includes(c.key));
   const showLikes = like.mine || like.liked;
   const isOwn = !!myId && (myId === car.user_id || myId === car.coowner_id);

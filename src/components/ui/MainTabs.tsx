@@ -178,6 +178,10 @@ export default function MainTabs<K extends string>({
   useEffect(() => {
     if (target) moveThumb(target);
   }, [target?.x, target?.w]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Where the row was last told to scroll — so the same scroll isn't restarted mid-glide. */
+  const scrolledTo = useRef<number | null>(null);
+  // Dragged by hand: the row is somewhere else now, so the next pick scrolls afresh.
+  const forgetScroll = () => { scrolledTo.current = null; };
   /** Brings the picked tab toward the front — see ACTIVE_LEFT. */
   const scrollToTab = (key: K, animated: boolean) => {
     const x = tabX.current[key];
@@ -185,6 +189,8 @@ export default function MainTabs<K extends string>({
     const first = key === tabs[0]?.key;
     // Contained, the inset is outside the scroller.
     const to = first ? 0 : Math.max(0, (contained ? 0 : inset) + x - ACTIVE_LEFT);
+    if (animated && scrolledTo.current === to) return true;
+    scrolledTo.current = to;
     scrollRef.current?.scrollTo({ x: to, animated });
     return true;
   };
@@ -243,6 +249,11 @@ export default function MainTabs<K extends string>({
                 setPicked(t.key);
                 const cell = cells[t.key];
                 if (cell) moveThumb(cell);
+                // The row glides with the thumb, from the same tap. Left to the
+                // `value` effect, the scroll waited out the host's pane switch
+                // and only began once the thumb had landed — two moves, one
+                // after the other, instead of one.
+                scrollToTab(t.key, true);
                 requestAnimationFrame(() => onChange?.(t.key));
               }}
               activeOpacity={0.7}
@@ -292,6 +303,7 @@ export default function MainTabs<K extends string>({
           <ScrollView
             ref={scrollRef}
             horizontal
+            onScrollBeginDrag={forgetScroll}
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.itemsInner, dense && styles.itemsDense, stretch && styles.rowStretch]}
@@ -307,6 +319,7 @@ export default function MainTabs<K extends string>({
     <ScrollView
       ref={scrollRef}
       horizontal
+      onScrollBeginDrag={forgetScroll}
       style={[styles.scroll, style]}
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"

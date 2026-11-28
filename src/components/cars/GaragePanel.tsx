@@ -155,6 +155,7 @@ export default function GaragePanel({ visible, origin, onClose, owner, drop = fa
             </>
           ) : (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               ListHeaderComponent={drop ? head : undefined}
               data={cars}
               keyExtractor={(item) => item.internal_id}

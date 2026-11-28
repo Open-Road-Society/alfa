@@ -88,6 +88,7 @@ export default function GarageScreen() {
     <SafeAreaView style={ss.fill} edges={[]}>
       <AppHeader />
       <FlatList
+        keyboardShouldPersistTaps="handled"
         ref={scrollRef}
         data={cars}
         keyExtractor={(item) => item.internal_id}

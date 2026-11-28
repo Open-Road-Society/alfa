@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, StyleSheet, FlatList, TouchableOpacity, Alert,
 } from 'react-native';
+import { useScrollToNewestOnType } from '../../hooks/useScrollToNewestOnType';
 import { Text } from '../../theme/Text';
 import {
   useGetMarketplaceThreadQuery,
@@ -67,6 +68,8 @@ export default function MarketplaceThreadScreen({ route, navigation }: AppScreen
   const photos = useComposerPhotos(MAX_PHOTOS);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const listRef = useRef<FlatList>(null);
+  // Tapping into the reply bar brings the newest message into view.
+  const toNewest = useScrollToNewestOnType(useCallback(() => listRef.current?.scrollToEnd({ animated: true }), []));
 
   /**
    * Is there already a conversation about this listing?
@@ -297,6 +300,7 @@ export default function MarketplaceThreadScreen({ route, navigation }: AppScreen
           <Composer
             value={body}
             onChangeText={setBody}
+            onOpenChange={toNewest}
             placeholder={threadId ? 'Message...' : 'Ask about this listing...'}
             photos={photos}
             onSend={handleSend}

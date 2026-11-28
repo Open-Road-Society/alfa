@@ -53,6 +53,7 @@ export default function GroupResourcesScreen({ route }: GroupsScreenProps<'Group
   return (
     <SafeAreaView style={ss.fill} edges={['bottom']}>
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={resources}
         keyExtractor={(r) => r.internal_id}
         renderItem={({ item }) => <ResourceRow resource={item} />}

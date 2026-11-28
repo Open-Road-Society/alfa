@@ -2,6 +2,7 @@ import type React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ArrowRight } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { DAILY_GAMES, dayLabel } from './game';
@@ -12,8 +13,8 @@ import { FONT_INTER } from '../../constants/fonts';
 
 /** Each tile's picture, in DAILY_GAMES' order — both blurred, so neither gives its answer away. */
 const TILES = [
-  { label: 'Guess the Car', image: require('../../../assets/games/guess-the-car.jpg'), blur: 14 },
-  { label: 'Guess the Auction', image: require('../../../assets/games/guess-the-auction.jpg'), blur: 14 },
+  { label: 'Guess the Car', blurb: '5 guesses to get the make and model', image: require('../../../assets/games/guess-the-car.jpg'), blur: 14 },
+  { label: 'Guess the Auction', blurb: 'Guess the auction result, ranked by closest', image: require('../../../assets/games/guess-the-auction.jpg'), blur: 14 },
 ];
 
 /** "Tue, Nov 17" — the day these games are for, or today's date before they've loaded. */
@@ -28,8 +29,13 @@ const todayPill = (date?: string) => (date
  * that game's screen (DailyGameScreen), where its Past Games and Leaderboard
  * are.
  */
-export default function DailyGameTiles({ title, titleNode }: {
+export default function DailyGameTiles({ title, titleNode, stacked = false }: {
   title?: string;
+  /**
+   * One above the other, each the full width, with a line on each and an
+   * arrow — the Daily Games page and PRO › Home. Side by side otherwise.
+   */
+  stacked?: boolean;
   /** Drawn in the title's place — the Pro screen's red heading. */
   titleNode?: React.ReactNode;
 }) {
@@ -42,21 +48,28 @@ export default function DailyGameTiles({ title, titleNode }: {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        {titleNode ?? (title ? <Text style={styles.title} numberOfLines={1}>{title}</Text> : null)}
-        <View style={styles.datePill}>
-          <Text style={styles.dateText}>{todayPill(date)}</Text>
+      {/* Stacked goes without the date — the countdown under the tiles says
+          which day it is — and without the row at all when there's no title
+          (the Daily Games page). PRO › Home keeps its heading. */}
+      {stacked && !(titleNode || title) ? null : (
+        <View style={styles.head}>
+          {titleNode ?? (title ? <Text style={styles.title} numberOfLines={1}>{title}</Text> : null)}
+          {stacked ? null : (
+            <View style={styles.datePill}>
+              <Text style={styles.dateText}>{todayPill(date)}</Text>
+            </View>
+          )}
         </View>
-      </View>
+      )}
 
-      <View style={styles.grid}>
+      <View style={stacked ? styles.stack : styles.grid}>
         {TILES.map((t, i) => {
           // Today's game, and you've not made a move in it yet.
           const isNew = !!today[i]?.puzzle && !today[i]?.play;
           return (
             <TouchableOpacity
               key={t.label}
-              style={styles.tile}
+              style={[styles.tile, stacked && styles.tileStacked]}
               onPress={() => navigation.navigate('DailyGame', { game: DAILY_GAMES[i].value })}
               activeOpacity={0.85}
               accessibilityRole="button"
@@ -66,11 +79,22 @@ export default function DailyGameTiles({ title, titleNode }: {
               {/* Clear at the top, darkening down to the title. */}
               <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
               {isNew ? (
-                <View style={styles.newBadge}>
-                  <Text style={styles.newText}>NEW</Text>
+                <View style={[styles.newBadge, stacked && styles.newBadgeStacked]}>
+                  <Text style={[styles.newText, stacked && styles.newTextStacked]}>NEW</Text>
                 </View>
               ) : null}
-              <Text style={styles.label} numberOfLines={2}>{t.label}</Text>
+              {stacked ? (
+                // The title, a line on what it is, and an arrow in the corner.
+                <View style={styles.stackedFoot}>
+                  <View style={styles.stackedWords}>
+                    <Text style={[styles.label, styles.labelStacked]} numberOfLines={1}>{t.label}</Text>
+                    <Text style={styles.blurb} numberOfLines={1}>{t.blurb}</Text>
+                  </View>
+                  <ArrowRight size={22} color={COLOR_WHITE} strokeWidth={2.4} />
+                </View>
+              ) : (
+                <Text style={styles.label} numberOfLines={2}>{t.label}</Text>
+              )}
             </TouchableOpacity>
           );
         })}
@@ -92,15 +116,25 @@ const styles = StyleSheet.create({
   },
   dateText: { color: COLOR_WHITE, fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.bold },
   grid: { flexDirection: 'row', gap: 10 },
+  stack: { gap: 10 },
   tile: {
     flex: 1, aspectRatio: 2, borderRadius: COMMON_RADIUS, overflow: 'hidden',
     backgroundColor: SURFACE_MID, justifyContent: 'flex-end',
   },
+  // Full width: a little shallower than side by side's 2:1, so both fit on screen.
+  tileStacked: { flex: 0, width: '100%', aspectRatio: 2.4 },
   // Top left, in the Pro red.
   newBadge: {
     position: 'absolute', top: 8, left: 8,
     paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: PILL_RADIUS, backgroundColor: palette.pro,
   },
   newText: { color: COLOR_BLACK, fontSize: 10, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.6 },
+  // The Daily Games page: black with white lettering.
+  newBadgeStacked: { top: 10, left: 12, backgroundColor: COLOR_BLACK },
+  newTextStacked: { color: COLOR_WHITE },
   label: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold, paddingHorizontal: 10, paddingBottom: 9 },
+  labelStacked: { fontSize: 19, paddingHorizontal: 0, paddingBottom: 0 },
+  stackedFoot: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingHorizontal: 14, paddingBottom: 12 },
+  stackedWords: { flex: 1, minWidth: 0, gap: 2 },
+  blurb: { color: 'rgba(255,255,255,0.8)', fontSize: 12.5, fontFamily: FONT_INTER.medium },
 });

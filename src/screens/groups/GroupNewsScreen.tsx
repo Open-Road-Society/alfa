@@ -50,6 +50,7 @@ export default function GroupNewsScreen({ route }: GroupsScreenProps<'GroupNews'
   return (
     <SafeAreaView style={ss.fill} edges={['bottom']}>
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={posts}
         keyExtractor={(p) => p.internal_id}
         renderItem={({ item }) => <NewsCard post={item} />}

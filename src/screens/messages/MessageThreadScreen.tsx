@@ -13,7 +13,8 @@ import { useAppSelector } from '../../store/store';
 import UserByline from '../../components/members/UserByline';
 import { isProUser } from '../../components/ui/ProAvatar';
 import Spinner from '../../components/ui/Spinner';
-import SummaryModal from '../../components/ui/SummaryModal';
+import SummaryModal, { useSummaryPanel } from '../../components/ui/SummaryModal';
+import { useScrollToNewestOnType } from '../../hooks/useScrollToNewestOnType';
 import ThreadBubble from '../../components/messages/ThreadBubble';
 import Composer from '../../components/social/Composer';
 import { useComposerPhotos, appendPhotosTo } from '../../hooks/useComposerPhotos';
@@ -238,9 +239,11 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
       {/* Reply bar. The panel rises for the keyboard, so the bar needs no
           keyboard handling of its own; the list stays on the newest message
           (its onLayout). On the panel's ground rather than a card of its own. */}
+      <ThreadFoot listRef={listRef}>{(onOpenChange) => (
       <Composer
         value={body}
         onChangeText={setBody}
+        onOpenChange={onOpenChange}
         placeholder="Message..."
         photos={photos}
         onSend={handleSend}
@@ -251,11 +254,29 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
         tone={{ surface: 'transparent', field: colors.card, border: colors.border, text: colors.fg, accent: colors.primaryAlt }}
         barStyle={[styles.replyBar, { borderTopColor: colors.border }]}
       />
+      )}</ThreadFoot>
       </>
       )}
       </View>
     </SummaryModal>
   );
+}
+
+/**
+ * The reply bar's focus handler: the conversation to its newest message, and
+ * the panel to its foot (which the bar is on), as you start typing. Its own
+ * component so it's inside the panel, where useSummaryPanel finds it.
+ */
+function ThreadFoot({ listRef, children }: {
+  listRef: React.RefObject<FlatList | null>;
+  children: (onOpenChange: (isOpen: boolean) => void) => React.ReactNode;
+}) {
+  const panel = useSummaryPanel();
+  const toEnd = useCallback(() => {
+    listRef.current?.scrollToEnd({ animated: true });
+    panel?.scrollToEnd();
+  }, [listRef, panel]);
+  return <>{children(useScrollToNewestOnType(toEnd))}</>;
 }
 
 const styles = StyleSheet.create({

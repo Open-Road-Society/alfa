@@ -1111,6 +1111,7 @@ export default function ProfileScreen() {
         const shown = allPosts.length > 0 ? allPosts : posts;
         return (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={shown}
             keyExtractor={(p: Post) => p.internal_id}
             contentContainerStyle={styles.modalList}
@@ -1162,6 +1163,7 @@ export default function ProfileScreen() {
         // closes on the way — see 'routes'.
         return (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={photoSpots}
             keyExtractor={(s: PhotoSpot) => s.internal_id}
             contentContainerStyle={styles.modalList}
@@ -1177,6 +1179,7 @@ export default function ProfileScreen() {
         // from the list. Opening one closes the pane first — see 'posts'.
         return (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={polls}
             keyExtractor={(p: Post) => p.internal_id}
             contentContainerStyle={styles.modalList}
@@ -1200,6 +1203,7 @@ export default function ProfileScreen() {
         const source = renderedSection === 'forSale' ? forSalePane : wantsPane;
         return (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={source?.entries ?? []}
             keyExtractor={(l: Listing) => l.internal_id}
             contentContainerStyle={styles.modalList}
@@ -1262,6 +1266,7 @@ export default function ProfileScreen() {
       case 'lists':
         return (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={lists}
             keyExtractor={(l: any) => l.internal_id}
             contentContainerStyle={styles.modalList}

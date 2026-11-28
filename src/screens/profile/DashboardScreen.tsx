@@ -902,6 +902,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
       {/* Cars sheet */}
       <SheetModal visible={sheet === 'cars'} title="My Cars" onClose={() => setSheet(null)} colors={colors}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={cars}
           keyExtractor={(c) => c.internal_id}
           contentContainerStyle={{ paddingBottom: 40 }}
@@ -940,6 +941,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
       {/* Posts sheet */}
       <SheetModal visible={sheet === 'posts'} title="My Posts" onClose={() => setSheet(null)} colors={colors}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={posts}
           keyExtractor={(p) => p.internal_id}
           contentContainerStyle={{ paddingBottom: 40 }}
@@ -967,6 +969,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
 
       <SheetModal visible={sheet === 'followedCars'} title="Followed Cars" onClose={() => setSheet(null)} colors={colors}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={followedCars}
           keyExtractor={(c) => c.internal_id}
           contentContainerStyle={{ paddingBottom: 40 }}
@@ -989,6 +992,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
           where one offered to you waits to be accepted. */}
       <SheetModal visible={sheet === 'archivedCars'} title="Archived Cars" onClose={() => setSheet(null)} colors={colors}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={archivedRows}
           keyExtractor={(c) => c.internal_id}
           contentContainerStyle={{ paddingBottom: 40, gap: 10 }}
@@ -1013,6 +1017,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
       {/* Cars that changed hands, or are offered to change them, either way. */}
       <SheetModal visible={sheet === 'transfers'} title="Transferred Cars" onClose={() => setSheet(null)} colors={colors}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={transfers}
           keyExtractor={(t) => t.internal_id}
           contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 10 }}
@@ -1043,6 +1048,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
       {/* Blocked users sheet */}
       <SheetModal visible={sheet === 'blocked'} title="Blocked Users" onClose={() => setSheet(null)} colors={colors}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={blockedUsers}
           keyExtractor={(u) => u.user_id}
           contentContainerStyle={{ paddingBottom: 40 }}
@@ -1193,6 +1199,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
         title={listModal === 'followers' ? 'Followers' : 'Following'}
       >
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={listUsers}
           keyExtractor={(u) => u.user_id}
           contentContainerStyle={{ paddingBottom: 40 }}

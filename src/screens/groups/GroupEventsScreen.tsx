@@ -55,6 +55,7 @@ export default function GroupEventsScreen({ route }: GroupsScreenProps<'GroupEve
   return (
     <SafeAreaView style={ss.fill} edges={['bottom']}>
       <FlatList
+        keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
         data={events}
         keyExtractor={(e) => e.internal_id}

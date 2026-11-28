@@ -253,7 +253,7 @@ function DailyGamesCard({ statuses }: { statuses: Status[] }) {
 
   return (
     <View style={styles.gamesCard}>
-      <DailyGameTiles titleNode={<ProSectionTitle title="Daily Games" Icon={Gamepad2} />} />
+      <DailyGameTiles stacked titleNode={<ProSectionTitle title="Daily Games" Icon={Gamepad2} />} />
 
       {nextAt ? (
         <Countdown nextAt={nextAt} label="Resets in" small />

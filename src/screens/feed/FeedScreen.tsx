@@ -25,7 +25,7 @@ import MarketplaceBrowse from '../../components/marketplace/MarketplaceBrowse';
 import { GroupsView } from '../groups/GroupsScreen';
 import { CarsView } from '../cars/CarsScreen';
 import { MembersView } from '../society/MembersScreen';
-import { Home, Calendar, Users, Camera, Car, User } from 'lucide-react-native';
+import { Home, Calendar, Users, Camera, Car, User, Gamepad2 } from 'lucide-react-native';
 import { PhotographyScreen } from '../../photography';
 import { useGetPhotoSpotQuery } from '../../api/orsApi';
 import SpotActions from '../../components/photography/SpotActions';
@@ -40,11 +40,15 @@ import { useWarmProHome } from '../../hooks/useWarmProHome';
 import SteeringWheel from '../../components/ui/SteeringWheel';
 import ProPage from '../../components/pro/ProPage';
 import ProHomeScreen from '../../components/sections/pro/ProHomeScreen';
+import DailyGamesLanding from '../../components/sections/pro/DailyGamesLanding';
+import { gamesOpenToAll, GAMES_TAB } from '../../components/games/openDailyGames';
+import { Text } from '../../theme/Text';
+import { FONT_INTER } from '../../constants/fonts';
 import { resumeProVideoUploads } from '../../utils/proVideoUpload';
 import { colors } from '../../constants/colors';
 import type { AppStackParamList, FeedStackParamList } from '../../navigation/types';
 import { ss } from '../../styles/shared';
-import { GUTTER } from '../../constants/config';
+import { GUTTER, COLOR_BLACK } from '../../constants/config';
 import { recordFeedTab } from '../../utils/screenViews';
 import { SECTION_SUBS, type SectionSub } from '../../components/sections';
 
@@ -54,12 +58,13 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
  * Sections that show no options row under the main tabs. PRO has one only
  * for Pro members (Home, Videos, Games, Marketplace) — see `subTabs`.
  */
-const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups']);
+const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'games']);
 /** The sub-tab key for a section's own landing pane. */
 const LANDING = '__landing';
 /** What each section's landing is called in its row of options. */
 const SECTION_LANDING_LABEL: Record<Exclude<FeedTab, 'feed'>, string> = {
   pro: 'Home',
+  games: 'Games',
   events: 'Upcoming',
   market: 'Browse',
   groups: 'All Groups',
@@ -79,13 +84,16 @@ const FEED_TABS: HeaderTab[] = [
   // In the Pro red for everyone, with the wheel. Its pane is the Pro pitch
   // (ProPane), or, for a Pro member, Home with its options row (ProHomeScreen).
   { key: 'pro',         label: 'PRO',         Icon: SteeringWheel, color: colors.pro },
+  // The Daily Games, open to every member until 2027 (gamesOpenToAll) — then
+  // Pro's again, under PRO › Games, and this tab drops out of the row.
+  { key: GAMES_TAB,     label: 'Games',       Icon: Gamepad2 },
   { key: 'events',      label: 'Events',      Icon: Calendar },
   { key: 'groups',      label: 'Groups',      Icon: Users },
   { key: 'cars',        label: 'Cars',        Icon: Car },
   { key: 'members',     label: 'Members',     Icon: User },
   { key: 'photography', label: 'Photography', Icon: Camera },
 ];
-type FeedTab = 'feed' | 'pro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members';
+type FeedTab = 'feed' | 'pro' | 'games' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members';
 /** How far below its place an arriving tab's content starts, in points. */
 const TAB_ENTER_RISE = 16;
 
@@ -172,6 +180,8 @@ export default function FeedScreen() {
   const onCarsScroll = useHeaderScroll(sectionPad);
   const onMembersScroll = useHeaderScroll(sectionPad);
   const onProScroll = useHeaderScroll(proPad);
+  // No options row, so it sits where the feed's pane does.
+  const onGamesScroll = useHeaderScroll(headerPad);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   /** Pro members' PRO tab is Home with its options row (Videos, Games, Marketplace); everyone else's is the sign-up. */
@@ -192,6 +202,8 @@ export default function FeedScreen() {
    * so going back to one finds it where you left it rather than reloaded at
    * the top — but a tap on a tab takes it back to its top (see selectTab).
    */
+  // The Games tab only while the Daily Games are open to everyone.
+  const feedTabs = useMemo(() => (gamesOpenToAll() ? FEED_TABS : FEED_TABS.filter((t) => t.key !== GAMES_TAB)), []);
   const [tab, setTab] = useState<FeedTab>('feed');
   /** Bumped by the logo on the feed tab — FeedList refreshes on each change. */
   const [feedRefresh, setFeedRefresh] = useState(0);
@@ -209,6 +221,7 @@ export default function FeedScreen() {
   const enter = useRef<Record<FeedTab, Animated.Value>>({
     feed: new Animated.Value(1),
     pro: new Animated.Value(1),
+    games: new Animated.Value(1),
     events: new Animated.Value(1),
     market: new Animated.Value(1),
     groups: new Animated.Value(1),
@@ -289,6 +302,7 @@ export default function FeedScreen() {
     else if (pane === 'cars') carsScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'members') membersScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'pro') proScrollRef.current?.scrollTo({ y: 0, animated: false });
+    else if (pane === 'games') gamesScrollRef.current?.scrollTo({ y: 0, animated: false });
     // The photography map doesn't scroll — nothing to reset.
     else if (pane === 'photography') return;
     else scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -411,9 +425,9 @@ export default function FeedScreen() {
     return {
       feed: gate('feed', onScroll), events: gate('events', onEventsScroll), market: gate('market', onMarketScroll),
       groups: gate('groups', onGroupsScroll), cars: gate('cars', onCarsScroll), members: gate('members', onMembersScroll),
-      pro: gate('pro', onProScroll),
+      pro: gate('pro', onProScroll), games: gate('games', onGamesScroll),
     };
-  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll]);
+  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onGamesScroll]);
   /**
    * The banner collapses with the feed's scroll — gone by the time the feed
    * has moved its height — and stays collapsed on every other tab and section.
@@ -450,6 +464,7 @@ export default function FeedScreen() {
   const onEditSpot = useCallback((spotId: string) => (navigation as any).navigate('PhotoSpotCreate', { spotId }), [navigation]);
   const eventsScrollRef = useRef<ScrollView>(null);
   const proScrollRef = useRef<ScrollView>(null);
+  const gamesScrollRef = useRef<ScrollView>(null);
   const marketScrollRef = useRef<FlatList<Listing>>(null);
   const groupsScrollRef = useRef<FlatList<any>>(null);
   const carsScrollRef = useRef<FlatList<any>>(null);
@@ -506,7 +521,7 @@ export default function FeedScreen() {
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
       <AppHeader
-        tabs={FEED_TABS}
+        tabs={feedTabs}
         activeTab={tab}
         onTabPress={selectTab}
         // PRO's options ride in the header like every section's — one row
@@ -555,6 +570,19 @@ export default function FeedScreen() {
           ) : (
             <ProPane scrollRef={proScrollRef} headerPad={headerPad} bottomPad={bottomPad} />
           )}
+        </Animated.View>
+        </View>
+      )}
+      {mounted.has('games') && (
+        <View style={landing('games') ? paneShown : paneHidden} pointerEvents={landing('games') ? 'auto' : 'none'}>
+        <Animated.View style={[ss.fill, paneAnim.games]}>
+          <DailyGamesLanding
+            scrollRef={gamesScrollRef}
+            headerPad={headerPad + 12}
+            bottomPad={bottomPad}
+            onScroll={gated.games}
+            notice={<GamesOpenNotice />}
+          />
         </Animated.View>
         </View>
       )}
@@ -706,6 +734,7 @@ function ProPane({ scrollRef, headerPad, bottomPad, onScroll }: {
       ref={scrollRef}
       onScroll={onScroll}
       scrollEventThrottle={16}
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingTop: headerPad + 12, paddingBottom: bottomPad, paddingHorizontal: GUTTER + 16 }}
       showsVerticalScrollIndicator={false}
     >
@@ -714,7 +743,32 @@ function ProPane({ scrollRef, headerPad, bottomPad, onScroll }: {
   );
 }
 
+/**
+ * Over the Games tab while it's open to everyone: in the Pro red, that it's
+ * free for now and Pro's from 2027 — said up front, so the change in January
+ * isn't a surprise.
+ */
+function GamesOpenNotice() {
+  return (
+    <View style={styles.notice} accessibilityRole="text">
+      <SteeringWheel size={18} color={COLOR_BLACK} strokeWidth={2.4} />
+      <View style={styles.noticeWords}>
+        <Text style={styles.noticeBody}>
+          For the next month the Daily Games are open to all members. Starting in 2027 they'll be a Pro-only feature.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  notice: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14,
+    backgroundColor: colors.pro,
+  },
+  noticeWords: { flex: 1, gap: 2 },
+  noticeBody: { fontSize: 12.5, lineHeight: 17, fontFamily: FONT_INTER.medium, color: COLOR_BLACK },
   feedHeader: { paddingBottom: 8 },
   // Every pane fills the space under the header; the showing one is on top.
   pane: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },

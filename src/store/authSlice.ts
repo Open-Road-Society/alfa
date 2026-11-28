@@ -4,6 +4,7 @@ import { CONFIG } from '../constants/config';
 import { storeToken, removeToken, getToken } from '../utils/token';
 import { readOnboardingFlag, writeOnboardingFlag } from '../utils/onboardingFlag';
 import { orsApi } from '../api/orsApi';
+import { currentPushToken, setCurrentPushToken } from '../notifications/pushToken';
 import { apiService } from '../api/apiService';
 import type { User, LoginResponse } from '../types/api';
 
@@ -249,6 +250,24 @@ export const changeVerificationEmail = createAsyncThunk(
 export const logout = createAsyncThunk(
   'auth/logout',
   async (opts: { expired?: boolean } | void, { dispatch }) => {
+    // Hand this phone's push token back first, while the session still works.
+    // Without it the account signed out of kept receiving this phone's pushes
+    // — sign out of one account, into another, and the first one's likes
+    // still arrived. Best effort: an expired session can't, and horacio also
+    // moves a token to whoever registers it next.
+    const pushToken = currentPushToken();
+    const sessionToken = await getToken();
+    if (pushToken && sessionToken && !(opts && opts.expired)) {
+      try {
+        await axios.post(`${CONFIG.API_BASE_URL}/api/users/device-token/remove`, { token: pushToken }, {
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          timeout: 5000,
+        });
+      } catch {
+        // The sign-out itself must not fail on this.
+      }
+    }
+    setCurrentPushToken(null);
     await removeToken();
     // Clear all cached queries so the next account doesn't see the previous user's data.
     dispatch(apiService.util.resetApiState());

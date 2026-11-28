@@ -2,7 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Car, ChevronRight, Gavel, Target } from 'lucide-react-native';
-import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
+import SummaryModal, { useSummaryPanel, type SummaryOrigin } from '../ui/SummaryModal';
 import Avatar from '../ui/Avatar';
 import { useColors } from '../../hooks/useColors';
 import { colors as palette } from '../../constants/colors';
@@ -60,9 +60,14 @@ const carGame = (c: SpotDayCar) => ({ won: c.won, attempts: c.attempts, time_ms:
 /** "Play today's auction" — the PRO tab's Daily Games. */
 function PlayButton({ game }: { game: (typeof SPOT_GAMES)[number] }) {
   const colors = useColors();
+  // The panel is a Modal over the whole app: it closes, and the games open
+  // once it's gone — switching tabs under a Modal still on its way down is
+  // what leaves one stuck over the screen.
+  const panel = useSummaryPanel();
+  const onPlay = () => (panel ? panel.closeThen(openDailyGames) : openDailyGames());
   return (
     <TouchableOpacity
-      onPress={openDailyGames}
+      onPress={onPlay}
       activeOpacity={0.8}
       accessibilityRole="link"
       style={[styles.playBtn, { borderColor: colors.borderDark }]}
