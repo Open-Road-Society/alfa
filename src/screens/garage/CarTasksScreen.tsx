@@ -56,6 +56,10 @@ export default function CarTasksScreen({ route, navigation }: AppScreenProps<'Ca
       {/* Runs to the foot of the screen, under Android's buttons and the
           home indicator, and pads its end clear of them. */}
       <ScrollView
+        // The task form is a Modal, but in React it's inside this scroller —
+        // and touches go up the React tree. Without this, a tap on its Save
+        // with the keyboard up was caught here and only dropped the keyboard.
+        keyboardShouldPersistTaps="handled"
         style={ss.fill}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}

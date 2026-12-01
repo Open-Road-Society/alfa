@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Car } from 'lucide-react-native';
 import GrowPanel, { type GrowOrigin } from '../ui/GrowPanel';
 import SlidePanel from '../ui/SlidePanel';
+import CarTasksPane from './CarTasksPane';
 import GarageCarCard from './GarageCarCard';
 import HeadingActionButton from '../ui/HeadingActionButton';
 import EmptyState from '../ui/EmptyState';
@@ -69,6 +70,8 @@ export default function GaragePanel({ visible, origin, onClose, owner, drop = fa
   const [headHeight, setHeadHeight] = useState(0);
   const { height: screenH } = useWindowDimensions();
   const atLimit = garageFull(isPro, cars.length);
+  // A car's tasks, open in the pane over the garage (CarTasksPane).
+  const [tasksCar, setTasksCar] = useState<{ id: string; title: string } | null>(null);
 
   const body = ({ closeThen, fitHeight }: { closeThen: (run?: () => void) => void; fitHeight: (h: number) => void }) => {
     const go = (name: string, params?: object) => closeThen(() => navigation.navigate(name, params));
@@ -165,9 +168,10 @@ export default function GaragePanel({ visible, origin, onClose, owner, drop = fa
                 <GarageCarCard
                   car={item}
                   onPress={() => go('CarDetail', { carId: item.internal_id })}
-                  onTasksPress={() => go('CarTasks', {
-                    carId: item.internal_id,
-                    carTitle: [item.year, item.make, item.model].filter(Boolean).join(' '),
+                  // Over the garage, which stays open — not a page the garage closes for.
+                  onTasksPress={() => setTasksCar({
+                    id: item.internal_id,
+                    title: [item.year, item.make, item.model].filter(Boolean).join(' '),
                   })}
                   onEditPress={() => go('CarCreate', { carId: item.internal_id })}
                 />
@@ -217,6 +221,8 @@ export default function GaragePanel({ visible, origin, onClose, owner, drop = fa
           title={GARAGE_UPSELL.title}
           message={GARAGE_UPSELL.message}
         />
+        {/* Inside the panel, so it comes up over it (both are Modals). */}
+        <CarTasksPane car={tasksCar} onClose={() => setTasksCar(null)} />
       </>
     );
   };

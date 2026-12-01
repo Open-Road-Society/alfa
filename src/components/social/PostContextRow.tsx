@@ -299,7 +299,7 @@ export type ContextSubject = Pick<Post, 'internal_id'> &
  * tags. Exported so a card can tell whether the row is there before laying
  * out what follows it; the tags query is shared, so asking twice costs nothing.
  */
-export function usePostContextItems(post: ContextSubject, omitGroupId?: string, omitUsers = false) {
+export function usePostContextItems(post: ContextSubject, omitGroupId?: string, omitUsers = false, omitCarId?: string | null) {
   const groupIds = React.useMemo(() => {
     const ids = post.group_ids?.length ? post.group_ids : [post.group_id];
     return [...new Set(ids.filter((id) => id && id !== omitGroupId) as string[])];
@@ -322,6 +322,7 @@ export function usePostContextItems(post: ContextSubject, omitGroupId?: string, 
       const id = t.tag_internal_id;
       if (!kind || !id) return;
       if (omitUsers && kind === 'user') return;
+      if (omitCarId && kind === 'car' && id === omitCarId) return;
       const key = `${kind}-${id}`;
       // The same car tagged twice is one tile.
       if (out.some((o) => o.key === key)) return;
@@ -329,12 +330,12 @@ export function usePostContextItems(post: ContextSubject, omitGroupId?: string, 
     });
 
     return out;
-  }, [groupIds, tags, omitUsers]);
+  }, [groupIds, tags, omitUsers, omitCarId]);
 
   return items;
 }
 
-export default function PostContextRow({ post, omitGroupId, omitUsers = false, tight = false }: {
+export default function PostContextRow({ post, omitGroupId, omitUsers = false, omitCarId, tight = false }: {
   post: ContextSubject;
   /**
    * A group not to show — the one whose page this row is on. A post seen
@@ -346,6 +347,8 @@ export default function PostContextRow({ post, omitGroupId, omitUsers = false, t
    * rail instead (the tag and faces, see PostActionRail).
    */
   omitUsers?: boolean;
+  /** A tagged car not to show — one the card's header already names (a car record's). */
+  omitCarId?: string | null;
   /**
    * Less room under the tiles — for a card where the place line follows, so
    * the location reads as part of the same footnote rather than a stray line.
@@ -362,7 +365,7 @@ export default function PostContextRow({ post, omitGroupId, omitUsers = false, t
     { kind: Kind; id: string; origin: SummaryOrigin | null } | null
   >(null);
 
-  const items = usePostContextItems(post, omitGroupId, omitUsers);
+  const items = usePostContextItems(post, omitGroupId, omitUsers, omitCarId);
 
   if (items.length === 0) return null;
 

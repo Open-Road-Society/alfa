@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Pressable, Animated, Alert, Linking,
-} from 'react-native';
+  View, StyleSheet, TouchableOpacity, Pressable, Animated, Alert, Linking, type TextInput as RNTextInput } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import Reanimated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -171,7 +170,8 @@ function TaskDialog({
   /** The + it grew out of. */
   origin?: SummaryOrigin | null;
   onClose: () => void;
-  onSave: (data: { title: string; body: string; link: string; priority: Priority | null; category: string }) => void;
+  /** Resolves true once it's saved — the dialog then clears for the next one (Save and add another). */
+  onSave: (data: { title: string; body: string; link: string; priority: Priority | null; category: string }, another?: boolean) => Promise<boolean> | void;
   saving: boolean;
   /** The task being edited. Absent means this is a new one. */
   initial?: Partial<CarTask>;
@@ -198,9 +198,22 @@ function TaskDialog({
     setCategory(initial?.category ?? initialCategory);
   }, [visible, initial, initialCategory]);
 
+  const titleRef = useRef<RNTextInput>(null);
   const submit = () => {
     if (!title.trim() || saving) return;
     onSave({ title: title.trim(), body: body.trim(), link: link.trim(), priority, category });
+  };
+  // Save and add another: in it goes, and the form clears for the next one —
+  // same section, the cursor back in the title, the keyboard still up.
+  const submitAnother = async () => {
+    if (!title.trim() || saving) return;
+    const ok = await onSave({ title: title.trim(), body: body.trim(), link: link.trim(), priority, category }, true);
+    if (!ok) return;
+    setTitle('');
+    setBody('');
+    setLink('');
+    setPriority(null);
+    titleRef.current?.focus();
   };
 
   const categoryTabs = [
@@ -215,6 +228,7 @@ function TaskDialog({
         {isEdit && <Text style={[dialog.heading, { color: colors.fg }]}>Edit Task</Text>}
 
         <FormInput
+          ref={titleRef}
           value={title}
           onChangeText={setTitle}
           placeholder="e.g. Replace brake pads"
@@ -275,6 +289,17 @@ function TaskDialog({
             <Text style={[dialog.cancelText, { color: colors.grey }]}>Cancel</Text>
           </TouchableOpacity>
           <View style={ss.fill} />
+          {/* For a run of tasks: adds this one and opens a fresh form. */}
+          {!isEdit && (
+            <TouchableOpacity
+              onPress={submitAnother}
+              disabled={!title.trim() || saving}
+              style={[dialog.anotherBtn, (!title.trim() || saving) && dialog.addBtnOff]}
+              accessibilityRole="button"
+            >
+              <Text style={[dialog.anotherText, { color: colors.fg }]}>Save & add another</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             onPress={submit}
             disabled={!title.trim() || saving}
@@ -293,6 +318,8 @@ function TaskDialog({
 }
 
 const dialog = StyleSheet.create({
+  anotherBtn: { paddingHorizontal: 12, paddingVertical: 10, marginRight: 4 },
+  anotherText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   card:       { padding: 16, paddingTop: 18, gap: 12 },
   heading:    { fontSize: 17, fontFamily: FONT_INTER.bold },
   // Shorter than a FormInput paragraph's default — the panel is compact.
@@ -410,7 +437,7 @@ function TaskRow({
           accessibilityState={{ checked: !!task.completed }}
           accessibilityLabel={task.title}
         >
-          {task.completed && <Check size={11} color={COLOR_WHITE} strokeWidth={3} />}
+          {task.completed && <Check size={14} color={COLOR_WHITE} strokeWidth={3} />}
         </TouchableOpacity>
       </Animated.View>
       <Text
@@ -518,18 +545,19 @@ const taskRow = StyleSheet.create({
   swipeWrap: { marginHorizontal: GROUP_INSET },
   // No rule between tasks — the card holds them together, and the room
   // between rows is enough to tell one from the next.
-  row: { paddingLeft: 14, paddingRight: 12, paddingVertical: 9 },
+  // More room between tasks than there was (9 a side).
+  row: { paddingLeft: 14, paddingRight: 12, paddingVertical: 13 },
   rowLast: {
     borderBottomLeftRadius: GROUP_RADIUS,
     borderBottomRightRadius: GROUP_RADIUS,
   },
   rowDone: { opacity: 0.55 },
   swipeCog: { width: 64, alignItems: 'center', justifyContent: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   check: {
     // A rounded square, dimmed white while empty — present without competing
     // with the title. Ticked, it fills black and keeps the same edge.
-    width: 19, height: 19, borderRadius: 5, borderWidth: 2,
+    width: 24, height: 24, borderRadius: 6, borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.42)',
     alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
@@ -634,20 +662,23 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
   const done = tasks.filter((t) => t.completed);
   const sections = buildSections(tasks);
 
-  const handleSave = async (data: { title: string; body: string; link: string; priority: Priority | null; category: string }) => {
+  const handleSave = async (data: { title: string; body: string; link: string; priority: Priority | null; category: string }, another = false) => {
     try {
       if (editingTask?.internal_id) {
         await updateTask({ ...editingTask, ...data }).unwrap();
       } else {
         await createTask({ car_id: carId, position: tasks.length, ...data }).unwrap();
       }
-      closeDialog();
+      // Adding another keeps the form up — it clears itself for the next.
+      if (!another) closeDialog();
+      return true;
     } catch {
       // Leave the dialog open with its text intact so nothing typed is lost.
       Alert.alert(
         editingTask ? 'Could not save task' : 'Could not add task',
         'Please try again.',
       );
+      return false;
     }
   };
 
@@ -765,7 +796,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
           accessibilityRole="button"
           accessibilityLabel={`${showArchived ? 'Hide' : 'Show'} archived tasks`}
         >
-          <Archive size={14} color={colors.grey} />
+          <Archive size={17} color={colors.grey} />
           <Text style={[styles.dividerText, { color: colors.fg }]}>Archived</Text>
           {showArchived && archived.length > 0 && (
             <View style={styles.catCount}>
@@ -848,7 +879,8 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: GROUP_RADIUS,
     borderBottomRightRadius: GROUP_RADIUS,
   },
-  dividerText: { fontSize: 12, fontFamily: FONT_INTER.extrabold, textTransform: 'uppercase', letterSpacing: 0.6 },
+  // The sections' heading style (catHeaderText) — not shouted in capitals.
+  dividerText: { flexShrink: 1, fontSize: 18, fontFamily: FONT_INTER.semibold, letterSpacing: 0.1 },
   // Each section is a card: a lighter cap, its tasks below, and the last row
   // rounding off the bottom. Inset from the edges so the group reads as one
   // object sitting on the screen rather than a full-bleed band.
@@ -858,7 +890,7 @@ const styles = StyleSheet.create({
     marginTop: 18, marginHorizontal: GROUP_INSET,
     borderTopLeftRadius: GROUP_RADIUS, borderTopRightRadius: GROUP_RADIUS,
   },
-  catHeaderText: { flexShrink: 1, fontSize: 15, fontFamily: FONT_INTER.semibold, letterSpacing: 0.1 },
+  catHeaderText: { flexShrink: 1, fontSize: 18, fontFamily: FONT_INTER.semibold, letterSpacing: 0.1 },
   // Black under white — the same badge on every section and on Archived.
   catCount: {
     minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5,

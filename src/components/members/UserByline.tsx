@@ -3,6 +3,7 @@ import { View, TouchableOpacity, StyleSheet, type StyleProp, type TextStyle, typ
 import { Text } from '../../theme/Text';
 import type { AvatarUser } from '../ui/Avatar';
 import ProAvatar from '../ui/ProAvatar';
+import { Image } from '../ui/AppImage';
 import { measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
 import { FONT_INTER } from '../../constants/fonts';
@@ -35,6 +36,8 @@ export default function UserByline({
   edge = false,
   fill = false,
   pro = false,
+  behind,
+  ring,
   onPress,
   disabled,
   activeOpacity = 0.7,
@@ -70,6 +73,13 @@ export default function UserByline({
   fill?: boolean;
   /** The Pro ring round the photo and the wheel on its corner, as MemberRow wears them. */
   pro?: boolean;
+  /**
+   * A second picture tucked behind the photo, peeking out on its left — a
+   * car's, on a post about that car, so the header says whose car it is.
+   */
+  behind?: string | null;
+  /** The ground the photo sits on, for the cut-out ring that parts it from `behind`. */
+  ring?: string;
   onPress?: (origin: SummaryOrigin | null) => void;
   disabled?: boolean;
   activeOpacity?: number;
@@ -84,7 +94,11 @@ export default function UserByline({
 
   const content = (
     <>
-      <ProAvatar user={user} size={size} pro={pro} edge={edge} />
+      {behind ? (
+        <TuckedFace user={user} size={size} behind={behind} ring={ring ?? colors.bg} pro={pro} edge={edge} />
+      ) : (
+        <ProAvatar user={user} size={size} pro={pro} edge={edge} />
+      )}
       <View style={[styles.text, fill && styles.fill]}>
         <Text style={[styles.name, { color: color ?? colors.fg }, nameStyle]} numberOfLines={numberOfLines}>
           {label}{meta ? ` · ${meta}` : ''}
@@ -114,6 +128,36 @@ export default function UserByline({
   );
 }
 
+/**
+ * A member's photo with another beside it — a car's, on a record about that
+ * car, so the header says whose car it is. Side by side, not overlapped.
+ */
+export function TuckedFace({ user, size, behind, pro = false, edge = false }: {
+  user?: AvatarUser | null;
+  size: number;
+  behind: string;
+  /** Unused since the two stopped overlapping; kept so callers needn't change. */
+  ring?: string;
+  pro?: boolean;
+  edge?: boolean;
+}) {
+  const car = Math.round(size * 0.72);
+  return (
+    <View style={styles.pair}>
+      {/* Raised a touch, so the member sits above the car beside them. */}
+      <View style={{ marginTop: -Math.round(size * 0.12) }}>
+        <ProAvatar user={user} size={size} pro={pro} edge={edge} />
+      </View>
+      {/* The car a step smaller than the member, and set lower — theirs, after them. */}
+      <Image
+        source={{ uri: behind }}
+        style={{ width: car, height: car, borderRadius: car / 2, marginTop: Math.round(size * 0.35) }}
+        contentFit="cover"
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row:  { flexDirection: 'row', alignItems: 'center', minWidth: 0 },
   // Shrinks before the photo does, and lets a long name truncate.
@@ -121,4 +165,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   name: { fontSize: 14, fontFamily: FONT_INTER.bold },
   sub:  { fontSize: 12, marginTop: 1 },
+  pair: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
 });

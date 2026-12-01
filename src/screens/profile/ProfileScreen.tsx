@@ -196,6 +196,8 @@ const BIO_MORE_ROOM = 8;
 
 const GARAGE_GUTTER = 12;
 const GARAGE_CARD_WIDTH = Dimensions.get('window').width * 0.9 - GARAGE_GUTTER;
+/** The Activity shelf's cards: 80% of the screen, so the next one peeks in. */
+const ACTIVITY_CARD_WIDTH = Math.round(Dimensions.get('window').width * 0.8);
 
 function UserRow({ user, onPress, currentUserId }: { user: User; onPress: () => void; currentUserId?: string }) {
   const colors = useColors();
@@ -1325,9 +1327,8 @@ export default function ProfileScreen() {
           <View style={styles.skelStrip}>
             <SkeletonLine width={90} height={16} />
             <View style={styles.skelStripRow}>
-              <Skeleton width={150} height={190} />
-              <Skeleton width={150} height={190} />
-              <Skeleton width={150} height={190} />
+              <Skeleton width={ACTIVITY_CARD_WIDTH} height={Math.round(ACTIVITY_CARD_WIDTH * 0.75) + 40} />
+              <Skeleton width={ACTIVITY_CARD_WIDTH} height={Math.round(ACTIVITY_CARD_WIDTH * 0.75) + 40} />
             </View>
           </View>
         ) : (
@@ -1338,6 +1339,9 @@ export default function ProfileScreen() {
           // One line under each picture, so every card in the row is the
           // same height.
           captionLines={1}
+          cardWidth={ACTIVITY_CARD_WIDTH}
+          // Text posts as tall as their words; the row evens up to its tallest.
+          naturalText
           posts={posts.slice(0, STRIP_PREVIEW_COUNT)}
           total={postsData?.total ?? posts.length}
           // Every post here is theirs, so a byline on each card would just be

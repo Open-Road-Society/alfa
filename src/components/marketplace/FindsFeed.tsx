@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, StyleSheet, FlatList, ActivityIndicator, Alert, Linking, TouchableOpacity,
   type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
@@ -14,12 +14,16 @@ import { useIsAdmin } from '../../theme/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation } from '../../api/apiService';
 import { imageUrl } from '../../utils/image';
-import { LISTING_GRID_ROW } from './ListingCard';
+import MasonryGrid from '../ui/MasonryGrid';
+import Avatar from '../ui/Avatar';
 import {
   COLOR_BLACK, COLOR_GRAY_40, GUTTER, PILL_RADIUS, SURFACE_DARK, SURFACE_MID,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
-import type { MarketplaceFind } from '../../types/finds';
+import type { MarketplaceFind, MarketplaceFindParams } from '../../types/finds';
+
+/** The list's one item — the whole masonry grid (see MarketplaceBrowse's mosaic). */
+const GRID = ['grid'];
 
 /**
  * PRO › Finds — Facebook Marketplace listings shared in from a phone or a
@@ -31,8 +35,15 @@ import type { MarketplaceFind } from '../../types/finds';
  * as its share. What we read is a snapshot; the listing may have sold since.
  *
  * Admins take one down with a long press.
+ *
+ * Two columns of variable height — each card its photo's shape and as tall
+ * as its words — alternating left and right (MasonryGrid).
  */
-export default function FindsFeed({ header, onScroll, contentContainerStyle, refreshOffset }: {
+export default function FindsFeed({ header, params, onNearUnavailable, onScroll, contentContainerStyle, refreshOffset }: {
+  /** The search and where to look — see FindsScreen. */
+  params?: MarketplaceFindParams;
+  /** Near me was asked and the server doesn't know where you are. */
+  onNearUnavailable?: () => void;
   /** Above the cards, scrolling away with them — who presents them. */
   header?: React.ReactNode;
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -42,7 +53,9 @@ export default function FindsFeed({ header, onScroll, contentContainerStyle, ref
 }) {
   const colors = useColors();
   const isAdmin = useIsAdmin();
-  const list = useGetMarketplaceFindsInfiniteQuery(undefined, { refetchOnMountOrArgChange: 60 });
+  const list = useGetMarketplaceFindsInfiniteQuery(params ?? {}, { refetchOnMountOrArgChange: 60 });
+  const nearUnavailable = !!list.data?.pages?.[0]?.near_unavailable;
+  useEffect(() => { if (nearUnavailable) onNearUnavailable?.(); }, [nearUnavailable, onNearUnavailable]);
   const [deleteFind] = useDeleteMarketplaceFindMutation();
   const refreshControl = useRefreshControl(() => list.refetch(), refreshOffset);
 
@@ -81,15 +94,21 @@ export default function FindsFeed({ header, onScroll, contentContainerStyle, ref
   return (
     <FlatList
       style={[styles.fill, { backgroundColor: SURFACE_DARK }]}
-      data={finds}
-      keyExtractor={(f) => f.internal_id}
-      numColumns={2}
-      columnWrapperStyle={LISTING_GRID_ROW}
-      renderItem={({ item }) => (
-        <FindCard
-          find={item}
-          onPress={() => open(item)}
-          onLongPress={isAdmin ? () => confirmDelete(item) : undefined}
+      data={finds.length ? GRID : []}
+      keyExtractor={(k) => k}
+      renderItem={() => (
+        <MasonryGrid
+          items={finds}
+          keyOf={(f) => f.internal_id}
+          gap={10}
+          style={styles.grid}
+          renderItem={(item) => (
+            <FindCard
+              find={item}
+              onPress={() => open(item)}
+              onLongPress={isAdmin ? () => confirmDelete(item) : undefined}
+            />
+          )}
         />
       )}
       onScroll={onScroll}
@@ -100,7 +119,7 @@ export default function FindsFeed({ header, onScroll, contentContainerStyle, ref
       ListEmptyComponent={
         list.isLoading
           ? <SkeletonGrid count={6} ratio={1} style={{ paddingHorizontal: GUTTER, paddingTop: 8 }} />
-          : <EmptyState title="Nothing here yet" />
+          : <EmptyState title={params?.q ? 'No finds match that' : 'Nothing here yet'} />
       }
       ListFooterComponent={
         list.isFetchingNextPage ? <ActivityIndicator size="small" color={colors.grey} style={{ padding: 20 }} /> : null
@@ -119,6 +138,10 @@ const priceLabel = (f: MarketplaceFind) => {
   return f.price_text;
 };
 
+/** The photo's own shape, within these — a panorama isn't a letter slot, nor a tall one a column. */
+const MIN_RATIO = 0.7;
+const MAX_RATIO = 1.6;
+
 function FindCard({ find, onPress, onLongPress }: {
   find: MarketplaceFind;
   onPress: () => void;
@@ -128,8 +151,13 @@ function FindCard({ find, onPress, onLongPress }: {
   // Half the screen wide.
   const photo = imageUrl(find.image, 'small');
   const price = priceLabel(find);
+  const [ratio, setRatio] = useState(1);
   const when = formatDistanceToNowStrict(new Date(find.shared_at), { addSuffix: true });
-  const byline = [find.shared_by, when].filter(Boolean).join(' · ');
+  // Who found it — only when there's a member behind it (submitted in the
+  // app, or shared with a key named for a username). A bare key's name
+  // ("A friend") isn't anyone to credit.
+  const finderName = find.found_by?.username ?? null;
+  const place = [find.location, find.distance_miles != null ? `${Math.round(find.distance_miles)} mi` : null].filter(Boolean).join(' · ');
 
   return (
     <TouchableOpacity
@@ -138,14 +166,18 @@ function FindCard({ find, onPress, onLongPress }: {
       onLongPress={onLongPress}
       activeOpacity={0.85}
       accessibilityRole="link"
-      accessibilityLabel={[find.title ?? 'Facebook listing', price, find.location, `shared by ${byline}`].filter(Boolean).join(', ')}
+      accessibilityLabel={[find.title ?? 'Facebook listing', price, find.location, finderName ? `found by ${finderName}` : null, when].filter(Boolean).join(', ')}
     >
-      <View style={styles.thumbWrap}>
+      <View style={[styles.thumbWrap, { aspectRatio: ratio }]}>
         <Image
           source={photo ? { uri: photo } : require('../../../assets/car-placeholder.jpg')}
           style={styles.thumb}
           contentFit="cover"
           transition={150}
+          onLoad={(e) => {
+            const { width, height } = e.source ?? {};
+            if (width && height) setRatio(Math.min(MAX_RATIO, Math.max(MIN_RATIO, width / height)));
+          }}
         />
         {price ? (
           <View style={styles.priceBadge}>
@@ -155,19 +187,27 @@ function FindCard({ find, onPress, onLongPress }: {
       </View>
 
       <View style={styles.info}>
-        <Text style={[styles.title, { color: colors.fg }]} numberOfLines={2}>
+        <Text style={[styles.title, { color: colors.fg }]} numberOfLines={3}>
           {find.title || 'Facebook Marketplace listing'}
         </Text>
-        {find.location ? (
+        {place ? (
           <View style={styles.row}>
             <SolidMapPin size={11} color={colors.grey} />
-            <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>{find.location}</Text>
+            <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>{place}</Text>
           </View>
         ) : null}
         {find.note ? (
-          <Text style={[styles.note, { color: colors.fg }]} numberOfLines={2}>“{find.note}”</Text>
+          <Text style={[styles.note, { color: colors.fg }]} numberOfLines={3}>“{find.note}”</Text>
         ) : null}
-        <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>{byline}</Text>
+        {finderName ? (
+          <View style={styles.finder}>
+            {find.found_by ? <Avatar user={find.found_by} size={20} edge={false} /> : null}
+            <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>
+              found by <Text style={[styles.finderName, { color: colors.fg }]}>{finderName}</Text>
+            </Text>
+          </View>
+        ) : null}
+        <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>{when}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -179,10 +219,13 @@ const CARD_RADIUS = 14;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  grid: { paddingHorizontal: GUTTER },
+  finder: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  finderName: { fontFamily: FONT_INTER.bold },
 
-  card: { flex: 1, borderRadius: CARD_RADIUS, borderWidth: 1, overflow: 'hidden', backgroundColor: COLOR_GRAY_40 },
+  card: { borderRadius: CARD_RADIUS, borderWidth: 1, overflow: 'hidden', backgroundColor: COLOR_GRAY_40 },
   // Facebook's preview photo is a 600px square, so the tiles are too.
-  thumbWrap: { width: '100%', aspectRatio: 1, borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS, overflow: 'hidden' },
+  thumbWrap: { width: '100%', borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS, overflow: 'hidden' },
   thumb: { width: '100%', height: '100%', backgroundColor: SURFACE_MID },
   priceBadge: {
     position: 'absolute', left: 4, bottom: 4, maxWidth: '90%',

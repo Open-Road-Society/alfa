@@ -1,12 +1,16 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { StackActions } from '@react-navigation/native';
 import {
-  View, StyleSheet, FlatList, useWindowDimensions,
+  View, StyleSheet, FlatList, useWindowDimensions, TouchableOpacity, Alert,
 } from 'react-native';
+import { MoreHorizontal } from 'lucide-react-native';
 import {
   useGetMessageThreadQuery,
   useSendMessageMutation,
   useMarkMessageReadMutation,
   useGetUserByIdQuery,
+  useGetMessagesQuery,
+  useDeleteMessageThreadMutation,
   type SendMessageArgs,
 } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
@@ -18,7 +22,7 @@ import { useScrollToNewestOnType } from '../../hooks/useScrollToNewestOnType';
 import ThreadBubble from '../../components/messages/ThreadBubble';
 import Composer from '../../components/social/Composer';
 import { useComposerPhotos, appendPhotosTo } from '../../hooks/useComposerPhotos';
-import { CONFIG, COLOR_WHITE } from '../../constants/config';
+import { CONFIG, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { useColors } from '../../hooks/useColors';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import type { AppScreenProps } from '../../navigation/types';
@@ -41,6 +45,8 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
   const myId = userInfo?.user_id ?? '';
 
   const [body, setBody] = useState('');
+  /** The reply bar's height — it floats over the list's foot, which is padded by it. */
+  const [footH, setFootH] = useState(0);
   const photos = useComposerPhotos(MAX_PHOTOS);
   const listRef = useRef<FlatList>(null);
 
@@ -104,6 +110,15 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
     pendingNav.current = null;
     if (!left.current) {
       left.current = true;
+      if (go) {
+        // Going to their profile: close all of Messages — the thread and the
+        // inbox under it — back to the app, and open the profile as a screen
+        // of its own. Just going back left the inbox up, and the profile
+        // opened over it, inside the Messages sheet.
+        navigation.dispatch(StackActions.popToTop());
+        go();
+        return;
+      }
       if (navigation.canGoBack()) navigation.goBack();
     }
     go?.();
@@ -111,10 +126,42 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
 
   // Header shows who you're talking to — their avatar and handle — rather than
   // the thread's subject line.
+  // Deleting the conversation — the inbox's long-press menu, here too: all of
+  // your history with them (every thread, as the inbox collapses them), then
+  // the thread closes. The inbox's list is already cached; same arguments.
+  const { data: inbox } = useGetMessagesQuery({ limit: 50 });
+  const [deleteThread] = useDeleteMessageThreadMutation();
+  const deleteConversation = () => {
+    const ids = new Set<string>([threadId]);
+    (inbox?.entries ?? []).forEach((m) => {
+      if (m.sender_id === recipientId || m.recipient_id === recipientId) ids.add(m.thread_id);
+    });
+    ids.forEach((id) => deleteThread(id));
+    setVisible(false);
+  };
+  const name = otherUser?.username ?? 'them';
+  const openMenu = () => Alert.alert(otherUser?.username ?? 'Conversation', undefined, [
+    {
+      text: 'Delete conversation',
+      style: 'destructive',
+      onPress: () => Alert.alert(
+        'Delete conversation?',
+        `Your whole history with ${name} will be removed. This cannot be undone.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Delete', style: 'destructive', onPress: deleteConversation },
+        ],
+      ),
+    },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+
   const headerContent = (
+    <View style={styles.headerRow}>
     <UserByline
       user={otherUser}
-      size={30}
+      size={44}
+      edge={false}
       fallback=""
       gap={8}
       pro={otherIsPro}
@@ -133,6 +180,17 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
         setVisible(false);
       }}
     />
+      {/* Options — just left of the panel's close button. */}
+      <TouchableOpacity
+        onPress={openMenu}
+        style={styles.more}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={`Options for conversation with ${name}`}
+      >
+        <MoreHorizontal size={20} color={COLOR_WHITE} />
+      </TouchableOpacity>
+    </View>
   );
 
   // Sort oldest first for display
@@ -226,7 +284,8 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
             showTime={stampedIds.has(item.internal_id)}
           />
         )}
-        contentContainerStyle={styles.list}
+        // Runs to the bottom, under the reply bar — padded by its height so the newest message clears it.
+        contentContainerStyle={[styles.list, { paddingBottom: 12 + footH }]}
         showsVerticalScrollIndicator={false}
         // A thread opens on its newest message, and stays there as messages
         // arrive or the keyboard resizes the list out from under it.
@@ -239,6 +298,7 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
       {/* Reply bar. The panel rises for the keyboard, so the bar needs no
           keyboard handling of its own; the list stays on the newest message
           (its onLayout). On the panel's ground rather than a card of its own. */}
+      <View style={styles.foot} onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
       <ThreadFoot listRef={listRef}>{(onOpenChange) => (
       <Composer
         value={body}
@@ -251,10 +311,11 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
         sendLabel="Send"
         sendIcon
         maxLength={2000}
-        tone={{ surface: 'transparent', field: colors.card, border: colors.border, text: colors.fg, accent: colors.primaryAlt }}
-        barStyle={[styles.replyBar, { borderTopColor: colors.border }]}
+        // Almost-black field; a white send button with a black arrow. No rule over the bar.
+        tone={{ surface: 'transparent', field: '#0C0C0C', border: '#2A2A2A', text: colors.fg, accent: COLOR_WHITE, onAccent: COLOR_BLACK }}
       />
       )}</ThreadFoot>
+      </View>
       </>
       )}
       </View>
@@ -282,10 +343,13 @@ function ThreadFoot({ listRef, children }: {
 const styles = StyleSheet.create({
   // The conversation's box — its height set at render (THREAD_HEIGHT_RATIO).
   thread:   { width: '100%' },
-  list:     { paddingHorizontal: 12, paddingVertical: 12, flexGrow: 1 },
-  replyBar: { borderTopWidth: 1 },
+  list:     { paddingHorizontal: 12, paddingTop: 12, flexGrow: 1 },
+  // Over the conversation's foot, on the pane's grey at 80% — the messages show faintly under it.
+  foot:     { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(22,22,22,0.8)' },
 
-  // Clear of the panel's close button in the top-right corner.
-  header:   { paddingTop: 16, paddingBottom: 10, paddingLeft: 16, paddingRight: 56 },
+  // Clear of the panel's close button in the top-right corner — the "…" sits just left of it.
+  headerRow: { flexDirection: 'row', alignItems: 'center', paddingRight: 52 },
+  header:   { flex: 1, paddingTop: 16, paddingBottom: 10, paddingLeft: 16, paddingRight: 8 },
+  more:     { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   headerTitleText: { fontSize: 16, fontFamily: FONT_INTER.bold, maxWidth: 180 },
 });

@@ -6,7 +6,7 @@ import { Text } from '../../theme/Text';
 import { Image } from './AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  Car, Users, BookOpen, X, Calendar, ChevronRight, Store, UserRound, Bell, BellRing, Info, CalendarCheck, CheckSquare, Mail, LifeBuoy, Camera, UserPlus, Settings,
+  Car, Users, BookOpen, X, Calendar, ChevronRight, Store, UserRound, Bell, BellRing, Info, CalendarCheck, CheckSquare, Mail, LifeBuoy, Camera, UserPlus, Settings, Bug,
 
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -40,6 +40,7 @@ import { CarCreateSheet } from '../../screens/garage/CarCreateScreen';
 import { SummaryTouchable, type SummaryOrigin } from './SummaryModal';
 import SteeringWheel from './SteeringWheel';
 import WhatsNewButton from './WhatsNew';
+import FeedbackModal from './FeedbackModal';
 import OilSheen, { WARM_SHEEN_FILL } from './OilSheen';
 import { logout } from '../../store/authSlice';
 import { useIsPro } from '../../hooks/useBrandColor';
@@ -273,6 +274,8 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
   const [proOpen, setProOpen] = useState(false);
   /** Open when non-null; the origin is the row the panel grows out of. */
   const [invite, setInvite] = useState<{ origin: SummaryOrigin | null } | null>(null);
+  /** "Submit bugs & feature requests" — see FeedbackModal. */
+  const [feedback, setFeedback] = useState<{ origin: SummaryOrigin | null } | null>(null);
   /** The add-a-car form, open over the menu — see the setup card below. */
   const [carFormOpen, setCarFormOpen] = useState(false);
   /** Dashboard & Settings, full screen over the menu — see SettingsPane. */
@@ -498,6 +501,19 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                     lives inside it. */}
                 <WhatsNewButton />
 
+                {/* What's New's slab, without its gradient. */}
+                <SummaryTouchable
+                  style={styles.feedbackBtn}
+                  onPress={(origin) => setFeedback({ origin })}
+                  accessibilityLabel="Submit bugs and feature requests"
+                >
+                  <Bug size={17} color={SURFACE_BLACK} strokeWidth={2.2} />
+                  <View style={styles.userCardText}>
+                    <Text style={styles.userCardName} numberOfLines={1}>Submit bugs & feature requests</Text>
+                  </View>
+                  <ChevronRight size={16} color="rgba(0,0,0,0.55)" strokeWidth={2.5} />
+                </SummaryTouchable>
+
                 {/* Support and Invite, as plain links under the release notes:
                     ways to reach a person, not places to browse to, so they
                     sit with the small print rather than among the slabs. */}
@@ -690,6 +706,12 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
         onClose={() => setInvite(null)}
       />
 
+      <FeedbackModal
+        visible={!!feedback}
+        origin={feedback?.origin}
+        onClose={() => setFeedback(null)}
+      />
+
       <AllCarTasksSheet visible={tasksOpen} onClose={() => setTasksOpen(false)} />
 
       <MyEventsSheet
@@ -759,6 +781,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 10,
     // A soft grey rather than What's New's white, so the two don't compete.
     borderRadius: COMMON_RADIUS, backgroundColor: USER_CARD_BG,
+  },
+  // What's New's button (WhatsNew's `btn`), white, minus its gradient.
+  feedbackBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    minHeight: 48, paddingHorizontal: 14, paddingVertical: 10,
+    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_WHITE,
   },
   userCardText: { flex: 1, minWidth: 0 },
   userCardName: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: SURFACE_BLACK },

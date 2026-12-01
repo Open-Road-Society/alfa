@@ -109,6 +109,10 @@ export default function AllCarTasksSheet({ visible, onClose }: { visible: boolea
       edgeToEdge
     >
       <ScrollView
+        // The task form is a Modal, but in React it's inside this scroller —
+        // and touches go up the React tree. Without this, a tap on its Save
+        // with the keyboard up was caught here and only dropped the keyboard.
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.body,
           // Clear of the grabber, with no title row to do it.

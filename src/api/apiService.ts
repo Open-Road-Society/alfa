@@ -21,7 +21,7 @@ import type {
   AuctionToday, AuctionDay, AuctionDaysPage, AuctionPlay, AuctionStats, AuctionLeaderboard, LeaderboardPeriod,
 } from '../types/games';
 import type { ProVideo, ProVideoMeta, ProVideoPage, ProVideoListParams, ProVideoFields, ProVideoTaggedParams } from '../types/proVideos';
-import type { MarketplaceFindPage } from '../types/finds';
+import type { MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult } from '../types/finds';
 import { carScopeKey } from '../utils/carScope';
 
 /** GET api/pro/home — see getProHome. */
@@ -2865,6 +2865,11 @@ export const apiService = createApi({
       invalidatesTags: ['FlaggedContent', 'Post', 'Cars', 'Comment'],
     }),
 
+    /** "Submit bugs & feature requests", from the menu — emailed to the team. */
+    sendFeedback: builder.mutation<{ ok: boolean }, { message: string; app?: string; version?: string; platform?: string }>({
+      query: (body) => ({ url: 'api/reports/feedback', method: 'POST', body }),
+    }),
+
     getFlaggedContent: builder.query<{ posts: any[]; cars: any[]; comments: any[]; users: any[] }, void>({
       query: () => 'api/reports/flagged',
       // Backend returns a flat { entries } list where each item is tagged with
@@ -3287,13 +3292,19 @@ export const apiService = createApi({
     // the app's job (a share-menu shortcut does it, with a key) — only the feed.
 
     /** PRO › Marketplace › Finds, newest share first, a page at a time (from 0). */
-    getMarketplaceFinds: builder.infiniteQuery<MarketplaceFindPage, void, number>({
+    getMarketplaceFinds: builder.infiniteQuery<MarketplaceFindPage, MarketplaceFindParams | void, number>({
       infiniteQueryOptions: {
         initialPageParam: 0,
         getNextPageParam: (lastPage, _all, lastPageNo) => (lastPage.has_more ? lastPageNo + 1 : undefined),
       },
-      query: ({ pageParam }) => ({ url: 'api/finds', params: { page: pageParam } }),
+      query: ({ queryArg, pageParam }) => ({ url: 'api/finds', params: { ...(queryArg || {}), page: pageParam } }),
       providesTags: [{ type: 'MarketplaceFind', id: 'LIST' }],
+    }),
+
+    /** "Submit your marketplace find" — a Facebook share link, from a Pro member. */
+    submitMarketplaceFind: builder.mutation<MarketplaceFindSubmitResult, { url: string }>({
+      query: (body) => ({ url: 'api/finds/submit', method: 'POST', body }),
+      invalidatesTags: [{ type: 'MarketplaceFind', id: 'LIST' }],
     }),
 
     /** Admins only — taking one down. */
@@ -3884,6 +3895,7 @@ export const {
   useDeleteListItemMutation,
   useReorderListItemsMutation,
   useCreateReportMutation,
+  useSendFeedbackMutation,
   useGetFlaggedContentQuery,
   useRemoveContentMutation,
   useRestoreContentMutation,
@@ -3935,6 +3947,7 @@ export const {
   useSearchProMembersQuery,
   // Marketplace finds
   useGetMarketplaceFindsInfiniteQuery,
+  useSubmitMarketplaceFindMutation,
   useDeleteMarketplaceFindMutation,
   // Pro videos
   useGetProVideoMetaQuery,

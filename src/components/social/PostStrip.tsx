@@ -7,7 +7,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from '../ui/AppImage';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Plus } from 'lucide-react-native';
-import UserByline from '../members/UserByline';
+import UserByline, { TuckedFace } from '../members/UserByline';
+import { useRecordCar } from './useRecordCar';
+import RecordSentence from './RecordSentence';
 import Avatar from '../ui/Avatar';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
@@ -32,6 +34,8 @@ const ROW_PAD_LEFT = 16;
 const MEDIA_RATIO = 4 / 3;
 /** What fits in a text post's preview at `leadText`'s size before the "…". */
 const TEXT_LEAD_LINES = 4;
+/** With `naturalText`, the most a text post shows before it trails off. */
+const NATURAL_TEXT_LINES = 8;
 /** A poll card's option rows, at most; past that the last says how many more. */
 const POLL_SHOWN = 3;
 /** Same bar FeedList sets for "being watched" — most of the card, not a sliver. */
@@ -72,6 +76,7 @@ export default function PostStrip({
   bylineOnImage = false,
   avatarOnImage = false,
   kindBadge = false,
+  naturalText = false,
 }: {
   /** The heading. Left off, with nothing else in its row, the shelf is just the cards — no head, no room above. */
   title?: string;
@@ -126,6 +131,8 @@ export default function PostStrip({
    * the Pro screen's video cards' look.
    */
   avatarOnImage?: boolean | 'right';
+  /** See PostCardLook. */
+  naturalText?: boolean;
   /**
    * What kind of post it is, as a colour-coded pill on the picture's top-left —
    * its category where it has one (Maintenance, Restoration…), else its type.
@@ -252,6 +259,7 @@ export default function PostStrip({
               bylineOnImage={bylineOnImage}
               avatarOnImage={avatarOnImage}
               kindBadge={kindBadge}
+              naturalText={naturalText}
             />
           );
         })}
@@ -289,6 +297,11 @@ export interface PostCardLook {
    * mosaic, where cards of different heights are the point.
    */
   naturalRatio?: boolean;
+  /**
+   * A text post as tall as its words rather than the picture's 4:3 — the
+   * shelf then stretches every card to its tallest, so the row stays even.
+   */
+  naturalText?: boolean;
 }
 
 /**
@@ -298,7 +311,7 @@ export interface PostCardLook {
 export function PostCard({
   post, width, visible, onPress,
   cardBackground, showByline = true, showTime = true, largeCaption = false,
-  captionLines = 2, captionOnImage = false, bylineOnImage = false, avatarOnImage = false, kindBadge = false, naturalRatio = false,
+  captionLines = 2, captionOnImage = false, bylineOnImage = false, avatarOnImage = false, kindBadge = false, naturalRatio = false, naturalText = false,
 }: PostCardLook & {
   post: Post;
   width: number;
@@ -308,6 +321,16 @@ export function PostCard({
 }) {
   const colors = useColors();
   const lead = postMediaList(post)[0];
+  /** A car record about a tagged car: the car tucked behind its author, and what was added — see useRecordCar. */
+  const record = useRecordCar(post);
+  const recordHead = record ? (
+    <View style={styles.recordHead}>
+      {record.photo
+        ? <TuckedFace user={post.user} size={36} behind={record.photo} ring={cardBackground ?? colors.segment} />
+        : <Avatar user={post.user} size={32} edge={false} />}
+      <RecordSentence parts={record.parts} carId={record.carId} who={post.user?.username} style={[styles.recordLine, { color: colors.grey }]} />
+    </View>
+  ) : null;
   /**
    * A guessing game result: named as the game is everywhere in the app — not
    * by the app it was shared from — with the day it was played in a badge
@@ -316,6 +339,12 @@ export function PostCard({
   const spot = post.type === 'spot_result' && post.carspot ? post.carspot : null;
   // A poll with no title of its own reads as its question.
   const caption = spot ? 'ORS Guessing Game' : (post.title || post.poll?.question || (post.body ? stripHtml(post.body) : ''));
+  /**
+   * A title and a body both (older posts were written that way): the body
+   * under the title in the lighter ink. Only where cards take their words'
+   * height (`naturalText`) — elsewhere the title stands alone, as before.
+   */
+  const description = naturalText && !spot && post.title && post.body ? stripHtml(post.body).trim() : '';
   const pollOptions = post.poll?.options?.length ? post.poll.options : null;
   const timeAgo = post.created_at
     ? formatDistanceToNow(new Date(post.created_at), { addSuffix: true })
@@ -362,23 +391,27 @@ export function PostCard({
         // "a post" and nothing about which. The caption below would
         // only repeat it, so it goes.
         <TouchableOpacity
-          style={[styles.image, caption ? styles.imageText : styles.imageBlank, caption && avatarOnImage && styles.imageTextTight, { backgroundColor: cardBackground ?? colors.segment }]}
+          style={[styles.image, caption ? styles.imageText : styles.imageBlank, caption && (avatarOnImage || record) && styles.imageTextTight, naturalText && styles.imageNatural, { backgroundColor: cardBackground ?? colors.segment }]}
           onPress={onPress}
           activeOpacity={0.85}
         >
+          {recordHead}
           {caption ? (
             <Text
-              style={[styles.leadText, avatarOnImage && styles.leadTextSmall, { color: colors.fg }]}
+              style={[styles.leadText, (avatarOnImage || record) && styles.leadTextSmall, { color: colors.fg }]}
               // Four smaller lines and the photo just fill the block, so
               // little is left empty at its foot. A poll's question takes
               // two, and its options the rest.
-              numberOfLines={pollOptions ? 2 : TEXT_LEAD_LINES}
+              numberOfLines={pollOptions ? 2 : naturalText ? NATURAL_TEXT_LINES : record ? 3 : TEXT_LEAD_LINES}
             >
               {caption}
             </Text>
           ) : (
             <MessageSquare size={20} color={colors.grey} />
           )}
+          {description ? (
+            <Text style={[styles.description, { color: colors.grey }]} numberOfLines={NATURAL_TEXT_LINES}>{description}</Text>
+          ) : null}
           {/* A poll: its options under the question, so the card says what's
               being asked rather than standing half empty. Three at most —
               past that, two and how many more. */}
@@ -400,7 +433,7 @@ export function PostCard({
           {/* No picture to sit on: the author's photo goes on its own line,
               just under the words — a poll's in the block's corner, beside
               its options. */}
-          {avatarOnImage && post.user ? (
+          {avatarOnImage && post.user && !record ? (
             <View style={pollOptions ? styles.avatarCorner : styles.avatarFoot} pointerEvents="none">
               <Avatar user={post.user} size={26} edge={false} />
             </View>
@@ -439,7 +472,7 @@ export function PostCard({
           <Avatar user={post.user} size={26} edge={false} />
         </View>
       ) : null}
-      {(caption && lead && !captionOnImage) || spot || (showByline && !bylineOnImage) || (showTime && timeAgo) ? (
+      {(caption && lead && !captionOnImage) || (record && lead) || (description && lead) || spot || (showByline && !bylineOnImage) || (showTime && timeAgo) ? (
       <TouchableOpacity style={styles.body} onPress={onPress} activeOpacity={0.85}>
         {/* A game result's title row: the day it was played, where another
             card's title sits. */}
@@ -447,6 +480,10 @@ export function PostCard({
         {caption && lead && !captionOnImage ? (
           <Text style={[styles.caption, largeCaption && styles.captionLarge, { color: colors.fg }]} numberOfLines={captionLines}>{caption}</Text>
         ) : null}
+        {lead && description ? (
+          <Text style={[styles.description, { color: colors.grey }]} numberOfLines={3}>{description}</Text>
+        ) : null}
+        {lead ? recordHead : null}
         {showByline && !bylineOnImage ? (
           <UserByline
             user={post.user}
@@ -544,6 +581,10 @@ const styles = StyleSheet.create({
   spotTitle: { color: '#FFFFFF', fontSize: 15, fontFamily: FONT_INTER.bold, textAlign: 'center' },
   spotDate:  { alignSelf: 'flex-start' },
   imageBlank: { alignItems: 'center', justifyContent: 'center' },
+  // A post's body under its title.
+  description: { fontSize: 13.5, lineHeight: 18, marginTop: 4 },
+  // As tall as the words, and filling the card when the row stretches it.
+  imageNatural: { aspectRatio: undefined, flexGrow: 1, justifyContent: 'flex-start' },
   imageText:  { padding: 12, justifyContent: 'center' },
   // With the author's photo under the words: started at the top, with less room above and below.
   imageTextTight: { paddingTop: 8, paddingBottom: 4, justifyContent: 'flex-start' },
@@ -555,6 +596,9 @@ const styles = StyleSheet.create({
   // A poll's author, in the block's bottom-right corner beside its options.
   avatarCorner: { position: 'absolute', right: 8, bottom: 8 },
   pollOptions: { marginTop: 6, gap: 4 },
+  // A car record's who-and-which-car, over its words.
+  recordHead: { gap: 6, marginBottom: 8 },
+  recordLine: { fontSize: 11.5, lineHeight: 15 },
   // Clear of the photo in the corner.
   pollOptionsBesideAvatar: { paddingRight: 30 },
   pollOption: {

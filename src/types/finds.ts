@@ -1,3 +1,5 @@
+import type { AvatarUser } from '../components/ui/Avatar';
+
 /**
  * Marketplace finds — Facebook Marketplace listings shared into ORS from a
  * phone's share menu, shown under PRO › Marketplace › Finds. See horacio's
@@ -19,6 +21,10 @@ export interface MarketplaceFind {
   /** The listing on Facebook — opens in the Facebook app when it's installed. */
   url: string;
   shared_by: string | null;
+  /** The member who found it — who submitted it in the app, or whose username the share key's name is. */
+  found_by: AvatarUser | null;
+  /** Miles away, on a Near me search. */
+  distance_miles?: number | null;
   note: string | null;
   share_count: number;
   shared_at: string;
@@ -29,4 +35,27 @@ export interface MarketplaceFind {
 export interface MarketplaceFindPage {
   entries: MarketplaceFind[];
   has_more: boolean;
+  /** Near me was asked and the server doesn't know where you are. */
+  near_unavailable?: boolean;
+}
+
+/** What the feed asks for: a search, and where to look (useLocationFilter's params). */
+export interface MarketplaceFindParams {
+  q?: string;
+  near?: 'me';
+  near_lat?: number;
+  near_lng?: number;
+  radius?: number;
+  state?: string;
+  region?: string;
+}
+
+/** "Submit your marketplace find" — what the server made of the link. */
+export interface MarketplaceFindSubmitResult {
+  /** It was already in Finds; nothing new was written. */
+  duplicate: boolean;
+  /** Already in, but taken down (sold, or no longer on Facebook). */
+  removed: boolean;
+  message: string;
+  find: MarketplaceFind;
 }

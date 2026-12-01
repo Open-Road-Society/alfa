@@ -25,6 +25,44 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '1.95': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Messages',
+        items: [
+          'A cleaner look for the inbox and the chat.',
+          'Tapping the person you’re messaging closes the chat and goes to their profile.',
+          'Links in a chat can be tapped.',
+          'A menu in the chat’s header to delete the conversation.',
+        ],
+      },
+      {
+        title: 'Garage',
+        items: [
+          'A better icon for the to-do button on a garage car card.',
+          'Opening a car’s tasks from the header’s quick garage keeps the garage open behind them.',
+          'Save & add another, for adding several car tasks in a row.',
+          'Trying to fix tapping Save on a car task only closing the keyboard — it now saves in one tap.',
+          'Maintenance and restoration posts say which car the work was done to, with the car’s photo beside yours.',
+          'Your matching cars are associated with the groups you’re in.',
+        ],
+      },
+      {
+        title: 'PRO',
+        items: [
+          'Marketplace Finds: any member can submit a find, each one credits who found it, and listings are checked every couple of days and removed once they’ve sold.',
+          'Search and location filtering for Marketplace Finds.',
+        ],
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'A button in the menu to submit bugs and feature requests.',
+        ],
+      },
+    ],
+  },
   '1.94': {
     date: 'November 2026',
     groups: [

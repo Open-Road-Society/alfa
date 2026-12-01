@@ -165,8 +165,19 @@ const REFIT_SETTLE_MS = 70;
  * caller wanting a floor still passes `minHeightRatio`.
  */
 const MIN_PANEL_H = 0;
-/** The most an opening panel waits, invisible, for its content's size before opening on the guess. */
-const MEASURE_WAIT_MS = 250;
+/**
+ * The most an opening panel waits, invisible, for its content's size to
+ * settle before opening on whatever it has. Long enough for a cached fetch
+ * and a photo or two to land; a slow network still opens, on the loading state.
+ */
+const MEASURE_WAIT_MS = 700;
+/**
+ * How long the content's size has to hold still before the panel opens. A
+ * summary measures more than once as it loads — the stand-ins, then the
+ * fetch, then a photo learning its ratio — and opening on the first of those
+ * meant a panel that visibly resized as the rest came in.
+ */
+const SIZE_SETTLE_MS = 160;
 /**
  * The least a panel shrinks to for the keyboard. Below this it rises instead:
  * better a panel partly under the status bar than one too short to show the
@@ -193,8 +204,8 @@ const DISMISS_BEAT_MS = 60;
 const CONTENT_DELAY_MS = 40;
 /** The close settles to this scale as it fades. */
 const EXIT_SCALE = 0.94;
-/** Where the panel starts from on the way in: a touch under full size. */
-const OPEN_SCALE_FROM = 0.96;
+/** Where the panel starts from on the way in: full size — it fades in, it doesn't grow. */
+const OPEN_SCALE_FROM = 1;
 
 /**
  * A summary of one thing, in a panel that grows out of whatever you tapped.
@@ -536,11 +547,12 @@ export default function SummaryModal({
     // each restarting the ease from mid-flight jerked the panel, and the
     // footer riding its foot, a few times over. Waiting out the burst
     // eases once, to where it ends.
+    // Set, not eased: a panel visibly stretching and shrinking as its
+    // content loads read as unsettled. The open waits for the size to settle
+    // (SIZE_SETTLE_MS), so this is only for content that changes after.
     const t = setTimeout(() => {
-      Animated.parallel([
-        Animated.timing(heightAnim, { toValue: settledH, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-        Animated.timing(topAnim, { toValue: panelY, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-      ]).start();
+      heightAnim.setValue(settledH);
+      topAnim.setValue(panelY);
     }, REFIT_SETTLE_MS);
     return () => clearTimeout(t);
   }, [settledH, panelY, rendered, heightAnim, topAnim]);
@@ -637,22 +649,34 @@ export default function SummaryModal({
     }
   }, [box, reveal, content]);
 
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const armSettle = useCallback(() => {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => {
+      settleTimer.current = null;
+      requestAnimationFrame(() => { if (growPending.current) startGrow(); });
+    }, SIZE_SETTLE_MS);
+  }, [startGrow]);
+  useEffect(() => () => { if (settleTimer.current) clearTimeout(settleTimer.current); }, []);
+
   const grow = useCallback(() => {
     // One frame of head start, so the content's first layout pass lands —
     // then, if it hasn't reported its size yet, wait for it (below).
     requestAnimationFrame(() => {
       if (!wasVisible.current) return;
-      if (measuredRef.current) { startGrow(); return; }
       growPending.current = true;
       growFallback.current = setTimeout(() => { if (growPending.current) startGrow(); }, MEASURE_WAIT_MS);
+      // Already measured (reopened on the same content): settle from here.
+      if (measuredRef.current) armSettle();
     });
   }, [startGrow]);
 
-  // The size arrived: open now, at it — a frame on, so the height it sets has landed first.
+  // Each new size restarts the wait: the panel opens once its content has
+  // held one size for SIZE_SETTLE_MS — at that size, a frame on so it's landed.
   useEffect(() => {
     if (scrollH == null || !growPending.current) return;
-    requestAnimationFrame(() => { if (growPending.current) startGrow(); });
-  }, [scrollH, startGrow]);
+    armSettle();
+  }, [scrollH, headerH, footerH, armSettle]);
 
   const onShow = useCallback(() => {
     presented.current = true;

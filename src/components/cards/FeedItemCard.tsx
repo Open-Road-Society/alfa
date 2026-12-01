@@ -21,6 +21,8 @@ import MessageAboutListingButton from '../social/MessageAboutListingButton';
 import { useGetUserByIdQuery, useGetLikeUsersQuery, useGetPostTagsQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { imageUrl } from '../../utils/image';
+import { useRecordCar } from '../social/useRecordCar';
+import RecordSentence from '../social/RecordSentence';
 import { postMediaList } from '../../utils/postMedia';
 import { LinearGradient } from 'expo-linear-gradient';
 import PostMediaCarousel, { PageDots } from '../media/PostMediaCarousel';
@@ -216,6 +218,7 @@ import PostPoll from '../social/PostPoll';
 import { type SummaryOrigin } from '../ui/SummaryModal';
 import {
   COMMON_RADIUS,
+  FEED_CARD_GUTTER,
   PILL_RADIUS,
   COLOR_BLACK,
   COLOR_FOREST,
@@ -394,8 +397,15 @@ export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, v
     )],
     [inlineTags, fetchedTags],
   );
+  /**
+   * A car record about a tagged car says so in the header, with the car's
+   * photo tucked behind the author's — see useRecordCar. Its tile below would
+   * only repeat it, so it's left out.
+   */
+  const record = useRecordCar(post);
+  const omitCarId = record?.carId ?? null;
   /** Whether the context row under the post draws any tiles — the place line closes up under them. */
-  const hasContextTiles = usePostContextItems(post, omitGroupId, true).length > 0;
+  const hasContextTiles = usePostContextItems(post, omitGroupId, true, omitCarId).length > 0;
 
   const rail = (vertical: boolean) => (
     <PostActionRail
@@ -460,7 +470,7 @@ export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, v
      * gallery's own gesture uncontested.
      */
     <GestureDetector gesture={doubleTap}>
-    <View style={[styles.card, { backgroundColor: cardBg }, bare && styles.cardBare]}>
+    <View style={[styles.card, { backgroundColor: cardBg }, bare && styles.cardBare, record && !bare && styles.cardInset]}>
       {/* Header — avatar/name tap navigates to profile */}
       <View style={[styles.header, bare && styles.headerBare]}>
         {/* The author half is the link; the menu is not. Its own touchable, so
@@ -469,13 +479,19 @@ export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, v
             sets the header's height. */}
         <UserByline
           user={user}
-          size={30}
+          // A car record's is larger, with its car's photo beside it.
+          size={record ? 46 : 30}
           name={displayName}
           gap={7}
           color={fgColor}
           // Folded to one row for a game result; a post's name may wrap.
           numberOfLines={spotResult ? 1 : 0}
           style={styles.headerAuthor}
+          behind={record ? record.photo : undefined}
+          ring={cardBg}
+          // Two lines: the car's name is the end of the sentence, and cut off
+          // it's the part lost.
+          sub={record ? <RecordSentence parts={record.parts} carId={record.carId} style={[styles.recordLine, { color: fgColor }]} /> : undefined}
           // A summary over the feed, not a push to the profile. "Who is that"
           // is a glance, and answering it with a whole screen cost you the
           // scroll position you were reading from. The panel carries its own
@@ -693,6 +709,7 @@ export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, v
           post={post}
           omitGroupId={omitGroupId}
           omitUsers
+          omitCarId={omitCarId}
           tight={!!(post.place?.place_id && post.place.name)}
         />
       )}
@@ -746,6 +763,10 @@ const styles = StyleSheet.create({
   // Takes the row, so the timestamp and the menu stay pinned right.
   headerAuthor: { flex: 1 },
   played:      { fontSize: 14, fontFamily: FONT_INTER.medium },
+  // A car record's sentence under the name, as the mod and gallery cards word theirs.
+  recordLine:  { fontSize: 12.5, lineHeight: 17, marginTop: 1 },
+  // A car record's card sits in the feed's gutter, as a mod or gallery card does.
+  cardInset:   { marginHorizontal: FEED_CARD_GUTTER },
   username:    { fontSize: 12, marginTop: 1 },
   time:        { fontSize: 11, fontStyle: 'italic' },
   meta:        { flexDirection: 'row', alignItems: 'center', gap: 2 },
@@ -850,3 +871,4 @@ const styles = StyleSheet.create({
   // Over the photo, anchored at its bottom right.
   rail: { position: 'absolute', right: 4, bottom: 4 },
 });
+

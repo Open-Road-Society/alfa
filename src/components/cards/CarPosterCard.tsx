@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
-import { Car as CarIcon, Wrench, Settings, Users, Plus, PenSquare, Trash2, MessageSquarePlus, Images, ArrowRightLeft, Check } from 'lucide-react-native';
+import { Car as CarIcon, Wrench, Settings, Users, Plus, PenSquare, Trash2, MessageSquarePlus, Images, ArrowRightLeft, Check, SquareCheck } from 'lucide-react-native';
 import {
   useGetUserByIdQuery, useGetCarFollowerCountQuery } from '../../api/apiService';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
@@ -434,6 +434,8 @@ export default function CarPosterCard({
                     accessibilityLabel={`${displayName} tasks, ${taskCount} open`}
                   >
                     <View style={[styles.circleBtn, styles.circleBtnPlain, styles.tasksBtn]}>
+                      {/* A ticked box, so the pie reads as the to-do list. */}
+                      <SquareCheck size={16} color={COLOR_WHITE} strokeWidth={2.2} />
                       <TaskProgressPie completed={taskDone} total={taskTotal} size={18} color={COLOR_WHITE} />
                       {taskCount > 0 && <Text style={styles.tasksBtnText}>{taskCount}</Text>}
                     </View>

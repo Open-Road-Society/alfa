@@ -16,6 +16,7 @@ import { firstGalleryUrl, carHeroUrl } from '../../utils/image';
 import { CATEGORY_BADGE_COLORS } from '../../constants/colors';
 import { stripHtml } from '../../utils/text';
 import UserByline from '../members/UserByline';
+import RecordSentence from '../social/RecordSentence';
 import ReportButton from '../ui/ReportButton';
 import { useSummary } from '../../providers/SummaryProvider';
 import { userPreview } from '../members/UserSummaryModal';
@@ -138,9 +139,19 @@ export default function CarActivityCard({ item }: { item: CarActivityItem }) {
   // Named in full: "Mod" alone reads as a category on a card that could be
   // about anything, and the card is always about a car.
   const kindLabel = isMod ? 'Car Mod' : 'Car Gallery';
-  const verb = isMod
-    ? 'added a mod to'
-    : photoCount > 1 ? `added ${photoCount} photos to` : 'added photos to';
+  /**
+   * "added **3 photos** to their car **2017 Subaru Forester**" — set as
+   * a car record's header is: the thing added in bold, the car in link blue.
+   * Always "their": a mod or gallery is posted by the car's owner.
+   */
+  const sentence = {
+    lead: isMod ? 'added a ' : 'added ',
+    kind: isMod ? 'mod' : photoCount === 1 ? '1 photo' : photoCount > 1 ? `${photoCount} photos` : 'photos',
+    join: ' to ',
+    // A car with no name to give stops at "their car" rather than repeating it.
+    whose: carName === 'their car' ? '' : 'their car ',
+    name: carName,
+  };
 
   /**
    * What likes and comments attach to.
@@ -185,12 +196,12 @@ export default function CarActivityCard({ item }: { item: CarActivityItem }) {
       <View style={styles.byline}>
         <UserByline
           user={owner}
-          size={30}
+          // As a car record's header: larger, with the car's photo tucked behind.
+          size={46}
           fallback="Someone"
-          sub={`${verb} ${carName}`}
-          subColor={COLOR_WHITE}
-          subStyle={styles.action}
-          gap={9}
+          behind={carThumb}
+          sub={<RecordSentence parts={sentence} carId={car.internal_id} style={[styles.action, { color: colors.fg }]} />}
+          gap={7}
           fill
           style={styles.bylineWho}
           onPress={openOwner}
@@ -358,8 +369,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: FEED_CARD_GUTTER, paddingTop: 8, paddingBottom: 8,
   },
   bylineWho:  { flex: 1 },
-  // What they did, under the name — white and italic.
-  action:     { fontStyle: 'italic' },
+  // What they did, under the name — as a car record's header sets it.
+  action:     { fontSize: 12.5, lineHeight: 17, marginTop: 1 },
   time:       { fontSize: 11, fontStyle: 'italic' },
   bylineMeta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 

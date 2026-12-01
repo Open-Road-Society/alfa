@@ -6,7 +6,7 @@ import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { formatDistanceToNow } from 'date-fns';
-import { Plus, MoreVertical } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -20,7 +20,7 @@ import Avatar from '../../components/ui/Avatar';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
 import { colors } from '../../constants/colors';
-import { CONFIG, COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_ON_ALERT } from '../../constants/config';
+import { CONFIG, COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_ON_ALERT, PANE_BG } from '../../constants/config';
 import { useColors } from '../../hooks/useColors';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import type { AppStackParamList } from '../../navigation/types';
@@ -79,13 +79,13 @@ function ConversationRow({
   // Two steps: the menu names what you're acting on, the confirm covers the
   // fact that a mis-tap here isn't recoverable.
   const openMenu = () => {
-    Alert.alert(`@${name}`, undefined, [
+    Alert.alert(name, undefined, [
       {
         text: 'Delete conversation',
         style: 'destructive',
         onPress: () => Alert.alert(
           'Delete conversation?',
-          `Your whole history with @${name} will be removed. This cannot be undone.`,
+          `Your whole history with ${name} will be removed. This cannot be undone.`,
           [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Delete', style: 'destructive', onPress: onDelete },
@@ -98,19 +98,24 @@ function ConversationRow({
 
   return (
     <TouchableOpacity
-      style={[styles.row, { backgroundColor: colors.card, borderColor: colors.borderDark }]}
+      style={[styles.row, { backgroundColor: colors.card }]}
       onPress={onPress}
+      // The "…" is gone; deleting is a long press on the row.
+      onLongPress={openMenu}
+      delayLongPress={350}
       activeOpacity={0.8}
+      accessibilityHint="Long press for options"
     >
+      {/* Square, flush with the row's left edge (the row's corners round it
+          there); its right corners rounded to match. No ring. */}
+      <View style={styles.face}>
+        <Avatar user={other} size={ROW_FACE} radius={0} edge={false} />
+      </View>
       {hasUnread && <View style={[styles.unreadBar, { backgroundColor: colors.primaryAlt }]} />}
-      <Avatar
-        user={other}
-        size={44}
-      />
       <View style={styles.rowContent}>
         <View style={styles.rowHeader}>
           <Text style={[styles.name, { color: colors.fg }, hasUnread && styles.nameBold]} numberOfLines={1}>
-            @{name}
+            {name}
           </Text>
           <Text style={[styles.time, { color: colors.grey }]}>{timeAgo}</Text>
         </View>
@@ -135,14 +140,6 @@ function ConversationRow({
           <Text style={[styles.unreadBadgeText, { color: badge.fg }]}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
         </View>
       )}
-      <TouchableOpacity
-        onPress={openMenu}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        accessibilityRole="button"
-        accessibilityLabel={`Options for conversation with ${name}`}
-      >
-        <MoreVertical size={18} color={colors.grey} />
-      </TouchableOpacity>
     </TouchableOpacity>
   );
 }
@@ -243,7 +240,18 @@ export default function MessagesScreen() {
   if (isLoading) return <Spinner fullScreen />;
 
   return (
-    <SafeAreaView style={ss.fill} edges={['bottom']}>
+    // The standard pane's look: its grey, and a grabber where the header was —
+    // tap it (or swipe the sheet down) to close.
+    <SafeAreaView style={[ss.fill, styles.pane]} edges={['bottom']}>
+      <TouchableOpacity
+        style={styles.grabberHit}
+        onPress={() => navigation.goBack()}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Close messages"
+      >
+        <View style={styles.grabber} />
+      </TouchableOpacity>
       <FlatList
         data={conversations}
         keyExtractor={(item) => item.otherUserId}
@@ -274,17 +282,28 @@ export default function MessagesScreen() {
   );
 }
 
+/** A row's photo — square, the row's full height. */
+const ROW_FACE = 64;
+const ROW_RADIUS = 14;
+
 const styles = StyleSheet.create({
-  list:        { flexGrow: 1, paddingTop: 12, paddingBottom: 80 },
-  // Each conversation is its own card. A hairline divider can't do the job on
-  // this palette — the dark card and the dark border are two shades apart and
-  // the rows run together — so the separation is the gap between them.
+  pane:        { backgroundColor: PANE_BG },
+  // SharedModal's grabber: 44×5 at half white, in a strip easy to hit.
+  grabberHit:  { alignItems: 'center', paddingTop: 10, paddingBottom: 6 },
+  grabber:     { width: 44, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(255,255,255,0.5)' },
+  list:        { flexGrow: 1, paddingTop: 8, paddingBottom: 80 },
+  // Each conversation is its own card, set apart by the gap between them —
+  // no border.
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 14, paddingVertical: 12,
+    height: ROW_FACE, paddingRight: 14,
     marginHorizontal: 12, marginBottom: 10,
-    borderRadius: 14, borderWidth: 1,
+    borderRadius: ROW_RADIUS,
     overflow: 'hidden',
+  },
+  face: {
+    width: ROW_FACE, height: ROW_FACE, overflow: 'hidden',
+    borderTopRightRadius: ROW_RADIUS, borderBottomRightRadius: ROW_RADIUS,
   },
   rowContent:  { flex: 1, minWidth: 0 },
   rowHeader:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

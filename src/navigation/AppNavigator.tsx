@@ -5,7 +5,7 @@ import { X } from 'lucide-react-native';
 import type { AppStackParamList } from './types';
 import MainTabNavigator from './MainTabNavigator';
 import { colors } from '../constants/colors';
-import { COLOR_WHITE, SURFACE_MID } from '../constants/config';
+import { COLOR_WHITE, SURFACE_MID, PANE_BG } from '../constants/config';
 
 const MODAL_HEADER_BG = SURFACE_MID;
 
@@ -132,7 +132,9 @@ export default function AppNavigator() {
       <Stack.Screen
         name="Messages"
         component={MessagesScreen}
-        options={({ navigation }) => ({ headerShown: true, title: 'Messages', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        // The standard pane's look, drawn by the screen: no header, no close X —
+        // its grabber closes it, and the sheet swipes down on iOS.
+        options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: PANE_BG } }}
       />
       <Stack.Screen
         name="Create"
