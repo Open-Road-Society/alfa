@@ -3,7 +3,7 @@ import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useSharedValue, useAnimatedStyle, withSequence, withTiming, Easing } from 'react-native-reanimated';
+import Animated, { runOnJS, useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import UserByline from '../members/UserByline';
@@ -114,23 +114,29 @@ function ClampedText({
   // native clamp does what it always did.
   const inlineMore = truncated && clip !== null;
 
-  // The opening animates: the box is held at the clamped height, the full text
-  // is laid in under it, and the box grows to the full height (from the twin)
-  // with the card below following. -1 is "not animating" — the box sizes
-  // itself, as it always did.
+  // The opening animates. On the tap, in the same render that lays the full
+  // text in, the box is pinned at the clamped height (`held`, a plain style)
+  // — so the full text can never show for a frame before its box is sized,
+  // which is what a height set on the UI thread from the tap could let
+  // happen. The full text then measures itself where it'll actually sit
+  // (same box, same width, no twin guessing at it), and the box grows from
+  // the clamped height to exactly that, the card below following. Once
+  // grown, the box sizes itself again.
   const collapsedH = useRef<number | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
   /** Set on a tap to open, until the full text has laid out and the grow begins. */
   const growPending = useRef(false);
+  /** -1 is "not animating": no height from here, the box's own (or `held`). */
   const boxH = useSharedValue(-1);
   const boxStyle = useAnimatedStyle(() => (boxH.value < 0 ? {} : { height: boxH.value, overflow: 'hidden' }));
+  const release = () => { boxH.value = -1; setHeld(null); };
   const expand = () => {
-    // Hold the box at the clamped height while the full text lays in under it;
-    // the grow starts once that text has measured itself (onFullLayout). The
-    // target is the real text's height, not a twin's guess at it — a twin
-    // that measured a line short left the last words clipped once open.
     if (collapsedH.current != null) {
-      boxH.value = collapsedH.current;
       growPending.current = true;
+      setHeld(collapsedH.current);
+      // Should the full text never report a new height (it measured the
+      // same), don't leave the box pinned.
+      setTimeout(() => { if (growPending.current) { growPending.current = false; release(); } }, 400);
     }
     setExpanded(true);
   };
@@ -138,14 +144,12 @@ function ClampedText({
     if (!growPending.current) return;
     growPending.current = false;
     const from = collapsedH.current;
-    if (from == null || h <= from) { boxH.value = -1; return; }
-    boxH.value = withSequence(
-      withTiming(from, { duration: 0 }),
-      withTiming(h, { duration: EXPAND_MS, easing: Easing.out(Easing.cubic) }, (done) => {
-        // Let the box size itself again, whether or not the grow finished.
-        boxH.value = -1;
-      }),
-    );
+    if (from == null || h <= from + 0.5) { release(); return; }
+    boxH.value = from;
+    boxH.value = withTiming(h, { duration: EXPAND_MS, easing: Easing.out(Easing.cubic) }, () => {
+      // Let the box size itself again, whether or not the grow finished.
+      runOnJS(release)();
+    });
   };
   const handlePress = truncated ? expand : onPress;
 
@@ -155,7 +159,7 @@ function ClampedText({
           width the words lay out in, whatever the wrap's padding is. */}
       <View>
       <Animated.View
-        style={boxStyle}
+        style={[held != null && { height: held, overflow: 'hidden' }, boxStyle]}
         onLayout={expanded ? undefined : (e) => { collapsedH.current = e.nativeEvent.layout.height; }}
       >
         {/* The words' own height, free of the box's: what the grow runs to. */}

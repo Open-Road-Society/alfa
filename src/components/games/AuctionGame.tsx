@@ -1,24 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View, FlatList, Pressable, StyleSheet, Alert, RefreshControl, Linking, Dimensions, Keyboard,
-} from 'react-native';
+import { View, FlatList, StyleSheet, Alert, RefreshControl, Linking, Dimensions, Keyboard, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, CalendarDays } from 'lucide-react-native';
 import { Text, TextInput } from '../../theme/Text';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
 import Button from '../ui/Button';
-import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
+import { useBrandColor } from '../../hooks/useBrandColor';
 import { usePlayAuctionGameMutation } from '../../api/apiService';
 import { imageUrl } from '../../utils/image';
-import { COMMON_RADIUS } from '../../constants/config';
 import type { AuctionPlay, AuctionPuzzle } from '../../types/games';
 import Stopwatch, { useStopwatchStart } from './Stopwatch';
-import PriceMeter from './PriceMeter';
+import Bullseye from './Bullseye';
+import Odometer, { milesIn } from './Odometer';
+import Countdown from './Countdown';
 import {
-  GAME_BG, GAME_CARD, GAME_GUTTER as GUTTER, GAME_INSET, auctionGrade, dayLabel, formatElapsed, formatPrice, gradeWord,
+  GAME_BG, GAME_CARD, GAME_GUTTER as GUTTER, GAME_INSET, HIT, RECORD_LINE, RECORD_RADIUS, dayLabel, formatPrice,
 } from './game';
 
 const SOURCE_NAMES: Record<AuctionPuzzle['source'], string | null> = {
@@ -26,6 +24,12 @@ const SOURCE_NAMES: Record<AuctionPuzzle['source'], string | null> = {
   carsandbids: 'Cars & Bids',
   other: null,
 };
+
+/** The space between the pieces of the page. */
+const CONTENT_GAP = 14;
+
+/** The result card's padding — the target's strip reaches back out through it, edge to edge. */
+const RESULT_PAD = 16;
 
 /** The pinned footer's height above the safe area: the field-and-button row and its padding. */
 const FOOTER_H = 12 + 46 + 4;
@@ -39,7 +43,7 @@ const PHOTO_H = Math.round(PHOTO_W * (2 / 3));
  * a swipe never lands on a blank. `onReady` once the cover is on screen
  * (or has failed to load).
  */
-function Photos({ images, onReady }: { images: string[]; onReady: () => void }) {
+function Photos({ images, onReady, resetsAt }: { images: string[]; onReady: () => void; resetsAt?: string | null }) {
   const [at, setAt] = useState(0);
   useEffect(() => {
     const rest = images.slice(1).map((img) => imageUrl(img)).filter((u): u is string => !!u);
@@ -66,6 +70,12 @@ function Photos({ images, onReady }: { images: string[]; onReady: () => void }) 
           />
         )}
       />
+      {/* Once it's over, the countdown to the next auction in the corner — as the car's. */}
+      {resetsAt ? (
+        <View style={styles.resetsPill} pointerEvents="none">
+          <Countdown nextAt={resetsAt} small />
+        </View>
+      ) : null}
       {images.length > 1 ? (
         <View style={styles.photoDots} pointerEvents="none" accessibilityLabel={`Photo ${at + 1} of ${images.length}`}>
           {images.map((img, i) => (
@@ -77,38 +87,6 @@ function Photos({ images, onReady }: { images: string[]; onReady: () => void }) 
   );
 }
 
-/** A number from 0 to 1 for `seed`, the same every time — so the blocks don't shimmer on a re-render. */
-function seeded(seed: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return ((h >>> 0) % 1000) / 1000;
-}
-
-/**
- * Where the price goes, pixelated: blocks of grey in roughly the shape of a
- * price, and nothing more. It's drawn, not blurred — the price isn't on the
- * phone until you've guessed, so there's nothing under it to read.
- */
-function HiddenPrice({ seed }: { seed: string }) {
-  const cols = 15;
-  return (
-    <View style={styles.pixels} accessibilityLabel="Price hidden until you guess">
-      {[0, 1].map((r) => (
-        <View key={r} style={styles.pixelRow}>
-          {Array.from({ length: cols }, (_, c) => {
-            const gap = c === 0 || c === 4 || c === 8 ? 0.6 : 0;
-            const shade = 40 + Math.round(seeded(`${seed}:${r}:${c}`) * 90 * (1 - gap));
-            return <View key={c} style={[styles.pixel, { backgroundColor: `rgb(${shade},${shade},${shade})` }]} />;
-          })}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 /** Digits only, grouped as they're typed: "210000" → "210,000". */
 const groupDigits = (raw: string) => {
   const digits = raw.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10);
@@ -116,37 +94,26 @@ const groupDigits = (raw: string) => {
 };
 
 /**
- * How close it came, after: the 1–10 grade and a word for it, the guess and
- * how far off it was, and the two prices on one meter (PriceMeter).
+ * How close it came, after: your guess and how far over or under it was, as
+ * two pills, then where it landed on a target (Bullseye). No grade or word
+ * for it — the target shows how close.
  */
-function Result({ play, timeMs }: { play: AuctionPlay; timeMs: number | null }) {
-  const brand = useBrandColor();
-  const brandText = useBrandTextColor();
+function Result({ play }: { play: AuctionPlay }) {
   const answer = play.answer;
   const off = play.off_pct ?? null;
-  const grade = auctionGrade(play.score, play.bullseye);
   return (
     <View style={styles.result}>
-      <View style={styles.gradeRow}>
-        <View style={styles.gradeLine}>
-          <Text style={styles.grade}>{grade}</Text>
-          <Text style={styles.gradeOf}>/10</Text>
-        </View>
-        <View style={styles.gradeCopy}>
-          <View style={[styles.gradeBadge, { backgroundColor: brand }]}>
-            <Text style={[styles.gradeBadgeText, { color: brandText }]}>{gradeWord(grade)}</Text>
+      <View style={styles.resultPills}>
+        <View style={styles.resultPill}><Text style={styles.resultPillText}>{`You guessed ${formatPrice(play.guess)}`}</Text></View>
+        {off != null ? (
+          <View style={styles.resultPill}>
+            <Text style={styles.resultPillText}>
+              {off === 0 ? 'Right on the price' : `${Math.abs(off)}% ${off < 0 ? 'under' : 'over'}`}
+            </Text>
           </View>
-          <Text style={styles.offLine}>
-            {`You guessed ${formatPrice(play.guess)}`}
-            {off != null ? (off === 0 ? ' — right on the price' : ` · ${Math.abs(off)}% ${off < 0 ? 'under' : 'over'}`) : ''}
-          </Text>
-        </View>
-        {timeMs ? <Text style={styles.resultTime}>{formatElapsed(timeMs)}</Text> : null}
+        ) : null}
       </View>
-      {answer?.price ? (
-        <PriceMeter guess={play.guess} price={answer.price} grade={grade} sold={answer.sold !== false} />
-      ) : null}
-      {answer?.sold === false ? <Text style={styles.offLine}>It didn’t sell — the reserve wasn’t met.</Text> : null}
+      {answer?.price ? <Bullseye guess={play.guess} price={answer.price} sold={answer.sold !== false} bleed={RESULT_PAD} /> : null}
     </View>
   );
 }
@@ -160,17 +127,23 @@ function Result({ play, timeMs }: { play: AuctionPlay; timeMs: number | null }) 
  * Today's and a past day's from the log are the same game.
  */
 export default function AuctionGame({
-  puzzle, play, onStale, above, refreshing, onRefresh, timed = false, children, doneFooter,
+  puzzle, play, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, topPad = 0,
 }: {
   puzzle: AuctionPuzzle;
   play: AuctionPlay | null;
   onStale: () => void;
   above?: React.ReactNode;
+  /** After the game — on a guessed one, under the rule and over the record (the car's order). */
+  below?: React.ReactNode;
+  /** When the next auction comes — a pill on the photo once this one's guessed. */
+  resetsAt?: string | null;
   refreshing: boolean;
   onRefresh: () => void;
   timed?: boolean;
   children?: React.ReactNode;
   doneFooter?: React.ReactNode;
+  /** Room at the top for a header floating over the scroll — it scrolls up under it. */
+  topPad?: number;
 }) {
   const insets = useSafeAreaInsets();
   const brand = useBrandColor();
@@ -194,9 +167,8 @@ export default function AuctionGame({
   // Until the guess is in, every visit starts at 0:00 again, like the car
   // before its first guess.
   const clockStart = useStopwatchStart(`auction_${puzzle.play_date}`, timed && photoShown && !overOnArrival, true);
-  const [endedAt, setEndedAt] = useState<number | null>(null);
-  const [doneFooterH, setDoneFooterH] = useState(0);
-  const footerH = guessed ? (doneFooter ? doneFooterH : 0) : FOOTER_H;
+  // Nothing's pinned now — the guess is in the page.
+  const footerH = 0;
   const value = Number(text.replace(/\D/g, ''));
 
   const submit = async () => {
@@ -204,7 +176,6 @@ export default function AuctionGame({
     const elapsed = timed && clockStart != null ? Date.now() - clockStart : undefined;
     try {
       const next = (await send({ play_date: puzzle.play_date, guess: value, elapsed_ms: elapsed }).unwrap()).play;
-      if (elapsed != null) setEndedAt(elapsed);
       Haptics.notificationAsync(next.score >= 75
         ? Haptics.NotificationFeedbackType.Success
         : Haptics.NotificationFeedbackType.Warning).catch(() => {});
@@ -219,30 +190,31 @@ export default function AuctionGame({
   const facts = puzzle.facts.filter((f) => !/^(location|seller)$/i.test(f.label ?? ''));
   const labelled = facts.filter((f) => f.label);
   const lines = facts.filter((f) => !f.label);
+  // The mileage, on an odometer: a "Mileage" fact, else the first line that reads as miles.
+  const mileageFact = labelled.find((f) => /mile|odometer/i.test(f.label ?? '') && milesIn(f.value, true) != null);
+  const mileageLine = mileageFact ? undefined : lines.find((f) => milesIn(f.value) != null);
+  const odometerFact = mileageFact ?? mileageLine;
+  const odometerMiles = mileageFact ? milesIn(mileageFact.value, true) : mileageLine ? milesIn(mileageLine.value) : null;
   const url = play?.answer?.url;
 
   return (
     <View style={styles.screen}>
       <FormScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + footerH + 16 }]}
+        contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 }]}
+        scrollIndicatorInsets={{ top: topPad }}
         bottomOffset={KEYBOARD_GAP + footerH}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" progressViewOffset={topPad} />}
       >
-        {above}
-        {/* The photo's the clue while guessing; after, it shrinks beside the title. */}
-        {!guessed && puzzle.images.length ? <Photos images={puzzle.images} onReady={onPhotoReady} /> : null}
+        {/* Right on top of the photos: the content's gap taken back. */}
+        {above ? <View style={{ marginBottom: -CONTENT_GAP }}>{above}</View> : null}
+        {/* The photos stay once it's guessed, as the car's does — the countdown on them. */}
+        {puzzle.images.length ? (
+          <Photos images={puzzle.images} onReady={onPhotoReady} resetsAt={guessed ? resetsAt : null} />
+        ) : null}
 
         <View style={styles.heading}>
           <View style={styles.titleRow}>
-            {guessed && puzzle.images[0] ? (
-              <Image
-                source={{ uri: imageUrl(puzzle.images[0]) ?? undefined }}
-                style={styles.thumb}
-                contentFit="cover"
-                accessibilityIgnoresInvertColors
-              />
-            ) : null}
             <View style={styles.titleCopy}>
               <Text style={styles.title}>{puzzle.title}</Text>
               {puzzle.subtitle ? <Text style={styles.subtitle}>{puzzle.subtitle}</Text> : null}
@@ -265,62 +237,12 @@ export default function AuctionGame({
           </View>
         </View>
 
-        <View style={styles.priceCard}>
-          <Text style={styles.priceLabel}>
-            {(guessed ? play.answer?.sold : puzzle.sold) === false ? 'High bid · reserve not met' : 'Sold for'}
-          </Text>
-          {guessed ? <Text style={styles.price}>{formatPrice(play.answer?.price)}</Text> : <HiddenPrice seed={puzzle.internal_id} />}
-        </View>
-
-        {guessed ? <Result play={play} timeMs={play.time_ms ?? endedAt} /> : null}
-
-        {guessed && url ? (
-          <Pressable
-            onPress={() => Linking.openURL(url).catch(() => {})}
-            style={({ pressed }) => [styles.link, pressed && styles.pressed]}
-            accessibilityRole="link"
-          >
-            <Text style={styles.linkText}>{`See the auction${source ? ` on ${source}` : ''}`}</Text>
-            <ArrowUpRight size={14} color="#A0A0A0" />
-          </Pressable>
-        ) : null}
-
-        {/* Once guessed: the record, right under the result. */}
-        {guessed ? <View style={styles.finished}>{children}</View> : null}
-
-        {/* The listing's specs are clues — gone once the guess is in. */}
-        {!guessed && (labelled.length || lines.length) ? (
-          <View style={styles.facts}>
-            {labelled.map((f, i) => (
-              <View key={`l${i}`} style={styles.factRow}>
-                <Text style={styles.factLabel}>{f.label}</Text>
-                <Text style={styles.factValue}>{f.value}</Text>
-              </View>
-            ))}
-            {lines.map((f, i) => (
-              <View key={`v${i}`} style={styles.lineRow}>
-                <View style={styles.dot} />
-                <Text style={styles.lineText}>{f.value}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-
-      </FormScrollView>
-
-      {guessed && doneFooter ? (
-        <View
-          style={[styles.footerWrap, styles.footer, styles.doneFooter, { paddingBottom: insets.bottom + 8 }]}
-          onLayout={(e) => setDoneFooterH(e.nativeEvent.layout.height - insets.bottom)}
-        >
-          {doneFooter}
-        </View>
-      ) : null}
-
-      {!guessed ? (
-        <KeyboardStickyView style={styles.footerWrap} offset={{ closed: 0, opened: insets.bottom }}>
-          <View style={[styles.footer, styles.guessFooter, { paddingBottom: insets.bottom + 4 }]}>
+        {/* What it went for: a small pill saying which ("Sold for", or "Bid to"
+            when the reserve wasn't met) over the price, full width — on green
+            once it's out, grey over the hidden blocks until then. */}
+        {/* Your guess, over the price it's for — in the page, not pinned. */}
+        {!guessed ? (
+          <View style={styles.guessRow}>
             <View style={[styles.field, text ? { borderColor: brand } : null]}>
               <Text style={styles.dollar}>$</Text>
               <TextInput
@@ -335,26 +257,97 @@ export default function AuctionGame({
               />
             </View>
             <View style={styles.buttonCol}>
-              <Button
-                label="Guess"
-                variant="dark"
-                size="full"
-                onPress={submit}
-                disabled={!value}
-                loading={isLoading}
-              />
+              <Button label="Guess" variant="light" size="full" onPress={submit} disabled={!value} loading={isLoading} />
             </View>
           </View>
-        </KeyboardStickyView>
-      ) : null}
+        ) : null}
+
+        {/* What it went for — only once it's guessed: before, there's no price to show. */}
+        {guessed ? (
+        <View style={[styles.priceCard, styles.priceCardOut]}>
+          <View style={styles.priceTop}>
+            <View style={[styles.pricePill, styles.pricePillOut]}>
+              <Text style={[styles.pricePillText, styles.priceInk]}>
+                {play.answer?.sold === false ? 'Bid to' : 'Sold for'}
+              </Text>
+            </View>
+            {/* The listing, once it can't give the price away. */}
+            {url ? (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => Linking.openURL(url).catch(() => {})}
+                style={styles.view}
+                hitSlop={8}
+                accessibilityRole="link"
+                accessibilityLabel={`View the auction${source ? ` on ${source}` : ''}`}
+              >
+                <Text style={styles.viewText}>View</Text>
+                <ArrowUpRight size={13} color="#000000" strokeWidth={2.4} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {formatPrice(play.answer?.price)}
+          </Text>
+        </View>
+        ) : null}
+
+        {guessed ? <Result play={play} /> : null}
+
+
+        {/* Once guessed: a rule, the links (`below`), then the record — the car's order. */}
+        {guessed ? (
+          <>
+            <View style={styles.rule} />
+            {below}
+            {children ? <View style={styles.finished}>{children}</View> : null}
+          </>
+        ) : null}
+
+        {/* The listing's specs are clues — gone once the guess is in. */}
+        {!guessed && (labelled.length || lines.length) ? (
+          <View style={styles.facts}>
+            {/* The mileage on its own, as the dial, top left — out of the list below it. */}
+            {odometerMiles != null ? <View style={styles.odo}><Odometer miles={odometerMiles} /></View> : null}
+            {labelled.filter((f) => f !== odometerFact).map((f, i) => (
+              <View key={`l${i}`} style={styles.factRow}>
+                <Text style={styles.factLabel}>{f.label}</Text>
+                <Text style={styles.factValue}>{f.value}</Text>
+              </View>
+            ))}
+            {lines.filter((f) => f !== odometerFact || odometerMiles == null).map((f, i) => (
+              <View key={`v${i}`} style={styles.lineRow}>
+                <View style={styles.dot} />
+                <Text style={styles.lineText}>{f.value}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {!guessed ? below : null}
+        {/* Anything else for a finished game, at the end of the scroll. */}
+        {guessed && doneFooter ? <View style={styles.doneFooter}>{doneFooter}</View> : null}
+      </FormScrollView>
+
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: GAME_BG },
-  content: { paddingHorizontal: GUTTER, gap: 14 },
-  photos: { marginHorizontal: -GUTTER },
+  content: { paddingHorizontal: GUTTER, gap: CONTENT_GAP },
+  // Edge to edge, lined top and bottom — the car's photo frame.
+  photos: {
+    marginHorizontal: -GUTTER, borderColor: 'rgba(255,255,255,0.25)',
+    borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  resetsPill: {
+    position: 'absolute', right: 10, bottom: 10,
+    height: 26, paddingHorizontal: 10, borderRadius: 999,
+    justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.7)',
+  },
+  // A dark grey line, edge to edge like the photo — between the game and the record.
+  rule: { height: 1, marginHorizontal: -GUTTER, backgroundColor: '#3A3A3A' },
   photoDots: {
     position: 'absolute', alignSelf: 'center', bottom: 10, flexDirection: 'row', gap: 6,
     paddingHorizontal: 8, height: 18, borderRadius: 9, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)',
@@ -364,40 +357,47 @@ const styles = StyleSheet.create({
   heading: { gap: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   titleCopy: { flex: 1, minWidth: 0, gap: 4 },
-  thumb: { width: 84, height: 56, borderRadius: 8, backgroundColor: GAME_INSET },
   title: { color: '#FFFFFF', fontSize: 18, lineHeight: 23, fontWeight: '800', letterSpacing: -0.2 },
   subtitle: { color: '#A0A0A0', fontSize: 14, lineHeight: 19 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 },
+  // Sharing the row's width between them, centred.
   metaPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10,
+    flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 26, paddingHorizontal: 10,
     borderRadius: 13, backgroundColor: GAME_CARD,
   },
   metaText: { color: '#E0E0E0', fontSize: 12, fontWeight: '600' },
-  clock: { marginLeft: 'auto' },
+  clock: { flexShrink: 0 },
+  // Black, white lettering, until the price is out (then green).
   priceCard: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    backgroundColor: GAME_CARD, borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 14,
+    alignItems: 'stretch', gap: 10,
+    backgroundColor: '#000000', borderRadius: RECORD_RADIUS, paddingHorizontal: 16, paddingVertical: 14,
+    borderWidth: 1, borderColor: 'transparent',
   },
-  priceLabel: { color: '#A0A0A0', fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  price: { color: '#FFFFFF', fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  pixels: { gap: 2 },
-  pixelRow: { flexDirection: 'row', gap: 2 },
-  pixel: { width: 9, height: 13, borderRadius: 1 },
-  result: { backgroundColor: GAME_INSET, borderRadius: COMMON_RADIUS, padding: 16, gap: 10 },
-  gradeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  gradeCopy: { flex: 1, minWidth: 0, gap: 2 },
-  gradeLine: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  grade: { color: '#FFFFFF', fontSize: 44, lineHeight: 48, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  gradeOf: { color: '#A0A0A0', fontSize: 18, fontWeight: '700' },
-  gradeBadge: { alignSelf: 'flex-start', height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', marginBottom: 3 },
-  gradeBadgeText: { fontSize: 13, fontWeight: '800' },
-  resultTime: { color: '#A0A0A0', fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'], alignSelf: 'flex-start' },
-  compare: { flexDirection: 'row', gap: 12, marginTop: 2 },
-  compareCol: { flex: 1, gap: 2 },
-  compareLabel: { color: '#A0A0A0', fontSize: 12, fontWeight: '600' },
-  compareValue: { color: '#FFFFFF', fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  // Out: the result bar's green, its edge too.
+  priceCardOut: { backgroundColor: HIT, borderColor: RECORD_LINE },
+  priceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  // Small, on the green: black at 15%, like the label opposite.
+  view: {
+    flexDirection: 'row', alignItems: 'center', gap: 3, height: 22, paddingLeft: 9, paddingRight: 7,
+    borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.15)',
+  },
+  viewText: { color: '#000000', fontSize: 12, fontWeight: '700' },
+  pricePill: { alignSelf: 'flex-start', height: 22, paddingHorizontal: 9, borderRadius: 11, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.15)' },
+  pricePillOut: { backgroundColor: 'rgba(0,0,0,0.15)' },
+  pricePillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  priceInk: { color: '#000000' },
+  // The width of the card, as large as it'll go.
+  price: { color: '#000000', fontSize: 44, lineHeight: 50, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  // A shade lighter than the screen (GAME_BG, #161616).
+  result: { backgroundColor: '#202020', borderRadius: RECORD_RADIUS, padding: RESULT_PAD, gap: 10, overflow: 'hidden' },
+  resultPills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  resultPill: { height: 26, paddingHorizontal: 10, borderRadius: 13, justifyContent: 'center', backgroundColor: '#2E2E2E' },
+  resultPillText: { color: '#E0E0E0', fontSize: 12.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   offLine: { color: '#E0E0E0', fontSize: 13, fontWeight: '600' },
-  facts: { backgroundColor: GAME_INSET, borderRadius: COMMON_RADIUS, padding: 14, gap: 8 },
+  // The lighter grey of the result card.
+  facts: { backgroundColor: '#202020', borderRadius: RECORD_RADIUS, padding: 14, gap: 10 },
+  odo: { alignSelf: 'flex-start', marginBottom: 2 },
+  guessRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   factRow: { flexDirection: 'row', gap: 12 },
   factLabel: { width: 84, color: '#A0A0A0', fontSize: 13, fontWeight: '600' },
   factValue: { flex: 1, color: '#FFFFFF', fontSize: 14 },
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   lineText: { flex: 1, color: '#E0E0E0', fontSize: 14, lineHeight: 20 },
   link: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40,
-    borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.4)',
+    borderRadius: RECORD_RADIUS, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.4)',
   },
   linkText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
   pressed: { opacity: 0.7 },
@@ -415,10 +415,11 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: GUTTER, paddingTop: 12, backgroundColor: GAME_BG },
   // The price and its button side by side.
   guessFooter: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  doneFooter: { gap: 10 },
+  doneFooter: { gap: 10, paddingTop: 4 },
   field: {
     flex: 1, flexDirection: 'row', alignItems: 'center', height: 46, borderRadius: 23, paddingHorizontal: 16,
-    backgroundColor: GAME_CARD, borderWidth: 1.5, borderColor: '#3A3A3A',
+    // Black, edged in a dark grey — the brand colour once there's a figure in it.
+    backgroundColor: '#000000', borderWidth: 1.5, borderColor: '#2A2A2A',
   },
   dollar: { color: '#A0A0A0', fontSize: 18, fontWeight: '700', marginRight: 4 },
   input: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'], paddingVertical: 0 },

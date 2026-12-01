@@ -16,6 +16,8 @@ import CommentButton from '../../components/social/CommentButton';
 import InlineComments from '../../components/social/InlineComments';
 import ProVideoDetailsSheet from '../../components/videos/ProVideoDetailsSheet';
 import { authorName } from '../../components/videos/ProVideoCard';
+import { ProPitchCard } from '../../components/pro/ProUpsell';
+import { useIsPro } from '../../hooks/useBrandColor';
 import {
   useGetProVideoQuery, useGetProVideoMetaQuery, useCountProVideoViewMutation,
   useToggleProVideoBookmarkMutation, useDeleteProVideoMutation, patchProVideoCaches,
@@ -45,11 +47,26 @@ export default function ProVideoScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<FeedStackParamList, 'ProVideo'>>();
   const { videoId } = route.params;
-  const { data: video, isLoading, isError, refetch } = useGetProVideoQuery(videoId);
+  // Watching is Pro's. Someone else gets here from a notification — tagged
+  // in one, or their car or event was — and meets the way in instead.
+  const isPro = useIsPro();
+  const { data: video, isLoading, isError, refetch } = useGetProVideoQuery(videoId, { skip: !isPro });
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: video?.title ?? 'Video' });
   }, [navigation, video?.title]);
+
+  if (!isPro) {
+    return (
+      <View style={[styles.root, styles.center, styles.pitch]}>
+        <ProPitchCard
+          title="Pro Videos"
+          message="Sign up for Pro to view the video."
+          onClose={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs'))}
+        />
+      </View>
+    );
+  }
 
   if (!video) {
     return (
@@ -260,6 +277,8 @@ function Tag({ label }: { label: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: APP_BG },
   center: { alignItems: 'center', justifyContent: 'center' },
+  // The pitch card, in from the edges.
+  pitch: { paddingHorizontal: GUTTER, alignItems: 'stretch' },
   stage: { width: '100%', backgroundColor: COLOR_BLACK },
   body: { paddingHorizontal: GUTTER + 10, paddingTop: 14, gap: 10 },
   title: { color: COLOR_WHITE, fontSize: 20, lineHeight: 26, fontFamily: FONT_INTER.bold },

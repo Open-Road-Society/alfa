@@ -1,13 +1,13 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Eye, Play } from 'lucide-react-native';
+import { Eye, Play, Lock } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import Avatar from '../ui/Avatar';
 import { muxPoster, formatDuration, formatViewCount, type ProVideo } from '../../types/proVideos';
 import { authorName } from './ProVideoCard';
-import { COLOR_WHITE } from '../../constants/config';
+import { COLOR_WHITE, CONFIG } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /** The Pro screen's videos row card: 160 wide, 3:4. */
@@ -22,6 +22,11 @@ export const TILE_RATIO = 4 / 3;
  * dark ring, and its length and views over the title along the foot.
  *
  * `width` sizes it (the height follows, 3:4); the row's 160 by default.
+ *
+ * Locked — on a member's, car's or event's page, for someone who isn't Pro —
+ * the poster comes blurred from the API (there's no playback id to ask Mux
+ * with), a lock where the play button was, and "Sign up for Pro to view"
+ * under the title.
  */
 export default function ProVideoTile({ video, onPress, width = TILE_W, style }: {
   video: ProVideo;
@@ -33,19 +38,27 @@ export default function ProVideoTile({ video, onPress, width = TILE_W, style }: 
   // Hidden at none, as the other cards' counts are.
   const views = video.views > 0 ? formatViewCount(video.views) : null;
   const viewsLabel = views ? `${video.views} ${video.views === 1 ? 'view' : 'views'}` : null;
+  const locked = !!video.locked;
+  const poster = video.playback_id
+    ? muxPoster(video.playback_id, 480)
+    : video.poster_path ? `${CONFIG.API_BASE_URL}/${video.poster_path}?width=320` : null;
   return (
     <TouchableOpacity
       style={[styles.card, { width, height: Math.round(width * TILE_RATIO) }, style]}
       onPress={onPress}
       activeOpacity={0.85}
       accessibilityRole="button"
-      accessibilityLabel={[`${video.title}, by ${authorName(video.user)}`, duration, viewsLabel].filter(Boolean).join(', ')}
+      accessibilityLabel={[`${video.title}, by ${authorName(video.user)}`, duration, viewsLabel, locked ? 'Pro only' : null].filter(Boolean).join(', ')}
     >
-      {video.playback_id ? (
-        <Image source={{ uri: muxPoster(video.playback_id, 480) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+      {poster ? (
+        <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} blurRadius={locked ? 12 : undefined} />
       ) : null}
       <View style={styles.play} pointerEvents="none">
-        <View style={styles.playDisc}><Play size={22} color={COLOR_WHITE} fill={COLOR_WHITE} /></View>
+        <View style={[styles.playDisc, locked && styles.lockDisc]}>
+          {locked
+            ? <Lock size={20} color={COLOR_WHITE} strokeWidth={2.4} />
+            : <Play size={22} color={COLOR_WHITE} fill={COLOR_WHITE} />}
+        </View>
       </View>
       <LinearGradient
         colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.85)']}
@@ -77,6 +90,7 @@ export default function ProVideoTile({ video, onPress, width = TILE_W, style }: 
           </View>
         ) : null}
         <Text style={styles.cardTitle} numberOfLines={2}>{video.title}</Text>
+        {locked ? <Text style={styles.lockedLine} numberOfLines={2}>Sign up for Pro to view the video</Text> : null}
       </View>
     </TouchableOpacity>
   );
@@ -93,6 +107,8 @@ const styles = StyleSheet.create({
   play: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   // Larger, a white play on the dark disc.
   playDisc: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', paddingLeft: 3 },
+  // The lock sits centred; the play glyph's nudge right is for its point.
+  lockDisc: { paddingLeft: 0 },
   // A 3px black/40 ring round the photo, no shadow.
   avatar: { position: 'absolute', top: 8, left: 8, borderRadius: 16, borderWidth: 3, borderColor: 'rgba(0,0,0,0.4)' },
   badges: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -103,4 +119,5 @@ const styles = StyleSheet.create({
   scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%' },
   foot: { position: 'absolute', left: 10, right: 10, bottom: 10, gap: 4 },
   cardTitle: { fontSize: 14, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  lockedLine: { fontSize: 11.5, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.8)' },
 });

@@ -14,7 +14,7 @@ import {
   COLOR_BORDER,
 } from '../../constants/config';
 
-type Variant = 'primary' | 'secondary' | 'dark' | 'outline' | 'destructive' | 'ghost' | 'link';
+type Variant = 'primary' | 'secondary' | 'dark' | 'light' | 'outline' | 'destructive' | 'ghost' | 'link';
 type Size = 'sm' | 'default' | 'lg' | 'full';
 
 interface ButtonProps {
@@ -61,6 +61,8 @@ export default function Button({
       case 'primary':     return { bg: COLOR_CYAN, fg: COLOR_BLACK };
       case 'secondary':   return { bg: COLOR_GRAY_42, fg: COLOR_WHITE };
       case 'dark':        return { bg: brand, fg: brandText };
+      // White with black lettering — the auction's Guess.
+      case 'light':       return { bg: COLOR_WHITE, fg: COLOR_BLACK };
       case 'outline':     return { bg: 'transparent', fg: COLOR_WHITE, border: COLOR_BORDER };
       case 'destructive': return { bg: COLOR_PURE_RED, fg: COLOR_WHITE };
       case 'ghost':       return { bg: 'transparent', fg: COLOR_GRAY_187 };

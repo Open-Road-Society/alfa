@@ -158,8 +158,15 @@ const REFIT_SETTLE_MS = 70;
  * the screen, or stretching a long one up from a sliver — was a hard jump on
  * every open; from a floor this size the fit is a short ease, and only ever
  * upward. A summary shorter than this keeps the room.
+ *
+ * Off (0) for now — it was 400, and a short list (four players, a few likers)
+ * sat in a panel of empty space. With no floor a panel opens at the
+ * unmeasured guess (UNMEASURED_RATIO) and fits its content from there; a
+ * caller wanting a floor still passes `minHeightRatio`.
  */
-const MIN_PANEL_H = 400;
+const MIN_PANEL_H = 0;
+/** The most an opening panel waits, invisible, for its content's size before opening on the guess. */
+const MEASURE_WAIT_MS = 250;
 /**
  * The least a panel shrinks to for the keyboard. Below this it rises instead:
  * better a panel partly under the status bar than one too short to show the
@@ -574,16 +581,26 @@ export default function SummaryModal({
   // but the panel no longer grows out of it; see `grow`.
   void origin;
 
-  const grow = useCallback(() => {
-    // One frame of head start, so the content's first layout pass lands
-    // before the box moves. (It was two, with the contents held a further
-    // 300ms: from tap to readable was most of a second.)
-    requestAnimationFrame(() => {
-      // Closed in the frame we waited: starting the open now would cut the
-      // close's fade short, and the close only takes the Modal down when its
-      // fade finishes — an invisible Modal left over the app, taking every
-      // touch.
-      if (!wasVisible.current) return;
+  /**
+   * The open waits for the content's size: with no floor (MIN_PANEL_H), a
+   * panel that opened on its guess then visibly shrank or grew to fit. Held
+   * back, it's still invisible (`box` at 0) while it measures, and opens at
+   * its height. MEASURE_WAIT_MS is the most it waits — content that never
+   * reports a size opens on the guess, as before.
+   */
+  const measuredRef = useRef(false);
+  measuredRef.current = scrollH != null;
+  const growPending = useRef(false);
+  const growFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const startGrow = useCallback(() => {
+    growPending.current = false;
+    if (growFallback.current) { clearTimeout(growFallback.current); growFallback.current = null; }
+    // Closed while it waited: starting the open now would cut the close's
+    // fade short, and the close only takes the Modal down when its fade
+    // finishes — an invisible Modal left over the app, taking every touch.
+    if (!wasVisible.current) return;
+    {
       Animated.parallel([
         // The box fades in and eases up from a touch under full size, on the
         // native driver. It used to morph from the tapped row's rectangle —
@@ -617,8 +634,25 @@ export default function SummaryModal({
       // Scrollable as soon as the contents start to show, not once every fade
       // has finished — waiting that out made a panel feel stuck.
       unlockTimer.current = setTimeout(() => setExpanded(true), CONTENT_DELAY_MS + 40);
-    });
+    }
   }, [box, reveal, content]);
+
+  const grow = useCallback(() => {
+    // One frame of head start, so the content's first layout pass lands —
+    // then, if it hasn't reported its size yet, wait for it (below).
+    requestAnimationFrame(() => {
+      if (!wasVisible.current) return;
+      if (measuredRef.current) { startGrow(); return; }
+      growPending.current = true;
+      growFallback.current = setTimeout(() => { if (growPending.current) startGrow(); }, MEASURE_WAIT_MS);
+    });
+  }, [startGrow]);
+
+  // The size arrived: open now, at it — a frame on, so the height it sets has landed first.
+  useEffect(() => {
+    if (scrollH == null || !growPending.current) return;
+    requestAnimationFrame(() => { if (growPending.current) startGrow(); });
+  }, [scrollH, startGrow]);
 
   const onShow = useCallback(() => {
     presented.current = true;

@@ -133,12 +133,22 @@ export default function CarSummaryModal({
     setActivity(null);
   }
 
-  /** Close first: iOS won't present a screen over a modal that's still going. */
+  /**
+   * Close first, and push the profile only once the modal has gone
+   * (SummaryModal's `onClosed`, after iOS's own dismiss): pushing a screen
+   * while the modal was still fading out — a frame after the close began —
+   * froze the app and crashed it.
+   */
+  const afterClose = useRef<(() => void) | null>(null);
   const openUser = useCallback((user: { user_id: string; username?: string }) => {
+    afterClose.current = () => nav.navigate('UserDetail', { userId: user.user_id, username: user.username });
     onClose();
-    requestAnimationFrame(() =>
-      nav.navigate('UserDetail', { userId: user.user_id, username: user.username }));
   }, [nav, onClose]);
+  const runAfterClose = useCallback(() => {
+    const run = afterClose.current;
+    afterClose.current = null;
+    run?.();
+  }, []);
 
   const title = car
     ? car.title || [car.year, car.make, car.model].filter(Boolean).join(' ') || 'Car'
@@ -183,6 +193,7 @@ export default function CarSummaryModal({
     <SummaryModal
       visible={!!carId}
       onClose={onClose}
+      onClosed={runAfterClose}
       origin={origin}
       actionLabel="View Car"
       actionIcon={CarIcon}

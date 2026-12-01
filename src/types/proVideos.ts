@@ -31,6 +31,19 @@ export interface ProVideo {
   make: string | null;
   model: string | null;
   tags: string[];
+  /** Who and what it's tagged with: members' user_ids, cars' and events' internal_ids. */
+  tagged_users?: string[];
+  tagged_cars?: string[];
+  tagged_events?: string[];
+  /** Those tags, named — on the single video (getProVideo) only. */
+  tagged?: ProVideoTagged;
+  /**
+   * On a member's, car's or event's page for someone who isn't Pro: listed
+   * but not playable — no playback id, its poster through `poster_path`.
+   */
+  locked?: boolean;
+  /** The poster from the API, for a locked one ("api/pro-videos/:id/poster"). */
+  poster_path?: string;
   status: ProVideoStatus;
   error: { code: string; message: string } | null;
   /** Only once it's ready. */
@@ -57,6 +70,15 @@ export interface ProVideo {
    */
   replacement?: { status: 'uploading' | 'processing' | 'errored'; error?: { code?: string; message?: string } | null } | null;
 }
+
+export interface ProVideoTagged {
+  users: ProVideoUser[];
+  cars: { internal_id: string; user_id?: string; title?: string; year?: string; make?: string; model?: string; profile_image?: string; gallery?: { filename?: string }[] }[];
+  events: { internal_id: string; title?: string; gallery?: { filename?: string }[] }[];
+}
+
+/** Whose page a list of Pro videos is for — a member's (theirs and ones they're in), a car's or an event's. */
+export type ProVideoTaggedParams = { user_id: string } | { car_id: string } | { event_id: string };
 
 export interface ProVideoMeta {
   max_bytes: number;
@@ -100,6 +122,9 @@ export interface ProVideoFields {
   make?: string;
   model?: string;
   tags?: string[];
+  tagged_users?: string[];
+  tagged_cars?: string[];
+  tagged_events?: string[];
 }
 
 /** Mux's URLs for a ready video. */

@@ -46,7 +46,7 @@ export function useCarStatus(): Status & { refetch: () => Promise<unknown> } {
     : play?.status === 'won' ? HIT : play?.status === 'lost' ? MISS : COLOR_WHITE;
   return {
     label, tone,
-    record: stats?.played ? `${stats.played} played · ${Math.round(stats.win_rate)}% won` : null,
+    record: stats?.played ? `${stats.played} played · ${Math.round(stats.accuracy ?? stats.win_rate)}% accuracy` : null,
     streak: stats?.current_streak ?? 0,
     nextAt: today.data?.next_at,
     loading: today.isLoading,

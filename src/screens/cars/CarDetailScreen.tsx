@@ -60,6 +60,7 @@ import PostStrip, { PostCard, type PostCardLook } from '../../components/social/
 import SubTabs from '../../components/ui/SubTabs';
 import CarShelf, { ShelfTile, type ShelfCard } from '../../components/cars/CarShelf';
 import TaggedPostsRow from '../../components/cars/TaggedPostsRow';
+import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
 import MasonryGrid from '../../components/ui/MasonryGrid';
 import TaggedPostsPane from '../../components/cars/TaggedPostsPane';
 import CarListsRow from '../../components/cars/CarListsRow';
@@ -2042,6 +2043,8 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           onPostPress={(post) => setRecordSummary(post)}
           onViewAll={() => setPane('tagged')}
         />
+        {/* Pro videos it's tagged in — locked for anyone who isn't Pro. */}
+        <TaggedProVideosShelf params={{ car_id: car.internal_id }} ruled />
         </View>
 
         {/* ── The roads it's actually driven ── */}

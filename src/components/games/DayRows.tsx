@@ -1,15 +1,16 @@
 import React from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { ChevronRight } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { imageUrl } from '../../utils/image';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_WHITE } from '../../constants/config';
-import { MAX_ATTEMPTS, type AuctionDay, type CarDay, type CarGuess } from '../../types/games';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_GRAY_224, COLOR_WHITE } from '../../constants/config';
+import type { AuctionDay, CarDay } from '../../types/games';
 import HintBulb from './HintBulb';
+import { GuessGrid } from './GuessRow';
 import {
-  GAME_CARD, GAME_INSET, HIT, HIT_SOFT, MISS, MISS_SOFT, answerLabel, auctionGrade, dayLabel, formatPrice,
+  GAME_CARD, GAME_INSET, answerLabel, auctionGrade, dayLabel, formatPrice,
 } from './game';
 
 /**
@@ -18,21 +19,6 @@ import {
  * what the car was or what the auction sold for. A day still to play keeps
  * them back behind "???" and a chevron.
  */
-
-/** The result as squares — make then model per guess. */
-function MiniGrid({ guesses, size = 9 }: { guesses: CarGuess[]; size?: number }) {
-  const cell = { width: size, height: size, borderRadius: size / 4 };
-  return (
-    <View style={styles.grid}>
-      {guesses.map((g, i) => (
-        <View key={i} style={styles.gridRow}>
-          <View style={[cell, { backgroundColor: g.make_correct ? HIT : MISS }]} />
-          <View style={[cell, { backgroundColor: g.model_correct ? HIT : MISS }]} />
-        </View>
-      ))}
-    </View>
-  );
-}
 
 /** A small pill beside the date: "3/5" in green or red, or an auction's "7/10". */
 function Pill({ label, bg, fg = COLOR_BLACK, a11y }: { label: string; bg: string; fg?: string; a11y?: string }) {
@@ -45,51 +31,64 @@ function Pill({ label, bg, fg = COLOR_BLACK, a11y }: { label: string; bg: string
 
 function Row({ onPress, children }: { onPress: () => void; children: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]} accessibilityRole="button">
+    <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={[styles.row]} accessibilityRole="button">
       {children}
-    </Pressable>
+    </TouchableOpacity>
   );
 }
 
+/** The car rows' height — and the square photo's side. */
+const CAR_ROW_H = 72;
+const CAR_ROW_RADIUS = 14;
+
+/**
+ * One day of Guess the Car: the car's photo as a square on the left — flush
+ * with the row's edge, its other corners rounded to match — then the date and
+ * what the car was, and on the right the guesses as the played-today list
+ * draws them (GuessGrid). A day you haven't finished shows a "?" in the
+ * photo's place, keeps the car back, and offers "Play now" (or "Continue").
+ */
 export function CarDayRow({ day, isToday, onPress }: { day: CarDay; isToday: boolean; onPress: () => void }) {
-  const brand = useBrandColor();
   const { play } = day;
   const finished = !!play && play.status !== 'playing';
-  const won = play?.status === 'won';
   const answer = finished ? answerLabel(day.answer ?? play?.answer) : null;
-  const note = finished ? null
-    : play ? `In progress · ${play.attempts}/${MAX_ATTEMPTS}`
-    // A missed day says nothing more — the "???" and the chevron are enough.
-    : isToday ? 'Play today’s car' : null;
+  const image = finished && day.puzzle?.image ? imageUrl(day.puzzle.image, 'thumb') : null;
+  const date = isToday ? 'Today' : dayLabel(day.play_date, 'EEE, MMM d');
   return (
-    <Row onPress={onPress}>
-      <View style={styles.copy}>
-        <View style={styles.metaRow}>
-          <Text style={styles.meta}>{isToday ? 'Today' : dayLabel(day.play_date, 'EEE, MMM d')}</Text>
-          {finished && play ? (
-            <Pill
-              label={`${play.attempts}/${MAX_ATTEMPTS}`}
-              bg={won ? HIT_SOFT : MISS_SOFT}
-              a11y={won ? `Won in ${play.attempts} of ${MAX_ATTEMPTS}` : 'Stumped'}
-            />
-          ) : null}
-          {finished && play?.hint_used ? <HintBulb size={14} /> : null}
-          {finished && play?.late ? <Text style={styles.tag}>caught up</Text> : null}
-        </View>
-        {answer ? (
-          <View style={styles.answerRow}>
-            {day.puzzle?.image ? (
-              <Image source={{ uri: imageUrl(day.puzzle.image, 'thumb') ?? undefined }} style={styles.thumb} contentFit="cover" />
-            ) : null}
-            <Text style={[styles.main, styles.answerText]} numberOfLines={2}>{answer}</Text>
-          </View>
+    // TouchableOpacity, not Pressable: NativeWind's Pressable drops a style function.
+    <TouchableOpacity
+      onPress={onPress}
+      style={styles.carRow}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={finished ? `${date}: ${answer}` : `${date}: not played. Play now`}
+    >
+      <View style={styles.carSquare}>
+        {image ? (
+          <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" />
         ) : (
-          <Text style={[styles.main, styles.unknown]}>???</Text>
+          <Text style={styles.carUnknown}>?</Text>
         )}
-        {note ? <Text style={[styles.note, { color: brand }]}>{note}</Text> : null}
       </View>
-      {finished && play ? <MiniGrid guesses={play.guesses} /> : <ChevronRight size={20} color="#666666" />}
-    </Row>
+      <View style={styles.carCopy}>
+        <Text style={styles.carDate} numberOfLines={1}>
+          {date}{finished && play?.late ? ' · caught up' : ''}
+        </Text>
+        {answer ? <Text style={styles.carTitle} numberOfLines={2}>{answer}</Text> : null}
+      </View>
+      <View style={styles.carEnd}>
+        {finished && play ? (
+          <>
+            {play.hint_used ? <HintBulb size={14} /> : null}
+            <GuessGrid grid={play.guesses.map((g) => [g.make_correct, g.model_correct] as [boolean, boolean])} />
+          </>
+        ) : (
+          <View style={styles.playNow}>
+            <Text style={styles.playNowText}>{play ? 'Continue' : 'Play now'}</Text>
+          </View>
+        )}
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -141,6 +140,22 @@ const styles = StyleSheet.create({
   auctionThumb: { width: 56, height: 42, borderRadius: 8, backgroundColor: GAME_INSET },
   pill: { height: 20, justifyContent: 'center', borderRadius: 10, paddingHorizontal: 8 },
   pillText: { fontSize: 11.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  grid: { gap: 3 },
-  gridRow: { flexDirection: 'row', gap: 3 },
+  // Guess the Car's day: a full row, slightly lighter than the pane.
+  carRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, height: CAR_ROW_H,
+    backgroundColor: '#2A2A2A', borderRadius: CAR_ROW_RADIUS, overflow: 'hidden', paddingRight: 12,
+  },
+  // Flush left (the row's corners round it there); its own right corners match the row's.
+  carSquare: {
+    width: CAR_ROW_H, height: CAR_ROW_H, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: GAME_INSET, overflow: 'hidden',
+    borderTopRightRadius: CAR_ROW_RADIUS, borderBottomRightRadius: CAR_ROW_RADIUS,
+  },
+  carUnknown: { color: '#666666', fontSize: 26, fontWeight: '700' },
+  carCopy: { flex: 1, minWidth: 0, gap: 2 },
+  carDate: { color: COLOR_GRAY_160, fontSize: 12, fontWeight: '600' },
+  carTitle: { color: COLOR_WHITE, fontSize: 15, fontWeight: '600' },
+  carEnd: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  playNow: { height: 28, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: COLOR_GRAY_224 },
+  playNowText: { color: COLOR_BLACK, fontSize: 12.5, fontWeight: '700' },
 });

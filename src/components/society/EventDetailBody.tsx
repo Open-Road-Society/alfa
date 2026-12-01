@@ -34,6 +34,7 @@ import EventImage from './EventImage';
 import { googleCalendarUrl } from '../../utils/calendarLinks';
 import { openInMaps } from '../../utils/openInMaps';
 import RowEndSpacer from '../ui/RowEndSpacer';
+import TaggedProVideosShelf from '../videos/TaggedProVideosShelf';
 import type { SocietyEvent, User, EventAttendee } from '../../types/api';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, PANE_BG } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
@@ -427,6 +428,10 @@ export function EventDetailBody({
         )}
         </View>
         )}
+
+        {/* Pro videos tagged with it — locked for anyone who isn't Pro. In
+            the page's padding, its row out to the screen's edges. */}
+        <TaggedProVideosShelf params={{ event_id: eventId }} inset={0} bleed={16} />
 
         {/* Comments — last, so the screen ends where the conversation is */}
         <View style={styles.comments}>

@@ -11,11 +11,11 @@ import { FONT_INTER } from '../../constants/fonts';
 const FACE = 22;
 
 /** One liker's face — looked up by id, and shared with the likers panel's rows. */
-function Face({ userId, first }: { userId: string; first: boolean }) {
+function Face({ userId, first, size }: { userId: string; first: boolean; size: number }) {
   const { data: user } = useGetUserByIdQuery(userId, { skip: !userId });
   return (
-    <View style={[styles.face, !first && styles.overlap]}>
-      <Avatar user={user} size={FACE} edge={false} />
+    <View style={[styles.face, { borderRadius: size / 2 }, !first && { marginLeft: -Math.round(size * 0.36) }]}>
+      <Avatar user={user} size={size} edge={false} />
     </View>
   );
 }
@@ -26,12 +26,14 @@ function Face({ userId, first }: { userId: string; first: boolean }) {
  * per person. Past `max` of them, a "+x" circle leads the stack for the rest —
  * it sits on the left because the row reads leftward from the heart.
  */
-export default function LikerFaces({ likers, total, max = 3, onOpen, label = 'See everyone who liked this', style }: {
+export default function LikerFaces({ likers, total, max = 3, size = FACE, onOpen, label = 'See everyone who liked this', style }: {
   /** user_ids, most recent first. */
   likers: string[];
   /** Everyone who liked it — the "+x" is what's past the faces. */
   total: number;
   max?: number;
+  /** Each face's size — the rail's 22 by default; a comment's smaller. */
+  size?: number;
   onOpen: (origin: SummaryOrigin | null) => void;
   /** What a screen reader says the faces open — the rail's tagged faces reuse these. */
   label?: string;
@@ -51,11 +53,11 @@ export default function LikerFaces({ likers, total, max = 3, onOpen, label = 'Se
       {/* Everyone past the faces shown — past `max`, or past the few the
           list happened to carry. */}
       {rest > 0 && (
-        <View style={[styles.face, styles.more]}>
+        <View style={[styles.face, styles.more, { minWidth: size, height: size, borderRadius: size / 2 }]}>
           <Text style={styles.moreText}>+{formatActionCount(rest)}</Text>
         </View>
       )}
-      {faces.map((id, i) => <Face key={id} userId={id} first={i === 0 && !(rest > 0)} />)}
+      {faces.map((id, i) => <Face key={id} userId={id} size={size} first={i === 0 && !(rest > 0)} />)}
     </SummaryTouchable>
   );
 }

@@ -42,9 +42,14 @@ type Row = { kind: 'car'; day: CarDay } | { kind: 'auction'; day: AuctionDay };
  * screen, to play it late or look back on it; today's is today's game.
  * Ported from Car Spotter's History screen.
  */
-export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: fixed }: SectionScreenProps & {
+export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: fixed, onLeave }: SectionScreenProps & {
   /** Just this game's days, with no switch — from the game's own screen (GameListScreen). */
   game?: DailyGameKind;
+  /**
+   * In a pane (GameListPane), opening a day has to wait for the pane to
+   * close — this is handed the navigation to run once it has.
+   */
+  onLeave?: (go: () => void) => void;
 }) {
   const navigation = useNavigation<any>();
   const [picked, setGame] = useState<DailyGameKind>('car');
@@ -70,11 +75,16 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
   );
 
   // Today's is the game itself; any other day is that day's.
-  const open = (date: string) => navigation.navigate('DailyGame', date === today ? { game } : { game, date });
+  const open = (date: string) => {
+    const go = () => navigation.navigate('DailyGame', date === today ? { game } : { game, date });
+    if (onLeave) onLeave(go); else go();
+  };
 
-  const header = (
+  // Fixed to one game (its pane, from the game's screen): just the days —
+  // the record's already on the game. PRO › Games keeps its switch and record.
+  const header = fixed ? null : (
     <View style={styles.header}>
-      {fixed ? null : <GamePicker value={game} onChange={setGame} />}
+      <GamePicker value={game} onChange={setGame} />
       {isCar
         ? (carStats ? <CarStatsSummary stats={carStats} /> : null)
         : (auctionStats ? <AuctionStatsSummary stats={auctionStats} /> : null)}
@@ -93,8 +103,9 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
         : q.isError ? <EmptyState title="Couldn't load past games" actionLabel="Try again" onAction={q.refetch} />
         : <EmptyState title="Nothing yet" />}
       ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={COLOR_WHITE} /> : null}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
-      contentContainerStyle={[styles.content, { paddingTop: headerPad + 12, paddingBottom: bottomPad }]}
+      ItemSeparatorComponent={() => <View style={[styles.sep, fixed && styles.sepPane]} />}
+      // In the game's pane the rows run nearly the pane's full width.
+      contentContainerStyle={[styles.content, fixed && styles.contentPane, { paddingTop: headerPad + (fixed ? 24 : 12), paddingBottom: bottomPad }]}
       onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }}
       onEndReachedThreshold={0.5}
       refreshControl={refreshControl}
@@ -107,7 +118,9 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: GUTTER + 8 },
+  contentPane: { paddingHorizontal: 12 },
   header: { gap: 12, marginBottom: 14 },
-  sep: { height: 8 },
+  sep: { height: 10 },
+  sepPane: { height: 14 },
   more: { marginVertical: 16 },
 });

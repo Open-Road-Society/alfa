@@ -1,6 +1,6 @@
 {
   "name": "alfa",
-  "version": "1.93",
+  "version": "1.94",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",

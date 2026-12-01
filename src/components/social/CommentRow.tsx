@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { MoreVertical, Trash2 } from 'lucide-react-native';
@@ -8,12 +8,16 @@ import Avatar from '../ui/Avatar';
 import MentionText from '../ui/MentionText';
 import ReportButton from '../ui/ReportButton';
 import ActionSheet from '../ui/ActionSheet';
-import { useGetUserByIdQuery, useDeleteCommentMutation, useGetLikeInfoQuery } from '../../api/apiService';
+import { useGetUserByIdQuery, useDeleteCommentMutation, useGetLikeInfoQuery, useGetLikeUsersQuery } from '../../api/apiService';
+import LikerFaces from './LikerFaces';
+import LikersSheet from './LikersSheet';
+import { useLikeState } from '../../hooks/useLikeState';
 import LikeButton from './LikeButton';
 import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
 import { measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
 import ImageLightbox from '../ui/ImageLightbox';
+import { usePosterRatio } from '../../hooks/usePosterRatio';
 import { imageUrl } from '../../utils/image';
 import type { GalleryItem } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts';
@@ -145,6 +149,17 @@ export default function CommentRow({
    * post detail, listing, group item) gets the heart for free.
    */
   const { data: likeInfo } = useGetLikeInfoQuery(commentId, { skip: !commentId || !!comment.removed });
+  /**
+   * Who liked it, as small faces beside the heart — tapping them opens the
+   * list. Asked only once there's a like to show: most comments have none,
+   * and a thread is many rows. A like made here (useLikeState) over both.
+   */
+  const knownLike = useLikeState(commentId);
+  const likeTotal = knownLike?.count ?? likeInfo?.total ?? likeInfo?.count ?? 0;
+  const { data: likeUsers } = useGetLikeUsersQuery(commentId, { skip: !commentId || !!comment.removed || likeTotal === 0 });
+  const likers = likeTotal > 0 ? (knownLike?.users ?? likeUsers?.users ?? []) : [];
+  /** Non-undefined while the likers panel is open: the faces it grew out of. */
+  const [likersOrigin, setLikersOrigin] = useState<SummaryOrigin | null | undefined>(undefined);
   if (hiddenIds.includes(commentId)) return null;
 
   /**
@@ -220,6 +235,11 @@ export default function CommentRow({
           <Text style={[styles.replyText, { color: replyOpen ? colors.primaryAlt : colors.greyDark }]}>Reply</Text>
         </TouchableOpacity>
       ) : <View />}
+      <View style={styles.likeGroup}>
+      {/* Who liked it — tap for everyone. */}
+      {likers.length > 0 ? (
+        <LikerFaces likers={likers} total={likeTotal} size={18} onOpen={setLikersOrigin} />
+      ) : null}
       <LikeButton
         documentId={commentId}
         entryType="comment"
@@ -234,6 +254,7 @@ export default function CommentRow({
         countFirst
         style={[styles.actionBtn, styles.likeBtn]}
       />
+      </View>
     </View>
   ) : null;
 
@@ -323,57 +344,37 @@ export default function CommentRow({
             />
           ) : null}
 
-          {/* Fixed 16:9 in the thread so a run of comments keeps an even rhythm
-              whatever shape the photos are; tapping opens it whole.
-
-              Several photos go in a strip you page through, each at four
-              fifths of the width so the next one shows at the edge — the
-              peek is what says there's more, without a dot row. One photo
-              takes the whole width; there's nothing to peek.
-
-              Sized in points from the measured column rather than by
-              percentage: a horizontal scroller's content has no width of its
-              own for a percentage to be a share of. */}
-          {photos.length > 0 && contentW > 0 && (() => {
-            const several = photos.length > 1;
-            const w = several ? Math.round(contentW * 0.8) : contentW;
-            // Runs on past the row's right padding, so a photo slides off at
-            // the edge rather than stopping short of it.
-            const padR = compact ? COMPACT_PAD_X : ROW_PAD_X;
-            return (
-              <ScrollView
-                horizontal
-                scrollEnabled={several}
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={w + PHOTO_GAP}
-                snapToAlignment="start"
-                decelerationRate="fast"
-                style={{ marginRight: -padR }}
-                contentContainerStyle={[styles.photoRow, { gap: PHOTO_GAP, paddingRight: padR }]}
-                // Beside the words it could steal a vertical swipe; nested in
-                // the thread's scroller, this keeps the pages feeling like one.
-                nestedScrollEnabled
-              >
-                {photos.map((uri, i) => (
-                  <TouchableOpacity
-                    key={`${uri}_${i}`}
-                    style={[styles.photoFrame, { width: w, borderColor: colors.borderDark }]}
-                    onPress={() => setLightboxIndex(i)}
-                    activeOpacity={0.9}
-                    accessibilityRole="imagebutton"
-                    accessibilityLabel={several ? `View photo ${i + 1} of ${photos.length}` : 'View photo'}
-                  >
-                    <Image source={{ uri }} style={styles.photo} contentFit="cover" transition={150} />
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            );
-          })()}
+          {/* Each photo a third of the words' width at its own shape, three
+              to a row; tapping one opens it whole, with the others to swipe.
+              Sized in points from the measured column. */}
+          {photos.length > 0 && contentW > 0 && (
+            <View style={[styles.photoRow, { gap: PHOTO_GAP }]}>
+              {photos.map((uri, i) => (
+                <CommentPhoto
+                  key={`${uri}_${i}`}
+                  uri={uri}
+                  // A third of the words' width, the gaps shared out, so three sit to a row.
+                  width={Math.floor((contentW - PHOTO_GAP * 2) / 3)}
+                  borderColor={colors.borderDark}
+                  label={photos.length > 1 ? `View photo ${i + 1} of ${photos.length}` : 'View photo'}
+                  onPress={() => setLightboxIndex(i)}
+                />
+              ))}
+            </View>
+          )}
         </View>
 
         {actions}
         {below}
       </View>
+      {commentId ? (
+        <LikersSheet
+          entryId={commentId}
+          visible={likersOrigin !== undefined}
+          origin={likersOrigin}
+          onClose={() => setLikersOrigin(undefined)}
+        />
+      ) : null}
       <ImageLightbox
         images={photos}
         initialIndex={lightboxIndex ?? 0}
@@ -445,12 +446,12 @@ const styles = StyleSheet.create({
   emojiCompact: { fontSize: 13 * 3, lineHeight: 18 * 3 },
   // `alignItems: flex-start` so the row doesn't stretch its children on the
   // cross axis, which is the default and fights an aspect ratio.
-  photoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 8 },
+  photoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', paddingTop: 8 },
   photoFrame: {
     borderRadius: 10, overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  photo: { width: '100%', aspectRatio: 16 / 9 },
+  photo: { width: '100%', height: '100%' },
   time:     { fontSize: 11, fontStyle: 'italic' },
   // Bare glyphs, no outline. The heart's widens when it has a count to carry.
   actionBtn: {
@@ -458,4 +459,37 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   likeBtn: { paddingHorizontal: 8, gap: 4 },
+  // The likers' faces, then the count and heart.
+  likeGroup: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 });
+
+/** The tallest and widest a comment photo's frame goes — a panorama or a long screenshot is cropped to these. */
+const PHOTO_MIN_RATIO = 1 / 2;
+const PHOTO_MAX_RATIO = 3;
+
+/**
+ * One photo on a comment: a third of the words' width, at the photo's own
+ * shape (from its load; square until then), held between 1:2 and 3:1. A tap
+ * opens it full screen with the comment's others.
+ */
+function CommentPhoto({ uri, width, borderColor, label, onPress }: {
+  uri: string;
+  width: number;
+  borderColor: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const { ratio, onLoad } = usePosterRatio(1, undefined, true, uri);
+  const shape = Math.min(PHOTO_MAX_RATIO, Math.max(PHOTO_MIN_RATIO, ratio));
+  return (
+    <TouchableOpacity
+      style={[styles.photoFrame, { width, height: Math.round(width / shape), borderColor }]}
+      onPress={onPress}
+      activeOpacity={0.9}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={label}
+    >
+      <Image source={{ uri }} style={styles.photo} contentFit="cover" transition={150} onLoad={onLoad} />
+    </TouchableOpacity>
+  );
+}

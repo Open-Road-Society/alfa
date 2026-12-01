@@ -132,6 +132,8 @@ export interface CarStats {
   played: number;
   won: number;
   win_rate: number;
+  /** 0–100: how well, not just whether — a first-try win is 100 (horacio's accuracyOf). Older servers leave it out. */
+  accuracy?: number;
   current_streak: number;
   max_streak: number;
   /** Wins by attempt count, keyed '1'..'5'. Losses are `played - won`. */
@@ -146,6 +148,10 @@ export interface CarLeaderboardEntry {
   won: number;
   /** Percent, one decimal. */
   win_rate: number;
+  /** 0–100, one decimal — the average of each game's accuracy. Older servers leave it out. */
+  accuracy?: number;
+  /** What the board ranks by: each game's accuracy plus a speed bonus, summed. Older servers leave it out. */
+  points?: number;
   hints?: number;
   avg_ms: number | null;
   best_ms: number | null;

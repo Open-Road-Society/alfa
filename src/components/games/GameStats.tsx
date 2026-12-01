@@ -1,11 +1,20 @@
-import React, { useState } from 'react';
-import { View, Pressable, StyleSheet, LayoutAnimation } from 'react-native';
-import { ChevronDown, Flame } from 'lucide-react-native';
+import React, { useRef, useState } from 'react';
+import { View, Pressable, TouchableOpacity, StyleSheet, LayoutAnimation } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { ChevronDown, Flame, Zap } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
-import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
+import Avatar from '../ui/Avatar';
+import AvatarStack from '../ui/AvatarStack';
+import SummaryModal from '../ui/SummaryModal';
+import { SpotHintBadge } from '../feed/SpotResultBody';
+import { GuessGrid } from './GuessRow';
+import { HEAT, bandOf } from './Bullseye';
+import { useGetSpotFeedTodayQuery } from '../../api/apiService';
+import { useAppSelector } from '../../store/store';
 import { colors } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_GRAY_160, COLOR_WHITE } from '../../constants/config';
-import { MAX_ATTEMPTS, type AuctionStats, type CarStats } from '../../types/games';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_GRAY_224, COLOR_WHITE } from '../../constants/config';
+import { FONT_INTER } from '../../constants/fonts';
+import { MAX_ATTEMPTS, type AuctionStats, type CarStats, type DailyGameKind } from '../../types/games';
 import { GAME_CARD } from './game';
 
 /**
@@ -14,27 +23,132 @@ import { GAME_CARD } from './game';
  * bullseyes. Ported from Car Spotter's StatsSummary and GameStatsSummary.
  */
 
-/** One number on its own tile. */
-function Stat({ value, label }: { value: string | number; label: string }) {
+/**
+ * One number on its own tile — `icon` beside it, `extra` under the label;
+ * `wide` takes twice the room; `inline` puts the label beside the number, in
+ * white ("12 played").
+ */
+function Stat({ value, label, icon, extra, wide = false, inline = false }: {
+  value: string | number;
+  label: string;
+  icon?: React.ReactNode;
+  extra?: React.ReactNode;
+  wide?: boolean;
+  inline?: boolean;
+}) {
   return (
-    <View style={styles.tile}>
-      <Text style={styles.statValue}>{value}</Text>
+    <View style={[styles.tile, wide && styles.tileWide]}>
+      <View style={[styles.valueRow, inline && styles.valueRowInline]}>
+        {icon}
+        <Text style={styles.statValue}>{value}</Text>
+        {inline ? <Text style={styles.inlineLabel} numberOfLines={1}>{label.toLowerCase()}</Text> : null}
+      </View>
       {/* One line, whatever the tile's width: shrinks a touch rather than wrap. */}
-      <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label}</Text>
+      {inline ? null : (
+        <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label}</Text>
+      )}
+      {extra ? <View style={styles.extra}>{extra}</View> : null}
     </View>
   );
 }
+
+/** How many faces show before the "+N". */
+const FACES = 5;
+const FACE = 30;
+
+/**
+ * Today's car players, as a row of faces on the Played tile — up to five,
+ * then "+N" — opening the list of everyone who's played today's car and how
+ * they did (the home feed's Played Today, car only). You first, marked
+ * "You". A row opens that member's profile once the panel has closed.
+ */
+function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
+  const navigation = useNavigation<any>();
+  const { data } = useGetSpotFeedTodayQuery();
+  const userInfo = useAppSelector((s) => s.auth.userInfo);
+  const [open, setOpen] = useState(false);
+  // Navigating while the panel's still fading out freezes iOS — go once it's gone.
+  const afterClose = useRef<(() => void) | null>(null);
+
+  // Who's played this game today: the car's guessers, or the auction's.
+  const played = (p: { car: unknown; auction: unknown }) => !!(game === 'car' ? p.car : p.auction);
+  const others = (data?.players ?? []).filter((p) => played(p) && p.user.user_id !== userInfo?.user_id);
+  const me = data?.me && played(data.me) && userInfo
+    ? { user: userInfo as any, car: data.me.car, auction: data.me.auction, played_at: null as string | null }
+    : null;
+  const everyone = me ? [me, ...others] : others;
+  if (!everyone.length) return null;
+
+  const openProfile = (u: { user_id: string; username: string }) => {
+    afterClose.current = () => navigation.navigate('UserDetail', { userId: u.user_id, username: u.username });
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <TouchableOpacity
+        onPress={() => setOpen(true)}
+        style={styles.faces}
+        activeOpacity={0.8}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`${everyone.length} played today's ${game === 'car' ? 'car' : 'auction'}. See how they did`}
+      >
+        {/* The group page's stack (AvatarStack): bare faces, a white "+N". */}
+        <AvatarStack
+          users={everyone.map((p) => p.user)}
+          max={FACES}
+          size={FACE}
+          edge={false}
+          moreColor={COLOR_WHITE}
+          moreTextColor={COLOR_BLACK}
+        />
+      </TouchableOpacity>
+
+      <SummaryModal
+        visible={open}
+        onClose={() => setOpen(false)}
+        onClosed={() => { const go = afterClose.current; afterClose.current = null; go?.(); }}
+      >
+        <View style={styles.sheet}>
+          {everyone.map((p, i) => (
+            <TouchableOpacity
+              key={p.user.user_id}
+              onPress={() => openProfile(p.user)}
+              style={[styles.player, i === everyone.length - 1 && styles.playerLast]}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+            >
+              <View style={styles.playerFace}><Avatar user={p.user} size={44} edge={false} /></View>
+              {/* Level with the photo's middle. */}
+              <Text style={styles.playerName} numberOfLines={1}>{p === me ? 'You' : p.user.username}</Text>
+              {game === 'car' && p.car ? (
+                <View style={styles.playerResult}>
+                  {p.car.hint_used ? <SpotHintBadge /> : null}
+                  {/* The results page's table, small and without the words. */}
+                  <GuessGrid grid={p.car.grid} />
+                </View>
+              ) : null}
+              {game === 'auction' && p.auction ? <AuctionOff auction={p.auction} /> : null}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </SummaryModal>
+    </>
+  );
+}
+
+/** Today's row in the distribution: a light grey, so it reads as "you" without shouting. */
+const LIT = COLOR_GRAY_224;
 
 const ROWS = [...Array.from({ length: MAX_ATTEMPTS }, (_, i) => String(i + 1)), 'X'];
 
 /**
  * The car's. `highlight` is the row today's game landed in ('1'–'5', or 'X'
- * for a loss), in the brand colour; the distribution opens with it, folded
+ * for a loss), lit light grey; the distribution opens with it, folded
  * away otherwise.
  */
 export function CarStatsSummary({ stats, highlight }: { stats: CarStats; highlight?: string | null }) {
-  const brand = useBrandColor();
-  const brandText = useBrandTextColor();
   const dist = stats.distribution ?? {};
   const losses = Math.max(0, (stats.played ?? 0) - (stats.won ?? 0));
   const counts = ROWS.map((k) => (k === 'X' ? losses : Number(dist[k]) || 0));
@@ -48,10 +162,15 @@ export function CarStatsSummary({ stats, highlight }: { stats: CarStats; highlig
   return (
     <View style={styles.wrap}>
       <View style={styles.tiles}>
-        <Stat value={stats.played ?? 0} label="Played" />
-        <Stat value={Math.round(stats.win_rate ?? 0)} label="Win %" />
-        <Stat value={stats.current_streak ?? 0} label="Current streak" />
-        <Stat value={stats.max_streak ?? 0} label="Max streak" />
+        {/* Twice the room: five faces and the "+N" don't fit a third. */}
+        <Stat value={stats.played ?? 0} label="Played" extra={<TodayPlayers />} wide inline />
+        {/* How well, not just whether: 100 is every car first try (horacio's accuracyOf). */}
+        <Stat value={`${Math.round(stats.accuracy ?? stats.win_rate ?? 0)}%`} label="Accuracy" />
+        <Stat
+          value={stats.current_streak ?? 0}
+          label="Streak"
+          icon={<Zap size={17} color={COLOR_WHITE} fill={COLOR_WHITE} strokeWidth={2} />}
+        />
       </View>
       <View style={styles.card}>
         <Pressable onPress={toggle} style={styles.headingRow} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: open }}>
@@ -68,8 +187,8 @@ export function CarStatsSummary({ stats, highlight }: { stats: CarStats; highlig
                   <Text style={styles.barKey}>{k}</Text>
                   <View style={styles.barTrack}>
                     {/* A floor width so a zero still shows its count. */}
-                    <View style={[styles.bar, { width: `${Math.max(8, (n / most) * 100)}%`, backgroundColor: on ? brand : '#3C3C3C' }]}>
-                      <Text style={[styles.barCount, { color: on ? brandText : COLOR_WHITE }]}>{n}</Text>
+                    <View style={[styles.bar, { width: `${Math.max(8, (n / most) * 100)}%`, backgroundColor: on ? LIT : '#3C3C3C' }]}>
+                      <Text style={[styles.barCount, { color: on ? COLOR_BLACK : COLOR_WHITE }]}>{n}</Text>
                     </View>
                   </View>
                 </View>
@@ -82,14 +201,34 @@ export function CarStatsSummary({ stats, highlight }: { stats: CarStats; highlig
   );
 }
 
-/** The auction's: played, average and best score, and bullseyes (within 5% of the price). */
+/**
+ * How far off an auction guess was, for the played-today list: a dot in the
+ * strip's colours (Bullseye's HEAT) and "8% under" — spoiler-free, no prices.
+ */
+function AuctionOff({ auction }: { auction: { off_pct: number | null; bullseye: boolean } }) {
+  const off = auction.off_pct;
+  const pct = off == null ? null : Math.abs(off);
+  const color = pct == null ? '#666666' : HEAT[bandOf(pct)];
+  return (
+    <View style={styles.playerResult}>
+      <View style={[styles.offDot, { backgroundColor: color }]} />
+      <Text style={styles.offText}>
+        {pct == null ? '—' : pct < 0.5 ? 'On the price' : `${Math.round(pct)}% ${off! < 0 ? 'under' : 'over'}`}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The auction's: played (with today's players, as the car's), and the
+ * average and best score.
+ */
 export function AuctionStatsSummary({ stats }: { stats: AuctionStats }) {
   return (
     <View style={styles.tiles}>
-      <Stat value={stats.played ?? 0} label="Played" />
+      <Stat value={stats.played ?? 0} label="Played" extra={<TodayPlayers game="auction" />} wide inline />
       <Stat value={Math.round(stats.average_score ?? 0)} label="Avg score" />
       <Stat value={stats.best_score ?? 0} label="Best score" />
-      <Stat value={stats.bullseyes ?? 0} label="Bullseyes" />
     </View>
   );
 }
@@ -114,17 +253,39 @@ const styles = StyleSheet.create({
     flex: 1, alignItems: 'center', justifyContent: 'center',
     backgroundColor: GAME_CARD, borderRadius: COMMON_RADIUS, paddingVertical: 14, paddingHorizontal: 4,
   },
+  tileWide: { flex: 2 },
   card: { backgroundColor: GAME_CARD, borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingBottom: 16 },
+  valueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  valueRowInline: { alignItems: 'baseline', gap: 6 },
+  inlineLabel: { color: COLOR_WHITE, fontSize: 15, fontWeight: '600' },
   statValue: { color: COLOR_WHITE, fontSize: 20, fontWeight: '800' },
   statLabel: { color: COLOR_GRAY_160, fontSize: 11, fontWeight: '600', textAlign: 'center', marginTop: 2, maxWidth: '100%' },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16 },
-  heading: { color: COLOR_WHITE, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  heading: { color: COLOR_WHITE, fontSize: 14, fontWeight: '400' },
   bars: { gap: 5, marginTop: 8 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   barKey: { width: 12, color: COLOR_GRAY_160, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   barTrack: { flex: 1 },
   bar: { minHeight: 20, borderRadius: 4, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 6 },
   barCount: { fontSize: 12, fontWeight: '800' },
+  pressed: { opacity: 0.8 },
+  faces: { flexDirection: 'row', alignItems: 'center' },
+  // The room between a tile's number and what's under it (the Played faces).
+  extra: { marginTop: 16 },
+  // The panel's full width, each row across it: who on the left, how on the right.
+  // No side padding here: each row pads itself, so the rules between them run to the panel's edges.
+  sheet: { alignSelf: 'stretch', width: '100%', paddingTop: 4, paddingBottom: 4 },
+  player: {
+    alignSelf: 'stretch', width: '100%',
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.15)',
+  },
+  playerLast: { borderBottomWidth: 0 },
+  playerFace: { alignSelf: 'center' },
+  playerName: { flex: 1, minWidth: 0, alignSelf: 'center', color: COLOR_WHITE, fontSize: 15, lineHeight: 20, fontFamily: FONT_INTER.bold },
+  offDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#000000' },
+  offText: { color: '#E0E0E0', fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  playerResult: { alignSelf: 'center', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, flexShrink: 0 },
   streak: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     height: 34, borderRadius: 17, paddingHorizontal: 12,

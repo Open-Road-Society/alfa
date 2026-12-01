@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, Alert, RefreshControl, Dimensions, Linking, Pressable, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Alert, RefreshControl, Dimensions, Linking, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useNavigation } from '@react-navigation/native';
@@ -17,11 +17,12 @@ import {
 } from '../../types/games';
 import ZoomedPuzzleImage from './ZoomedPuzzleImage';
 import GuessForm, { AttemptBar } from './GuessForm';
-import GuessRow from './GuessRow';
+import { GuessTable } from './GuessRow';
 import HintBulb from './HintBulb';
 import Stopwatch, { useStopwatchStart } from './Stopwatch';
+import Countdown from './Countdown';
 import {
-  GAME_BG, GAME_CARD, GAME_GUTTER, GAME_INSET, HIT_SOFT, MISS_SOFT,
+  GAME_BG, GAME_CARD, GAME_GUTTER, GAME_INSET, HIT, MISS, RECORD_LINE, RECORD_RADIUS,
   answerLabel, blurForAttempts, formatElapsed, pixelatedImage, scatterFocus, scatterZoom, zoomForAttempts,
 } from './game';
 
@@ -36,15 +37,15 @@ function winLine(attempts: number): string {
 }
 
 /**
- * The photo, edge to edge. A finished game's banner across its top says how
- * it went — a colour on the photo rather than a pop-up, so the answer and the
- * full photo it zooms out to stay in view.
+ * The photo, edge to edge — zooming out to the whole car once it's over
+ * (how it went is the ResultBar under it). Once it's over, `resetsAt` puts
+ * the countdown to the next car in its bottom-right corner.
  */
-function PuzzleCard({ puzzle, play, mode, timeMs, onReady }: {
+function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
   puzzle: CarPuzzle;
   play: CarPlay | null;
   mode: CarMode;
-  timeMs?: number | null;
+  resetsAt?: string | null;
   onReady?: () => void;
 }) {
   const status = play?.status ?? 'playing';
@@ -77,29 +78,43 @@ function PuzzleCard({ puzzle, play, mode, timeMs, onReady }: {
         style={styles.window}
         onReady={onReady}
       />
-      {finished && play?.answer ? (
-        // 80% of the colour (`CC`), so the car still shows through.
-        <View style={styles.bannerArea} pointerEvents="none">
-          <View style={[styles.banner, { backgroundColor: `${status === 'won' ? HIT_SOFT : MISS_SOFT}CC` }]}>
-            <View style={styles.bannerCopy}>
-              <Text style={styles.bannerTitle}>
-                {status === 'won'
-                  ? [winLine(attempts), answerLabel(play.answer)].filter(Boolean).join(' ')
-                  : `The answer was ${answerLabel(play.answer)}`}
-              </Text>
-            </View>
-            {status === 'won' ? (
-              <View style={styles.timePill} accessibilityLabel={`In ${attempts} of ${MAX_ATTEMPTS} guesses`}>
-                <Text style={styles.timeText}>{attempts}/{MAX_ATTEMPTS}</Text>
-              </View>
-            ) : null}
-            {timeMs ? (
-              <View style={styles.timePill} accessibilityLabel={`Time ${formatElapsed(timeMs)}`}>
-                <Timer size={13} color={COLOR_WHITE} />
-                <Text style={styles.timeText}>{formatElapsed(timeMs)}</Text>
-              </View>
-            ) : null}
-          </View>
+      {finished && resetsAt ? (
+        <View style={styles.resetsPill} pointerEvents="none">
+          <Countdown nextAt={resetsAt} small />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * How it went, under the photo and over the guesses: the answer on green for
+ * a win or red for a miss, with the guess count and time beside it. Squared
+ * off like the guess table, so the two read as one record.
+ */
+function ResultBar({ play, timeMs }: { play: CarPlay; timeMs?: number | null }) {
+  if (play.status === 'playing' || !play.answer) return null;
+  const won = play.status === 'won';
+  const attempts = play.attempts ?? 0;
+  return (
+    // The guess table's greens and reds, corner and edge, so the two read as one record.
+    <View style={[styles.banner, { backgroundColor: won ? HIT : MISS }]}>
+      <View style={styles.bannerCopy}>
+        <Text style={styles.bannerTitle}>
+          {won
+            ? [winLine(attempts), answerLabel(play.answer)].filter(Boolean).join(' ')
+            : `The answer was ${answerLabel(play.answer)}`}
+        </Text>
+      </View>
+      {won ? (
+        <View style={styles.timePill} accessibilityLabel={`In ${attempts} of ${MAX_ATTEMPTS} guesses`}>
+          <Text style={styles.timeText}>{attempts}/{MAX_ATTEMPTS}</Text>
+        </View>
+      ) : null}
+      {timeMs ? (
+        <View style={styles.timePill} accessibilityLabel={`Time ${formatElapsed(timeMs)}`}>
+          <Timer size={13} color={COLOR_WHITE} />
+          <Text style={styles.timeText}>{formatElapsed(timeMs)}</Text>
         </View>
       ) : null}
     </View>
@@ -134,9 +149,9 @@ function MemberCredit({ credit, play }: { credit: CarCredit; play: CarPlay }) {
   const car = answerLabel(play.answer);
   return (
     <View style={styles.credit}>
-      <Pressable
+      <TouchableOpacity activeOpacity={0.7}
         onPress={() => navigation.navigate('UserDetail', { userId: user.user_id, username: user.username })}
-        style={({ pressed }) => [styles.creditWho, pressed && styles.pressed]}
+        style={[styles.creditWho]}
         accessibilityRole="button"
         accessibilityLabel={`@${user.username}'s profile`}
       >
@@ -144,16 +159,16 @@ function MemberCredit({ credit, play }: { credit: CarCredit; play: CarPlay }) {
         <Text style={styles.creditLine} numberOfLines={2}>
           This is <Text style={styles.creditHandle}>@{user.username}</Text>{car ? `'s ${car}` : "'s car"}
         </Text>
-      </Pressable>
+      </TouchableOpacity>
       {credit.garage_car_id ? (
-        <Pressable
+        <TouchableOpacity activeOpacity={0.7}
           onPress={() => navigation.navigate('CarDetail', { carId: credit.garage_car_id })}
-          style={({ pressed }) => [styles.viewCar, { backgroundColor: brand }, pressed && styles.pressed]}
+          style={[styles.viewCar, { backgroundColor: brand }]}
           accessibilityRole="button"
         >
           <Text style={[styles.viewCarText, { color: brandText }]}>View Car</Text>
           <ArrowUpRight size={13} color={brandText} strokeWidth={2.4} />
-        </Pressable>
+        </TouchableOpacity>
       ) : null}
     </View>
   );
@@ -184,11 +199,11 @@ function HintButton({ busy, used, onUse }: { busy: boolean; used: boolean; onUse
     ],
   );
   return (
-    <Pressable
+    <TouchableOpacity activeOpacity={0.7}
       onPress={confirm}
       // Once used it stays, spent: the hint's over it now.
       disabled={busy || used}
-      style={({ pressed }) => [styles.hintButton, pressed && styles.pressed, used && styles.hintSpent]}
+      style={[styles.hintButton, used && styles.hintSpent]}
       accessibilityRole="button"
       accessibilityLabel="Hint"
       accessibilityState={{ disabled: busy || used }}
@@ -199,7 +214,7 @@ function HintButton({ busy, used, onUse }: { busy: boolean; used: boolean; onUse
           <Text style={styles.hintLabel}>Hint</Text>
         </>
       )}
-    </Pressable>
+    </TouchableOpacity>
   );
 }
 
@@ -209,12 +224,16 @@ function HintButton({ busy, used, onUse }: { busy: boolean; used: boolean; onUse
  * button pinned to the bottom, riding up on the keyboard. Today's car and a
  * past day's are the same game; `puzzle.play_date` is what guesses are for.
  *
- * `above` goes over the photo; `children` under a finished game; `doneFooter`
- * is pinned to the bottom once it's over.
+ * `above` goes over the photo; `below` after the guesses (and, mid-game, the
+ * form); `children` under a finished game, set off from the guesses by a
+ * rule; `resetsAt` is the countdown on the finished photo; `doneFooter` is
+ * pinned to the bottom once it's over.
  */
 export default function CarGame({
-  puzzle, play, credit, onStale, above, refreshing, onRefresh, timed = false, children, doneFooter,
+  puzzle, play, credit, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, topPad = 0,
 }: {
+  /** Room at the top for a header floating over the scroll — it scrolls up under it. */
+  topPad?: number;
   puzzle: CarPuzzle;
   play: CarPlay | null;
   /** Whose car it is — sent once the game is over. */
@@ -222,6 +241,9 @@ export default function CarGame({
   /** A refused guess: pick up the game's real state. */
   onStale: () => void;
   above?: React.ReactNode;
+  below?: React.ReactNode;
+  /** When the next car comes — shown on the photo once this one's over. */
+  resetsAt?: string | null;
   refreshing: boolean;
   onRefresh: () => void;
   /** On-the-day games are timed, from the photo first showing. */
@@ -301,16 +323,19 @@ export default function CarGame({
         contentContainerStyle={[
           styles.content,
           !finished && styles.contentPlaying,
-          { paddingBottom: insets.bottom + footerH + 16 },
+          { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 },
         ]}
+        scrollIndicatorInsets={{ top: topPad }}
         // Clear of the pinned button too, not just the keyboard.
         bottomOffset={KEYBOARD_GAP + footerH}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLOR_WHITE} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLOR_WHITE} progressViewOffset={topPad} />}
       >
-        {above}
-        <PuzzleCard puzzle={puzzle} play={play} mode={mode} timeMs={play?.time_ms ?? endedAt} onReady={onPhotoReady} />
+        {/* Right on top of the photo: the content's gap taken back. */}
+        {above ? <View style={{ marginBottom: -(finished ? 16 : 8) }}>{above}</View> : null}
+        <PuzzleCard puzzle={puzzle} play={play} mode={mode} resetsAt={resetsAt} onReady={onPhotoReady} />
 
         {finished && play?.answer?.photo_credit ? <PhotoCredit credit={play.answer.photo_credit} /> : null}
+        {finished && play ? <ResultBar play={play} timeMs={play.time_ms ?? endedAt} /> : null}
         {finished && play && credit ? <MemberCredit credit={credit} play={play} /> : null}
 
         {/* Where you are, then how you got here, then the next guess. */}
@@ -321,11 +346,7 @@ export default function CarGame({
           </View>
         )}
 
-        {guesses.length > 0 && (
-          <View style={styles.guesses}>
-            {guesses.map((g, i) => <GuessRow key={i} guess={g} />)}
-          </View>
-        )}
+        <GuessTable guesses={guesses} />
 
         {!finished && (
           <GuessForm
@@ -338,7 +359,16 @@ export default function CarGame({
           />
         )}
 
-        {finished && play ? <View style={styles.finished}>{children}</View> : null}
+        {/* Your game above, the record below: a rule between them, then
+            `below` (Past Games, Leaderboard) over the record. Mid-game,
+            `below` follows the form. */}
+        {finished && play ? (
+          <>
+            <View style={styles.rule} />
+            {below}
+            {children ? <View style={styles.finished}>{children}</View> : null}
+          </>
+        ) : below}
       </FormScrollView>
 
       {finished && doneFooter ? (
@@ -392,11 +422,19 @@ const styles = StyleSheet.create({
   },
   // Never less than 30% of the screen, so a wide photo is cropped rather than a strip.
   window: { minHeight: Math.round(Dimensions.get('window').height * 0.3) },
-  bannerArea: { position: 'absolute', top: 10, left: 10, right: 10 },
+  // The guess table's corners (GuessTable), in the content's own gap.
   banner: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingLeft: 14, paddingRight: 5, paddingVertical: 5, borderRadius: 999,
+    borderRadius: RECORD_RADIUS, borderWidth: 1, borderColor: RECORD_LINE, overflow: 'hidden',
+    paddingLeft: 12, paddingRight: 8, paddingVertical: 8, minHeight: 40,
   },
+  resetsPill: {
+    position: 'absolute', right: 10, bottom: 10,
+    height: 26, paddingHorizontal: 10, borderRadius: 999,
+    justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.7)',
+  },
+  // A dark grey line, edge to edge like the photo.
+  rule: { height: 1, marginHorizontal: -GAME_GUTTER, backgroundColor: '#3A3A3A' },
   bannerCopy: { flex: 1, minWidth: 0 },
   bannerTitle: { color: COLOR_BLACK, fontSize: 13, fontWeight: '600' },
   timePill: {

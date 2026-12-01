@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { FeedStackParamList } from './types';
@@ -71,13 +72,22 @@ export default function FeedStackNavigator() {
       <Stack.Screen
         name="DailyGame"
         component={DailyGameScreen}
-        options={{ title: 'Daily Game', headerStyle: { backgroundColor: APP_BG }, headerShadowVisible: false, headerBackTitle: 'Back' }}
+        options={{
+          title: 'Daily Game',
+          // Transparent, so the game scrolls up under it (blurred on iOS);
+          // DailyGameScreen pads its content down by the header's height.
+          headerTransparent: true,
+          headerBlurEffect: 'systemChromeMaterialDark',
+          headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : APP_BG },
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+        }}
       />
       {/* A game's Past Games or Leaderboard, from its screen's links. */}
       <Stack.Screen
         name="GameList"
         component={GameListScreen}
-        options={{ title: 'Past Games', headerStyle: { backgroundColor: APP_BG }, headerShadowVisible: false, headerBackTitle: 'Back' }}
+        options={{ title: 'Past Games', headerStyle: { backgroundColor: APP_BG }, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}
       />
       {/* PRO › Videos' player — titled with the video once it's loaded. */}
       <Stack.Screen

@@ -43,6 +43,10 @@ export const GUESS_ROW_H = 40;
 export const HIT = COLOR_GREEN;
 export const MISS = COLOR_PRO;
 
+/** The finished game's record — the result bar and the guess table — share one corner and one line. */
+export const RECORD_RADIUS = 10;
+export const RECORD_LINE = 'rgba(0,0,0,0.2)';
+
 /** The same two as fills under black text, for the guess chips and the result banner. */
 export const HIT_SOFT = '#8FCB88';
 export const MISS_SOFT = '#FF8A92';

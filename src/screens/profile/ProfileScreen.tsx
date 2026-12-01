@@ -78,6 +78,7 @@ import RegionTile from '../../components/members/RegionTile';
 import ProfileLinks from '../../components/members/ProfileLinks';
 import ProfileSocials from '../../components/members/ProfileSocials';
 import PostStrip, { STRIP_PREVIEW_COUNT } from '../../components/social/PostStrip';
+import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
 import RouteStrip, { ROUTE_STRIP_PREVIEW_COUNT } from '../../components/routes/RouteStrip';
 import PollShelf, { POLL_SHELF_PREVIEW_COUNT } from '../../components/social/PollShelf';
 import FeedItemCard from '../../components/cards/FeedItemCard';
@@ -1348,6 +1349,8 @@ export default function ProfileScreen() {
           onViewAll={() => setActiveSection('posts')}
         />
         )}
+        {/* Their Pro videos, and ones they're tagged in — locked for anyone who isn't Pro. */}
+        {userId ? <TaggedProVideosShelf params={{ user_id: userId }} /> : null}
         </View>
         <View onLayout={sectionTabs.measure('garage')}>{garageEl}</View>
         {/* The questions they've asked, drawn as the feed draws them so the

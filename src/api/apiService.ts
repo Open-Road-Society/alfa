@@ -20,7 +20,7 @@ import type {
   CarToday, CarDay, CarDaysPage, CarPlay, CarCredit, CarStats, CarHistoryPage, CarLeaderboard,
   AuctionToday, AuctionDay, AuctionDaysPage, AuctionPlay, AuctionStats, AuctionLeaderboard, LeaderboardPeriod,
 } from '../types/games';
-import type { ProVideo, ProVideoMeta, ProVideoPage, ProVideoListParams, ProVideoFields } from '../types/proVideos';
+import type { ProVideo, ProVideoMeta, ProVideoPage, ProVideoListParams, ProVideoFields, ProVideoTaggedParams } from '../types/proVideos';
 import type { MarketplaceFindPage } from '../types/finds';
 import { carScopeKey } from '../utils/carScope';
 
@@ -3328,6 +3328,19 @@ export const apiService = createApi({
       ],
     }),
 
+    /**
+     * A member's, car's or event's Pro videos — the ones tagged with it, and
+     * for a member their own too. Anyone can list them; for someone who isn't
+     * Pro they come back `locked`, with no playback id.
+     */
+    getTaggedProVideos: builder.query<ProVideoPage & { locked: boolean }, ProVideoTaggedParams & { limit?: number }>({
+      query: (params) => ({ url: 'api/pro-videos/tagged', params: { limit: 12, ...params } }),
+      providesTags: (result) => [
+        { type: 'ProVideo', id: 'LIST' },
+        ...(result?.entries ?? []).map((v) => ({ type: 'ProVideo' as const, id: v.internal_id })),
+      ],
+    }),
+
     getProVideo: builder.query<ProVideo, string>({
       query: (id) => `api/pro-videos/${id}`,
       providesTags: (result, error, id) => [{ type: 'ProVideo', id }],
@@ -3927,6 +3940,7 @@ export const {
   useGetProVideoMetaQuery,
   useGetProVideosInfiniteQuery,
   useGetProVideoQuery,
+  useGetTaggedProVideosQuery,
   useUpdateProVideoMutation,
   useDeleteProVideoMutation,
   useCountProVideoViewMutation,

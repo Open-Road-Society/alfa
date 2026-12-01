@@ -6,12 +6,19 @@ import { ArrowRight } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { DAILY_GAMES, dayLabel } from './game';
+import { imageUrl } from '../../utils/image';
 import { useGetCarGameTodayQuery, useGetAuctionGameTodayQuery } from '../../api/apiService';
 import { colors as palette } from '../../constants/colors';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, SURFACE_MID } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /** Each tile's picture, in DAILY_GAMES' order — both blurred, so neither gives its answer away. */
+/** How blurred today's photos are on the tiles — enough that neither answer shows through. */
+const TODAY_BLUR = 22;
+
+/** A stacked row's height — and its picture's side. */
+const ROW_H = 96;
+
 const TILES = [
   { label: 'Guess the Car', blurb: '5 guesses to get the make and model', image: require('../../../assets/games/guess-the-car.jpg'), blur: 14 },
   { label: 'Guess the Auction', blurb: 'Guess the auction result, ranked by closest', image: require('../../../assets/games/guess-the-auction.jpg'), blur: 14 },
@@ -45,6 +52,14 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
   const auction = useGetAuctionGameTodayQuery().data;
   const today = [car, auction];
   const date = car?.puzzle?.play_date ?? auction?.puzzle?.play_date;
+  // Today's own photos — the car's and the auction's cover — heavily blurred,
+  // so they set the scene without giving either answer away. The bundled
+  // pictures stand in until they load, or on a day with no game.
+  const todayPictures = [
+    car?.puzzle?.image ? imageUrl(car.puzzle.image, 'medium') : null,
+    auction?.puzzle?.images?.[0] ? imageUrl(auction.puzzle.images[0], 'medium') : null,
+  ];
+  const pictureOf = (i: number) => (todayPictures[i] ? { uri: todayPictures[i]! } : null);
 
   return (
     <View style={styles.wrap}>
@@ -67,35 +82,51 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
           // Today's game, and you've not made a move in it yet.
           const isNew = !!today[i]?.puzzle && !today[i]?.play;
           return (
+            stacked ? (
+              // A row: the picture as a blurred square on the left (flush,
+              // its other corners rounded), then the title and line, then the arrow.
+              <TouchableOpacity
+                key={t.label}
+                style={styles.row}
+                onPress={() => navigation.navigate('DailyGame', { game: DAILY_GAMES[i].value })}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={isNew ? `${t.label}, new` : t.label}
+              >
+                <View style={styles.square}>
+                  <Image source={pictureOf(i) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
+                  {isNew ? (
+                    <View style={[styles.newBadge, styles.newBadgeStacked]}>
+                      <Text style={[styles.newText, styles.newTextStacked]}>NEW</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <View style={styles.stackedWords}>
+                  <Text style={[styles.label, styles.labelStacked]} numberOfLines={1}>{t.label}</Text>
+                  <Text style={styles.blurb} numberOfLines={2}>{t.blurb}</Text>
+                </View>
+                <ArrowRight size={22} color={COLOR_WHITE} strokeWidth={2.4} />
+              </TouchableOpacity>
+            ) : (
             <TouchableOpacity
               key={t.label}
-              style={[styles.tile, stacked && styles.tileStacked]}
+              style={styles.tile}
               onPress={() => navigation.navigate('DailyGame', { game: DAILY_GAMES[i].value })}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={isNew ? `${t.label}, new` : t.label}
             >
-              <Image source={t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={t.blur} />
+              <Image source={pictureOf(i) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
               {/* Clear at the top, darkening down to the title. */}
               <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
               {isNew ? (
-                <View style={[styles.newBadge, stacked && styles.newBadgeStacked]}>
-                  <Text style={[styles.newText, stacked && styles.newTextStacked]}>NEW</Text>
+                <View style={styles.newBadge}>
+                  <Text style={styles.newText}>NEW</Text>
                 </View>
               ) : null}
-              {stacked ? (
-                // The title, a line on what it is, and an arrow in the corner.
-                <View style={styles.stackedFoot}>
-                  <View style={styles.stackedWords}>
-                    <Text style={[styles.label, styles.labelStacked]} numberOfLines={1}>{t.label}</Text>
-                    <Text style={styles.blurb} numberOfLines={1}>{t.blurb}</Text>
-                  </View>
-                  <ArrowRight size={22} color={COLOR_WHITE} strokeWidth={2.4} />
-                </View>
-              ) : (
-                <Text style={styles.label} numberOfLines={2}>{t.label}</Text>
-              )}
+              <Text style={styles.label} numberOfLines={2}>{t.label}</Text>
             </TouchableOpacity>
+            )
           );
         })}
       </View>
@@ -121,8 +152,16 @@ const styles = StyleSheet.create({
     flex: 1, aspectRatio: 2, borderRadius: COMMON_RADIUS, overflow: 'hidden',
     backgroundColor: SURFACE_MID, justifyContent: 'flex-end',
   },
-  // Full width: a little shallower than side by side's 2:1, so both fit on screen.
-  tileStacked: { flex: 0, width: '100%', aspectRatio: 2.4 },
+  // Stacked: a full-width row, the picture a square at its left.
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, height: ROW_H, paddingRight: 16,
+    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: SURFACE_MID,
+  },
+  // Flush left (the row's corners round it there); its own right corners match the row's.
+  square: {
+    width: ROW_H, height: ROW_H, overflow: 'hidden', backgroundColor: COLOR_BLACK,
+    borderTopRightRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS,
+  },
   // Top left, in the Pro red.
   newBadge: {
     position: 'absolute', top: 8, left: 8,
@@ -134,7 +173,6 @@ const styles = StyleSheet.create({
   newTextStacked: { color: COLOR_WHITE },
   label: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold, paddingHorizontal: 10, paddingBottom: 9 },
   labelStacked: { fontSize: 19, paddingHorizontal: 0, paddingBottom: 0 },
-  stackedFoot: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingHorizontal: 14, paddingBottom: 12 },
   stackedWords: { flex: 1, minWidth: 0, gap: 2 },
   blurb: { color: 'rgba(255,255,255,0.8)', fontSize: 12.5, fontFamily: FONT_INTER.medium },
 });
