@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { Users, MapPin } from 'lucide-react-native';
 import { firstGalleryUrl } from '../../utils/image';
+import { usePhotoRatios } from '../../hooks/usePhotoRatios';
 import { useColors } from '../../hooks/useColors';
 import type { Group } from '../../types/api';
 import { regionLabel } from '../../constants/regions';
@@ -69,7 +70,7 @@ const ROLE_BADGES = {
  * position you'd scrolled to, and the panel carries a View Group button for
  * when the answer is yes.
  */
-export default function GroupCard({ group, onPress, role, bannerRatio, pro, hideSubtitle = false }: {
+export default function GroupCard({ group, onPress, role, bannerRatio, fitBanner = false, pro, hideSubtitle = false, style }: {
   group: Group;
   onPress: (origin: SummaryOrigin | null) => void;
   /**
@@ -80,16 +81,27 @@ export default function GroupCard({ group, onPress, role, bannerRatio, pro, hide
   role?: 'admin' | 'member';
   /** The picture's shape — wider and shallower for a card on a row of its own. Default 3:2. */
   bannerRatio?: number;
+  /**
+   * The picture at its own shape (within FIT_MIN–FIT_MAX) rather than a set
+   * one — for a two-column masonry grid, where cards of different heights are
+   * the point. `bannerRatio` (or 3:2) until the picture's been read.
+   */
+  fitBanner?: boolean;
   /** Draw it as the Pro group — red bar, black lettering, the wheel. Found by name when not given. */
   pro?: boolean;
   /** Just the name under the picture. */
   hideSubtitle?: boolean;
+  /** Over the card's frame — `flex: 0` in a masonry column, say. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
   const banner = firstGalleryUrl(group.banners) ?? firstGalleryUrl(group.gallery);
   const region = role ? null : regionLabel(group.region);
   const badge = role ? ROLE_BADGES[role] : null;
-  const bannerStyle = [styles.cardBanner, bannerRatio ? { aspectRatio: bannerRatio } : null];
+  const [seen] = usePhotoRatios([fitBanner ? banner : null]);
+  const fitted = seen ? Math.min(FIT_MAX, Math.max(FIT_MIN, seen)) : null;
+  const shape = fitted ?? bannerRatio;
+  const bannerStyle = [styles.cardBanner, shape ? { aspectRatio: shape } : null];
   const isPro = pro ?? isProGroup(group);
   const ground = isPro ? palette.pro : COLOR_GRAY_40;
   return (
@@ -98,7 +110,7 @@ export default function GroupCard({ group, onPress, role, bannerRatio, pro, hide
     <SummaryTouchable
       // One ground for the whole card — the words' panel colour, so it shows
       // the same around the picture's rounded corners as under it.
-      style={[styles.card, { backgroundColor: ground, borderColor: isPro ? palette.pro : colors.border }, isPro && styles.cardPro]}
+      style={[styles.card, { backgroundColor: ground, borderColor: isPro ? palette.pro : colors.border }, isPro && styles.cardPro, style]}
       onPress={onPress}
       activeOpacity={0.9}
       accessibilityLabel={badge ? `${group.title ?? 'Group'}, ${badge.label.toLowerCase()}` : (group.title ?? 'Group')}
@@ -142,6 +154,10 @@ export default function GroupCard({ group, onPress, role, bannerRatio, pro, hide
     </SummaryTouchable>
   );
 }
+
+/** How far a fitted picture may go — a panorama isn't a letter slot, nor a tall one a column. */
+const FIT_MIN = 0.75;
+const FIT_MAX = 2;
 
 /** A card's corners, and its picture's — a touch tighter than the app's radius at this size. */
 export const CARD_RADIUS = 14;

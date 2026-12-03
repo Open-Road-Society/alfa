@@ -25,6 +25,27 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '1.96': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'PRO',
+        items: [
+          'Free PRO for everyone for the month of December.',
+          'Pro video previews no longer show in the video feed.',
+          'Uploading a Pro video notifies your followers.',
+        ],
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'Car cards in a member’s preview are shaped to match each car’s photo.',
+          'Group cards on the Groups page keep the shape of their pictures.',
+          'Visual and layout improvements to comments.',
+        ],
+      },
+    ],
+  },
   '1.95': {
     date: 'December 2026',
     groups: [

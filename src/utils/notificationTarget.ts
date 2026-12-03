@@ -79,7 +79,18 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
     };
   }
 
-  // A message points at a conversation, not at a record — and it's the only
+  /**
+   * A new marketplace find in the area the member listens to (horacio's
+   * helpers/findAlertNotify) — PRO › Finds.
+   */
+  if (n.type === 'pro_finds_new' || kind === 'marketplace_find') {
+    return {
+      name: 'MainTabs',
+      params: { screen: 'FeedTab', params: { screen: 'Feed', params: { tab: 'pro', sub: 'finds', at: Date.now() } } },
+    };
+  }
+
+    // A message points at a conversation, not at a record — and it's the only
   // kind whose target needs a second id, since the thread alone doesn't say who
   // you're talking to.
   if (n.type === 'message' || kind === 'message') {

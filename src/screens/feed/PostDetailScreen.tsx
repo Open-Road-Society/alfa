@@ -8,7 +8,6 @@ import { useNavigation } from '@react-navigation/native';
 import { useGetPostQuery, useCreateCommentMutation } from '../../api/apiService';
 import { useCommentThread, type CommentRowItem } from '../../hooks/useCommentThread';
 import { useAppSelector } from '../../store/store';
-import Avatar from '../../components/ui/Avatar';
 import CommentRow from '../../components/social/CommentRow';
 import Composer, { type ComposerHandle } from '../../components/social/Composer';
 import { useComposerPhotos } from '../../hooks/useComposerPhotos';
@@ -44,7 +43,32 @@ import { FONT_INTER } from '../../constants/fonts';
  * box to write one.
  */
 export default function PostDetailScreen({ route }: FeedScreenProps<'PostDetail'>) {
-  const { postId } = route.params;
+  const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
+  // The route is popped once the pane has slid away — then anything waiting.
+  const onDismissed = useCallback((then?: () => void) => {
+    navigation.goBack();
+    if (then) requestAnimationFrame(then);
+  }, [navigation]);
+  return (
+    <PostDetailPane
+      postId={route.params.postId}
+      edit={!!(route.params as any)?.edit}
+      onDismissed={onDismissed}
+    />
+  );
+}
+
+/**
+ * The post's pane itself, for a host that isn't a route — the notifications
+ * panel opens it over itself, so the list is still there when it's closed.
+ * `onDismissed` runs once it has slid away, with anything to do next (open a
+ * thread in the tabs, say) for the host to run when it's ready.
+ */
+export function PostDetailPane({ postId, edit = false, onDismissed: dismissed }: {
+  postId: string;
+  edit?: boolean;
+  onDismissed: (then?: () => void) => void;
+}) {
   const { userInfo } = useAppSelector((s) => s.auth);
   const colors = useColors();
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
@@ -61,11 +85,10 @@ export default function PostDetailScreen({ route }: FeedScreenProps<'PostDetail'
     setOpen(false);
   }, []);
   const onDismissed = useCallback(() => {
-    navigation.goBack();
     const then = after.current;
     after.current = null;
-    if (then) requestAnimationFrame(then);
-  }, [navigation]);
+    dismissed(then ?? undefined);
+  }, [dismissed]);
 
   /** Close the pane, then open the target in the tabs, where it keeps its header. */
   const dismissThenNavigate = (go: (nav: any) => void) => {
@@ -105,8 +128,8 @@ export default function PostDetailScreen({ route }: FeedScreenProps<'PostDetail'
 
   // Auto-open the editor when deep-linked with edit=true (from the "..." menu).
   useEffect(() => {
-    if ((route.params as any)?.edit) setEditOpen(true);
-  }, [route.params]);
+    if (edit) setEditOpen(true);
+  }, [edit]);
 
   // Close if this post gets reported/hidden.
   useEffect(() => {
@@ -171,6 +194,7 @@ export default function PostDetailScreen({ route }: FeedScreenProps<'PostDetail'
                   post={post}
                   bare
                   fullText
+                  hideComments
                   visible
                   onEdit={() => setEditOpen(true)}
                   onDeleted={() => close()}
@@ -225,8 +249,8 @@ export default function PostDetailScreen({ route }: FeedScreenProps<'PostDetail'
                 </TouchableOpacity>
               )}
 
-              {/* No label — the rule is enough to start the comments. */}
-              <View style={[styles.commentsDivider, { borderTopColor: colors.border }]} />
+              {/* Room, no rule, then the comments' heading. */}
+              <Text style={[styles.commentsTitle, { color: colors.fg }]}>Comments</Text>
             </View>
           }
           renderItem={({ item }: { item: CommentRowItem }) => (
@@ -267,10 +291,11 @@ export default function PostDetailScreen({ route }: FeedScreenProps<'PostDetail'
           onSend={handleSubmitComment}
           sending={submitting}
           sendLabel="Post"
-          tone={{ surface: surfaceBg, field: surfaceBg, border: colors.border, text: colors.fg, accent: colors.primaryAlt }}
+          tone={{ surface: surfaceBg, field: surfaceBg, border: colors.border, text: colors.fg }}
           barStyle={{ paddingHorizontal: 4, paddingTop: 4 }}
           bottomInset={0}
-          leading={<Avatar user={userInfo} size={32} />}
+          // No photo of your own — it's plainly you writing; the photo button leads.
+          attachStart
           banner={replyingTo ? (
             <View style={[styles.replyBanner, { backgroundColor: surfaceBg, borderBottomColor: colors.border }]}>
               <Text style={[styles.replyBannerText, { color: colors.grey }]}>
@@ -344,11 +369,9 @@ const styles = StyleSheet.create({
   },
   linkBtnText:     { flex: 1, fontSize: 14, fontFamily: FONT_INTER.bold },
   mileageRow:      { padding: 14 },
-  // Starts the comments: a rule, and room under it.
-  commentsDivider: {
-    height: 12, marginTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
+  // Room above it from the post; lined up with the comments' own inset
+  // (CommentRow's 12 margin + 6 padding).
+  commentsTitle:   { fontSize: 17, fontFamily: FONT_INTER.bold, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 14 },
   noComments:      { textAlign: 'center', padding: 24, fontSize: 14, fontStyle: 'italic' },
   replyBanner:     {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

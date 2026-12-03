@@ -21,7 +21,7 @@ import type {
   AuctionToday, AuctionDay, AuctionDaysPage, AuctionPlay, AuctionStats, AuctionLeaderboard, LeaderboardPeriod,
 } from '../types/games';
 import type { ProVideo, ProVideoMeta, ProVideoPage, ProVideoListParams, ProVideoFields, ProVideoTaggedParams } from '../types/proVideos';
-import type { MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult } from '../types/finds';
+import type { MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult, FindAlerts } from '../types/finds';
 import { carScopeKey } from '../utils/carScope';
 
 /** GET api/pro/home — see getProHome. */
@@ -2454,7 +2454,7 @@ export const apiService = createApi({
         method: 'POST',
         body: { notificationSettings: JSON.stringify(notificationSettings) },
       }),
-      invalidatesTags: ['User'],
+      invalidatesTags: ['User', { type: 'MarketplaceFind', id: 'ALERTS' }],
     }),
 
     updateUserSetting: builder.mutation<{ success: boolean; message?: string }, { type: string; [key: string]: any }>({
@@ -3307,6 +3307,24 @@ export const apiService = createApi({
       invalidatesTags: [{ type: 'MarketplaceFind', id: 'LIST' }],
     }),
 
+    /** "Be notified of new finds" — on/off and where. */
+    getFindAlerts: builder.query<FindAlerts, void>({
+      query: () => 'api/finds/alerts',
+      providesTags: [{ type: 'MarketplaceFind', id: 'ALERTS' }],
+    }),
+    // The switch is a notification-settings row too, so the settings screen re-reads.
+    updateFindAlerts: builder.mutation<FindAlerts, { enabled?: boolean; area?: string }>({
+      query: (body) => ({ url: 'api/finds/alerts', method: 'PUT', body }),
+      async onQueryStarted(patch, { dispatch, queryFulfilled }) {
+        const undo = dispatch(apiService.util.updateQueryData('getFindAlerts', undefined, (d) => { Object.assign(d, patch); }));
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(apiService.util.updateQueryData('getFindAlerts', undefined, () => data));
+        } catch { undo.undo(); }
+      },
+      invalidatesTags: ['User'],
+    }),
+
     /** Admins only — taking one down. */
     deleteMarketplaceFind: builder.mutation<{ ok: boolean }, string>({
       query: (id) => ({ url: `api/finds/${encodeURIComponent(id)}`, method: 'DELETE' }),
@@ -3948,6 +3966,8 @@ export const {
   // Marketplace finds
   useGetMarketplaceFindsInfiniteQuery,
   useSubmitMarketplaceFindMutation,
+  useGetFindAlertsQuery,
+  useUpdateFindAlertsMutation,
   useDeleteMarketplaceFindMutation,
   // Pro videos
   useGetProVideoMetaQuery,

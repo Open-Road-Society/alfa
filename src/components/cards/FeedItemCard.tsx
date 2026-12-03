@@ -264,6 +264,8 @@ interface FeedItemCardProps {
   background?: string;
   /** The whole title and description, never clamped — for a sheet given over to the one post. */
   fullText?: boolean;
+  /** No comment button — the comments are already under it (the post's detail pane). */
+  hideComments?: boolean;
   /**
    * The owner's Edit, for a host that already holds the editor (the post's own
    * pane). Left out, Edit opens the post's pane with the editor up.
@@ -273,7 +275,7 @@ interface FeedItemCardProps {
   onDeleted?: () => void;
 }
 
-export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, visible, omitGroupId, bare = false, background, fullText = false, onEdit, onDeleted }: FeedItemCardProps) {
+export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, visible, omitGroupId, bare = false, background, fullText = false, hideComments = false, onEdit, onDeleted }: FeedItemCardProps) {
   const colors = useColors();
   const navigation = useNavigation<NavProp>();
   const { userInfo } = useAppSelector((s) => s.auth);
@@ -418,6 +420,7 @@ export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, v
       vertical={vertical}
       // A game result isn't something to come back to.
       bookmark={!spotResult}
+      comments={!hideComments}
     />
   );
 

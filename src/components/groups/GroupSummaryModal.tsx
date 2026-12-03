@@ -3,7 +3,7 @@ import { View, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIndicato
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { useNavigation } from '@react-navigation/native';
-import { Users, Lock, MapPin, ChevronUp, Plus } from 'lucide-react-native';
+import { Users, Lock, MapPin, ChevronUp, Plus, Bell, Check } from 'lucide-react-native';
 import SummaryModal, { useSummaryPanel, type SummaryOrigin } from '../ui/SummaryModal';
 import Spinner from '../ui/Spinner';
 import AvatarStack, { AVATAR_STACK_MAX } from '../ui/AvatarStack';
@@ -14,11 +14,13 @@ import { useGetGroupQuery, useGetGroupMembersQuery, useJoinGroupMutation } from 
 import { useAppSelector } from '../../store/store';
 import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
 import { isProGroup } from './GroupCard';
+import { useProSignup } from '../pro/ProUpsell';
+import SteeringWheel from '../ui/SteeringWheel';
 import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
 import { stripHtml } from '../../utils/text';
 import { regionLabel } from '../../constants/regions';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, SURFACE_MID, COLOR_PRO_DARK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /**
@@ -95,6 +97,18 @@ export default function GroupSummaryModal({
   // (the server refuses it too). An invitation still opens it.
   const isPro = useIsPro();
   const proLocked = !!group && isProGroup(group) && !isPro && !isInvited;
+  // Locked out of Pro Drivers: the way into Pro instead, as the PRO page and the menu offer it.
+  const signup = useProSignup();
+  /**
+   * Pro Drivers' panel wears the Pro red, lettered black — as its card does.
+   * `ink` and `inkSoft` stand in for the theme's text colours on it, and
+   * `chip` for its grey fills.
+   */
+  const proPanel = !!group && isProGroup(group);
+  const ink = proPanel ? COLOR_BLACK : colors.fg;
+  const inkSoft = proPanel ? 'rgba(0,0,0,0.72)' : colors.muted;
+  const inkFaint = proPanel ? 'rgba(0,0,0,0.65)' : colors.grey;
+  const chip = proPanel ? 'rgba(0,0,0,0.14)' : colors.segment;
 
   const requestToJoin = async () => {
     if (!groupId) return;
@@ -119,6 +133,10 @@ export default function GroupSummaryModal({
       actionLabel="View Group"
       // A pill, as the listing's and the group activity panel's are.
       actionPill
+      // On the red, a white pill rather than the brand's (a Pro member's brand is that red).
+      actionColor={proPanel ? COLOR_WHITE : undefined}
+      // The Pro red's darker shade — the full red was loud as a whole panel.
+      surfaceColor={proPanel ? COLOR_PRO_DARK : undefined}
       onAction={rosterKnown && isMember ? () => nav.navigate('GroupDetail', { groupId }) : undefined}
       stacked={stacked}
     >
@@ -157,11 +175,12 @@ export default function GroupSummaryModal({
                 room; back when it closes. */}
             {!membersExpanded && (
             <>
-            <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: colors.fg }]} numberOfLines={2}>{group.title}</Text>
+            <View style={[styles.titleRow, proPanel && styles.proTitleRow]}>
+              {proPanel ? <SteeringWheel size={20} color={COLOR_BLACK} strokeWidth={2.4} /> : null}
+              <Text style={[styles.title, { color: ink }]} numberOfLines={2}>{group.title}</Text>
             </View>
             {group.subtitle ? (
-              <Text style={[styles.subtitle, { color: colors.muted }]} numberOfLines={2}>
+              <Text style={[styles.subtitle, { color: inkSoft }]} numberOfLines={2}>
                 {group.subtitle}
               </Text>
             ) : null}
@@ -170,21 +189,21 @@ export default function GroupSummaryModal({
                 one is. */}
             <View style={styles.badges}>
               {region ? (
-                <View style={[styles.badge, { backgroundColor: colors.segment }]}>
-                  <MapPin size={10} color={colors.grey} />
-                  <Text style={[styles.badgeText, { color: colors.grey }]}>{region}</Text>
+                <View style={[styles.badge, { backgroundColor: chip }]}>
+                  <MapPin size={10} color={inkFaint} />
+                  <Text style={[styles.badgeText, { color: inkFaint }]}>{region}</Text>
                 </View>
               ) : null}
               {group.private ? (
-                <View style={[styles.badge, { backgroundColor: colors.segment }]}>
-                  <Lock size={10} color={colors.grey} />
-                  <Text style={[styles.badgeText, { color: colors.grey }]}>Private</Text>
+                <View style={[styles.badge, { backgroundColor: chip }]}>
+                  <Lock size={10} color={inkFaint} />
+                  <Text style={[styles.badgeText, { color: inkFaint }]}>Private</Text>
                 </View>
               ) : null}
             </View>
 
             {body ? (
-              <Text style={[styles.about, { color: colors.muted }]} numberOfLines={6}>{body}</Text>
+              <Text style={[styles.about, { color: inkSoft }]} numberOfLines={6}>{body}</Text>
             ) : null}
 
             {/* The ways in and the way to ask, on one row: Join (or
@@ -194,9 +213,36 @@ export default function GroupSummaryModal({
             <View style={styles.actionsRow}>
               {rosterKnown && !isMember && (
                 proLocked ? (
-                  <View style={[styles.joinBtn, { backgroundColor: colors.segment }]}>
-                    <Text style={[styles.joinText, { color: colors.grey }]}>Pro members only</Text>
-                  </View>
+                  // Not Pro: the PRO page's way in — subscribe once the store
+                  // is ready, until then the "get notified" list.
+                  signup.onTheList && !signup.purchase.ready ? (
+                    <View style={[styles.joinBtn, styles.proBtn, { backgroundColor: chip }]}>
+                      <Check size={14} color={COLOR_BLACK} strokeWidth={3} />
+                      <Text style={[styles.joinText, { color: COLOR_BLACK }]}>We'll reach out when PRO is available</Text>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.joinBtn, styles.proBtn, { backgroundColor: COLOR_BLACK }]}
+                      onPress={signup.purchase.ready ? signup.purchase.subscribe : signup.handleNotify}
+                      disabled={signup.isLoading || signup.purchase.busy}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                    >
+                      {signup.isLoading || signup.purchase.busy ? (
+                        <ActivityIndicator size="small" color={COLOR_WHITE} />
+                      ) : signup.purchase.ready ? (
+                        <>
+                          <SteeringWheel size={14} color={COLOR_WHITE} strokeWidth={2.4} />
+                          <Text style={[styles.joinText, { color: COLOR_WHITE }]}>{signup.purchase.price ? `Get PRO · ${signup.purchase.price}/month` : 'Get PRO'}</Text>
+                        </>
+                      ) : (
+                        <>
+                          <Bell size={14} color={COLOR_WHITE} strokeWidth={2.4} />
+                          <Text style={[styles.joinText, { color: COLOR_WHITE }]}>Get notified when available</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  )
                 ) : isPending ? (
                   <View style={[styles.joinBtn, { backgroundColor: colors.segment }]}>
                     <Text style={[styles.joinText, { color: colors.grey }]}>Requested</Text>
@@ -250,10 +296,10 @@ export default function GroupSummaryModal({
                 >
                   {membersExpanded ? (
                     <>
-                      <Text style={[styles.membersLabel, { color: colors.fg }]}>
+                      <Text style={[styles.membersLabel, { color: ink }]}>
                         {memberCount} member{memberCount !== 1 ? 's' : ''}
                       </Text>
-                      <ChevronUp size={16} color={colors.grey} />
+                      <ChevronUp size={16} color={inkFaint} />
                     </>
                   ) : (
                     // Larger faces, with no ring or edge around them.
@@ -301,8 +347,8 @@ export default function GroupSummaryModal({
 /** The body's top padding, the list's gap under the toggle, and what's left under it. */
 const BODY_PAD_TOP = 14;
 const LIST_GAP = 6;
-// The body's 16 of foot padding, less the members block's pull of 10.
-const LIST_FOOT = 6;
+// The body's 16 of foot padding, and the members block's 8 under it.
+const LIST_FOOT = 24;
 /** The open list's tallest, room allowing. */
 const LIST_MAX = 420;
 /** And its shortest, so a cramped panel still shows a few people. */
@@ -357,6 +403,8 @@ const styles = StyleSheet.create({
   blank:   { alignItems: 'center', justifyContent: 'center' },
   body:    { padding: 14, paddingBottom: 16, gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  // Pro Drivers: the wheel level with the title and right against it.
+  proTitleRow: { alignItems: 'center', gap: 6 },
   title:    { flex: 1, fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3 },
   joinBtn:  {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
@@ -373,12 +421,14 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 11, fontFamily: FONT_INTER.bold },
   about:     { fontSize: 13.5, lineHeight: 19, marginTop: 4 },
-  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   messageBtn: { paddingVertical: 8 },
+  // The way into Pro: the row's whole width, Message admin wrapping under it.
+  proBtn:     { width: '100%', gap: 6, minHeight: 40 },
 
-  // Straight under the actions: no rule, no extra room.
-  // Pulled into the body's foot padding, so less room under the faces.
-  membersBlock:  { marginTop: 0, marginBottom: -10 },
+  // Straight under the actions: no rule, no extra room — and a little room
+  // under the faces before the panel's foot.
+  membersBlock:  { marginTop: 0, marginBottom: 8 },
   membersToggle: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingTop: 2, paddingBottom: 0, minHeight: 40,

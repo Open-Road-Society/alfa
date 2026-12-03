@@ -43,6 +43,8 @@ import {
 import { FONT_INTER } from '../../constants/fonts'
 import { SkeletonGrid, SkeletonRow } from '../../components/ui/Skeleton';
 import GroupCard, { CARD_RADIUS, isProGroup } from '../../components/groups/GroupCard';
+import MasonryGrid from '../../components/ui/MasonryGrid';
+import { usePhotoRatios } from '../../hooks/usePhotoRatios';
 import SteeringWheel from '../../components/ui/SteeringWheel';
 
 /** What the filter row says is applied. */
@@ -91,11 +93,24 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 /** The shelf's side inset — the app's GUTTER, as every section here sits on. */
 const MY_SECTION_MARGIN = GUTTER;
 const MY_CARD_GAP = 8;
-// 70% of the screen: one card to look at, and the edge of the next saying
-// the row goes on.
-const MY_CARD_WIDTH = Math.round(SCREEN_WIDTH * 0.7);
-/** The row's whole width — a lone group has nothing to share it with. */
-const MY_CARD_WIDTH_SOLO = SCREEN_WIDTH - MY_SECTION_MARGIN * 2;
+/**
+ * Every card on the shelf is this tall in its picture, and as wide as the
+ * picture's shape makes it — so a wide banner isn't cropped to a tall card, nor
+ * a tall one to a wide card. About what a 70%-wide 3:2 card stood at.
+ */
+const MY_BANNER_H = Math.round(SCREEN_WIDTH * 0.44);
+/** Until a picture's been read, and for a group with none: the 3:2 it was. */
+const MY_RATIO_FALLBACK = 3 / 2;
+/** How far a picture may stretch a card — never a sliver, never past the row. */
+const MY_RATIO_MIN = 0.8;
+/** The row's whole width — the widest any one card gets. */
+const MY_CARD_WIDTH_MAX = SCREEN_WIDTH - MY_SECTION_MARGIN * 2;
+const myCardWidth = (ratio: number | null) => Math.min(
+  MY_CARD_WIDTH_MAX,
+  Math.round(MY_BANNER_H * Math.max(MY_RATIO_MIN, ratio ?? MY_RATIO_FALLBACK)),
+);
+/** The list's one item — the whole masonry grid (as FindsFeed's). */
+const GRID = ['grid'];
 
 /** Your groups' cards — the grid's own grey, now the shelf has no box of its own. */
 const MY_CARD_BG = COLOR_GRAY_40;
@@ -103,7 +118,7 @@ const MY_CARD_BG = COLOR_GRAY_40;
 const ADMIN_BADGE = { label: 'ADMIN', bg: WARM_SHEEN_FILL, fg: COLOR_BLACK };
 const MEMBER_BADGE = { label: 'MEMBER', bg: COLOR_MEMBER_BLUE, fg: COLOR_WHITE };
 
-function MyGroupCard({ group, onPress, solo = false }: { group: Group; onPress: () => void; solo?: boolean }) {
+function MyGroupCard({ group, onPress, width }: { group: Group; onPress: () => void; width: number }) {
   const colors = useColors();
   const banner = firstGalleryUrl(group.banners) ?? firstGalleryUrl(group.gallery);
   const isAdmin = group.membership?.member_type === 'admin';
@@ -119,7 +134,7 @@ function MyGroupCard({ group, onPress, solo = false }: { group: Group; onPress: 
       style={[
         styles.card,
         styles.myCard,
-        { width: solo ? MY_CARD_WIDTH_SOLO : MY_CARD_WIDTH },
+        { width },
         // A step lighter than the grid's cards — your own groups, set forward.
         { backgroundColor: ground, borderColor: pro ? colors.pro : colors.border },
       ]}
@@ -129,8 +144,8 @@ function MyGroupCard({ group, onPress, solo = false }: { group: Group; onPress: 
     >
       <View style={styles.cardBannerWrap}>
         {banner
-          ? <Image source={{ uri: banner }} style={[styles.cardBanner, solo && styles.myCardBannerSolo]} contentFit="cover" />
-          : <View style={[styles.cardBanner, solo && styles.myCardBannerSolo, { backgroundColor: colors.primaryAlt + '55' }]} />
+          ? <Image source={{ uri: banner }} style={styles.myCardBanner} contentFit="cover" />
+          : <View style={[styles.myCardBanner, { backgroundColor: colors.primaryAlt + '55' }]} />
         }
         {/* Your part in it, top left. A group you run wears the gold with
             the oil-slick film; one you're in, the member blue. */}
@@ -237,6 +252,10 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
   const userGroups: Group[] = (rawUserGroups ?? []).filter(
     (g) => (g.membership?.status ?? 'active') === 'active',
   );
+  // The shelf's cards are one height, each as wide as its picture's shape.
+  const myRatios = usePhotoRatios(userGroups.map((g) => firstGalleryUrl(g.banners) ?? firstGalleryUrl(g.gallery)));
+  const myWidths = myRatios.map(myCardWidth);
+  const mySnaps = myWidths.reduce<number[]>((acc, w, i) => (i ? [...acc, acc[i - 1] + myWidths[i - 1] + MY_CARD_GAP] : [0]), []);
 
   const { data, isFetching, isLoading: allGroupsLoading, refetch } = useGetGroupsQuery({ page, limit: 20 });
 
@@ -309,10 +328,10 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
         <FlatList
           keyboardShouldPersistTaps="handled"
           ref={scrollRef}
-          data={publicGroups}
-          keyExtractor={(g) => g.internal_id}
-          numColumns={2}
-          columnWrapperStyle={styles.cardRow}
+          // One item, the whole grid: two columns, each card as tall as its
+          // picture's shape makes it (MasonryGrid).
+          data={publicGroups.length ? GRID : []}
+          keyExtractor={(k) => k}
           // A little clear of the header, with no title to hold it off.
           contentContainerStyle={[styles.list, { paddingTop: headerPad + MAIN_SCREEN_TOP_GAP, paddingBottom: tabBarHeight + 32 }]}
           onScroll={onScroll}
@@ -355,15 +374,15 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.myGroupsList}
-                    snapToInterval={MY_CARD_WIDTH + MY_CARD_GAP}
+                    snapToOffsets={mySnaps}
                     decelerationRate="fast"
                   >
-                    {userGroups.map((item) => (
+                    {userGroups.map((item, i) => (
                       <MyGroupCard
                         key={item.internal_id}
                         group={item}
                         onPress={() => goToGroup(item.internal_id)}
-                        solo={userGroups.length === 1}
+                        width={myWidths[i]}
                       />
                     ))}
                   </ScrollView>
@@ -427,10 +446,20 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
 
             </View>
           }
-          renderItem={({ item }) => (
-            <GroupCard
-              group={item}
-              onPress={(origin) => setSummary({ id: item.internal_id, origin })}
+          renderItem={() => (
+            <MasonryGrid
+              items={publicGroups}
+              keyOf={(g) => g.internal_id}
+              gap={8}
+              style={styles.grid}
+              renderItem={(item) => (
+                <GroupCard
+                  group={item}
+                  fitBanner
+                  style={styles.gridCard}
+                  onPress={(origin) => setSummary({ id: item.internal_id, origin })}
+                />
+              )}
             />
           )}
           ListEmptyComponent={
@@ -501,8 +530,8 @@ const styles = StyleSheet.create({
   myCard: { flex: 0 },
   myCardBody: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   myCardTitle: { flexShrink: 1 },
-  // Wider, shallower picture when yours is the only one.
-  myCardBannerSolo: { aspectRatio: 2 / 1 },
+  // One height along the shelf; the card's width follows the picture.
+  myCardBanner: { width: '100%', height: MY_BANNER_H },
   myCardBadge:  {
     position: 'absolute', top: 6, left: 6,
     paddingHorizontal: 7, paddingVertical: 2.5,
@@ -516,15 +545,16 @@ const styles = StyleSheet.create({
     marginHorizontal: GUTTER, marginTop: 10, marginBottom: 10,
   },
 
-  // The same 12 gutter as My Groups and the search row above.
-  cardRow:  { gap: 8, marginBottom: 8, paddingHorizontal: MY_SECTION_MARGIN },
+  // The same gutter as My Groups and the search row above.
+  grid:     { paddingHorizontal: MY_SECTION_MARGIN },
+  // Its own height in the column, not stretched to fill it.
+  gridCard: { flex: 0 },
   // The marketplace card's frame.
   card: {
     flex: 1, borderRadius: CARD_RADIUS, borderWidth: 1, overflow: 'hidden',
   },
   // Rounded all round, the card's radius — a tile set into the card.
   cardBannerWrap: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
-  cardBanner: { width: '100%', aspectRatio: 3 / 2 },
   // The lighter panel the words sit on, filling to the card's foot.
   cardBody:   { flexGrow: 1, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 10, backgroundColor: COLOR_GRAY_40 },
   cardTitle:  { fontSize: 13, fontFamily: FONT_INTER.bold },

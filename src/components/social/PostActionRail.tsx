@@ -35,7 +35,7 @@ import type { Post } from '../../types/api';
  *  - bookmark: saves it to the header's Bookmarks (PostBookmarkButton).
  */
 export default function PostActionRail({
-  post, entryType, like, likers, tagged = [], onOpenTagged, vertical = true, bookmark = true, bookmarkSlot,
+  post, entryType, like, likers, tagged = [], onOpenTagged, vertical = true, bookmark = true, bookmarkSlot, comments = true,
 }: {
   post: Post;
   entryType: string;
@@ -55,6 +55,8 @@ export default function PostActionRail({
    * post and keeps a bookmark of its own (a car gallery bookmarks its car).
    */
   bookmarkSlot?: React.ReactNode;
+  /** Off where the comments are already on screen under the post (its detail pane). */
+  comments?: boolean;
 }) {
   const commentRef = useRef<View>(null);
   const heartRef = useRef<View>(null);
@@ -79,6 +81,7 @@ export default function PostActionRail({
             />
           </View>
         )}
+        {comments && (
         <View ref={commentRef} collapsable={false} style={vertical && styles.iconShadow}>
           <CommentButton
             count={post.comment_count ?? post.commentCount ?? 0}
@@ -88,6 +91,7 @@ export default function PostActionRail({
             vertical={vertical}
           />
         </View>
+        )}
         {/* Who's tagged, laid out as the like below it: the faces to the
             tag's left, a "+x" past three. */}
         {tagged.length > 0 && onOpenTagged && (

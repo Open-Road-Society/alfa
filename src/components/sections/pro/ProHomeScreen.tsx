@@ -5,6 +5,7 @@ import { Text } from '../../../theme/Text';
 import RowEndSpacer from '../../ui/RowEndSpacer';
 import PostStrip from '../../social/PostStrip';
 import NewProVideosShelf from '../../videos/NewProVideosShelf';
+import { useIsPro } from '../../../hooks/useBrandColor';
 import ProMembersRow from '../../pro/ProMembersRow';
 import ProSectionTitle from '../../pro/ProSectionTitle';
 import ProViewAllPane from '../../pro/ProViewAllPane';
@@ -53,13 +54,20 @@ const HEAD_PAD = 16;
  *
  * Everyone else's PRO tab is the sign-up page — see FeedScreen's ProPane.
  */
-export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPad }: SectionScreenProps & {
+export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPad, notice, footer }: SectionScreenProps & {
   /** FeedScreen's, so picking the tab again brings it back to the top. */
   scrollRef?: React.RefObject<ScrollView | null>;
+  /** Over everything — FREE PRO's "open to everyone in December" banner. */
+  notice?: React.ReactNode;
+  /** Under everything — FREE PRO's "what you get" and the way in. */
+  footer?: React.ReactNode;
 }) {
   const navigation = useNavigation<any>();
   const home = useGetProHomeQuery();
-  const group = home.data?.group ?? null;
+  // Pro Drivers is Pro's alone — even in December's free Pro, a member without
+  // Pro sees Home without it (and the videos row on its own, as with no group).
+  const isPro = useIsPro();
+  const group = isPro ? (home.data?.group ?? null) : null;
   const groupId = group?.internal_id ?? '';
   // The whole group, for its card — shared with the group page's cache.
   // The card's fields come with Home now; an older server's group is fetched.
@@ -115,6 +123,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
         scrollEventThrottle={16}
         refreshControl={refreshControl}
       >
+        {notice ? <View style={styles.notice}>{notice}</View> : null}
         {/* 1. Today's Daily Games. */}
         <DailyGamesCard statuses={[car, auction]} />
 
@@ -226,6 +235,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
         {/* 5. Pro members: a search of them all, then the ones you don't follow yet. */}
         <ProMembersRow members={home.data?.members ?? []} inset={HEAD_PAD} />
 
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
 
       <GroupItemDetailModal
@@ -310,6 +320,9 @@ function DiscussionCard({ item, onPress }: { item: GroupDiscussionPost; onPress:
 }
 
 const styles = StyleSheet.create({
+  notice: { paddingHorizontal: GUTTER, paddingTop: 10, paddingBottom: 6 },
+  // ProPane's inset, so the page reads as it does on the PRO tab.
+  footer: { paddingHorizontal: GUTTER + 16, paddingTop: 36 },
   pressed: { opacity: 0.8 },
   // The headings the home sections share (CarsScreen's "All Member Cars", PostStrip's titles).
   heading: { fontSize: 17, fontFamily: FONT_INTER.bold },

@@ -39,7 +39,7 @@ import ProfileSetupCard from '../members/ProfileSetupCard';
 import { CarCreateSheet } from '../../screens/garage/CarCreateScreen';
 import { SummaryTouchable, type SummaryOrigin } from './SummaryModal';
 import SteeringWheel from './SteeringWheel';
-import WhatsNewButton from './WhatsNew';
+import WhatsNewButton, { OUTLINE_W } from './WhatsNew';
 import FeedbackModal from './FeedbackModal';
 import OilSheen, { WARM_SHEEN_FILL } from './OilSheen';
 import { logout } from '../../store/authSlice';
@@ -114,8 +114,6 @@ const TEXT_MID  = 'rgba(255,255,255,0.6)';
 const TEXT_FAINT= 'rgba(255,255,255,0.45)';
 const TILE_BG   = 'rgba(255,255,255,0.07)';
 const CHIP_BG   = 'rgba(255,255,255,0.1)';
-/** The dashboard button — a light grey, a step down from What's New's white. */
-const USER_CARD_BG = '#C9C9C9';
 /** The inbox circles and the main buttons — a well in the panel, darker than it. */
 const CIRCLE_BG = 'rgba(0,0,0,0.6)';
 /**
@@ -127,9 +125,11 @@ const CIRCLE_BG = 'rgba(0,0,0,0.6)';
 const LOGO_CREAM = COLOR_LOGO_CREAM;
 
 /** Half-width tile — two per row, so the menu fits without scrolling. */
-function NavTile({ label, Icon, onPress, count, wide, flex, row, fill, color = COLOR_WHITE }: {
+function NavTile({ label, Icon, onPress, count, wide, flex, row, fill, color = COLOR_WHITE, bg }: {
   label: string;
-  /** The icon and label's colour — white, or the Pro red on the PRO tile. */
+  /** The tile's own fill, over the well's — the Pro red on the PRO tile. */
+  bg?: string;
+  /** The icon and label's colour — white, or black on the PRO tile's red. */
   color?: string;
   Icon: React.ComponentType<{ size: number; color: string }>;
   onPress: () => void;
@@ -157,6 +157,7 @@ function NavTile({ label, Icon, onPress, count, wide, flex, row, fill, color = C
         wide && styles.navTileWide,
         flex != null && { width: undefined, flex },
         fill && styles.navTileFill,
+        bg ? { backgroundColor: bg } : null,
       ]}
       onPress={onPress}
       activeOpacity={0.75}
@@ -438,8 +439,8 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                   grid, nothing to scroll: two to a row across the full width.
                   Each opens home on that section. */}
               <View style={styles.sectionGrid}>
-                {/* PRO first, in the Pro red, as it leads the header's tabs. */}
-                <NavTile fill label="PRO" Icon={SteeringWheel} color={colors.pro} onPress={() => openHomeTab('pro')} />
+                {/* PRO first, a Pro-red tile lettered black, as it leads the header's tabs. */}
+                <NavTile fill label="PRO" Icon={SteeringWheel} bg={colors.pro} color={COLOR_BLACK} onPress={() => openHomeTab('pro')} />
                 <NavTile fill label="Events" Icon={Calendar} onPress={() => openHomeTab('events')} />
                 <NavTile fill label="Groups" Icon={Users} onPress={() => openHomeTab('groups')} />
                 <NavTile fill label="Photography" Icon={Camera} onPress={() => openHomeTab('photography')} />
@@ -499,42 +500,53 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                     Always shown: with no notes yet for this version it offers
                     the latest that has some — see WhatsNew. Its own modal
                     lives inside it. */}
-                <WhatsNewButton />
-
-                {/* What's New's slab, without its gradient. */}
-                <SummaryTouchable
-                  style={styles.feedbackBtn}
-                  onPress={(origin) => setFeedback({ origin })}
-                  accessibilityLabel="Submit bugs and feature requests"
-                >
-                  <Bug size={17} color={SURFACE_BLACK} strokeWidth={2.2} />
-                  <View style={styles.userCardText}>
-                    <Text style={styles.userCardName} numberOfLines={1}>Submit bugs & feature requests</Text>
+                {/* Two up, outlined, white words: What's New edged in the
+                    app's gradient, bugs and requests in white. */}
+                {/* Each in a bare half-width cell, so the halves match exactly —
+                    split directly, the buttons' different borders and padding
+                    were counted before the space was shared, and came out
+                    uneven. */}
+                <View style={styles.footPair}>
+                  <View style={styles.footCell}>
+                    <WhatsNewButton outline style={styles.footCellBtn} />
                   </View>
-                  <ChevronRight size={16} color="rgba(0,0,0,0.55)" strokeWidth={2.5} />
-                </SummaryTouchable>
+                  <View style={styles.footCell}>
+                  <SummaryTouchable
+                    style={[styles.feedbackBtn, styles.footCellBtn]}
+                    onPress={(origin) => setFeedback({ origin })}
+                    accessibilityLabel="Submit bugs and feature requests"
+                  >
+                    <Bug size={16} color={COLOR_WHITE} strokeWidth={2.2} />
+                    <Text style={styles.feedbackText} numberOfLines={1}>Bugs & requests</Text>
+                  </SummaryTouchable>
+                  </View>
+                </View>
 
                 {/* Support and Invite, as plain links under the release notes:
                     ways to reach a person, not places to browse to, so they
                     sit with the small print rather than among the slabs. */}
-                <View style={styles.footLinks}>
+                <View style={styles.footPair}>
+                  <View style={styles.footCell}>
                   <TouchableOpacity
-                    style={styles.footBtn}
+                    style={[styles.footBtn, styles.footCellBtn]}
                     onPress={() => closeThen(() => navigation.navigate('Support'))}
                     activeOpacity={0.75}
                     accessibilityRole="button"
                   >
-                    <LifeBuoy size={16} color={TEXT_HI} />
+                    <LifeBuoy size={16} color={COLOR_WHITE} strokeWidth={2.2} />
                     <Text style={styles.footBtnText} numberOfLines={1}>Support</Text>
                   </TouchableOpacity>
+                  </View>
+                  <View style={styles.footCell}>
                   <SummaryTouchable
-                    style={styles.footBtn}
+                    style={[styles.footBtn, styles.footCellBtn]}
                     onPress={(origin) => setInvite({ origin })}
                     accessibilityLabel="Invite a friend"
                   >
-                    <UserPlus size={16} color={TEXT_HI} />
+                    <UserPlus size={16} color={COLOR_WHITE} strokeWidth={2.2} />
                     <Text style={styles.footBtnText} numberOfLines={1}>Invite a friend</Text>
                   </SummaryTouchable>
+                  </View>
                 </View>
 
                 {/* The society's rooms elsewhere — above the small print,
@@ -779,15 +791,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginTop: 24, minHeight: 48,
     paddingHorizontal: 14, paddingVertical: 10,
-    // A soft grey rather than What's New's white, so the two don't compete.
-    borderRadius: COMMON_RADIUS, backgroundColor: USER_CARD_BG,
-  },
-  // What's New's button (WhatsNew's `btn`), white, minus its gradient.
-  feedbackBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    minHeight: 48, paddingHorizontal: 14, paddingVertical: 10,
     borderRadius: COMMON_RADIUS, backgroundColor: COLOR_WHITE,
   },
+  // What's New and bugs & requests, side by side.
+  footPair:     { flexDirection: 'row', gap: 10 },
+  // A bare half of the row — no border or padding of its own to skew the split.
+  footCell:     { flex: 1, minWidth: 0 },
+  // The button fills its cell.
+  footCellBtn:  { flexGrow: 1, alignSelf: 'stretch' },
+  // Outlined in white, as What's New is in the gradient — the same 1.5 edge.
+  feedbackBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    minHeight: 48, paddingHorizontal: 10,
+    borderRadius: COMMON_RADIUS, borderWidth: OUTLINE_W, borderColor: COLOR_WHITE,
+  },
+  feedbackText: { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
   userCardText: { flex: 1, minWidth: 0 },
   userCardName: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: SURFACE_BLACK },
   scroll:        { flex: 1 },
@@ -841,7 +859,8 @@ const styles = StyleSheet.create({
   navTileFill:  { width: undefined, flexGrow: 1, flexBasis: '40%' },
   // Inline and short: the icon beside the label, and as wide as the two need.
   navTileRow:   {
-    width: undefined,
+    // Two to a line, each half the row — wider than its label alone.
+    width: undefined, flexGrow: 1, flexBasis: '40%',
     flexDirection: 'row', justifyContent: 'flex-start', gap: 7,
     // The inbox circles' dark well.
     backgroundColor: CIRCLE_BG,
@@ -867,19 +886,18 @@ const styles = StyleSheet.create({
   unreadPillText: { fontSize: 11.5, fontFamily: FONT_INTER.extrabold, color: COLOR_ON_ALERT },
 
   // Two outlined buttons sharing the row evenly.
-  footLinks:    { flexDirection: 'row', gap: 8, marginTop: 10 },
-  // Grow from nothing, so the two are exactly half each whatever their labels.
+  // Bugs & requests' outline: a white 1.5 edge, white words, half the row each.
   footBtn: {
-    flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
-    paddingVertical: 12, borderRadius: 12,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    minHeight: 48, paddingHorizontal: 10,
+    borderRadius: COMMON_RADIUS, borderWidth: OUTLINE_W, borderColor: COLOR_WHITE,
   },
-  footBtnText:  { flexShrink: 1, fontSize: 13.5, fontFamily: FONT_INTER.semibold, color: TEXT_HI },
+  footBtnText:  { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
 
   socialRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // Circles, the Log out circle's size.
   socialBtn: {
-    width: 40, height: 40, borderRadius: COMMON_RADIUS,
+    width: 40, height: 40, borderRadius: 20,
     backgroundColor: CHIP_BG,
     alignItems: 'center', justifyContent: 'center',
   },

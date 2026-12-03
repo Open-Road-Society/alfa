@@ -249,7 +249,7 @@ export default function CommentsSheet({ postId, entryType, visible, onClose }: C
             sending={submitting}
             mentions
             sendLabel="Post"
-            tone={{ surface: SHEET_BG, field: SHEET_BG, border: COLOR_GRAY_42, text: COLOR_GRAY_236, accent: colors.primaryAlt }}
+            tone={{ surface: SHEET_BG, field: SHEET_BG, border: COLOR_GRAY_42, text: COLOR_GRAY_236 }}
             barStyle={{ paddingHorizontal: 4, paddingTop: 4 }}
             bottomInset={Math.max(insets.bottom, 12)}
             banner={replyingTo ? (

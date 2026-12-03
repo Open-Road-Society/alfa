@@ -1,9 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Plus, Search as SearchIcon } from 'lucide-react-native';
+import { Bell, ChevronRight, Plus, Search as SearchIcon } from 'lucide-react-native';
 import { Text } from '../../../theme/Text';
 import FindsFeed from '../../marketplace/FindsFeed';
 import SubmitFindModal from '../../marketplace/SubmitFindModal';
+import FindAlertsModal, { findAlertArea } from '../../marketplace/FindAlertsModal';
+import { useGetFindAlertsQuery } from '../../../api/apiService';
 import SearchPill from '../../ui/SearchPill';
 import FilterSummaryRow from '../../ui/FilterSummaryRow';
 import LocationFilterRow, { NO_ZIP_NOTE, locationPill } from '../../ui/LocationFilterRow';
@@ -39,6 +41,10 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
   const [search, setSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [submitting, setSubmitting] = useState<{ origin: SummaryOrigin | null } | null>(null);
+  // "Be notified of new finds": a row here; the switch and where are in its modal.
+  const { data: alerts } = useGetFindAlertsQuery();
+  const alertsOn = !!alerts?.enabled;
+  const [alerting, setAlerting] = useState<{ origin: SummaryOrigin | null } | null>(null);
 
   const params: MarketplaceFindParams = useMemo(
     () => ({ ...location.params, ...(activeSearch ? { q: activeSearch } : {}) }),
@@ -88,6 +94,20 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
           )}
         </FilterSummaryRow>
       </View>
+      <SummaryTouchable
+        style={[styles.alertRow, { backgroundColor: colors.segment }]}
+        onPress={(origin) => setAlerting({ origin })}
+        accessibilityLabel="New find notifications"
+      >
+        <Bell size={18} color={colors.fg} strokeWidth={2.2} />
+        <View style={styles.alertText}>
+          <Text style={[styles.alertLabel, { color: colors.fg }]} numberOfLines={1}>Be notified of new finds</Text>
+          {alertsOn ? (
+            <Text style={[styles.alertSub, { color: colors.grey }]} numberOfLines={1}>{findAlertArea(alerts?.area ?? 'all')}</Text>
+          ) : null}
+        </View>
+        <ChevronRight size={18} color={colors.grey} strokeWidth={2.4} />
+      </SummaryTouchable>
       {location.fellBack ? <Text style={[styles.note, { color: colors.grey }]}>{NO_ZIP_NOTE}</Text> : null}
     </>
   );
@@ -101,6 +121,11 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
         contentContainerStyle={contentStyle}
         refreshOffset={headerPad}
         header={header}
+      />
+      <FindAlertsModal
+        visible={!!alerting}
+        origin={alerting?.origin}
+        onClose={() => setAlerting(null)}
       />
       <SubmitFindModal
         visible={!!submitting}
@@ -126,5 +151,14 @@ const styles = StyleSheet.create({
   submitText: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_BLACK },
   // The search and the filter pill, side by side (MarketplaceBrowse's toolsRow).
   toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: GUTTER, marginBottom: 12 },
+  // "Be notified of new finds" — a slab under the search, opening its modal.
+  alertRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    marginHorizontal: GUTTER, marginBottom: 12, paddingLeft: 14, paddingRight: 12, minHeight: 52,
+    borderRadius: 12,
+  },
+  alertText: { flex: 1, gap: 1 },
+  alertLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold },
+  alertSub: { fontSize: 12 },
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: GUTTER, marginBottom: 10 },
 });

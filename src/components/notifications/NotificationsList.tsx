@@ -509,9 +509,16 @@ function NotificationsList({
    * than in a list of their own, which would nest one scroller in another.
    */
   inPanel = false,
+  onOpenPost,
 }: {
   onDismiss: DismissHandler;
   inPanel?: boolean;
+  /**
+   * Open a post over the list, leaving the list where it is — the bell's
+   * panel stays up under the post's pane. Without it, a post is gone to like
+   * anywhere else: the list closes and the route opens.
+   */
+  onOpenPost?: (postId: string) => void;
 }) {
   const colors = useColors();
   const navigation = useNavigation<NavProp>();
@@ -527,8 +534,10 @@ function NotificationsList({
   const handlePress = useCallback((n: Notification) => {
     if (!n.read_status && !awaitingDecision(n)) { markRead(n.internal_id); openedUnread.current.delete(n.internal_id); }
     const target = targetForNotification(n);
+    const postId = target?.name === 'PostDetailModal' ? (target.params as any)?.postId : null;
+    if (postId && onOpenPost) { onOpenPost(postId); return; }
     onDismiss(target ? () => navigation.navigate(target.name as any, target.params) : undefined);
-  }, [markRead, navigation, onDismiss]);
+  }, [markRead, navigation, onDismiss, onOpenPost]);
   const [deleteNotif] = useDeleteNotificationMutation();
   /** Read without opening — off the Unread tab, into Archived, staying put. */
   const archiveNotif = useCallback((n: Notification) => {

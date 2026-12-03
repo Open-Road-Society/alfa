@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
-import { MoreVertical, Trash2 } from 'lucide-react-native';
+import { MoreHorizontal, Trash2 } from 'lucide-react-native';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import Avatar from '../ui/Avatar';
 import MentionText from '../ui/MentionText';
@@ -22,6 +22,17 @@ import { imageUrl } from '../../utils/image';
 import type { GalleryItem } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts';
 import { COLOR_GRAY_208, COLOR_WHITE } from '../../constants/config';
+
+/**
+ * Everything after the name on a comment's top line — the time, the ⋯, the
+ * likers, the heart and Reply — at one text size, one icon size, one grey and
+ * one gap, so the line reads as one row of footnotes.
+ */
+const META_TEXT = 12;
+const META_ICON = 14;
+const META_GAP = 10;
+/** The likers' faces, a touch bigger than the icons so they read as faces. */
+const META_FACE = 16;
 
 /** Between photos in a comment's strip. */
 const PHOTO_GAP = 8;
@@ -219,26 +230,25 @@ export default function CommentRow({
    * On a row of their own under the comment (and its photos), so the words get
    * the card's full width: "Reply" in grey on the left, the heart on the right.
    */
+  const reply = onReply ? (
+    <TouchableOpacity
+      onPress={() => onReply(threadId ?? commentId!, user?.username ?? displayName ?? '')}
+      hitSlop={8}
+      style={styles.replyBtn}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={replyOpen ? 'Cancel reply' : `Reply to @${displayName}`}
+      accessibilityState={{ expanded: replyOpen }}
+    >
+      {/* In the brand colour while its reply is being written, so the open one stands out. */}
+      <Text style={[styles.metaText, { color: replyOpen ? colors.primaryAlt : colors.greyDark }]}>Reply</Text>
+    </TouchableOpacity>
+  ) : null;
   const actions = commentId ? (
     <View style={styles.actions}>
-      {onReply ? (
-        <TouchableOpacity
-          onPress={() => onReply(threadId ?? commentId, user?.username ?? displayName ?? '')}
-          hitSlop={8}
-          style={styles.replyBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel={replyOpen ? 'Cancel reply' : `Reply to @${displayName}`}
-          accessibilityState={{ expanded: replyOpen }}
-        >
-          {/* In the brand colour while its reply is being written, so the open one stands out. */}
-          <Text style={[styles.replyText, { color: replyOpen ? colors.primaryAlt : colors.greyDark }]}>Reply</Text>
-        </TouchableOpacity>
-      ) : <View />}
-      <View style={styles.likeGroup}>
       {/* Who liked it — tap for everyone. */}
       {likers.length > 0 ? (
-        <LikerFaces likers={likers} total={likeTotal} size={18} onOpen={setLikersOrigin} />
+        <LikerFaces likers={likers} total={likeTotal} size={META_FACE} onOpen={setLikersOrigin} />
       ) : null}
       <LikeButton
         documentId={commentId}
@@ -246,15 +256,17 @@ export default function CommentRow({
         ownerId={comment.user_id}
         initialLiked={likeInfo?.hasLiked ?? likeInfo?.liked ?? false}
         initialCount={likeInfo?.total ?? likeInfo?.count ?? 0}
-        size={16}
+        size={META_ICON}
         color={colors.greyDark}
         // Solid white once anyone has liked it, the count before the heart.
         litOnAny
         litColor={COLOR_WHITE}
         countFirst
-        style={[styles.actionBtn, styles.likeBtn]}
+        style={styles.likeBtn}
+        hitSlop={8}
+        countStyle={styles.metaText}
       />
-      </View>
+      {reply}
     </View>
   ) : null;
 
@@ -303,9 +315,11 @@ export default function CommentRow({
             >
               <Text style={[styles.name, { color: COLOR_WHITE }]} numberOfLines={1}>{displayName}</Text>
             </TouchableOpacity>
-            {timeAgo ? <Text style={[styles.time, { color: colors.greyDark }]}>{timeAgo}</Text> : null}
+            {timeAgo ? <Text style={[styles.metaText, { color: colors.greyDark }]}>{timeAgo}</Text> : null}
           </View>
-          {/* Yours to delete, anyone else's to report — one dim ⋮ either way. */}
+          {/* The heart and Reply, after the time. */}
+          {actions}
+          {/* Yours to delete, anyone else's to report — one dim ⋯ either way, last on the line. */}
           {commentId ? (
             <View style={styles.bylineRight}>
               {isOwn ? (
@@ -318,7 +332,7 @@ export default function CommentRow({
                     accessibilityRole="button"
                     accessibilityLabel="Comment options"
                   >
-                    <MoreVertical size={16} color="rgba(255,255,255,0.34)" />
+                    <MoreHorizontal size={META_ICON} color={colors.greyDark} strokeWidth={2.4} />
                   </TouchableOpacity>
                   <ActionSheet
                     visible={menuOpen}
@@ -330,7 +344,7 @@ export default function CommentRow({
                   />
                 </>
               ) : (
-                <ReportButton contentType="comment" contentId={commentId} size={16} />
+                <ReportButton contentType="comment" contentId={commentId} size={META_ICON} color={colors.greyDark} horizontal flush />
               )}
             </View>
           ) : null}
@@ -364,7 +378,6 @@ export default function CommentRow({
           )}
         </View>
 
-        {actions}
         {below}
       </View>
       {commentId ? (
@@ -393,22 +406,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: ROW_PAD_X,
     flexDirection: 'row', alignItems: 'flex-start', gap: AVATAR_GAP,
     // Between the rows of a thread; threadEnd adds more between threads.
-    marginBottom: 8,
+    marginBottom: 16,
   },
   flush: { marginHorizontal: 0 },
   // The compact form keeps its filled bubble, padded inside it.
-  containerCompact: { paddingHorizontal: COMPACT_PAD_X, paddingVertical: 7 },
+  containerCompact: { paddingHorizontal: COMPACT_PAD_X, paddingVertical: 11 },
   threadStart: {
     borderTopLeftRadius: 14, borderTopRightRadius: 14,
   },
   threadEnd: {
     borderBottomLeftRadius: 14, borderBottomRightRadius: 14,
     // The bigger gap goes between threads.
-    marginBottom: 20,
+    marginBottom: 28,
   },
   // The compact caps: closer in, and rounder.
-  threadStartCompact: { paddingTop: 9, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  threadEndCompact:   { paddingBottom: 9, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  threadStartCompact: { paddingTop: 13, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  threadEndCompact:   { paddingBottom: 13, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   // Half the old inset: a reply is a step in, not a column of its own.
   replyContainer: {
     paddingLeft: REPLY_PAD_L,
@@ -418,23 +431,22 @@ const styles = StyleSheet.create({
   // avatar would have put it.
   removed:     { alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
   removedText: { fontSize: 12.5, fontStyle: 'italic' },
-  menuBtn:  { padding: 4 },
+  menuBtn:  { padding: 0 },
 
   avatar:      { flexShrink: 0 },
   // Everything beside the photo.
   column:      { flex: 1, minWidth: 0 },
-  // Name and time on the left, the ⋮ on the right. The ⋮ is nudged out so
-  // its glyph, not its padding, sits on the row's edge.
-  byline:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 },
-  bylineLeft:  { flexDirection: 'row', alignItems: 'baseline', gap: 7, flexShrink: 1, minWidth: 0 },
+  // Name, time, then the ⋯ straight after the time.
+  byline:      { flexDirection: 'row', alignItems: 'center', gap: META_GAP, marginBottom: 6 },
+  bylineLeft:  { flexDirection: 'row', alignItems: 'center', gap: META_GAP, flexShrink: 1, minWidth: 0 },
   nameBtn:     { flexShrink: 1, minWidth: 0 },
-  bylineRight: { flexDirection: 'row', alignItems: 'center', marginRight: -6, marginVertical: -4, flexShrink: 0 },
+  bylineRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   content:     { alignSelf: 'stretch' },
-  // Reply at the start, the heart at the end — pulled out by its padding so
-  // its glyph sits on the card's edge, under the ⋮.
-  actions:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginRight: -8 },
-  replyBtn:    { height: 30, justifyContent: 'center' },
-  replyText:   { fontSize: 13, fontFamily: FONT_INTER.semibold },
+  // In the byline, after the ⋯: who liked it, the heart, then Reply.
+  actions:     { flexDirection: 'row', alignItems: 'center', gap: META_GAP, flexShrink: 0 },
+  replyBtn:    { justifyContent: 'center' },
+  // The one face for everything after the name: the time, the count, Reply.
+  metaText:    { fontSize: META_TEXT, lineHeight: 16, fontFamily: FONT_INTER.medium },
   // The comment is the thing being read; the name is a label on it and the
   // time is a footnote. The weights say so.
   name:     { fontSize: 13, fontFamily: FONT_INTER.medium },
@@ -452,15 +464,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   photo: { width: '100%', height: '100%' },
-  time:     { fontSize: 11, fontStyle: 'italic' },
-  // Bare glyphs, no outline. The heart's widens when it has a count to carry.
-  actionBtn: {
-    minWidth: 32, height: 30,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  likeBtn: { paddingHorizontal: 8, gap: 4 },
-  // The likers' faces, then the count and heart.
-  likeGroup: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  // No padding of its own: the row's gap spaces it like the rest.
+  likeBtn: { padding: 0, gap: 4 },
 });
 
 /** The tallest and widest a comment photo's frame goes — a panorama or a long screenshot is cropped to these. */

@@ -12,7 +12,7 @@ import MentionInput from '../ui/MentionInput';
 import { useColors } from '../../hooks/useColors';
 import type { ComposerPhotos, PhotoSource } from '../../hooks/useComposerPhotos';
 import { ss } from '../../styles/shared';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_WHITE, COLOR_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -68,6 +68,8 @@ export interface ComposerProps {
   tone?: ComposerTone;
   /** Something to lead the bar with — the writer's avatar, usually. */
   leading?: React.ReactNode;
+  /** The attach button before the field rather than after it. */
+  attachStart?: boolean;
   /** Draw the bar's send button as an icon rather than the label. */
   sendIcon?: boolean;
   /**
@@ -112,8 +114,9 @@ function useTone(tone?: ComposerTone) {
     field:    tone?.field    ?? c.card,
     border:   tone?.border   ?? c.border,
     text:     tone?.text     ?? c.fg,
-    accent:   tone?.accent   ?? c.primaryAlt,
-    onAccent: tone?.onAccent ?? COLOR_WHITE,
+    // Send is white, lettered black, on every surface.
+    accent:   tone?.accent   ?? COLOR_WHITE,
+    onAccent: tone?.onAccent ?? COLOR_BLACK,
     grey:     c.grey,
   };
 }
@@ -237,7 +240,7 @@ const ONE_LINE_H = 48;
  */
 const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({
   value, onChangeText, placeholder, photos, onSend, sending, mentions = false,
-  sendLabel = 'Send', maxLength, banner, tone, leading, sendIcon = false, attachField = false,
+  sendLabel = 'Send', maxLength, banner, tone, leading, sendIcon = false, attachField = false, attachStart = false,
   barStyle, bottomInset = 0, onOpenChange, onSuggestionsOpenChange,
 }, ref) {
   const t = useTone(tone);
@@ -327,8 +330,9 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({
           </View>
         ) : (
           <>
+            {attachStart ? attachEl : null}
             {fieldEl}
-            {attachEl}
+            {attachStart ? null : attachEl}
           </>
         )}
         <TouchableOpacity

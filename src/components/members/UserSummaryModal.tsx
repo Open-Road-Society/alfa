@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Image as RNImage } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -128,7 +128,7 @@ export default function UserSummaryModal({
         <View>
           <View style={styles.body}>
             <View style={styles.head}>
-              {preview ? <ProAvatar user={preview as any} size={AVATAR} pro={isProUser(preview)} edge /> : <Skeleton width={AVATAR} height={AVATAR} radius={AVATAR / 2} />}
+              {preview ? <ProAvatar user={preview as any} size={AVATAR} pro={isProUser(preview)} /> : <Skeleton width={AVATAR} height={AVATAR} radius={AVATAR / 2} />}
               <View style={styles.headText}>
                 {preview?.username
                   ? <Text style={[styles.username, { color: colors.fg }]} numberOfLines={1}>{preview.username}</Text>
@@ -171,7 +171,7 @@ export default function UserSummaryModal({
 
           <View style={[styles.body, bannerUri ? styles.bodyOverBanner : null]}>
             <View style={styles.head}>
-              <ProAvatar user={user} size={AVATAR} pro={isProUser(user)} edge />
+              <ProAvatar user={user} size={AVATAR} pro={isProUser(user)} />
               <View style={styles.headText}>
                 {/* The handle alone. A real name under it was a second name
                     for the same person in a panel that has one line to say
@@ -184,7 +184,7 @@ export default function UserSummaryModal({
                     a stranger on its own. */}
                 {user.cityState ? (
                   <View style={styles.placeRow}>
-                    <RegionBadge region={regionForCityState(user.cityState)?.key} size={34} outline={COLOR_GRAY_58} />
+                    <RegionBadge region={regionForCityState(user.cityState)?.key} size={34} outline={COLOR_GRAY_58} style={styles.placeMap} />
                     <Text style={[styles.place, { color: colors.grey }]} numberOfLines={1}>
                       {user.cityState}
                     </Text>
@@ -249,19 +249,25 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
   const more = total - cars.length;
 
   /**
-   * The cards' size, from the width they have: one car takes the whole row,
-   * two split it, three or more become a carousel showing a little over two
-   * so the next one peeks in. Height is the photo's 4:3, but never taller
-   * than 16:8 of the full row — a lone car at 4:3 was most of the panel.
+   * The cards' size, from the width they have and each photo's own shape —
+   * so a tall shot isn't sliced to a letterbox. One car takes the row's
+   * width at its photo's ratio. Two or more share one height, each as wide as
+   * its photo wants: two sized to fill the row between them, three or more a
+   * carousel at the height that shows a little over two. Ratios are bounded
+   * (CAR_RATIO_MIN/MAX), and read before anything is drawn so nothing jumps.
    */
   const [rowW, setRowW] = useState(0);
+  const uris = cars.map(carPhoto);
+  const ratios = usePhotoRatios(uris);
   const count = cars.length + (more > 0 ? 1 : 0);
-  const cardW = !rowW ? 0
-    : count === 1 ? rowW
-    : count === 2 ? (rowW - CAR_CARD_GAP) / 2
-    : (rowW - CAR_CARD_GAP * 2) / PEEK_CARDS;
-  const cardH = Math.min(cardW * 3 / 4, rowW / 2);
-  const scrolls = count > 2;
+  const rs = [...(ratios ?? cars.map(() => FALLBACK_RATIO)), ...(more > 0 ? [MORE_RATIO] : [])];
+  const cardH = !rowW ? 0
+    : count === 1 ? Math.min(rowW / rs[0], rowW * MAX_SINGLE_H)
+    : count === 2 ? Math.min((rowW - CAR_CARD_GAP) / (rs[0] + rs[1]), rowW * MAX_ROW_H)
+    : ((rowW - CAR_CARD_GAP * 2) / PEEK_CARDS) * 3 / 4;
+  const widths = rs.map((r) => (count === 1 ? rowW : cardH * r));
+  const scrolls = widths.reduce((a, w) => a + w, 0) + CAR_CARD_GAP * (count - 1) > rowW + 1;
+  const offsets = widths.reduce<number[]>((acc, w, i) => (i ? [...acc, acc[i - 1] + widths[i - 1] + CAR_CARD_GAP] : [0]), []);
 
   return (
     <View style={styles.garageWrap} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
@@ -274,18 +280,18 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
       </View>
       {/* Measured before anything is drawn, so the cards never lay out at a
           guessed size and then jump. */}
-      {rowW > 0 ? (
+      {rowW > 0 && ratios ? (
       <ScrollView
         horizontal
         scrollEnabled={scrolls}
         showsHorizontalScrollIndicator={false}
         style={styles.garageScroller}
         contentContainerStyle={styles.garageRow}
-        snapToInterval={scrolls ? cardW + CAR_CARD_GAP : undefined}
+        snapToOffsets={scrolls ? offsets : undefined}
         decelerationRate="fast"
       >
-        {cars.map((car) => {
-          const uri = car.profile_image ? imageUrl(car.profile_image, 'small') : firstGalleryUrl(car.gallery, 'small');
+        {cars.map((car, i) => {
+          const uri = uris[i];
           const name = carDisplayName(car);
           // What it is, under what it's called: "1987 Porsche 911 · 964 · Carrera".
           const details = [
@@ -295,7 +301,7 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
           return (
             <TouchableOpacity
               key={car.internal_id}
-              style={[styles.carCard, { width: cardW, height: cardH, backgroundColor: colors.segment }]}
+              style={[styles.carCard, { width: widths[i], height: cardH, backgroundColor: colors.segment }]}
               onPress={() => onOpenCar(car.internal_id)}
               activeOpacity={0.85}
               accessibilityRole="button"
@@ -321,7 +327,7 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
         })}
         {more > 0 ? (
           <TouchableOpacity
-            style={[styles.carCard, styles.moreCard, { width: cardW, height: cardH, backgroundColor: colors.segment }]}
+            style={[styles.carCard, styles.moreCard, { width: widths[count - 1], height: cardH, backgroundColor: colors.segment }]}
             onPress={onOpenGarage}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -335,6 +341,56 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
       ) : null}
     </View>
   );
+}
+
+/** A car's card photo. */
+const carPhoto = (car: GarageCar) =>
+  car.profile_image ? imageUrl(car.profile_image, 'small') : firstGalleryUrl(car.gallery, 'small');
+
+/** A card's width over its height: no taller than 4:5, no wider than 2.4:1. */
+const CAR_RATIO_MIN = 0.8;
+const CAR_RATIO_MAX = 2.4;
+/** Before a photo's size is known, or with no photo — the old 4:3. */
+const FALLBACK_RATIO = 4 / 3;
+/** The "+N more" card. */
+const MORE_RATIO = 0.8;
+/** A lone car is never taller than this share of the row's width; two side by side, this. */
+const MAX_SINGLE_H = 1.1;
+const MAX_ROW_H = 0.75;
+/** How long to wait on photo sizes before drawing with what's known. */
+const RATIO_WAIT_MS = 900;
+
+/**
+ * Each photo's width over height, clamped — null until all are known (or
+ * RATIO_WAIT_MS passes, the rest taking FALLBACK_RATIO). Sizes come from the
+ * image header via Image.getSize; the same small image the card then shows.
+ */
+function usePhotoRatios(uris: (string | null)[]): number[] | null {
+  const key = uris.join('|');
+  const [ratios, setRatios] = useState<number[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const out: (number | undefined)[] = uris.map((u) => (u ? undefined : FALLBACK_RATIO));
+    const finish = () => {
+      if (live) setRatios(out.map((r) => r ?? FALLBACK_RATIO));
+      live = false;
+    };
+    const check = () => { if (out.every((r) => r !== undefined)) finish(); };
+    setRatios(null);
+    uris.forEach((u, i) => {
+      if (!u) return;
+      RNImage.getSize(
+        u,
+        (w, h) => { out[i] = w > 0 && h > 0 ? Math.min(Math.max(w / h, CAR_RATIO_MIN), CAR_RATIO_MAX) : FALLBACK_RATIO; check(); },
+        () => { out[i] = FALLBACK_RATIO; check(); },
+      );
+    });
+    check();
+    const t = setTimeout(finish, RATIO_WAIT_MS);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return ratios;
 }
 
 /** The space between garage cards. */
@@ -399,12 +455,15 @@ const styles = StyleSheet.create({
   bannerFade: { position: 'absolute', left: 0, right: 0, bottom: -1, height: '100%' },
   // The avatar and name pulled up onto the banner's faded foot.
   bodyOverBanner: { marginTop: -BANNER_OVERLAP },
-  body:    { padding: BODY_PAD, paddingBottom: 22, gap: 14 },
+  // No foot padding: the footer's own 14 is the gap down to View Profile.
+  body:    { padding: BODY_PAD, paddingBottom: 0, gap: 14 },
 
   head:     { flexDirection: 'row', alignItems: 'center', gap: 14 },
   headText: { flex: 1, alignItems: 'flex-start', gap: 4 },
   username: { fontSize: 19, fontFamily: FONT_INTER.bold, flexShrink: 1 },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+  // More room around the map, and squarer corners than RegionBadge's own.
+  placeMap: { padding: 6, borderRadius: 6 },
   place: { fontSize: 13, fontFamily: FONT_INTER.semibold, flexShrink: 1 },
 
   bio: { fontSize: 13, lineHeight: 19 },

@@ -3,6 +3,7 @@ import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Bell, Mail, ChevronRight } from 'lucide-react-native';
 import NotificationsList from '../notifications/NotificationsList';
+import { PostDetailPane } from '../../screens/feed/PostDetailScreen';
 import SummaryModal, { measureOrigin, useSummaryPanel, type SummaryOrigin } from './SummaryModal';
 import { useGetBadgesQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
@@ -151,6 +152,16 @@ function NotificationsPanelBody({ messageCount }: { messageCount: number }) {
   const navigation = useNavigation<any>();
   const tint = useBrandColor();
   const dismiss = useCallback((after?: () => void) => panel?.closeThen(after), [panel]);
+  /**
+   * A post opened from the list: its pane slides up over the panel, and the
+   * panel's still there when it's put away. Going on somewhere from the post
+   * (a message about a listing) closes the panel too, then goes.
+   */
+  const [postId, setPostId] = useState<string | null>(null);
+  const postDismissed = useCallback((then?: () => void) => {
+    setPostId(null);
+    if (then) panel?.closeThen(then);
+  }, [panel]);
 
   return (
     <>
@@ -178,7 +189,8 @@ function NotificationsPanelBody({ messageCount }: { messageCount: number }) {
         </TouchableOpacity>
       )}
 
-      <NotificationsList onDismiss={dismiss} inPanel />
+      <NotificationsList onDismiss={dismiss} inPanel onOpenPost={setPostId} />
+      {postId ? <PostDetailPane key={postId} postId={postId} onDismissed={postDismissed} /> : null}
     </>
   );
 }

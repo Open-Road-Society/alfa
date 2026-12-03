@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView, PixelRatio, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Sparkles, ChevronRight } from 'lucide-react-native';
 import SharedModal, { PANE_GRABBER_H, PANE_GUTTER } from './SharedModal';
@@ -11,7 +11,7 @@ import {
   PILL_RADIUS,
   COLOR_GRAY_42,
   COLOR_GRAY_60,
-  COLOR_WHITE, SURFACE_BLACK
+  COLOR_WHITE, SURFACE_BLACK, PANE_BG
 } from '../../constants/config';
 import { FONT_INTER, FONT_MONO, monoWeight } from '../../constants/fonts';
 
@@ -23,6 +23,13 @@ import { FONT_INTER, FONT_MONO, monoWeight } from '../../constants/fonts';
 const BTN_BG = COLOR_WHITE;
 const BTN_FG = SURFACE_BLACK;
 const BTN_FG_MID = 'rgba(0,0,0,0.55)';
+/**
+ * The outlined button's border — 1.5, snapped to whole device pixels: at 3x a
+ * bare 1.5 is 4.5px, and each edge rounded its own way, the sides thinner.
+ */
+export const OUTLINE_W = PixelRatio.roundToNearestPixel(1.5);
+/** The gradient's edge — heavier than a white one, so its colours read at all. */
+const GRADIENT_W = PixelRatio.roundToNearestPixel(2.5);
 
 /** Sheet colours, on SharedModal's pane ground. */
 const TEXT_HI = COLOR_WHITE;
@@ -45,11 +52,50 @@ const DIVIDER_STRONG = COLOR_GRAY_60;
  * the button is at the foot of the menu, the version is in its label, and a
  * dot that everybody sees once and then has to dismiss was a chore, not a cue.
  */
-export default function WhatsNewButton() {
+export default function WhatsNewButton({ outline = false, style }: {
+  /**
+   * Outlined, the app's gradient as its border and white words on the
+   * menu's ground — half of the menu's two-up row under Dashboard & Settings.
+   */
+  outline?: boolean;
+  style?: StyleProp<ViewStyle>;
+} = {}) {
   const latest = latestChangelog(APP_VERSION);
   const [open, setOpen] = useState(false);
   if (!latest) return null;
   const { version, entry } = latest;
+
+  const sheet = (
+    <WhatsNewSheet
+      visible={open}
+      onClose={() => setOpen(false)}
+      version={version}
+      entry={entry}
+    />
+  );
+
+  if (outline) {
+    return (
+      <>
+        <TouchableOpacity
+          style={[styles.outlineBtn, style]}
+          onPress={() => setOpen(true)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`What's new in version ${version}`}
+        >
+          {/* The gradient behind, the menu's ground over it inset by the
+              border's width — so only a gradient edge shows. */}
+          <OrsGradient />
+          <View style={styles.outlineInner}>
+            <Sparkles size={16} color={COLOR_WHITE} strokeWidth={2.2} />
+            <Text style={styles.outlineLabel} numberOfLines={1}>What's new</Text>
+          </View>
+        </TouchableOpacity>
+        {sheet}
+      </>
+    );
+  }
 
   return (
     <>
@@ -73,13 +119,7 @@ export default function WhatsNewButton() {
         </View>
         <ChevronRight size={16} color={BTN_FG_MID} strokeWidth={2.5} />
       </TouchableOpacity>
-
-      <WhatsNewSheet
-        visible={open}
-        onClose={() => setOpen(false)}
-        version={version}
-        entry={entry}
-      />
+      {sheet}
     </>
   );
 }
@@ -194,6 +234,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   btnText:  { flex: 1, minWidth: 0 },
+  // The outlined form: the gradient shows only as its border.
+  outlineBtn: { minHeight: 48, borderRadius: COMMON_RADIUS, padding: GRADIENT_W, overflow: 'hidden' },
+  outlineInner: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingHorizontal: 10, borderRadius: COMMON_RADIUS - GRADIENT_W, backgroundColor: PANE_BG,
+  },
+  outlineLabel: { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
   btnLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: BTN_FG },
 
   // At the top of the scroll, ahead of the latest release's date and notes.

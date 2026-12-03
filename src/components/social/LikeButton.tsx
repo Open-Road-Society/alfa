@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import * as Haptics from 'expo-haptics';
 import { useLikeEntryMutation, useUnlikeEntryMutation } from '../../api/apiService';
@@ -75,6 +75,10 @@ interface LikeButtonProps {
   countFirst?: boolean;
   /** The lit heart and count in this colour instead of the like red. */
   litColor?: string;
+  /** Over the count's text — a size to match the row it sits in. */
+  countStyle?: StyleProp<TextStyle>;
+  /** Reach past its edges — for a heart drawn with no padding. */
+  hitSlop?: number;
 }
 
 export default function LikeButton({
@@ -95,6 +99,8 @@ export default function LikeButton({
   litOnAny = false,
   countFirst = false,
   litColor = COLOR_WHITE,
+  countStyle,
+  hitSlop,
 }: LikeButtonProps) {
   const colors = useColors();
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
@@ -150,6 +156,7 @@ export default function LikeButton({
       <TouchableOpacity
         ref={btnRef}
         onPress={handlePress}
+        hitSlop={hitSlop}
         style={[vertical ? styles.vertical : styles.container, countFirst && !vertical && styles.countFirst, style]}
         activeOpacity={0.7}
         accessibilityRole="button"
@@ -166,7 +173,7 @@ export default function LikeButton({
           strokeWidth={vertical ? 1.8 : 2}
         />
         {showCount && count > 0 && (
-          <Text style={[vertical ? styles.railCount : styles.count, countColor ? { color: countColor } : { color: lit ? litColor : resting }]}>
+          <Text style={[vertical ? styles.railCount : styles.count, countColor ? { color: countColor } : { color: lit ? litColor : resting }, countStyle]}>
             {formatActionCount(count)}
           </Text>
         )}

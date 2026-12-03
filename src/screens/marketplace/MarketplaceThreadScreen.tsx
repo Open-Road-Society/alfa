@@ -308,7 +308,7 @@ export default function MarketplaceThreadScreen({ route, navigation }: AppScreen
             sendLabel="Send"
             sendIcon
             maxLength={2000}
-            tone={{ surface: colors.card, field: colors.cream, border: colors.border, text: colors.fg, accent: colors.primaryAlt }}
+            tone={{ surface: colors.card, field: colors.cream, border: colors.border, text: colors.fg }}
             barStyle={[styles.composer, { borderTopColor: colors.border }]}
           />
         </View>

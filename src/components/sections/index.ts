@@ -13,6 +13,8 @@ import { PRO_SUBS } from './pro';
 export const SECTION_SUBS: Record<string, SectionSub[]> = {
   // Pro members only — FeedScreen leaves PRO's row off for everyone else.
   pro: PRO_SUBS,
+  // FREE PRO (December's free month) is PRO, for everyone — see FeedScreen.
+  freepro: PRO_SUBS,
   events: EVENTS_SUBS,
   market: MARKET_SUBS,
   groups: GROUPS_SUBS,

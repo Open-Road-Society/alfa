@@ -18,6 +18,7 @@ import ProVideoDetailsSheet from '../../components/videos/ProVideoDetailsSheet';
 import { authorName } from '../../components/videos/ProVideoCard';
 import { ProPitchCard } from '../../components/pro/ProUpsell';
 import { useIsPro } from '../../hooks/useBrandColor';
+import { freeProOpen } from '../../components/games/openDailyGames';
 import {
   useGetProVideoQuery, useGetProVideoMetaQuery, useCountProVideoViewMutation,
   useToggleProVideoBookmarkMutation, useDeleteProVideoMutation, patchProVideoCaches,
@@ -49,7 +50,8 @@ export default function ProVideoScreen() {
   const { videoId } = route.params;
   // Watching is Pro's. Someone else gets here from a notification — tagged
   // in one, or their car or event was — and meets the way in instead.
-  const isPro = useIsPro();
+  // Pro members watch; everyone else meets the pitch — except while Free PRO is open.
+  const isPro = useIsPro() || freeProOpen();
   const { data: video, isLoading, isError, refetch } = useGetProVideoQuery(videoId, { skip: !isPro });
 
   useLayoutEffect(() => {

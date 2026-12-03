@@ -16,7 +16,6 @@ import { useComposerPhotos } from '../../hooks/useComposerPhotos';
 import UserSummaryModal from '../members/UserSummaryModal';
 import { type SummaryOrigin, useSummaryPanel } from '../ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
-import { contrastText } from '../../hooks/useBrandColor';
 import { PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import PanelEmpty from '../ui/PanelEmpty';
@@ -140,9 +139,8 @@ export default function InlineComments({
   const [suggesting, setSuggesting] = useState(false);
   const makeRoom = variant === 'panel' && !!panel;
 
-  const onAccent = contrastText(c.primaryAlt);
   const bg = backgroundColor ?? c.bg;
-  const tone = { surface: bg, field: c.card, border: c.borderDark, text: c.fg, accent: c.primaryAlt, onAccent };
+  const tone = { surface: bg, field: c.card, border: c.borderDark, text: c.fg };
 
   const handleSubmit = async () => {
     const fd = new FormData();

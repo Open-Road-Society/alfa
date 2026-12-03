@@ -25,7 +25,6 @@ import {
 import { useCommentThread, type CommentRowItem } from '../../hooks/useCommentThread';
 import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
-import { useBrandColor } from '../../hooks/useBrandColor';
 import { imageUrl } from '../../utils/image';
 import { stripHtml } from '../../utils/text';
 import {
@@ -76,7 +75,6 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
   omitGroupId?: string;
 }) {
   const colors = useColors();
-  const brand = useBrandColor();
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   const { startThread, isStarting } = useStartListingThread();
 
@@ -418,7 +416,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
               onSend={submitComment}
               sending={posting}
               sendLabel="Post"
-              tone={{ surface: COLOR_BLACK, field: COLOR_BLACK, border: colors.border, text: colors.fg, accent: brand, onAccent: COLOR_BLACK }}
+              tone={{ surface: COLOR_BLACK, field: COLOR_BLACK, border: colors.border, text: colors.fg }}
               barStyle={styles.composer}
             />
           </View>

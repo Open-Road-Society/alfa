@@ -1,16 +1,17 @@
 import { navigateFromOutside } from '../../navigation/navigationRef';
 
 /**
- * The Daily Games are open to every member until this moment — midnight
- * Pacific going into 2027 — with a Games tab of their own in the home header
- * (FeedScreen) beside PRO. After it they're Pro's again: the tab goes and
- * every "Play" goes back to PRO › Games.
+ * Free Pro: until this moment — midnight Pacific going into 2027 — every
+ * member has PRO's screens, under a "🎄 FREE PRO" tab of its own in the home
+ * header (FeedScreen) beside PRO, while the Pro subscription is set up.
+ * horacio opens its Pro routes to the same date (helpers/freePro). After it
+ * the tab goes and PRO is Pro's again.
  */
-export const GAMES_FREE_UNTIL = new Date('2027-01-01T08:00:00Z');
-/** Whether the Daily Games are open to everyone right now. */
-export const gamesOpenToAll = () => Date.now() < GAMES_FREE_UNTIL.getTime();
-/** The home header's Games tab, while it's there. */
-export const GAMES_TAB = 'games';
+export const FREE_PRO_UNTIL = new Date('2027-01-01T08:00:00Z');
+/** Whether everyone has PRO's screens right now. */
+export const freeProOpen = () => Date.now() < FREE_PRO_UNTIL.getTime();
+/** The home header's FREE PRO tab, while it's there. */
+export const FREE_PRO_TAB = 'freepro';
 
 /** PRO's Games option — see sections/pro.tsx. */
 export const PRO_GAMES_SUB = 'games';
@@ -30,12 +31,10 @@ export function openDailyGames() {
 }
 
 /**
- * Where the Daily Games are, as the Feed screen's params: the Games tab while
- * they're open to all (so a basic member lands on the games, not the Pro
- * pitch), PRO › Games after.
+ * Where the Daily Games are, as the Feed screen's params: PRO › Games. A
+ * member without Pro is taken to FREE PRO › Games instead while that's open
+ * (FeedScreen does the swap), and to the Pro pitch after.
  */
 export function dailyGamesParams() {
-  return gamesOpenToAll()
-    ? { tab: GAMES_TAB, at: Date.now() }
-    : { tab: 'pro', sub: PRO_GAMES_SUB, at: Date.now() };
+  return { tab: 'pro', sub: PRO_GAMES_SUB, at: Date.now() };
 }
