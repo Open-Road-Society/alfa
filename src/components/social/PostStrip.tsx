@@ -77,6 +77,7 @@ export default function PostStrip({
   avatarOnImage = false,
   kindBadge = false,
   naturalText = false,
+  body,
 }: {
   /** The heading. Left off, with nothing else in its row, the shelf is just the cards — no head, no room above. */
   title?: string;
@@ -138,6 +139,12 @@ export default function PostStrip({
    * its category where it has one (Maintenance, Restoration…), else its type.
    */
   kindBadge?: boolean;
+  /**
+   * Drawn under the heading in place of the sideways row — for a host that
+   * lays its posts out its own way (a car's records, as a two-column grid of
+   * the feed's cards) but wants the same heading, Add and View all.
+   */
+  body?: React.ReactNode;
 }) {
   const split = splitPair && posts.length === 2;
   const cardWidth = split ? pairCardWidth(ROW_PAD_LEFT) : givenWidth;
@@ -222,7 +229,7 @@ export default function PostStrip({
       </View>
       )}
 
-      {!empty && (
+      {body !== undefined ? body : !empty && (
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

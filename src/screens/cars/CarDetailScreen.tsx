@@ -20,7 +20,7 @@ import { useSectionTabs } from '../../hooks/useSectionTabs';
 import { useHeaderScroll } from '../../hooks/useHeaderScroll';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  useGetCarWithUserQuery, useGetCarTasksQuery,
+  useGetCarWithUserQuery, useGetCarTasksQuery, useGetCarFeedQuery,
   useGetCarGalleriesQuery, useGetUserByIdQuery, useGetPostsQuery,
   useGetCarModsPageQuery, useGetCarGalleriesPageQuery,
   useGetCarJournalQuery, useGetCarJournalEntryQuery, useDeleteCarJournalEntryMutation,
@@ -62,6 +62,8 @@ import CarShelf, { ShelfTile, type ShelfCard } from '../../components/cars/CarSh
 import TaggedPostsRow from '../../components/cars/TaggedPostsRow';
 import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
 import MasonryGrid from '../../components/ui/MasonryGrid';
+import FeedItemCard from '../../components/cards/FeedItemCard';
+import Button from '../../components/ui/Button';
 import TaggedPostsPane from '../../components/cars/TaggedPostsPane';
 import CarListsRow from '../../components/cars/CarListsRow';
 import CarSetupCard from '../../components/cars/CarSetupCard';
@@ -389,6 +391,23 @@ function FilterChip({ label, active, onPress, accent }: { label: string; active:
   );
 }
 
+// ── Record pill (the Records section's category filter) ──────────────────────
+
+/** Light grey when it's the one showing, a dark wash otherwise — the web's pills. */
+function RecordPill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      style={[styles.recordPill, { backgroundColor: active ? '#D9D9D9' : 'rgba(255,255,255,0.08)' }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+    >
+      <Text style={[styles.recordPillText, { color: active ? COLOR_BLACK : COLOR_WHITE }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 // ── Mod card ─────────────────────────────────────────────────────────────────
 
 /**
@@ -682,6 +701,33 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const shelfAlbums = albumsData?.entries ?? [];
 
   /**
+   * The Records section — the home feed's cards, two columns, RECORDS_PAGE at
+   * a time with "Load more", narrowed by the category pills above them. One
+   * wide ask finds which categories the car has, for the pills; the grid then
+   * pages through the server's own filter (horacio's getCarFeed), as the web
+   * car page does.
+   */
+  const { data: recordsAllData, refetch: refetchRecordsAll } = useGetCarFeedQuery(
+    { carId, page: 0, limit: RECORD_KINDS_LIMIT }, { skip: !car },
+  );
+  const recordKinds = Array.from(new Set(
+    (recordsAllData?.entries ?? []).map((p) => p.category).filter(Boolean),
+  )) as string[];
+  const [recordKind, setRecordKind] = useState<string | null>(null);
+  const [recordsPage, setRecordsPage] = useState(0);
+  const pickRecordKind = (k: string | null) => { setRecordKind(k); setRecordsPage(0); };
+  const {
+    // `currentData`, so a page of the last category never lands in this one's
+    // list; `data` (the last answer, whatever was asked) keeps the total — and
+    // with it "Load more" — steady while the next page loads.
+    currentData: recordsPageData, data: recordsLatest, isFetching: recordsPaging, refetch: refetchRecordsPage,
+  } = useGetCarFeedQuery(
+    { carId, page: recordsPage, limit: RECORDS_PAGE, category: recordKind ?? undefined }, { skip: !car },
+  );
+  const records = useAccumulated(recordsPageData?.entries, recordsPage);
+  const recordsTotal = recordsPageData?.total ?? recordsLatest?.total ?? 0;
+
+  /**
    * Everything, a page at a time, behind each shelf's "View all" — asked for
    * only while that list is open (or fading out), and grown by "Show more".
    */
@@ -745,7 +791,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const refreshControl = useRefreshControl(() => Promise.all([
     refetchCar(),
     refetchPosts(),
-    ...(car ? [refetchMods(), refetchGalleries(), refetchCarRoutes()] : []),
+    ...(car ? [refetchMods(), refetchGalleries(), refetchCarRoutes(), refetchRecordsAll(), refetchRecordsPage()] : []),
   ]));
   const { data: carFollowersData } = useGetCarFollowersQuery(carId, { skip: !car });
   const carFollowers = carFollowersData?.entries ?? [];
@@ -1929,17 +1975,62 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         <View onLayout={sectionTabs.measure('records')}>
         <PostStrip
           title="Records"
-          // One line, no time — a record's title is what tells them apart.
-          {...RECORD_LOOK}
-          splitPair
-          posts={shelfPosts}
-          total={postsData?.total}
+          // The shelf's heading, Add and View all — with the home feed's cards
+          // two up under it in place of the sideways row.
+          posts={recordsAllData?.entries ?? shelfPosts}
+          total={recordsAllData?.total ?? postsData?.total}
           alwaysViewAll
           // In a summary panel, as the home feed shows a post — see PostSummaryModal.
           onPostPress={(post) => setRecordSummary(post)}
           onViewAll={() => setPane('posts')}
           onAdd={isOwnerOrCoOwner ? () => appNav.navigate('Create', { carId, carTitle: carDisplayName }) : undefined}
           addLabel="Add record"
+          body={
+            <View>
+              {/* Restoration, Maintenance, Show… — only the kinds this car
+                  has, and only when there's more than one to choose between. */}
+              {recordKinds.length > 1 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.recordPills}
+                >
+                  {[null, ...recordKinds].map((k) => (
+                    <RecordPill
+                      key={k ?? 'all'}
+                      label={k ? (CATEGORY_LABELS[k] ?? k) : 'All'}
+                      active={recordKind === k}
+                      onPress={() => pickRecordKind(k)}
+                    />
+                  ))}
+                  <RowEndSpacer />
+                </ScrollView>
+              )}
+              {records.length === 0
+                ? (recordsPaging ? <PaneLoading /> : null)
+                : (
+                  // Each card its own height, alternating left and right.
+                  <MasonryGrid
+                    style={styles.recordsGrid}
+                    items={records}
+                    keyOf={(p) => p.internal_id}
+                    renderItem={(item) => (
+                      <FeedItemCard post={item} noInset onPress={() => setRecordSummary(item)} />
+                    )}
+                  />
+                )}
+              {records.length > 0 && records.length < recordsTotal && (
+                <View style={styles.recordsMore}>
+                  <Button
+                    label="Load more"
+                    variant="outline"
+                    loading={recordsPaging}
+                    onPress={() => setRecordsPage((p) => p + 1)}
+                  />
+                </View>
+              )}
+            </View>
+          }
         />
         </View>
         <View onLayout={sectionTabs.measure('mods')}>
@@ -2540,6 +2631,10 @@ const RECORD_LOOK: PostCardLook = {
 const SHELF_COUNT = 6;
 /** How many more each "Show more" brings in a "View all" list. */
 const LIST_PAGE = 12;
+/** The Records grid's page — six cards, then "Load more" for six more. */
+const RECORDS_PAGE = 6;
+/** The one wide ask that finds which categories a car's records come in. */
+const RECORD_KINDS_LIMIT = 200;
 
 /**
  * Pages of a list, joined as they arrive — page 0 starts it again, any later
@@ -2585,6 +2680,11 @@ const PILL_ROW_H = 38;
 
 const styles = StyleSheet.create({
   paneGrid: { paddingHorizontal: 12, paddingTop: 12 },
+  recordPills: { paddingLeft: 16, gap: 8, paddingBottom: 12 },
+  recordPill: { height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  recordPillText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
+  recordsGrid: { paddingHorizontal: 16 },
+  recordsMore: { alignItems: 'center', marginTop: 20 },
   showMore: {
     alignSelf: 'center', marginTop: 14, minWidth: 160, alignItems: 'center',
     paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)',

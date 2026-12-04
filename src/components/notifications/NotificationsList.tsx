@@ -33,6 +33,8 @@ import { useColors } from '../../hooks/useColors';
 import PanelTabs from '../ui/PanelTabs';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { notificationTarget } from '../../utils/notificationTarget';
+import { stripHtml } from '../../utils/text';
+import { stripMentionTokens } from '../../utils/mentions';
 import type { Notification } from '../../types/api';
 import type { AppStackParamList } from '../../navigation/types';
 import { ss } from '../../styles/shared';
@@ -205,9 +207,7 @@ function NotificationRow({
   const isUnread = !notification.read_status;
   const brand = useBrandColor();
   const username = notification.sender?.username ?? null;
-  const senderName = username
-    ? `@${username}`
-    : [notification.sender?.firstName, notification.sender?.lastName].filter(Boolean).join(' ') || null;
+  const senderName = username ? `@${username}` : null;
   // The server's line starts with the sender's name ("bucky737 liked your
   // post"); the row leads with @name already, so the second copy comes off.
   const message = username && notification.message?.toLowerCase().startsWith(username.toLowerCase())
@@ -232,6 +232,9 @@ function NotificationRow({
   const colon = message && !fromApp ? message.indexOf(': ') : -1;
   const action = colon > 0 ? message.slice(0, colon) : message;
   const subject = colon > 0 ? message.slice(colon + 2) : null;
+  const commentPreview = notification.comment_preview
+    ? stripMentionTokens(stripHtml(notification.comment_preview)).trim()
+    : '';
 
   // Delete sits behind the card, a swipe left away — on the card itself it was
   // one more mark on every row, for the action taken least. It doesn't ask
@@ -330,6 +333,10 @@ function NotificationRow({
           <Text style={[styles.subject, { color: isUnread ? colors.fg : 'rgba(255,255,255,0.78)' }]} numberOfLines={2}>
             {subject}
           </Text>
+        ) : null}
+        {/* A liked comment: what it said, quoted. */}
+        {commentPreview ? (
+          <Text style={styles.commentPreview} numberOfLines={2}>{commentPreview}</Text>
         ) : null}
         <Text style={styles.time}>{timeAgo}</Text>
         {decision && (resolution ? (
@@ -822,6 +829,10 @@ const styles = StyleSheet.create({
   action:      { fontFamily: FONT_INTER.medium },
   // What it was done to, on its own line: the title is what you scan for.
   subject:     { fontSize: 13, lineHeight: 18, fontFamily: FONT_INTER.semibold, marginTop: 1 },
+  commentPreview: {
+    fontSize: 13, lineHeight: 18, fontStyle: 'italic', color: 'rgba(255,255,255,0.6)', marginTop: 4,
+    borderLeftWidth: 2, borderLeftColor: 'rgba(255,255,255,0.2)', paddingLeft: 8,
+  },
   time:        { fontSize: 11, marginTop: 3, color: COLOR_GRAY_136 },
   joinReqActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   approveBtn:  { backgroundColor: 'rgb(54, 178, 226)', borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 7, justifyContent: 'center' },

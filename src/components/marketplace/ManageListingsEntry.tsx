@@ -8,13 +8,12 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  Tag, MessageSquare, CheckCircle2, RotateCcw, Pencil, Trash2, ChevronRight, Settings,
+  Tag, MessageSquare, RotateCcw, Pencil, Trash2, ChevronRight, Settings,
   MessageCircle, Megaphone, Check, Plus,
 } from 'lucide-react-native';
 import {
   useGetMyListingsQuery,
   useMarkListingSoldMutation,
-  useConfirmListingMutation,
   useDeleteListingMutation,
 } from '../../api/apiService';
 import ListingSnapshot from './ListingSnapshot';
@@ -85,20 +84,16 @@ function ActionButton({
  */
 function ManageRow({
   listing,
-  stale,
   unread,
   navigate,
 }: {
   listing: Listing;
-  /** Nobody has confirmed this in 60 days — the nudge, surfaced in place. */
-  stale: boolean;
   unread: number;
   navigate: Navigate;
 }) {
   const colors = useColors();
   const navigation = useNavigation<NavProp>();
   const [markSold, { isLoading: marking }] = useMarkListingSoldMutation();
-  const [confirmListing, { isLoading: confirming }] = useConfirmListingMutation();
   const [deleteListing, { isLoading: deleting }] = useDeleteListingMutation();
 
   const sold = !!listing.sold;
@@ -169,13 +164,6 @@ function ManageRow({
         ]}
       />
 
-      {/* Said once, in place, rather than as a separate nag screen: this is
-          where you'd act on it. */}
-      {stale && !sold && (
-        <Text style={[styles.stale, { color: colors.grey }]}>
-          Nobody has confirmed this in a while — is it still available?
-        </Text>
-      )}
 
       <View style={styles.actions}>
         <ActionButton
@@ -199,18 +187,6 @@ function ManageRow({
             "That listing couldn't be updated.",
           )}
         />
-        {!sold && (
-          <ActionButton
-            label="Still available"
-            Icon={CheckCircle2}
-            tone={stale ? 'accent' : 'plain'}
-            busy={confirming}
-            onPress={() => run(
-              () => confirmListing(listing.internal_id).unwrap(),
-              "That listing couldn't be confirmed.",
-            )}
-          />
-        )}
       </View>
     </View>
   );
@@ -252,7 +228,6 @@ export function ManageListingsPane({ navigate, inset, onScroll, header, emptyAct
   // one that is only ever opened from a full screen.
   const go: Navigate = navigate ?? ((fn) => fn());
 
-  const stale = new Set(data?.needs_confirmation ?? []);
 
   const listings = data?.listings ?? [];
   const wants = data?.wants ?? [];
@@ -330,7 +305,6 @@ export function ManageListingsPane({ navigate, inset, onScroll, header, emptyAct
               <ManageRow
                 key={listing.internal_id}
                 listing={listing}
-                stale={stale.has(listing.internal_id)}
                 unread={countForListing(listing.internal_id)}
                 navigate={go}
               />
@@ -528,7 +502,6 @@ const styles = StyleSheet.create({
   // SubTabs brings its own 12 of side margin; the pane already has 12.
   tabs: { marginHorizontal: -12, paddingTop: 12 },
   empty: { fontSize: 13, paddingHorizontal: 4, paddingTop: 16 },
-  stale: { fontSize: 12, lineHeight: 17 },
 
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: {

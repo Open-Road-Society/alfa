@@ -4,7 +4,7 @@ import { View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, Alert 
 import { Text } from '../../theme/Text';
 import { useGetPhotoSpotUsageQuery } from '../../api/orsApi';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UserX, Car, CarFront, FileText, Users, UserPlus, Flag, UserCheck, X, Trash2, ShieldAlert, RotateCcw, ExternalLink, MessageSquare, Image as ImageIcon, Bell, Star, Archive, ArrowRightLeft, ShoppingBag, BellRing, ListOrdered, ChevronRight, Settings, Ban, Clapperboard } from 'lucide-react-native';
+import { UserX, Car, CarFront, FileText, Users, UserPlus, Flag, UserCheck, X, Trash2, ShieldAlert, RotateCcw, ExternalLink, MessageSquare, Bell, Star, Archive, ArrowRightLeft, ShoppingBag, BellRing, ListOrdered, ChevronRight, Settings, Ban, Clapperboard } from 'lucide-react-native';
 import { Image } from '../../components/ui/AppImage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -45,7 +45,6 @@ import EmptyState from '../../components/ui/EmptyState';
 import AppHeader from '../../components/ui/AppHeader';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import FeedItemCard from '../../components/cards/FeedItemCard';
-import HomeBannerManager from '../../components/feed/HomeBannerManager';
 import FeaturedManager from '../../components/admin/FeaturedManager';
 import CarPosterCard from '../../components/cards/CarPosterCard';
 import SharedButton from '../../components/ui/SharedButton';
@@ -79,7 +78,7 @@ import { FONT_INTER } from '../../constants/fonts'
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 /** The rule between rows — the profile card's matches it. */
 const DIVIDER = 'rgba(255,255,255,0.1)';
-type SheetType = 'cars' | 'posts' | 'videos' | 'blocked' | 'flagged' | 'followedCars' | 'archivedCars' | 'homeBanner' | 'featured' | 'marketplace' | 'transfers' | null;
+type SheetType = 'cars' | 'posts' | 'videos' | 'blocked' | 'flagged' | 'followedCars' | 'archivedCars' | 'featured' | 'marketplace' | 'transfers' | null;
 type FlaggedContentType = 'post' | 'car' | 'comment' | 'user';
 
 function SheetModal({
@@ -771,7 +770,6 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
   /** Admins only. */
   const adminRows: DashRow[] = [
     { label: 'Flagged Content', Icon: ShieldAlert, count: totalFlagged || undefined, onPress: () => setSheet('flagged') },
-    { label: 'Home Feature Banner', Icon: ImageIcon, onPress: () => setSheet('homeBanner') },
     { label: 'Featured Members & Cars', Icon: Star, onPress: () => setSheet('featured') },
   ];
   const dangerRows: DashRow[] = [
@@ -1074,13 +1072,6 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
           showsVerticalScrollIndicator={false}
         />
       </SheetModal>
-
-      {/* Admin: home feature banner sheet */}
-      {isAdmin && (
-        <SheetModal visible={sheet === 'homeBanner'} title="Home Feature Banner" onClose={() => setSheet(null)} colors={colors}>
-          <HomeBannerManager />
-        </SheetModal>
-      )}
 
       {/* Admin: featured members & cars sheet */}
       {isAdmin && (

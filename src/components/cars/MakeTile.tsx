@@ -10,7 +10,7 @@ import {
   COLOR_GRAY_38,
   COLOR_GRAY_208,
   COLOR_GRAY_46,
-  COLOR_GRAY_64, SURFACE_MID
+  COLOR_GRAY_64, COLOR_WHITE, SURFACE_MID
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -184,12 +184,12 @@ const styles = StyleSheet.create({
   slice: { position: 'absolute', top: 0, height: PHOTO_H, overflow: 'hidden' },
   // Every slice before the last sits above the next (zIndex) and casts a soft
   // shadow forward over it, so the first photo reads as the top of the stack.
-  sliceOver: { boxShadow: '6px 0px 18px rgba(0, 0, 0, 0.5)' },
+  sliceOver: { boxShadow: '10px 0px 28px rgba(0, 0, 0, 0.5)' },
   // Above every slice (their zIndex runs 1..n).
   // `color` blend: hue and saturation from the layer, brightness from the
   // photos. At part strength, so a little of each photo's own color survives.
   sliceMono: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, mixBlendMode: 'color', opacity: 0.35, zIndex: 20 },
-  sliceTint: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.12)', zIndex: 21 },
+  sliceTint: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.10)', zIndex: 21 },
   sliceImage: { position: 'absolute', top: 0, height: PHOTO_H, backgroundColor: SURFACE_MID },
   blank: { alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 8, right: 8, zIndex: 10 },
@@ -203,11 +203,11 @@ const styles = StyleSheet.create({
   nameCompact: { fontSize: 14, letterSpacing: 0 },
   subtitle: { fontSize: 11.5, fontFamily: FONT_INTER.semibold, marginTop: 1 },
   countBubble: {
-    minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6,
+    minWidth: 28, height: 28, borderRadius: 14, paddingHorizontal: 8,
     backgroundColor: COLOR_GRAY_46,
     alignItems: 'center', justifyContent: 'center',
   },
-  countText: { fontSize: 11.5, fontFamily: FONT_INTER.extrabold, color: COLOR_GRAY_208 },
+  countText: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
   // On the photo: dark enough to read over any picture.
   // The car and the number, a size up from the name row's bubble.
   countOnPhoto: {

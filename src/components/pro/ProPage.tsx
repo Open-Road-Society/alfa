@@ -8,7 +8,7 @@ import { colors } from '../../constants/colors';
 import {
   COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS, SURFACE_MID,
   CAR_LIMIT_BASIC, CAR_LIMIT_PRO, POST_LIMIT_BASIC, POST_LIMIT_PRO,
-  LISTING_LIMIT_BASIC, LISTING_LIMIT_PRO, ALERT_LIMIT_BASIC, ALERT_LIMIT_PRO,
+  ALERT_LIMIT_BASIC, ALERT_LIMIT_PRO,
   EVENT_LIMIT_BASIC, ROUTE_LIMIT_BASIC, GROUP_LIMIT_BASIC,
   EVENT_LIMIT_PRO, GROUP_LIMIT_PRO, ROUTE_LIMIT_PRO,
 } from '../../constants/config';
@@ -20,6 +20,7 @@ const PRO_FEATURES = [
   'Access to the PRO-only group',
   'Access to the PRO section of the app',
   'Marketplace',
+  'Create and view curated marketplace finds',
   'Create and watch PRO member videos',
   'Daily games',
   'Manage car to-dos',
@@ -37,7 +38,6 @@ const PRO_LIMITS: { label: string; basic: number | string; pro: number | string 
   { label: 'Custom alerts',                 basic: ALERT_LIMIT_BASIC,      pro: ALERT_LIMIT_PRO },
   { label: 'Groups',                        basic: GROUP_LIMIT_BASIC,      pro: GROUP_LIMIT_PRO },
   { label: 'Photography pins',              basic: PHOTO_SPOT_LIMIT_BASIC, pro: PHOTO_SPOT_LIMIT_PRO },
-  { label: 'Marketplace listings a month',  basic: LISTING_LIMIT_BASIC,    pro: LISTING_LIMIT_PRO },
   { label: 'Driving routes',                basic: ROUTE_LIMIT_BASIC,      pro: ROUTE_LIMIT_PRO },
 ];
 

@@ -79,17 +79,6 @@ export function useFeedPreferences() {
     [updatePreferences],
   );
 
-  const dismissBanner = useCallback(
-    (bannerId: string) => updatePreferences({ dismissedHomeBannerId: bannerId }),
-    [updatePreferences],
-  );
-
-  /** True while this exact banner has been closed — a new upload mints a new id. */
-  const isBannerDismissed = useCallback(
-    (bannerId?: string | null) => !!bannerId && prefs?.dismissedHomeBannerId === bannerId,
-    [prefs?.dismissedHomeBannerId],
-  );
-
   /** Steps of the profile setup card waved off — for good, on every device. */
   const dismissedSetupPrompts = prefs?.dismissedSetupPrompts ?? [];
 
@@ -116,7 +105,7 @@ export function useFeedPreferences() {
   );
 
   return {
-    isRowHidden, hideRow, dismissBanner, isBannerDismissed,
+    isRowHidden, hideRow,
     dismissedSetupPrompts, dismissSetupPrompt,
     feedSort, feedContent, setFeedPrefs,
   };

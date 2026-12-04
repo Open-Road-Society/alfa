@@ -7,7 +7,7 @@ import type {
   GroupVoteResult,
   Rally, GroupDiscussionPost, GroupNewsPost, GroupResource, CarGalleryAlbum, GalleryItem, DiecastAnalysis,
   DrivingRoute, DrivingRouteDetail, RouteListParams, RouteVoteResult, NearbyPlace, RoutePlotPreview,
-  FeedPreferences, FeedSort, FeedContent, HomeBanner, CarActivityItem, PollSummary,
+  FeedPreferences, FeedSort, FeedContent, CarActivityItem, PollSummary,
   DeclinedInvite, ReportableType, ShopProduct, ShopProductList, ShopCollection, NotificationType, NotificationSettings,
   PlacePrediction, PlaceDetail, GroupActivityItem, RecentPostPlace, PostMapPlace, PostMapParams,
   MonthlyUsage, HideMode, SetupPrompt, EventLocationParams,
@@ -385,10 +385,30 @@ export const apiService = createApi({
       has_poll?: boolean;
       /** Only posts made at this place — a place's own list. See PostPlace. */
       place_id?: string;
+      /**
+       * Where (Car Spotting): near a point or the member's zip, a state or a
+       * region — a post made at a place there, or by a member who lives there.
+       */
+      near?: 'me'; near_lat?: number; near_lng?: number; radius?: number; state?: string; region?: string;
     }>({
       query: (params = {}) => ({
         url: 'api/post',
         params: { page: params.page ?? 0, limit: params.limit ?? 12, ...params },
+      }),
+      providesTags: ['Post'],
+    }),
+
+    /**
+     * A car's records, newest first — the posts made on it and the ones that
+     * tagged it (horacio's getCarFeed). Pages by `page`/`limit`, and narrows to
+     * one `category` (Restoration, Maintenance…) when given.
+     */
+    getCarFeed: builder.query<PaginatedResponse<Post>, {
+      carId: string; page?: number; limit?: number; category?: string;
+    }>({
+      query: ({ carId, page = 0, limit = 12, category }) => ({
+        url: `api/post/for-car/${carId}`,
+        params: { page, limit, ...(category ? { category } : {}) },
       }),
       providesTags: ['Post'],
     }),
@@ -2475,7 +2495,6 @@ export const apiService = createApi({
       {
         hideSuggestedMembers?: HideMode;
         hideSuggestedCars?: HideMode;
-        dismissedHomeBannerId?: string | null;
         /** Adds one step to the dismissed set; the server never removes any. */
         dismissSetupPrompt?: SetupPrompt;
         /** The home feed's order. */
@@ -2507,9 +2526,6 @@ export const apiService = createApi({
               draft.feedPreferences[`${key}Until`] = mode === 'temporary'
                 ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
                 : null;
-            }
-            if (patch.dismissedHomeBannerId !== undefined) {
-              draft.feedPreferences.dismissedHomeBannerId = patch.dismissedHomeBannerId;
             }
             if (patch.dismissSetupPrompt) {
               const dismissed = new Set(draft.feedPreferences.dismissedSetupPrompts ?? []);
@@ -2722,21 +2738,9 @@ export const apiService = createApi({
     getSiteSettings: builder.query<{
       featured_cars?: GarageCar[];
       featured_users?: User[];
-      home_banner?: HomeBanner | null;
     }, void>({
       query: () => 'api/site-settings',
       providesTags: ['SiteSettings'],
-    }),
-
-    /** Admin only. The image rides on the `hero_image` FormData field. */
-    updateHomeBanner: builder.mutation<{ success: boolean; home_banner: HomeBanner }, FormData>({
-      query: (formData) => ({ url: 'api/site-settings/home-banner', method: 'POST', body: formData }),
-      invalidatesTags: ['SiteSettings'],
-    }),
-
-    deleteHomeBanner: builder.mutation<{ success: boolean }, void>({
-      query: () => ({ url: 'api/site-settings/home-banner/delete', method: 'POST' }),
-      invalidatesTags: ['SiteSettings'],
     }),
 
     /**
@@ -2995,17 +2999,6 @@ export const apiService = createApi({
       ],
     }),
 
-    /** "Yes, still available" — resets the 60-day nudge clock. */
-    confirmListing: builder.mutation<
-      { success: boolean; internal_id: string; last_confirmed_at: string },
-      string
-    >({
-      query: (id) => ({ url: `api/marketplace/${id}/confirm`, method: 'POST' }),
-      invalidatesTags: (result, error, id) => [
-        { type: 'Listing', id },
-        { type: 'Listing', id: 'MINE' },
-      ],
-    }),
 
     // ── Marketplace (conversations) ───────────────────────────────────────────
     /**
@@ -3654,6 +3647,7 @@ export const {
   useUpdateCarTaxonomyMutation,
   useGetFeedQuery,
   useGetPostsQuery,
+  useGetCarFeedQuery,
   useGetPostQuery,
   useCreatePostMutation,
   useCreateMuxUploadUrlMutation,
@@ -3897,8 +3891,6 @@ export const {
   useGetStoriesFeedQuery,
   useMarkStoriesSeenMutation,
   useGetSiteSettingsQuery,
-  useUpdateHomeBannerMutation,
-  useDeleteHomeBannerMutation,
   useUpdateFeaturedUsersMutation,
   useUpdateFeaturedCarsMutation,
   useGetPodcastsQuery,
@@ -3942,7 +3934,6 @@ export const {
   useUpdateListingMutation,
   useDeleteListingMutation,
   useMarkListingSoldMutation,
-  useConfirmListingMutation,
   useGetMarketplaceThreadsQuery,
   useLazyGetMarketplaceThreadsQuery,
   useGetMarketplaceThreadQuery,

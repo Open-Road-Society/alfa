@@ -273,9 +273,14 @@ interface FeedItemCardProps {
   onEdit?: () => void;
   /** After the owner deletes it — the post's own pane closes itself. */
   onDeleted?: () => void;
+  /**
+   * Fills the column it's in — no feed gutter of its own around a car record —
+   * for a host that already spaces its cards (a car's two-column Records grid).
+   */
+  noInset?: boolean;
 }
 
-export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, visible, omitGroupId, bare = false, background, fullText = false, hideComments = false, onEdit, onDeleted }: FeedItemCardProps) {
+export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, visible, omitGroupId, bare = false, background, fullText = false, hideComments = false, onEdit, onDeleted, noInset = false }: FeedItemCardProps) {
   const colors = useColors();
   const navigation = useNavigation<NavProp>();
   const { userInfo } = useAppSelector((s) => s.auth);
@@ -473,7 +478,7 @@ export default function FeedItemCard({ post, isLiked, onPress, onCommentPress, v
      * gallery's own gesture uncontested.
      */
     <GestureDetector gesture={doubleTap}>
-    <View style={[styles.card, { backgroundColor: cardBg }, bare && styles.cardBare, record && !bare && styles.cardInset]}>
+    <View style={[styles.card, { backgroundColor: cardBg }, bare && styles.cardBare, record && !bare && !noInset && styles.cardInset]}>
       {/* Header — avatar/name tap navigates to profile */}
       <View style={[styles.header, bare && styles.headerBare]}>
         {/* The author half is the link; the menu is not. Its own touchable, so

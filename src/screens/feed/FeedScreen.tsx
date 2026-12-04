@@ -12,7 +12,6 @@ import StoriesRow from '../../components/stories/StoriesRow';
 import SuggestedMembersRow from '../../components/feed/SuggestedMembersRow';
 import SuggestedCarsRow from '../../components/feed/SuggestedCarsRow';
 import FeedPrefsBanner from '../../components/feed/FeedPrefsBanner';
-// import HomeFeatureBanner from '../../components/feed/HomeFeatureBanner';
 import HideSuggestionsDialog from '../../components/feed/HideSuggestionsDialog';
 import { useFeedPreferences, type SuggestionRow } from '../../hooks/useFeedPreferences';
 import AppHeader, { useHeaderPad, TABS_STUCK_RISE, type HeaderTab } from '../../components/ui/AppHeader';
@@ -25,7 +24,8 @@ import MarketplaceBrowse from '../../components/marketplace/MarketplaceBrowse';
 import { GroupsView } from '../groups/GroupsScreen';
 import { CarsView } from '../cars/CarsScreen';
 import { MembersView } from '../society/MembersScreen';
-import { Home, Calendar, Users, Camera, Car, User } from 'lucide-react-native';
+import { Home, Calendar, Users, Camera, Car, User, Eye } from 'lucide-react-native';
+import { SpottingView } from '../spotting/SpottingView';
 import { PhotographyScreen } from '../../photography';
 import { useGetPhotoSpotQuery } from '../../api/orsApi';
 import SpotActions from '../../components/photography/SpotActions';
@@ -57,7 +57,8 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
  * Sections that show no options row under the main tabs. PRO has one only
  * for Pro members (Home, Videos, Games, Marketplace) — see `subTabs`.
  */
-const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups']);
+// Groups and Members open straight onto their lists, with no row of options.
+const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'members', 'spotting']);
 /** The sub-tab key for a section's own landing pane. */
 const LANDING = '__landing';
 /** What each section's landing is called in its row of options. */
@@ -70,6 +71,7 @@ const SECTION_LANDING_LABEL: Record<Exclude<FeedTab, 'feed'>, string> = {
   photography: 'Map',
   cars: 'Browse',
   members: 'Everyone',
+  spotting: 'Spotted',
 };
 
 /**
@@ -91,8 +93,10 @@ const FEED_TABS: HeaderTab[] = [
   { key: 'cars',        label: 'Cars',        Icon: Car },
   { key: 'members',     label: 'Members',     Icon: User },
   { key: 'photography', label: 'Photography', Icon: Camera },
+  // Every post typed Spotted, last in the row — see SpottingView.
+  { key: 'spotting',    label: 'Car Spotting', Icon: Eye },
 ];
-type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members';
+type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting';
 /** FREE PRO's icon: a Christmas tree, sized to sit where the other tabs' icons do. */
 function TreeEmoji({ size = 16 }: { size?: number }) {
   // Bigger than the line icons' box: an emoji draws small for its size.
@@ -146,7 +150,6 @@ function FeedHeader() {
       <AppUpdateBanner />
       <SpotTodayRow />
       {/* {isPro && <StoriesRow />} */}
-      {/* Feature banner parked for now — <HomeFeatureBanner /> */}
       {!isRowHidden('members') && <SuggestedMembersRow onRequestHide={() => setHiding('members')} />}
       {!isRowHidden('cars') && <SuggestedCarsRow onRequestHide={() => setHiding('cars')} />}
       {/* Last, so it sits right on the first card it governs. */}
@@ -186,7 +189,9 @@ export default function FeedScreen() {
   // Groups has no options row (see NO_SUB_TABS), so its pane sits where the feed's does.
   const onGroupsScroll = useHeaderScroll(headerPad);
   const onCarsScroll = useHeaderScroll(sectionPad);
-  const onMembersScroll = useHeaderScroll(sectionPad);
+  // No options row (NO_SUB_TABS), so it sits where the feed's does, as Groups.
+  const onMembersScroll = useHeaderScroll(headerPad);
+  const onSpottingScroll = useHeaderScroll(headerPad);
   const onProScroll = useHeaderScroll(proPad);
   const onFreeProScroll = useHeaderScroll(proPad);
   const dispatch = useAppDispatch();
@@ -240,6 +245,7 @@ export default function FeedScreen() {
     photography: new Animated.Value(1),
     cars: new Animated.Value(1),
     members: new Animated.Value(1),
+    spotting: new Animated.Value(1),
   }).current;
   /**
    * Each pane's entry animation, built once. A hidden pane is kept in the
@@ -313,6 +319,7 @@ export default function FeedScreen() {
     else if (pane === 'groups') groupsScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'cars') carsScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'members') membersScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+    else if (pane === 'spotting') spottingScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'pro') proScrollRef.current?.scrollTo({ y: 0, animated: false });
     else if (pane === 'freepro') freeProScrollRef.current?.scrollTo({ y: 0, animated: false });
     // The photography map doesn't scroll — nothing to reset.
@@ -444,8 +451,9 @@ export default function FeedScreen() {
       feed: gate('feed', onScroll), events: gate('events', onEventsScroll), market: gate('market', onMarketScroll),
       groups: gate('groups', onGroupsScroll), cars: gate('cars', onCarsScroll), members: gate('members', onMembersScroll),
       pro: gate('pro', onProScroll), freepro: gate('freepro', onFreeProScroll),
+      spotting: gate('spotting', onSpottingScroll),
     };
-  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onFreeProScroll]);
+  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onFreeProScroll, onSpottingScroll]);
   /**
    * The banner collapses with the feed's scroll — gone by the time the feed
    * has moved its height — and stays collapsed on every other tab and section.
@@ -487,6 +495,7 @@ export default function FeedScreen() {
   const groupsScrollRef = useRef<FlatList<any>>(null);
   const carsScrollRef = useRef<FlatList<any>>(null);
   const membersScrollRef = useRef<FlatList<any>>(null);
+  const spottingScrollRef = useRef<FlatList<any>>(null);
   useEffect(() => {
     const askedTab = route.params?.tab;
     if (!askedTab) return;
@@ -651,7 +660,7 @@ export default function FeedScreen() {
       {mounted.has('members') && (
         <View style={landing('members') ? paneShown : paneHidden} pointerEvents={landing('members') ? 'auto' : 'none'}>
         <Animated.View style={[ss.fill, paneAnim.members]}>
-          <MemoMembersView headerPad={sectionPad} onScroll={gated.members} scrollRef={membersScrollRef} />
+          <MemoMembersView headerPad={headerPad} onScroll={gated.members} scrollRef={membersScrollRef} />
         </Animated.View>
         </View>
       )}
@@ -680,6 +689,13 @@ export default function FeedScreen() {
             // A like and the comments, under the spot's photos.
             renderSpotContext={renderSpotActions}
           />
+        </Animated.View>
+        </View>
+      )}
+      {mounted.has('spotting') && (
+        <View style={landing('spotting') ? paneShown : paneHidden} pointerEvents={landing('spotting') ? 'auto' : 'none'}>
+        <Animated.View style={[ss.fill, paneAnim.spotting]}>
+          <SpottingView headerPad={headerPad} onScroll={gated.spotting} scrollRef={spottingScrollRef} />
         </Animated.View>
         </View>
       )}

@@ -457,7 +457,7 @@ export const LISTING_LIMIT_PRO = 100;
  */
 export const LISTING_LIMIT_UPSELL = {
   title: 'Monthly listings used up',
-  message: `A basic membership posts ${LISTING_LIMIT_BASIC} marketplace listings a month, and you've used all of them. Your allowance comes back on the 1st — or go Pro for up to ${LISTING_LIMIT_PRO} a month.`,
+  message: `A basic membership posts ${LISTING_LIMIT_BASIC} marketplace listings a month, and you've used all of them. Your allowance comes back on the 1st.`,
 };
 
 export const ROUTE_LIMIT_BASIC = 1;

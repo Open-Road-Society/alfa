@@ -147,8 +147,6 @@ export interface FeedPreferences {
   hideSuggestedCarsUntil?: string | null;
   /** Steps of the menu's profile setup card this member has dismissed. */
   dismissedSetupPrompts?: SetupPrompt[];
-  /** banner_id of the last home feature banner this user closed. */
-  dismissedHomeBannerId?: string | null;
   /** The home feed's order. Missing on an account the backfill hasn't reached: read as 'auto'. */
   sort?: FeedSort;
   /** Which kinds of row the home feed carries. A missing key is on. */
@@ -167,24 +165,6 @@ export type FeedSort = 'auto' | 'recent' | 'popular' | 'following';
 /** The kinds of row the home feed mixes — one switch each. */
 export type FeedContentKey = 'posts' | 'cars' | 'mods' | 'galleries' | 'routes' | 'groups';
 export type FeedContent = Record<FeedContentKey, boolean>;
-
-/** The single admin-managed home feature banner. */
-export interface HomeBanner {
-  banner_id: string;
-  image: string;
-  /**
-   * A key from BANNER_DESTINATIONS (src/constants/bannerDestinations.ts), or
-   * BANNER_EXTERNAL_URL for a web address. Null on banners saved before
-   * destinations existed — those fall back to `url`.
-   */
-  destination?: string | null;
-  /** Record id, for the destinations that point at one specific thing. */
-  destination_id?: string | null;
-  /** Only meaningful when `destination` is the external-URL sentinel. */
-  url?: string | null;
-  active?: boolean;
-  updated_at?: string;
-}
 
 export interface EmailSettings {
   userComments?: boolean;
@@ -800,8 +780,6 @@ export interface Listing {
 
   sold?: boolean;
   sold_at?: string | null;
-  /** The last time the owner said "yes, still available" — the 60-day nudge. */
-  last_confirmed_at?: string | null;
 
   created_at?: string;
   updated_at?: string;
@@ -883,8 +861,6 @@ export interface MyListingsResponse {
   listings: Listing[];
   wants: Listing[];
   sold: Listing[];
-  /** internal_ids that haven't been confirmed in ~60 days. */
-  needs_confirmation: string[];
   counts: { listings: number; wants: number; sold: number; total: number };
 }
 
@@ -1440,6 +1416,8 @@ export interface Notification {
   archived?: boolean;
   createdAt?: string;
   sender?: User;
+  /** On a liked comment: what the comment said (the server reads it live). */
+  comment_preview?: string;
   /**
    * Free-form payload per notification type. `resolution` is stamped by the
    * server when a request that carried buttons has been settled — every admin

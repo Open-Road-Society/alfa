@@ -50,6 +50,12 @@ interface FeedListProps {
    * the feed that's already showing. Starts at 0, which does nothing.
    */
   refreshSignal?: number;
+  /** A search over the posts (Car Spotting). */
+  search?: string;
+  /** Where to look — a useLocationFilter's params (Car Spotting). */
+  where?: { near?: 'me'; near_lat?: number; near_lng?: number; radius?: number; state?: string; region?: string };
+  /** Near me was asked and the server doesn't know where you are. */
+  onNearUnavailable?: () => void;
 }
 
 const PAGE_SIZE = 12;
@@ -148,6 +154,9 @@ export default function FeedList({
   onScroll,
   listRef,
   refreshSignal = 0,
+  search,
+  where,
+  onNearUnavailable,
 }: FeedListProps) {
   const colors = useColors();
   const tabBarHeight = useBottomTabBarHeight();
@@ -229,6 +238,8 @@ export default function FeedList({
     user_id: userId,
     car_id: carId,
     type,
+    ...(search ? { search } : {}),
+    ...(where ?? {}),
     // Listings and want ads shared only to your groups belong in your home
     // feed too — otherwise they're only seen by whoever opens the group. The
     // card's context row already names the group they came from.
@@ -239,13 +250,16 @@ export default function FeedList({
     // the one it always was.
     ...(home && sort !== 'auto' ? { feed_sort: sort } : {}),
   }, { skip: !showPosts });
+  useEffect(() => {
+    if ((data as any)?.near_unavailable) onNearUnavailable?.();
+  }, [data, onNearUnavailable]);
 
   /**
    * A new order is a new list: back to the first page, with the stand-ins up
    * until it lands, rather than the old order's pages with the new one's
    * appended under them. Not on mount — the list starts there anyway.
    */
-  const shapeKey = `${sort}|${showPosts}`;
+  const shapeKey = `${sort}|${showPosts}|${search ?? ''}|${JSON.stringify(where ?? null)}`;
   const lastShape = useRef(shapeKey);
   useEffect(() => {
     if (lastShape.current === shapeKey) return;
