@@ -1,4 +1,5 @@
 import React from 'react';
+import { SectionHeader } from 'gandini';
 import {
   View, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
 } from 'react-native';
@@ -53,21 +54,8 @@ export default function PollShelf({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.fg }]}>{title}</Text>
-        {hasMore && (
-          <TouchableOpacity
-            style={styles.viewAll}
-            onPress={onViewAll}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`View all ${total} polls`}
-          >
-            <Text style={[styles.viewAllText, { color: colors.primaryAlt }]}>View all</Text>
-            <ChevronRight size={14} color={colors.primaryAlt} />
-          </TouchableOpacity>
-        )}
-      </View>
+      {/* gandini's section heading: the title, how many, and View all when there's more. */}
+      <SectionHeader title={title} count={total} onViewAll={hasMore ? onViewAll : undefined} pad={{ x: 'lg', b: 'sm' }} />
 
       {/* One poll takes the width — a carousel of one only hinted at a next
           card that isn't there. */}

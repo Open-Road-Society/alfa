@@ -3,7 +3,7 @@ import { TouchableOpacity, StyleSheet } from 'react-native';
 import { Bookmark } from 'lucide-react-native';
 import { useGetLoggedInUserQuery, useToggleModelBookmarkMutation } from '../../api/apiService';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { COLOR_BLACK, COLOR_GRAY_42, COLOR_WHITE } from '../../constants/config';
+import { COLOR_BLACK, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
 
 /**
  * Bookmark this model — a round button; filled once it's saved. Bookmarked
@@ -51,5 +51,5 @@ export default function ModelBookmarkButton({ make, model, modelHandle, generati
 
 const styles = StyleSheet.create({
   btn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  btnOff: { backgroundColor: COLOR_GRAY_42 },
+  btnOff: { backgroundColor: COLOR_DARK_GREY },
 });

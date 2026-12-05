@@ -37,18 +37,14 @@ export default function CarColumns({ cars, isLoading, emptyTitle, onRefresh, hea
       {cars.length ? (
         // Alternating rather than balanced by height — a card's shape is only
         // known once its photo loads (see CarsView).
+        // One column, as the Cars tab: a card the screen's width, at its photo's shape.
         <View style={styles.mosaic}>
-          {[0, 1].map((col) => (
-            <View key={col} style={styles.column}>
-              {cars.filter((_, i) => i % 2 === col).map((item) => (
-                <CarGridItem
-                  key={item.internal_id}
-                  item={item}
-                  overlay
-                  onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
-                />
-              ))}
-            </View>
+          {cars.map((item) => (
+            <CarGridItem
+              key={item.internal_id}
+              item={item}
+              onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
+            />
           ))}
         </View>
       ) : isLoading ? (
@@ -63,6 +59,5 @@ export default function CarColumns({ cars, isLoading, emptyTitle, onRefresh, hea
 const styles = StyleSheet.create({
   list:   { flexGrow: 1 },
   // The landing's mosaic: two columns, each card its photo's shape.
-  mosaic: { flexDirection: 'row', gap: 8, paddingHorizontal: 8 },
-  column: { flex: 1 },
+  mosaic: { paddingHorizontal: 8 },
 });

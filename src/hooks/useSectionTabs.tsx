@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { View, Animated, StyleSheet, type ScrollView, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import SubTabs from '../components/ui/SubTabs';
+import { Tabs } from 'gandini';
 import { headerBottom, holdHeader } from './useHeaderScroll';
 import { GUTTER } from '../constants/config';
 
@@ -9,8 +9,6 @@ import { GUTTER } from '../constants/config';
 const BAR_H = 52;
 /** How far the pinned bar rides up into the header's foot — its padding, not its buttons. */
 const PIN_TUCK = 8;
-/** Each tab's side padding: roomier than SubTabs' default. */
-const TAB_PAD_X = 19;
 
 /**
  * A long page's sections as sub tabs — the profile's, a car's.
@@ -26,7 +24,7 @@ const TAB_PAD_X = 19;
  * `headerPad` is the floating header's height (useHeaderPad), tabs and all.
  */
 export function useSectionTabs<K extends string>({ sections, scrollRef, headerPad }: {
-  sections: { key: K; label: string }[];
+  sections: { key: K; label: string; pro?: boolean }[];
   scrollRef: React.RefObject<ScrollView | null>;
   headerPad: number;
 }) {
@@ -84,7 +82,9 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
   const tabsEl = tabs.length > 1 && value ? (
     // In from the edges by the header's own margin, so the row lines up with
     // the buttons above it.
-    <SubTabs options={tabs} value={value} onChange={jumpTo} padX={TAB_PAD_X} inset={GUTTER} />
+    <View style={{ paddingHorizontal: GUTTER }}>
+      <Tabs items={tabs} value={value} onChange={(k) => jumpTo(k as K)} />
+    </View>
   ) : null;
 
   // Hidden — but still holding its place — while the pinned copy shows, so

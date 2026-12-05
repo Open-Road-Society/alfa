@@ -1,15 +1,16 @@
 import React from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
 import { Text } from '../../theme/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, Lock, Plus } from 'lucide-react-native';
 import RowEndSpacer from '../ui/RowEndSpacer';
-import ListPreviewMosaic from './ListPreviewMosaic';
-import { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
+import { PhotoCard, SectionHeader } from 'gandini';
+import { listPreviewPhotos } from './ListPreviewMosaic';
+import type { SummaryOrigin } from '../ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import type { List } from '../../types/api';
-import { COMMON_RADIUS, COLOR_WHITE, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** As many as fit before "View all" is the better answer — same as PostStrip. */
@@ -17,13 +18,15 @@ export const LIST_SHELF_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
 const ROW_PAD_LEFT = 12;
-const CARD_WIDTH = 168;
+/** 80% of the screen, so the next card peeks in. */
+const CARD_WIDTH = Math.round(Dimensions.get('window').width * 0.8);
+/** A lone card: the screen less the row's two side margins. */
+const SINGLE_WIDTH = Dimensions.get('window').width - ROW_PAD_LEFT * 2;
 /** The car page's shelves' card width — see `carShelf`. */
 const CAR_CARD_WIDTH = 232;
 /** Tall enough that the three-up mosaic's small tiles are still pictures, not swatches. */
-const PREVIEW_HEIGHT = 104;
 /** The post cards' shade — see PostStrip's `cardBackground` on the profile. */
-const CARD_BG = SURFACE_MID;
+const CARD_BG = COLOR_DARK_GREY;
 
 /**
  * A shelf of lists — a handful, sideways, with the rest behind "View all".
@@ -74,55 +77,21 @@ export default function ListShelf({
 
   if (lists.length === 0 && !onAdd) return null;
   const cardWidth = carShelf ? CAR_CARD_WIDTH : CARD_WIDTH;
-  const previewHeight = carShelf ? Math.round(CAR_CARD_WIDTH * 3 / 4) : PREVIEW_HEIGHT;
+  const previewHeight = Math.round(cardWidth * 3 / 4);
   const hasMore = !!onViewAll && (total ?? lists.length) > lists.length;
 
   return (
     <View style={[styles.wrap, carShelf && [styles.ruled, { borderTopColor: colors.border }]]}>
-      <View style={[styles.head, carShelf && styles.headCar]}>
-        <Text style={[styles.title, carShelf && styles.titleCar, { color: colors.fg }]}>{title}</Text>
-        <View style={styles.headActions}>
-          {/* Empty, the panel below is the button — one is enough. */}
-          {onAdd && lists.length > 0 && carShelf && (
-            <TouchableOpacity
-              style={[styles.addCircle, { backgroundColor: brand }]}
-              onPress={onAdd}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={addLabel}
-            >
-              <Plus size={16} color={brandText} strokeWidth={2.8} />
-            </TouchableOpacity>
-          )}
-          {onAdd && lists.length > 0 && !carShelf && (
-            <TouchableOpacity
-              // Brand-filled: a grey chip beside the heading read as a tag,
-              // not as the one thing on the shelf you can do.
-              style={[styles.addBtn, { backgroundColor: brand }]}
-              onPress={onAdd}
-              hitSlop={8}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={addLabel}
-            >
-              <Plus size={13} color={brandText} strokeWidth={2.6} />
-              <Text style={[styles.addText, { color: brandText }]}>{addLabel}</Text>
-            </TouchableOpacity>
-          )}
-          {hasMore && (
-            <TouchableOpacity
-              style={styles.viewAll}
-              onPress={onViewAll}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`View all ${total} lists`}
-            >
-              <Text style={[styles.viewAllText, { color: colors.primaryAlt }]}>View all</Text>
-              <ChevronRight size={14} color={colors.primaryAlt} />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+      {/* gandini's section heading: the title, how many, View all, and the
+          owner's Add new (empty, the panel below is the button — one is enough). */}
+      <SectionHeader
+        title={title}
+        count={total ?? lists.length}
+        onViewAll={hasMore ? onViewAll : undefined}
+        onAdd={onAdd && lists.length > 0 ? onAdd : undefined}
+        addLabel={addLabel}
+        pad={{ x: 'lg', b: 'sm' }}
+      />
 
       {lists.length === 0 ? (
         // Only the owner gets here (see the early return). A line of grey text
@@ -150,50 +119,31 @@ export default function ListShelf({
           contentContainerStyle={styles.row}
           // Card-by-card rather than page-by-page, so the peek stays put.
           snapToInterval={cardWidth + CARD_GAP}
+          scrollEnabled={lists.length > 1}
           snapToAlignment="start"
           decelerationRate="fast"
         >
           {lists.map((list) => {
             const count = list.item_count ?? (list.items ?? []).filter((i) => !i.deleted).length;
             return (
-              <SummaryTouchable
-                key={list.internal_id}
-                // The post cards' darker shade, so the page's shelves match.
-                style={[styles.card, carShelf && styles.cardCar, { width: cardWidth, backgroundColor: CARD_BG, borderColor: colors.borderDark }]}
-                onPress={(origin) => onListPress(list, origin)}
-                accessibilityLabel={`${list.title}, ${count} item${count === 1 ? '' : 's'}`}
-              >
-                {/* What's on it, not just what's on the front of it — see ListPreviewMosaic. */}
-                <View>
-                  <ListPreviewMosaic list={list} height={previewHeight} />
-                  {carShelf ? (
-                    <>
-                      <LinearGradient
-                        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.78)']}
-                        locations={[0, 0.45, 1]}
-                        style={styles.scrim}
-                        pointerEvents="none"
-                      />
-                      <Text style={styles.titleOver} numberOfLines={1}>{list.title}</Text>
-                    </>
-                  ) : null}
-                  {/* The count rides on the picture, so the text below is just
-                      the title — the same shape as a post card's caption. */}
-                  <View style={[styles.countBadge, carShelf && styles.countBadgeTop]}>
-                    {list.private ? <Lock size={10} color={COLOR_WHITE} /> : null}
-                    <Text style={styles.countBadgeText}>
-                      {count} item{count === 1 ? '' : 's'}
-                      {/* Only ever sent to the author — nobody else receives a draft. */}
-                      {list.status === 'draft' ? ' · Draft' : ''}
-                    </Text>
-                  </View>
-                </View>
-                {!carShelf && (
-                  <View style={styles.cardText}>
-                    <Text style={[styles.cardTitle, { color: colors.fg }]} numberOfLines={2}>{list.title}</Text>
-                  </View>
-                )}
-              </SummaryTouchable>
+              // gandini's PhotoCard: what's on it as a mosaic (up to three of
+              // its items' photos — see listPreviewPhotos), the title on the fade,
+              // the count top left.
+              <View key={list.internal_id} style={{ width: lists.length === 1 ? SINGLE_WIDTH : cardWidth }}>
+                <PhotoCard
+                  title={list.title}
+                  photos={listPreviewPhotos(list)}
+                  emptyIcon="images"
+                  ratio={4 / 3}
+                  badge={{
+                    // Only ever sent to the author — nobody else receives a draft.
+                    label: `${count} item${count === 1 ? '' : 's'}${list.status === 'draft' ? ' · Draft' : ''}`,
+                    icon: list.private ? 'lock' : undefined,
+                  }}
+                  onPress={(origin: SummaryOrigin | null) => onListPress(list, origin)}
+                  label={`${list.title}, ${count} item${count === 1 ? '' : 's'}`}
+                />
+              </View>
             );
           })}
           <RowEndSpacer width={ROW_PAD_LEFT} />

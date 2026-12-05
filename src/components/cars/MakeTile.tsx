@@ -10,7 +10,9 @@ import {
   COLOR_GRAY_38,
   COLOR_GRAY_208,
   COLOR_GRAY_46,
-  COLOR_GRAY_64, COLOR_WHITE, SURFACE_MID
+  COLOR_GRAY_64,
+  COLOR_WHITE,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -180,7 +182,7 @@ const styles = StyleSheet.create({
     height: PHOTO_H, width: '100%', overflow: 'hidden',
     borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS,
   },
-  photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: SURFACE_MID },
+  photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: COLOR_DARK_GREY },
   slice: { position: 'absolute', top: 0, height: PHOTO_H, overflow: 'hidden' },
   // Every slice before the last sits above the next (zIndex) and casts a soft
   // shadow forward over it, so the first photo reads as the top of the stack.
@@ -190,7 +192,7 @@ const styles = StyleSheet.create({
   // photos. At part strength, so a little of each photo's own color survives.
   sliceMono: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, mixBlendMode: 'color', opacity: 0.35, zIndex: 20 },
   sliceTint: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.10)', zIndex: 21 },
-  sliceImage: { position: 'absolute', top: 0, height: PHOTO_H, backgroundColor: SURFACE_MID },
+  sliceImage: { position: 'absolute', top: 0, height: PHOTO_H, backgroundColor: COLOR_DARK_GREY },
   blank: { alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 8, right: 8, zIndex: 10 },
   badgeLeft: { position: 'absolute', top: 8, left: 8, zIndex: 10 },

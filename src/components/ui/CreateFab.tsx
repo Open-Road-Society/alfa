@@ -1,12 +1,11 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
+import { CreateButton } from 'gandini';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Plus } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
-import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
-import OilSheen from './OilSheen';
-import { GUTTER, COLOR_BLACK } from '../../constants/config';
+import { useBrandColor } from '../../hooks/useBrandColor';
+import { GUTTER } from '../../constants/config';
 
 /**
  * The + — 48, a touch over the header's 42-point buttons: it's the one thing here
@@ -57,7 +56,6 @@ export default function CreateFab() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const tint = useBrandColor();
-  const isPro = useIsPro();
 
   return (
     <View style={[styles.cluster, { bottom: insets.bottom + FAB_BOTTOM }]} pointerEvents="box-none">
@@ -71,25 +69,8 @@ export default function CreateFab() {
       />
       <View style={[StyleSheet.absoluteFill, styles.ringTint]} />
     </View>
-    <TouchableOpacity
-      // The brand colour: solid Pro red for a Pro account, blue otherwise.
-      style={[styles.fab, { backgroundColor: tint }]}
-      // The form; its Add Media is where the camera is.
-      onPress={() => navigation.navigate('Create')}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel="New post"
-    >
-      {/* The oil-slick film on blue only — Pro's red is solid. Clips to its
-          own radius, so it has to track the button's. */}
-      {!isPro && <OilSheen tone="cool" radius={FAB_RADIUS} />}
-      {/* Always black, rather than whatever contrasts with the fill.
-          `contrastText` put a white plus on the basic account's blue — correct
-          by contrast, but it made the same button look like two different
-          controls depending on the account. The mark is black on gold and
-          black on blue; both are legible, and it stays one button. */}
-      <Plus size={25} color={COLOR_BLACK} strokeWidth={3.3} />
-    </TouchableOpacity>
+    {/* gandini's create button, in the brand colour. */}
+    <CreateButton accent={tint} onPress={() => navigation.navigate('Create')} />
     </View>
   );
 }

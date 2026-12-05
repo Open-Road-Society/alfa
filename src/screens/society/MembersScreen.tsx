@@ -172,7 +172,7 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
           compact
         >
           {(choice, setDraft) => (
-            <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All members" AllIcon={Users} />
+            <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All members" allIcon="users" />
           )}
         </FilterSummaryRow>
       </View>
@@ -196,9 +196,6 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
         renderItem={({ item }) => (
           <MemberRow
             user={item}
-            plain
-            // Near you, everyone's map would light the same patch.
-            showRegion={!(isNear(location.choice) && !location.fellBack) || location.others}
             isFollowing={item.username ? followStatuses?.[item.username] : undefined}
             // A summary first, as the home feed's suggestions do — the
             // profile is one button inside the panel.

@@ -4,12 +4,12 @@ import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Car } from 'lucide-react-native';
 import { useColors } from '../../hooks/useColors';
-import { SURFACE_MID } from '../../constants/config';
+import { COLOR_DARK_GREY } from '../../constants/config';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 /** The banner photo's height — behind the status bar and the header's buttons too. */
-export const PAGE_BANNER_H = Math.round(SCREEN_WIDTH * 0.72);
+export const PAGE_BANNER_H = Math.round(SCREEN_WIDTH * 0.85);
 /**
  * How far a page's content is pulled up over the banner — the title and what
  * follows it sit on the photo, not under it. Give the content
@@ -63,7 +63,7 @@ export default function PageBanner({ photo, overlay, ground }: {
 }
 
 const styles = StyleSheet.create({
-  banner:  { width: '100%', height: PAGE_BANNER_H, backgroundColor: SURFACE_MID },
+  banner:  { width: '100%', height: PAGE_BANNER_H, backgroundColor: COLOR_DARK_GREY },
   blank:   { alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', left: 0, right: 0, top: 0 },
   top:     { position: 'absolute', left: 0, right: 0, top: 0, height: 130 },

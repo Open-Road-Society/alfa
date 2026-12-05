@@ -1001,6 +1001,12 @@ export const apiService = createApi({
       providesTags: ['Brands'],
     }),
 
+    /** An admin's chosen banner for a make (or model) page — `GET /api/cars/banner`; null when there isn't one. */
+    getCarBanner: builder.query<string | null, { make: string; model?: string; generation?: string }>({
+      query: ({ make, model, generation }) => ({ url: 'api/cars/banner', params: { make, ...(model ? { model } : {}), ...(generation ? { generation } : {}) } }),
+      transformResponse: (r: { banner?: { filename?: string } | null }) => r?.banner?.filename ?? null,
+    }),
+
     getCarModels: builder.query<{ model: string; model_handle: string; qty: number; sample_photos?: string[]; generations?: ModelGenerationCount[] }[], string>({
       query: (brand) => `api/garage/brands/brand/${encodeURIComponent(brand)}/models`,
       transformResponse: (response: { models: { model: string; model_handle: string; qty?: number; sample_photos?: string[]; generations?: ModelGenerationCount[] }[] }) =>
@@ -1368,11 +1374,6 @@ export const apiService = createApi({
 
     getEventTaggedPosts: builder.query<{ entries: Post[]; total: number }, string>({
       query: (id) => `api/events/${id}/tagged-posts`,
-    }),
-
-    getFollowingEvents: builder.query<{ entries: SocietyEvent[]; total: number }, { limit?: number } | void>({
-      query: (params) => ({ url: 'api/events/following', params: params ?? {} }),
-      providesTags: ['SocietyEvent'],
     }),
 
     getMyEvents: builder.query<{ entries: SocietyEvent[]; total: number; upcoming_count: number }, void>({
@@ -1917,7 +1918,7 @@ export const apiService = createApi({
     }),
 
     /** A group's resources, a page at a time, searchable — see getGroupDiscussionFeed. */
-    getGroupResourcesFeed: builder.infiniteQuery<{ entries: GroupResource[] }, { groupId: string; q?: string }, number>({
+    getGroupResourcesFeed: builder.infiniteQuery<{ entries: GroupResource[] }, { groupId: string; q?: string; category?: string }, number>({
       infiniteQueryOptions: {
         initialPageParam: 0,
         getNextPageParam: (lastPage, _all, lastOffset) =>
@@ -1925,7 +1926,7 @@ export const apiService = createApi({
       },
       query: ({ queryArg, pageParam }) => ({
         url: `api/groupresource/${pageParam}/none/${DISCUSSION_PAGE}`,
-        params: { group_id: queryArg.groupId, ...(queryArg.q ? { q: queryArg.q } : {}) },
+        params: { group_id: queryArg.groupId, ...(queryArg.q ? { q: queryArg.q } : {}), ...(queryArg.category ? { category: queryArg.category } : {}) },
       }),
       providesTags: (result, error, { groupId }) => [{ type: 'GroupResources', id: groupId }],
     }),
@@ -2668,6 +2669,29 @@ export const apiService = createApi({
      * post bookmarks: applied to the profile's list in the cache first, so the
      * icon fills on the tap; undone if the server refuses.
      */
+    /** Bookmark or un-bookmark an event — horacio's toggleEventBookmark. Fills at once, settles to the answer. */
+    toggleEventBookmark: builder.mutation<
+      { bookmarked: boolean; eventBookmarks: string[] },
+      { event_id: string }
+    >({
+      query: (body) => ({ url: 'api/users/event-bookmarks', method: 'POST', body }),
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        const patch = dispatch(apiService.util.updateQueryData('getLoggedInUser', undefined, (draft: any) => {
+          const list: string[] = draft.eventBookmarks ?? [];
+          draft.eventBookmarks = list.includes(arg.event_id)
+            ? list.filter((id) => id !== arg.event_id)
+            : [arg.event_id, ...list];
+        }));
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(apiService.util.updateQueryData('getLoggedInUser', undefined, (draft: any) => {
+            draft.eventBookmarks = data.eventBookmarks;
+          }));
+        } catch {
+          patch.undo();
+        }
+      },
+    }),
     toggleCarBookmark: builder.mutation<
       { bookmarked: boolean; carBookmarks: string[] },
       { car_id: string }
@@ -3690,6 +3714,7 @@ export const {
   useTogglePostBookmarkMutation,
   useGetPostBookmarksQuery,
   useToggleCarBookmarkMutation,
+  useToggleEventBookmarkMutation,
   useGetCarBookmarksQuery,
   useGetChannelVideosQuery,
   useCreateCommentMutation,
@@ -3718,6 +3743,7 @@ export const {
   useProposeModelDescriptionMutation,
   useGetModelProposalsQuery,
   useReviewModelProposalMutation,
+  useGetCarBannerQuery,
   useGetCarModelsQuery,
   useGetCarMakeOptionsQuery,
   useGetCarModelOptionsQuery,
@@ -3761,7 +3787,6 @@ export const {
   useGetEventRegionsQuery,
   useGetEventInterestedUsersQuery,
   useGetEventTaggedPostsQuery,
-  useGetFollowingEventsQuery,
   useGetMyEventsQuery,
   useGetMyEventsCountQuery,
   useToggleEventInterestMutation,

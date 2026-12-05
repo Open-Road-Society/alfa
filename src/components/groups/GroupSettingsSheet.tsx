@@ -10,17 +10,14 @@ import type { GroupCar } from '../../types/api';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { Image } from '../ui/AppImage';
 import * as ImagePicker from 'expo-image-picker';
-import { UserMinus, ShieldCheck, ShieldOff, Camera, X, MessageCircle, LogOut, ChevronRight } from 'lucide-react-native';
+import { Camera, X, MessageCircle, LogOut, ChevronRight } from 'lucide-react-native';
 import {
   useGetGroupQuery,
   useGetGroupMembersQuery,
-  useRemoveGroupMemberMutation,
   useUpdateGroupMutation,
-  useUpdateGroupMemberTypeMutation,
   useDeleteGroupMutation,
 } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
-import UserByline from '../members/UserByline';
 import Spinner from '../ui/Spinner';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
 import PhotoPickerField from '../ui/PhotoPickerField';
@@ -174,9 +171,7 @@ export function GroupSettingsBody({
   // Nothing to fetch until it's opened.
   const { data: group, isLoading } = useGetGroupQuery(groupId, { skip: !visible });
   const { data: members = [] } = useGetGroupMembersQuery(groupId, { skip: !visible });
-  const [removeMember] = useRemoveGroupMemberMutation();
   const [updateGroup, { isLoading: isSaving }] = useUpdateGroupMutation();
-  const [updateMemberType] = useUpdateGroupMemberTypeMutation();
   const [deleteGroup, { isLoading: isDeleting }] = useDeleteGroupMutation();
   const { userInfo } = useAppSelector((s) => s.auth);
 
@@ -204,7 +199,6 @@ export function GroupSettingsBody({
   const isAdmin = active.some(
     (m) => m.user_id === userInfo?.user_id && m.member_type === 'admin',
   );
-  const adminCount = active.filter((m) => m.member_type === 'admin').length;
 
   const existingImage = imageUrl(group?.gallery?.[0]?.filename);
   const existingBanner = imageUrl(group?.banners?.[0]?.filename);
@@ -298,77 +292,6 @@ export function GroupSettingsBody({
     } catch (err: any) {
       Alert.alert("Couldn't save", err?.data?.error ?? 'Please try again.');
     }
-  };
-
-  /**
-   * Hand admin over, or step back from it.
-   *
-   * The last admin is stopped here rather than at the server: a group with
-   * nobody able to administer it can't be repaired from inside the app, and
-   * "promote someone first" is a more useful thing to be told than an error.
-   */
-  const handleRole = (userId: string, username: string | undefined, currentType: string) => {
-    const demoting = currentType === 'admin';
-    if (demoting && adminCount <= 1) {
-      Alert.alert(
-        'Last admin',
-        'This is the only admin. Promote someone else before stepping down.',
-      );
-      return;
-    }
-    Alert.alert(
-      demoting ? `Demote @${username ?? 'member'}?` : `Make @${username ?? 'member'} an admin?`,
-      demoting
-        ? 'They keep their membership but lose admin controls.'
-        : 'They can edit the group, and add or remove members.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: demoting ? 'Demote' : 'Promote',
-          style: demoting ? 'destructive' : 'default',
-          onPress: async () => {
-            try {
-              await updateMemberType({
-                groupId,
-                userId,
-                memberType: demoting ? 'basic' : 'admin',
-              }).unwrap();
-            } catch (err: any) {
-              Alert.alert("Couldn't update", err?.data?.error ?? 'Please try again.');
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  /**
-   * Remove someone, once. The server is the authority on whether it's allowed
-   * — it refuses to strip the last admin — so its message is what gets shown
-   * rather than a guess made here.
-   */
-  const handleRemove = (userId: string, username?: string) => {
-    Alert.alert(
-      `Remove @${username ?? 'member'}?`,
-      'They lose access to the group and can ask to join again.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await removeMember({ groupId, userId }).unwrap();
-            } catch (err: any) {
-              Alert.alert(
-                "Couldn't remove",
-                err?.data?.error ?? 'Please try again.',
-              );
-            }
-          },
-        },
-      ],
-    );
   };
 
   /**
@@ -500,69 +423,6 @@ export function GroupSettingsBody({
             </View>
           )}
 
-          {/* ── Members — admins only. This is where you manage who's in, so
-              it's where the roles and removals belong; the roster elsewhere
-              is for reading. ────────────────────────────────────────── */}
-          {isAdmin && active.length > 0 && (
-            <View style={[styles.section, { borderBottomColor: c.borderDark }]}>
-              <Text style={[styles.sectionTitle, { backgroundColor: c.secondary, color: c.grey }]}>
-                Members ({active.length})
-              </Text>
-              {active.map((m) => {
-                const isMe = m.user_id === userInfo?.user_id;
-                const memberIsAdmin = m.member_type === 'admin';
-                return (
-                  <UserByline
-                    key={m.user_id}
-                    user={m.user}
-                    size={36}
-                    gap={8}
-                    fill
-                    sub={memberIsAdmin ? 'Admin' : null}
-                    nameStyle={styles.memberName}
-                    subStyle={styles.memberRole}
-                    style={[styles.memberRow, { borderTopColor: c.borderDark }]}
-                  >
-                    <TouchableOpacity
-                      style={[styles.roleBtn, { borderColor: c.borderDark }]}
-                      onPress={() => handleRole(m.user_id, m.user?.username, m.member_type)}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        memberIsAdmin
-                          ? `Demote @${m.user?.username ?? 'member'}`
-                          : `Make @${m.user?.username ?? 'member'} an admin`
-                      }
-                    >
-                      {memberIsAdmin
-                        ? <ShieldOff size={13} color={c.grey} />
-                        : <ShieldCheck size={13} color={c.grey} />}
-                      <Text style={[styles.roleText, { color: c.grey }]}>
-                        {/* An action, not a status — "Admin" alone read as a badge,
-                            as if every member were one. */}
-                        {memberIsAdmin ? 'Demote' : 'Make admin'}
-                      </Text>
-                    </TouchableOpacity>
-
-                    {/* No remove button against your own row: leaving is the
-                        thing you do to yourself, and it's below. */}
-                    {!isMe && (
-                      <TouchableOpacity
-                        style={[styles.removeBtn, { borderColor: colors.red }]}
-                        onPress={() => handleRemove(m.user_id, m.user?.username)}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove @${m.user?.username ?? 'member'}`}
-                      >
-                        <UserMinus size={13} color={colors.red} />
-                      </TouchableOpacity>
-                    )}
-                  </UserByline>
-                );
-              })}
-            </View>
-          )}
-
           {/* ── Membership — what you do about your own place in the group.
               Only when the host supplies them; the section screen's sheet
               leaves them to its own chrome. ─────────────────────────── */}
@@ -679,20 +539,6 @@ const styles = StyleSheet.create({
   actionRow:   { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: PANE_GUTTER, paddingVertical: 13, borderTopWidth: StyleSheet.hairlineWidth },
   actionText:  { flex: 1, fontSize: 14, fontFamily: FONT_INTER.semibold },
 
-  memberRow:   { paddingHorizontal: PANE_GUTTER, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  memberName:  { fontSize: 14, fontFamily: FONT_INTER.semibold },
-  memberRole:  { fontSize: 11 },
-  roleBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 10, paddingVertical: 6,
-    borderRadius: COMMON_RADIUS, borderWidth: 1,
-  },
-  roleText:    { fontSize: 12, fontFamily: FONT_INTER.bold },
-  removeBtn: {
-    alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 9, paddingVertical: 6,
-    borderRadius: COMMON_RADIUS, borderWidth: 1,
-  },
   dangerBlock:   { paddingHorizontal: PANE_GUTTER, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
   dangerHeading: { fontSize: 15, fontFamily: FONT_INTER.bold, marginBottom: 6 },
   dangerBody:    { fontSize: 13, lineHeight: 19 },

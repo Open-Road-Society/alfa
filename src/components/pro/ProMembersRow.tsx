@@ -10,7 +10,7 @@ import { useFollowUserMutation, useUnfollowUserMutation, useSearchProMembersQuer
 import { useDebounced } from '../../hooks/useDebounced';
 import { useColors } from '../../hooks/useColors';
 import { colors as palette } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_WHITE, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { User } from '../../types/api';
 import ProSectionTitle from './ProSectionTitle';
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   // Opens under the field, over the row below it.
   results: {
     position: 'absolute', top: '100%', marginTop: 6,
-    backgroundColor: SURFACE_MID, borderRadius: COMMON_RADIUS, borderWidth: 1, overflow: 'hidden',
+    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, borderWidth: 1, overflow: 'hidden',
     boxShadow: '0px 8px 24px rgba(0,0,0,0.5)',
   },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 9 },
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   allFollowed: { color: COLOR_GRAY_160, fontSize: 13 },
   card: {
     width: CARD_W, alignItems: 'center',
-    backgroundColor: SURFACE_MID, borderRadius: COMMON_RADIUS, paddingVertical: 16, paddingHorizontal: 8,
+    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, paddingVertical: 16, paddingHorizontal: 8,
   },
   follow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   // On the avatar's lower right.

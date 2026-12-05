@@ -10,13 +10,12 @@ import {
   useGetRoutesQuery, useGetFollowedCarActivityQuery, useGetGroupActivityQuery,
 } from '../../api/apiService';
 import FeedItemCard from '../cards/FeedItemCard';
-import CarPosterCard from '../cards/CarPosterCard';
+import { GandiniGarageCarCard } from '../gandini/feedCards';
 import CarActivityCard from './CarActivityCard';
 import GroupActivityCard from './GroupActivityCard';
 import GroupActivitySummaryModal from '../groups/GroupActivitySummaryModal';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import RouteCard from '../cards/RouteCard';
-import CommentsSheet from '../social/CommentsSheet';
 import { useNavigation } from '@react-navigation/native';
 import EmptyState from '../ui/EmptyState';
 import { colors } from '../../constants/colors';
@@ -104,18 +103,17 @@ const rowKey = (row: FeedRow) =>
  * without these every mounted card re-rendered with it, photos and all. Now
  * only a card whose own props changed does.
  */
-const PostRow = React.memo(function PostRow({ post, isLiked, visible, onOpen, onComment }: {
+const PostRow = React.memo(function PostRow({ post, isLiked, visible, onOpen }: {
   post: Post;
   isLiked?: boolean;
   visible: boolean;
   onOpen: (post: Post) => void;
-  onComment: (post: Post) => void;
 }) {
   const onPress = useCallback(() => onOpen(post), [onOpen, post]);
-  const onCommentPress = useCallback(() => onComment(post), [onComment, post]);
   return (
     // Full-bleed, edge to edge — no gutter around a post on the home feed.
-    <FeedItemCard post={post} isLiked={isLiked} onPress={onPress} onCommentPress={onCommentPress} visible={visible} />
+    // The comment bubble opens the card's own likes-and-comments panel, on Comments.
+    <FeedItemCard post={post} isLiked={isLiked} onPress={onPress} visible={visible} />
   );
 });
 
@@ -127,7 +125,7 @@ const GroupRow = React.memo(function GroupRow({ item, onOpen }: {
   return <GroupActivityCard item={item} onPress={onPress} />;
 });
 
-const MemoCarPosterCard = React.memo(CarPosterCard);
+const MemoGarageCarCard = React.memo(GandiniGarageCarCard);
 const MemoCarActivityCard = React.memo(CarActivityCard);
 const MemoRouteCard = React.memo(RouteCard);
 
@@ -171,7 +169,6 @@ export default function FeedList({
   const [firstPageIn, setFirstPageIn] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const navigation = useNavigation<any>();
-  const [commentPost, setCommentPost] = useState<Post | null>(null);
   /** Which group post is open in its summary, if any. */
   const [groupItem, setGroupItem] = useState<{ item: GroupActivityItem; origin: SummaryOrigin | null } | null>(null);
   const [likedMap, setLikedMap] = useState<Record<string, boolean>>({});
@@ -474,7 +471,7 @@ export default function FeedList({
 
   const renderItem = useCallback(({ item: row }: { item: FeedRow }) => (
     row.kind === 'car' ? (
-      <MemoCarPosterCard car={row.car} attribution />
+      <MemoGarageCarCard car={row.car} />
     ) : row.kind === 'carActivity' ? (
       <MemoCarActivityCard item={row.item} />
     ) : row.kind === 'groupActivity' ? (
@@ -489,7 +486,6 @@ export default function FeedList({
         isLiked={row.post.isLiked ?? likedMap[row.post.internal_id]}
         visible={visibleIds.has(row.post.internal_id)}
         onOpen={openPost}
-        onComment={setCommentPost}
       />
     )
   ), [likedMap, visibleIds, openPost, openGroupItem]);
@@ -576,14 +572,6 @@ export default function FeedList({
         }}
       />
 
-      {commentPost && (
-        <CommentsSheet
-          postId={commentPost.internal_id}
-          entryType={commentPost.entry_type ?? 'post'}
-          visible={!!commentPost}
-          onClose={() => setCommentPost(null)}
-        />
-      )}
     </>
   );
 }

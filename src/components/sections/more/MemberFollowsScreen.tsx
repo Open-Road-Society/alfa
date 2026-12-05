@@ -52,7 +52,6 @@ function MemberFollowsScreen({ which, headerPad, onScroll, bottomPad }: SectionS
       renderItem={({ item }) => (
         <MemberRow
           user={item}
-          plain
           isFollowing={item.username ? followData?.statuses?.[item.username] : undefined}
           // A summary first, as everywhere else people are listed.
           onPress={(origin) => openUser(item.user_id, origin ?? null, userPreview(item))}

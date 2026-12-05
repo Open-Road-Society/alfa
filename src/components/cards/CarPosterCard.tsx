@@ -7,7 +7,6 @@ import { useNavigation } from '@react-navigation/native';
 import { Car as CarIcon, Wrench, Settings, Users, Plus, PenSquare, Trash2, MessageSquarePlus, Images, ArrowRightLeft, Check, SquareCheck } from 'lucide-react-native';
 import {
   useGetUserByIdQuery, useGetCarFollowerCountQuery } from '../../api/apiService';
-import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import { useAppSelector } from '../../store/store';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
@@ -22,19 +21,22 @@ import TaskProgressPie from '../cars/TaskProgressPie';
 import CarActivitySummaryModal, { type CarActivityTab } from '../cars/CarActivitySummaryModal';
 
 /** On the home feed, a car's card keeps to how it's been received: who follows it, what's been said, who likes it. */
-const FEED_ACTIVITY_TABS: CarActivityTab[] = ['followers', 'comments', 'likes'];
 import { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
 import Avatar from '../ui/Avatar';
 import { userPreview } from '../members/UserSummaryModal';
 import RegionBadge from '../ui/RegionBadge';
 import OilSheen, { WARM_SHEEN_FILL } from '../ui/OilSheen';
 import { regionForCityState } from '../../constants/regions';
-import ReportButton from '../ui/ReportButton';
 import CarCountBadges, { CAR_COUNTS_CLEARANCE } from '../cars/CarCountBadges';
 import { TYPE_COLORS, CATEGORY_COLORS, formatLabel } from '../../constants/carTypes';
 import type { GarageCar } from '../../types/api';
 import {
-  COMMON_RADIUS, PILL_RADIUS, FEED_CARD_GUTTER, FEED_CARD_GAP, COLOR_BLACK, COLOR_GRAY_180, COLOR_WHITE, SURFACE_MID
+  COMMON_RADIUS,
+  PILL_RADIUS,
+  COLOR_BLACK,
+  COLOR_GRAY_180,
+  COLOR_WHITE,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -55,11 +57,6 @@ interface CarPosterCardProps {
   taskDone?: number;
   taskTotal?: number;
   onEditPress?: () => void;
-  /**
-   * The feed's framing: "@someone added a car to their garage", with a
-   * timestamp. Only true where the *event* is the point rather than the car.
-   */
-  attribution?: boolean;
   /**
    * A quiet owner chip in the corner, for lists of cars belonging to different
    * people. Off in a garage or a profile, where the whole surface has already
@@ -144,7 +141,6 @@ export default function CarPosterCard({
   taskDone = 0,
   taskTotal = 0,
   onEditPress,
-  attribution = false,
   showOwner = false,
   ownerAvatar = false,
   compact = false,
@@ -194,7 +190,7 @@ export default function CarPosterCard({
    */
   const { ratio, onLoad } = usePosterRatio(undefined, CARD_SHAPES);
 
-  const needOwner = attribution || showOwner;
+  const needOwner = showOwner;
   // Lists now carry the owner; the lookup is only for a car that arrived without one.
   const { data: fetchedOwner } = useGetUserByIdQuery(car.user_id, { skip: !car.user_id || !needOwner || !!car.user?.username });
   const owner = car.user?.username ? car.user : fetchedOwner;
@@ -229,7 +225,6 @@ export default function CarPosterCard({
   const typeLabel = formatLabel(car.type);
   const categoryLabel = formatLabel(car.category);
 
-  const timeAgo = shortTimeAgo(car.created_at);
 
   const hero = carHeroUrl(car);
 
@@ -238,7 +233,7 @@ export default function CarPosterCard({
 
   // The chip form: enough to say whose car this is, without the sentence the
   // feed needs.
-  const ownerChip = showOwner && !attribution && owner ? (ownerAvatar ? (
+  const ownerChip = showOwner && owner ? (ownerAvatar ? (
     <SummaryTouchable
       onPress={(o) => openUser(owner.user_id, o, userPreview(owner))}
       style={styles.ownerAvatar}
@@ -295,43 +290,10 @@ export default function CarPosterCard({
      * shadow from the view's outline, and an outline needs a background to
      * exist. The card covers it exactly, so the fill is never seen.
      */
-    <View style={attribution ? styles.feedWrap : undefined}>
-      {/* In the feed the byline sits above the card, not on the photograph —
-          same as a mod or a gallery. The car is what was added; a face and a
-          sentence laid over it were covering the top of it to say something
-          that belongs beside the card. */}
-      {attribution && (
-        <View style={styles.byline}>
-          <UserByline
-            user={owner}
-            size={30}
-            fallback="Someone"
-            sub="added a car to their garage"
-            subColor={COLOR_WHITE}
-            subStyle={styles.bylineAction}
-            gap={9}
-            fill
-            style={styles.bylineWho}
-            onPress={(o) => owner && openUser(owner.user_id, o, userPreview(owner))}
-            disabled={!owner}
-          />
-          {/* Grouped tighter than the byline's gap, as on a post: the time is
-              short now ("3h") and at the full gap it floated off on its own. */}
-          <View style={styles.bylineMeta}>
-            {timeAgo ? <Text style={[styles.bylineTime, { color: c.grey }]}>{timeAgo}</Text> : null}
-            {!isOwner && (
-              <ReportButton contentType="garagecar" contentId={car.internal_id} size={18} />
-            )}
-          </View>
-        </View>
-      )}
-
     <View
       style={[
         styles.frame,
         compact && styles.frameCompact,
-        // The feed card sits in its own wrapper, which owns the margins.
-        attribution && styles.frameInFeed,
         style,
       ]}
     >
@@ -341,7 +303,7 @@ export default function CarPosterCard({
           styles.card,
           { aspectRatio: square ? 1 : fixedRatio ?? ratio },
         ]}
-        onPress={attribution || summaryOnPress ? openSummary : handlePress}
+        onPress={summaryOnPress ? openSummary : handlePress}
         activeOpacity={0.92}
       >
         <Image
@@ -358,36 +320,18 @@ export default function CarPosterCard({
           onLoad={onLoad}
         />
 
-        {/* Only where something still sits up top. In the feed the byline has
-            moved off the photo, so this would be darkening it for nothing. */}
-        {(!attribution || featured || showControls) && (
-          <LinearGradient
-            colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0.17)', 'transparent']}
-            locations={[0, 0.55, 1]}
-            style={styles.scrimTop}
-            pointerEvents="none"
-          />
-        )}
-        {attribution ? (
-          // In the feed, an angled wash from the bottom-left corner — where the
-          // name sits — fading out toward the top right: the post card's
-          // corner shade, mirrored.
-          <LinearGradient
-            colors={['rgba(0,0,0,0.59)', 'rgba(0,0,0,0.28)', 'rgba(0,0,0,0)']}
-            locations={[0, 0.45, 1]}
-            start={{ x: 0, y: 1 }}
-            end={{ x: 0.8, y: 0.2 }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-        ) : (
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.39)', 'rgba(0,0,0,0.62)']}
-            locations={[0, 0.5, 1]}
-            style={styles.scrimBottom}
-            pointerEvents="none"
-          />
-        )}
+        <LinearGradient
+          colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0.17)', 'transparent']}
+          locations={[0, 0.55, 1]}
+          style={styles.scrimTop}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={['transparent', 'rgba(0,0,0,0.39)', 'rgba(0,0,0,0.62)']}
+          locations={[0, 0.5, 1]}
+          style={styles.scrimBottom}
+          pointerEvents="none"
+        />
 
         {/* ── Top left: who, or what kind of card this is ── */}
         <View style={[styles.topLeft, compact && styles.topLeftCompact]}>
@@ -471,11 +415,10 @@ export default function CarPosterCard({
 
         {/* On the garage's cards and the feed's, what's been logged against
             it — down the bottom right, as a feed post's actions are. */}
-        {(plain || attribution) && (
+        {plain && (
           <>
-            {/* The feed card's wash from the bottom-right corner, black fading
-                to nothing along the diagonal, so the white counts read over a
-                bright photo. */}
+            {/* A wash from the bottom-right corner, black fading to nothing
+                along the diagonal, so the white counts read over a bright photo. */}
             <LinearGradient
               colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0)']}
               locations={[0, 0.45, 1]}
@@ -487,13 +430,10 @@ export default function CarPosterCard({
             <CarCountBadges
               car={car}
               followers={followerCount}
-              only={attribution ? FEED_ACTIVITY_TABS : undefined}
-              bookmark={attribution}
               onOpen={(tab, origin) => setActivity({ tab, origin })}
             />
             <CarActivitySummaryModal
               car={car}
-              only={attribution ? FEED_ACTIVITY_TABS : undefined}
               tab={activity?.tab ?? null}
               origin={activity?.origin}
               onClose={() => setActivity(null)}
@@ -507,17 +447,15 @@ export default function CarPosterCard({
             styles.plate,
             compact && styles.plateCompact,
             plain && styles.platePlain,
-            attribution && styles.plateFeed,
           ]}
           pointerEvents="none"
         >
-          {!compact && <CarIcon size={plain ? 42 : attribution ? 38 : 46} color={COLOR_WHITE} strokeWidth={1.6} />}
+          {!compact && <CarIcon size={plain ? 42 : 46} color={COLOR_WHITE} strokeWidth={1.6} />}
           <Text
             style={[
               styles.title,
               compact && styles.titleCompact,
               plain && styles.titlePlain,
-              attribution && styles.titleFeed,
             ]}
             // One line, whatever the name: two lines of a long custom title
             // pushed the badges down and covered half the car.
@@ -537,7 +475,7 @@ export default function CarPosterCard({
               {subtitle}
             </Text>
           ) : null}
-          {!plain && (typeLabel || categoryLabel || (!attribution && followerCount > 0)) && (
+          {!plain && (typeLabel || categoryLabel || followerCount > 0) && (
             <View style={styles.badges}>
               {typeLabel && typeBadge && (
                 <View style={[styles.badge, { backgroundColor: typeBadge.bg }]}>
@@ -552,7 +490,7 @@ export default function CarPosterCard({
               {/* Followers ride with the other badges rather than floating in a
                   corner of their own — it's another fact about the car. */}
               {/* In the feed they're in the counts down the right instead. */}
-              {!attribution && followerCount > 0 && (
+              {followerCount > 0 && (
                 <View style={[styles.badge, styles.badgeDark, styles.followerBadge]}>
                   <Users size={10} color={COLOR_WHITE} />
                   <Text style={[styles.badgeText, { color: COLOR_WHITE }]}>{followerCount}</Text>
@@ -647,9 +585,6 @@ export default function CarPosterCard({
         )}
       </TouchableOpacity>
     </View>
-
-
-    </View>
   );
 }
 
@@ -666,23 +601,12 @@ const styles = StyleSheet.create({
   card: {
     position: 'relative',
     borderRadius: COMMON_RADIUS, overflow: 'hidden',
-    backgroundColor: SURFACE_MID,
+    backgroundColor: COLOR_DARK_GREY,
   },
-  feedWrap: { marginBottom: FEED_CARD_GAP },
   // In the feed: the icon closer to the name, and the name in the body face,
   // a size down — a line about the car, not a headline over it.
   // Clear of the counts down the right, as the garage's plate is.
-  plateFeed: { gap: 3, paddingRight: CAR_COUNTS_CLEARANCE },
-  titleFeed: { fontSize: 18, fontFamily: FONT_INTER.bold, letterSpacing: 0 },
-  byline: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: FEED_CARD_GUTTER, paddingTop: 8, paddingBottom: 8,
-  },
   // What they did, under the name — white and italic.
-  bylineAction: { fontStyle: 'italic' },
-  bylineWho:  { flex: 1 },
-  bylineTime: { fontSize: 11, fontStyle: 'italic' },
-  bylineMeta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 
   /**
    * The ratio lives on the card in the feed, not on the image.
@@ -693,7 +617,6 @@ const styles = StyleSheet.create({
    * the card and letting the image fill it leaves nothing to resolve twice.
    */
   imageFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  frameInFeed: { marginHorizontal: FEED_CARD_GUTTER, marginVertical: 0 },
 
   scrimTop:    { position: 'absolute', left: 0, right: 0, top: 0, height: '34%' },
   // One point past the bottom edge: flush, the card's height and the scrim's

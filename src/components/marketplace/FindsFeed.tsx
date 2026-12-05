@@ -1,25 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import {
-  View, StyleSheet, FlatList, ActivityIndicator, Alert, Linking, TouchableOpacity,
+  StyleSheet, FlatList, ActivityIndicator, Alert, Linking,
   type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
 } from 'react-native';
-import { formatDistanceToNowStrict } from 'date-fns';
-import { Text } from '../../theme/Text';
-import { Image } from '../ui/AppImage';
 import EmptyState from '../ui/EmptyState';
 import { SkeletonGrid } from '../ui/Skeleton';
-import SolidMapPin from '../ui/SolidMapPin';
 import { useColors } from '../../hooks/useColors';
-import { useIsAdmin } from '../../theme/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
-import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation } from '../../api/apiService';
+import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation, useGetLoggedInUserQuery } from '../../api/apiService';
+import { ListingCard, Tap, MenuDots, shortTimeAgo } from 'gandini';
+import { toPerson } from '../social/PostContextRow';
 import { imageUrl } from '../../utils/image';
 import MasonryGrid from '../ui/MasonryGrid';
-import Avatar from '../ui/Avatar';
-import {
-  COLOR_BLACK, COLOR_GRAY_40, GUTTER, PILL_RADIUS, SURFACE_DARK, SURFACE_MID,
-} from '../../constants/config';
-import { FONT_INTER } from '../../constants/fonts';
+import { GUTTER, SURFACE_DARK } from '../../constants/config';
 import type { MarketplaceFind, MarketplaceFindParams } from '../../types/finds';
 
 /** The list's one item — the whole masonry grid (see MarketplaceBrowse's mosaic). */
@@ -52,7 +45,7 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
   refreshOffset?: number;
 }) {
   const colors = useColors();
-  const isAdmin = useIsAdmin();
+  const { data: me } = useGetLoggedInUserQuery();
   const list = useGetMarketplaceFindsInfiniteQuery(params ?? {}, { refetchOnMountOrArgChange: 60 });
   const nearUnavailable = !!list.data?.pages?.[0]?.near_unavailable;
   useEffect(() => { if (nearUnavailable) onNearUnavailable?.(); }, [nearUnavailable, onNearUnavailable]);
@@ -106,7 +99,8 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
             <FindCard
               find={item}
               onPress={() => open(item)}
-              onLongPress={isAdmin ? () => confirmDelete(item) : undefined}
+              // Only your own find can be removed, from its ⋯.
+              onRemove={item.found_by?.user_id && item.found_by.user_id === me?.user_id ? () => confirmDelete(item) : undefined}
             />
           )}
         />
@@ -139,105 +133,41 @@ const priceLabel = (f: MarketplaceFind) => {
 };
 
 /** The photo's own shape, within these — a panorama isn't a letter slot, nor a tall one a column. */
-const MIN_RATIO = 0.7;
-const MAX_RATIO = 1.6;
-
-function FindCard({ find, onPress, onLongPress }: {
+/**
+ * One find, as gandini's ListingCard: the photo in its own shape with the
+ * price on it, the title, where it is, the note, and who found it and when.
+ * Opens the listing on Facebook. Your own find has a ⋯ to remove it.
+ */
+function FindCard({ find, onPress, onRemove }: {
   find: MarketplaceFind;
   onPress: () => void;
-  onLongPress?: () => void;
+  onRemove?: () => void;
 }) {
-  const colors = useColors();
-  // Half the screen wide.
   const photo = imageUrl(find.image, 'small');
-  const price = priceLabel(find);
-  const [ratio, setRatio] = useState(1);
-  const when = formatDistanceToNowStrict(new Date(find.shared_at), { addSuffix: true });
-  // Who found it — only when there's a member behind it (submitted in the
-  // app, or shared with a key named for a username). A bare key's name
-  // ("A friend") isn't anyone to credit.
-  const finderName = find.found_by?.username ?? null;
+  const finder = find.found_by?.username ? find.found_by : null;
   const place = [find.location, find.distance_miles != null ? `${Math.round(find.distance_miles)} mi` : null].filter(Boolean).join(' · ');
-
   return (
-    <TouchableOpacity
-      style={[styles.card, { borderColor: colors.border }]}
+    <ListingCard
+      title={find.title ?? 'Facebook Marketplace listing'}
+      photoUri={photo ?? null}
+      photoShape
+      price={priceLabel(find) ?? undefined}
+      distance={place || undefined}
+      note={find.note ?? undefined}
+      seller={finder ? toPerson(finder as any) : null}
+      time={find.shared_at ? shortTimeAgo(find.shared_at) : undefined}
+      hideActions
+      menu={onRemove ? (
+        <Tap onPress={onRemove} label="Find options" pad="xs">
+          <MenuDots horizontal />
+        </Tap>
+      ) : undefined}
       onPress={onPress}
-      onLongPress={onLongPress}
-      activeOpacity={0.85}
-      accessibilityRole="link"
-      accessibilityLabel={[find.title ?? 'Facebook listing', price, find.location, finderName ? `found by ${finderName}` : null, when].filter(Boolean).join(', ')}
-    >
-      <View style={[styles.thumbWrap, { aspectRatio: ratio }]}>
-        <Image
-          source={photo ? { uri: photo } : require('../../../assets/car-placeholder.jpg')}
-          style={styles.thumb}
-          contentFit="cover"
-          transition={150}
-          onLoad={(e) => {
-            const { width, height } = e.source ?? {};
-            if (width && height) setRatio(Math.min(MAX_RATIO, Math.max(MIN_RATIO, width / height)));
-          }}
-        />
-        {price ? (
-          <View style={styles.priceBadge}>
-            <Text style={styles.priceBadgeText} numberOfLines={1}>{price}</Text>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.info}>
-        <Text style={[styles.title, { color: colors.fg }]} numberOfLines={3}>
-          {find.title || 'Facebook Marketplace listing'}
-        </Text>
-        {place ? (
-          <View style={styles.row}>
-            <SolidMapPin size={11} color={colors.grey} />
-            <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>{place}</Text>
-          </View>
-        ) : null}
-        {find.note ? (
-          <Text style={[styles.note, { color: colors.fg }]} numberOfLines={3}>“{find.note}”</Text>
-        ) : null}
-        {finderName ? (
-          <View style={styles.finder}>
-            {find.found_by ? <Avatar user={find.found_by} size={20} edge={false} /> : null}
-            <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>
-              found by <Text style={[styles.finderName, { color: colors.fg }]}>{finderName}</Text>
-            </Text>
-          </View>
-        ) : null}
-        <Text style={[styles.meta, { color: colors.grey }]} numberOfLines={1}>{when}</Text>
-      </View>
-    </TouchableOpacity>
+    />
   );
 }
-
-// The listing card's price green, so a find's price reads like a listing's.
-const PRICE_GREEN = '#76CD6A';
-const CARD_RADIUS = 14;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   grid: { paddingHorizontal: GUTTER },
-  finder: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  finderName: { fontFamily: FONT_INTER.bold },
-
-  card: { borderRadius: CARD_RADIUS, borderWidth: 1, overflow: 'hidden', backgroundColor: COLOR_GRAY_40 },
-  // Facebook's preview photo is a 600px square, so the tiles are too.
-  thumbWrap: { width: '100%', borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS, overflow: 'hidden' },
-  thumb: { width: '100%', height: '100%', backgroundColor: SURFACE_MID },
-  priceBadge: {
-    position: 'absolute', left: 4, bottom: 4, maxWidth: '90%',
-    paddingHorizontal: 7, paddingVertical: 3, borderRadius: PILL_RADIUS,
-    backgroundColor: PRICE_GREEN,
-    boxShadow: '0px 4px 18px 2px rgba(0, 0, 0, 0.35)',
-  },
-  priceBadgeText: { color: COLOR_BLACK, fontSize: 10, fontFamily: FONT_INTER.semibold, letterSpacing: 0.3 },
-
-  info: { flexGrow: 1, gap: 3, paddingTop: 8, paddingHorizontal: 10, paddingBottom: 10 },
-  title: { fontSize: 11.5, fontFamily: FONT_INTER.bold, lineHeight: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  meta: { fontSize: 10.5, fontFamily: FONT_INTER.medium, flexShrink: 1 },
-  note: { fontSize: 10.5, fontFamily: FONT_INTER.medium, fontStyle: 'italic', lineHeight: 14 },
 });

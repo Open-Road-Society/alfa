@@ -12,7 +12,7 @@ import { HEAT, bandOf } from './Bullseye';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { colors } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_GRAY_224, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { MAX_ATTEMPTS, type AuctionStats, type CarStats, type DailyGameKind } from '../../types/games';
 import { GAME_CARD } from './game';
@@ -139,7 +139,7 @@ function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
 }
 
 /** Today's row in the distribution: a light grey, so it reads as "you" without shouting. */
-const LIT = COLOR_GRAY_224;
+const LIT = COLOR_LIGHT_GREY;
 
 const ROWS = [...Array.from({ length: MAX_ATTEMPTS }, (_, i) => String(i + 1)), 'X'];
 

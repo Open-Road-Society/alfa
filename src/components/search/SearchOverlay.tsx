@@ -17,7 +17,7 @@ import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
 import MemberCard from '../members/MemberCard';
 import CarPosterCard from '../cards/CarPosterCard';
 import FeedItemCard from '../cards/FeedItemCard';
-import EventCard from '../cards/EventCard';
+import EventGridCard from '../society/EventGridCard';
 import RallyCard from '../rallys/RallyCard';
 import GroupCard from '../groups/GroupCard';
 import RouteCard from '../cards/RouteCard';
@@ -414,7 +414,7 @@ function ResultCard({ hit, open }: { hit: Hit; open: () => void }) {
     case 'Member':  return <MemberCard member={it} onPress={open} style={styles.memberCard} />;
     case 'Car':     return <CarPosterCard car={it} onPress={open} showOwner />;
     case 'Post':    return <FeedItemCard post={it} onPress={open} />;
-    case 'Event':   return <EventCard event={it} onPress={open} />;
+    case 'Event':   return <EventGridCard event={it} onPress={open} />;
     case 'Rally':   return <RallyCard rally={it} onPress={open} />;
     case 'Group':   return <GroupCard group={it} onPress={open} />;
     case 'Route':   return <RouteCard route={it} onPress={open} />;

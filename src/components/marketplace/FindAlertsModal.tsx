@@ -81,7 +81,7 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
                 choice={area}
                 onChoose={setArea}
                 allLabel="Anywhere"
-                AllIcon={Globe}
+                allIcon="globe"
                 note={noZip ? 'Near me uses the zip on your profile, and there isn’t one yet — add it in Settings, or pick a state.' : null}
               />
             </View>

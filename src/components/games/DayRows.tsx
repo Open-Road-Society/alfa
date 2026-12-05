@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { imageUrl } from '../../utils/image';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_GRAY_224, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import type { AuctionDay, CarDay } from '../../types/games';
 import HintBulb from './HintBulb';
 import { GuessGrid } from './GuessRow';
@@ -156,6 +156,6 @@ const styles = StyleSheet.create({
   carDate: { color: COLOR_GRAY_160, fontSize: 12, fontWeight: '600' },
   carTitle: { color: COLOR_WHITE, fontSize: 15, fontWeight: '600' },
   carEnd: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  playNow: { height: 28, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: COLOR_GRAY_224 },
+  playNow: { height: 28, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: COLOR_LIGHT_GREY },
   playNowText: { color: COLOR_BLACK, fontSize: 12.5, fontWeight: '700' },
 });

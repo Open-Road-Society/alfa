@@ -7,9 +7,8 @@ import { formatDistanceToNow } from 'date-fns';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
 import UserByline from '../members/UserByline';
 import GroupItemActions from './GroupItemActions';
-import { GROUP_KIND } from '../feed/GroupActivityCard';
+import { Badge, groupPostKind } from 'gandini';
 import { useColors } from '../../hooks/useColors';
-import { colors as palette } from '../../constants/colors';
 import { firstGalleryUrl } from '../../utils/image';
 import { stripHtml } from '../../utils/text';
 import type { GroupActivityItem } from '../../types/api';
@@ -34,8 +33,7 @@ export default function GroupActivitySummaryModal({ item, origin, onClose, onVie
   const colors = useColors();
   if (!item) return <SummaryModal visible={false} onClose={onClose}>{null}</SummaryModal>;
 
-  const spec = GROUP_KIND[item.kind] ?? GROUP_KIND.discussion;
-  const { Icon } = spec;
+  const kind = groupPostKind(item.kind);
   const hero = firstGalleryUrl(item.gallery);
   const body = item.body ? stripHtml(item.body).trim() : '';
   const timeAgo = item.created_at ? formatDistanceToNow(new Date(item.created_at), { addSuffix: true }) : '';
@@ -46,17 +44,13 @@ export default function GroupActivitySummaryModal({ item, origin, onClose, onVie
       onClose={onClose}
       origin={origin}
       actionLabel="View it in the group"
-      actionPill
       onAction={() => onViewInGroup(item)}
     >
       {hero ? <Image source={{ uri: hero }} style={styles.hero} contentFit="cover" /> : null}
 
       <View style={styles.body}>
         <View style={styles.context}>
-          <View style={[styles.badge, { backgroundColor: spec.color }]}>
-            <Icon size={11} color={palette.badgeFg} strokeWidth={2.4} />
-            <Text style={[styles.badgeText, { color: palette.badgeFg }]}>{spec.label}</Text>
-          </View>
+          <Badge label={kind.label} bg={kind.bg} fg={kind.fg} size="md" />
           <Text style={[styles.group, { color: colors.grey }]} numberOfLines={1}>
             {item.group?.title ?? 'Group'}
           </Text>
@@ -100,11 +94,6 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 10 },
 
   context: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  badge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
-  },
-  badgeText: { fontSize: 11, fontFamily: FONT_INTER.bold, letterSpacing: 0 },
   group:     { flex: 1, fontSize: 12, fontFamily: FONT_INTER.semibold },
 
   title:    { fontSize: 19, fontFamily: FONT_INTER.bold, lineHeight: 25 },

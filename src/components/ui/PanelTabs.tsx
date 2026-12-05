@@ -2,7 +2,7 @@ import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native';
 import MainTabs, { type MainTab } from './MainTabs';
-import { COLOR_BLACK, COLOR_GRAY_58 } from '../../constants/config';
+import { COLOR_BLACK, COLOR_DARK_GREY } from '../../constants/config';
 
 /** Side inset, matching the panel bodies under the tabs. */
 export const PANEL_TABS_INSET = 16;
@@ -38,7 +38,7 @@ export default function PanelTabs<K extends string>({
       onChange={onChange}
       inset={PANEL_TABS_INSET}
       trackColor={COLOR_BLACK}
-      thumbColor={COLOR_GRAY_58}
+      thumbColor={COLOR_DARK_GREY}
       iconOnly={iconOnly}
       pill
       plainCounts

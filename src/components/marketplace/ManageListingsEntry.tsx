@@ -28,7 +28,7 @@ import { useColors } from '../../hooks/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import type { AppStackParamList } from '../../navigation/types';
 import type { Listing } from '../../types/api';
-import { COMMON_RADIUS, PILL_RADIUS, GUTTER, COLOR_GREEN, COLOR_WHITE, SEARCH_EDGE, SURFACE_BLACK, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, GUTTER, COLOR_GREEN, COLOR_WHITE, SEARCH_EDGE, SURFACE_BLACK, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
 
   // A step lighter than the pane, and no edge.
   row: {
-    borderRadius: 14, backgroundColor: SURFACE_MID,
+    borderRadius: 14, backgroundColor: COLOR_DARK_GREY,
     padding: 12, marginBottom: 10, gap: 10,
   },
   // The row's top-right corner, inside its padding.

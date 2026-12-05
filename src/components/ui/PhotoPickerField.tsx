@@ -1,3 +1,4 @@
+import { STROKE } from 'gandini/tokens';
 import React, { useState } from 'react';
 import Svg, { Rect } from 'react-native-svg';
 import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
@@ -85,7 +86,7 @@ export default function PhotoPickerField({
 
 /** Dash and gap, in points — longer than a native dashed border's. */
 const DASH = [10, 6];
-const STROKE = 1.5;
+const EDGE = STROKE.edge;
 
 /**
  * A long-dashed outline, drawn over the box it's in.
@@ -105,15 +106,15 @@ function DashedOutline({ color }: { color: string }) {
       {size.w > 0 && (
         <Svg width={size.w} height={size.h}>
           <Rect
-            x={STROKE / 2}
-            y={STROKE / 2}
-            width={size.w - STROKE}
-            height={size.h - STROKE}
+            x={EDGE / 2}
+            y={EDGE / 2}
+            width={size.w - EDGE}
+            height={size.h - EDGE}
             rx={COMMON_RADIUS}
             ry={COMMON_RADIUS}
             fill="none"
             stroke={color}
-            strokeWidth={STROKE}
+            strokeWidth={EDGE}
             strokeDasharray={DASH}
           />
         </Svg>

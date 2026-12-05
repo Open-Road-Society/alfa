@@ -3,8 +3,8 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import { Text } from '../../../theme/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import SharedModal, { PANE_GRABBER_H, PANE_GUTTER } from '../../ui/SharedModal';
-import SubTabs from '../../ui/SubTabs';
-import ExpandableEventCard from '../../society/ExpandableEventCard';
+import { Tabs } from 'gandini';
+import EventGridCard from '../../society/EventGridCard';
 import { categoryFor } from '../../../constants/eventTypes';
 import { COLOR_WHITE, PANE_BG } from '../../../constants/config';
 import { FONT_INTER } from '../../../constants/fonts';
@@ -29,7 +29,6 @@ export default function EventDaySheet({ day, onClose, onOpenEvent }: {
   /** The category tab; null is All. */
   const [category, setCategory] = useState<string | null>(null);
   /** The open card — one at a time. */
-  const [openKey, setOpenKey] = useState<string | null>(null);
   const [headH, setHeadH] = useState(0);
 
   // The last day opened, kept through the close so the pane doesn't empty
@@ -38,7 +37,6 @@ export default function EventDaySheet({ day, onClose, onOpenEvent }: {
   if (day && day !== shownDay) {
     setShownDay(day);
     setCategory(null);
-    setOpenKey(null);
   }
 
   const events = shownDay?.events ?? [];
@@ -73,18 +71,20 @@ export default function EventDaySheet({ day, onClose, onOpenEvent }: {
           contentContainerStyle={[styles.body, { paddingTop: headH + 4 }]}
           showsVerticalScrollIndicator={false}
         >
-          {shown.map((event, i) => {
-            const key = `${event.internal_id}-${i}`;
-            return (
-              <ExpandableEventCard
-                key={key}
-                event={event}
-                expanded={openKey === key}
-                onToggleExpanded={() => setOpenKey(openKey === key ? null : key)}
-                onOpenFull={(e) => { setPendingEvent(e); onClose(); }}
-              />
-            );
-          })}
+          {/* Two columns, filled alternately, each as tall as its cards. */}
+          <View style={styles.mosaic}>
+            {[0, 1].map((col) => (
+              <View key={col} style={styles.column}>
+                {shown.map((event, i) => (i % 2 === col ? (
+                  <EventGridCard
+                    key={`${event.internal_id}-${i}`}
+                    event={event}
+                    onPress={(e) => { setPendingEvent(e); onClose(); }}
+                  />
+                ) : null))}
+              </View>
+            ))}
+          </View>
         </ScrollView>
         {/* The day and its tabs float over the list, fading to clear below. */}
         <View style={styles.head} onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
@@ -98,11 +98,14 @@ export default function EventDaySheet({ day, onClose, onOpenEvent }: {
             {shownDay ? shownDay.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}
           </Text>
           {categories.length > 1 && (
-            <SubTabs
-              options={[{ key: 'all', label: 'All' }, ...categories]}
-              value={category ?? 'all'}
-              onChange={(k) => setCategory(k === 'all' ? null : k)}
-            />
+            <View style={styles.tabs}>
+              <Tabs
+                variant="filter"
+                items={[{ key: 'all', label: 'All' }, ...categories]}
+                value={category ?? 'all'}
+                onChange={(k) => setCategory(k === 'all' ? null : k)}
+              />
+            </View>
           )}
         </View>
       </View>
@@ -112,6 +115,9 @@ export default function EventDaySheet({ day, onClose, onOpenEvent }: {
 
 const styles = StyleSheet.create({
   body: { padding: 12, gap: 12, paddingBottom: 32 },
+  mosaic: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  column: { flex: 1, gap: 10 },
+  tabs: { paddingHorizontal: 12 },
   head: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: PANE_GRABBER_H, gap: 10 },
   headFade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: -DAY_HEAD_FADE },
   // The pane title's look (SharedModal's).

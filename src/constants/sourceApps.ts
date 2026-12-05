@@ -1,5 +1,5 @@
 import { Linking, Platform } from 'react-native';
-import { COLOR_SOURCE_APP_ACCENT, COLOR_SPOTTER_GREEN, SURFACE_MID } from './config';
+import { COLOR_SOURCE_APP_ACCENT, BADGE_SAGE, COLOR_DARK_GREY } from './config';
 
 /**
  * The sibling apps a post can have been shared from.
@@ -49,7 +49,7 @@ export const SOURCE_APPS: Record<SourceAppId, SourceApp> = {
       ios: 'https://openroadsociety.co/apps/photo',     // TODO: App Store URL
       android: 'https://openroadsociety.co/apps/photo', // TODO: Play Store URL
     },
-    tile: SURFACE_MID,
+    tile: COLOR_DARK_GREY,
     accent: COLOR_SOURCE_APP_ACCENT,
   },
   spot: {
@@ -65,8 +65,8 @@ export const SOURCE_APPS: Record<SourceAppId, SourceApp> = {
       ios: 'https://apps.apple.com/app/id6815379055',
       android: 'https://play.google.com/store/apps/details?id=co.openroadsociety.spot',
     },
-    tile: COLOR_SPOTTER_GREEN,
-    accent: COLOR_SPOTTER_GREEN,
+    tile: BADGE_SAGE,
+    accent: BADGE_SAGE,
   },
 };
 

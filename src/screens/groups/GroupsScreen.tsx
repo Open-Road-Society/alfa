@@ -4,10 +4,8 @@ import {
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import { Image } from '../../components/ui/AppImage';
-import OilSheen, { WARM_SHEEN_FILL } from '../../components/ui/OilSheen';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Users, Plus } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -36,16 +34,15 @@ import {
   COMMON_RADIUS,
   PILL_RADIUS,
   COLOR_BLACK,
-  COLOR_MEMBER_BLUE,
   COLOR_WHITE,
   GUTTER,
   COLOR_GRAY_40, MAIN_SCREEN_TOP_GAP, FEED_CARD_GUTTER} from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { SkeletonGrid, SkeletonRow } from '../../components/ui/Skeleton';
-import GroupCard, { CARD_RADIUS, isProGroup } from '../../components/groups/GroupCard';
+import GroupCard, { CARD_RADIUS } from '../../components/groups/GroupCard';
+import { SectionHeader } from 'gandini';
 import MasonryGrid from '../../components/ui/MasonryGrid';
 import { usePhotoRatios } from '../../hooks/usePhotoRatios';
-import SteeringWheel from '../../components/ui/SteeringWheel';
 
 /** What the filter row says is applied. */
 function regionButtonLabel(key: string | null) {
@@ -112,61 +109,7 @@ const myCardWidth = (ratio: number | null) => Math.min(
 /** The list's one item — the whole masonry grid (as FindsFeed's). */
 const GRID = ['grid'];
 
-/** Your groups' cards — the grid's own grey, now the shelf has no box of its own. */
-const MY_CARD_BG = COLOR_GRAY_40;
 
-const ADMIN_BADGE = { label: 'ADMIN', bg: WARM_SHEEN_FILL, fg: COLOR_BLACK };
-const MEMBER_BADGE = { label: 'MEMBER', bg: COLOR_MEMBER_BLUE, fg: COLOR_WHITE };
-
-function MyGroupCard({ group, onPress, width }: { group: Group; onPress: () => void; width: number }) {
-  const colors = useColors();
-  const banner = firstGalleryUrl(group.banners) ?? firstGalleryUrl(group.gallery);
-  const isAdmin = group.membership?.member_type === 'admin';
-  const badge = isAdmin ? ADMIN_BADGE : MEMBER_BADGE;
-  // The Pro group wears the Pro red under its picture, lettered black, with the wheel — as GroupCard does.
-  const pro = isProGroup(group);
-  const ground = pro ? colors.pro : MY_CARD_BG;
-  return (
-    // The same card as the groups grid below — picture, badges on it, the
-    // name on the panel under it — so your groups and everyone's read alike.
-    // No region: you know where your own groups are.
-    <TouchableOpacity
-      style={[
-        styles.card,
-        styles.myCard,
-        { width },
-        // A step lighter than the grid's cards — your own groups, set forward.
-        { backgroundColor: ground, borderColor: pro ? colors.pro : colors.border },
-      ]}
-      onPress={onPress}
-      activeOpacity={0.9}
-      accessibilityLabel={`${group.title ?? 'Group'}, ${badge.label.toLowerCase()}`}
-    >
-      <View style={styles.cardBannerWrap}>
-        {banner
-          ? <Image source={{ uri: banner }} style={styles.myCardBanner} contentFit="cover" />
-          : <View style={[styles.myCardBanner, { backgroundColor: colors.primaryAlt + '55' }]} />
-        }
-        {/* Your part in it, top left. A group you run wears the gold with
-            the oil-slick film; one you're in, the member blue. */}
-        <View style={[styles.myCardBadge, { backgroundColor: badge.bg }]}>
-          {isAdmin ? <OilSheen tone="warm" radius={PILL_RADIUS} /> : null}
-          <Text style={[styles.myCardBadgeText, { color: badge.fg }]}>{badge.label}</Text>
-        </View>
-        {typeof group.member_count === 'number' ? (
-          <View style={styles.cardMembers}>
-            <Users size={11} color={COLOR_WHITE} />
-            <Text style={styles.cardMembersText}>{group.member_count}</Text>
-          </View>
-        ) : null}
-      </View>
-      <View style={[styles.cardBody, styles.myCardBody, { backgroundColor: ground }]}>
-        {pro ? <SteeringWheel size={15} color={COLOR_BLACK} strokeWidth={2.4} /> : null}
-        <Text style={[styles.cardTitle, styles.myCardTitle, { color: pro ? COLOR_BLACK : colors.fg }]} numberOfLines={1}>{group.title}</Text>
-      </View>
-    </TouchableOpacity>
-  );
-}
 
 /**
  * The groups list as a screen of its own: just the header around GroupsView.
@@ -348,28 +291,14 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
                   {/* The count rides in the heading rather than under it —
                       "how many am I in" is the question the heading raises,
                       and answering it there costs no vertical space. */}
-                  <View style={styles.myGroupsHeadingRow}>
-                    <Text style={[styles.myGroupsHeading, { color: colors.fg }]}>My Groups</Text>
-                    {/* A plain count, not an alert: black, lettered white. */}
-                    <View style={[styles.myGroupsCount, { backgroundColor: COLOR_BLACK }]}>
-                      <Text style={[styles.myGroupsCountText, { color: COLOR_WHITE }]}>
-                        {userGroups.length}
-                      </Text>
-                    </View>
-                    {/* Making a group lives on the heading's right, as a small
-                        outline button, rather than a full-width bar under it. */}
-                    {canCreateGroup && (
-                      <SharedButton
-                        label="New"
-                        Icon={Plus}
-                        variant="outline"
-                        tint={COLOR_WHITE}
-                        onPress={() => setNewGroupOpen(true)}
-                        style={styles.newGroupHeadBtn}
-                        textStyle={styles.newGroupHeadText}
-                      />
-                    )}
-                  </View>
+                  {/* gandini's section heading: the title, how many, and New. */}
+                  <SectionHeader
+                    title="My Groups"
+                    count={userGroups.length}
+                    onAdd={canCreateGroup ? () => setNewGroupOpen(true) : undefined}
+                    addLabel="New"
+                    pad={{ x: 'lg', b: 'sm' }}
+                  />
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -377,13 +306,18 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
                     snapToOffsets={mySnaps}
                     decelerationRate="fast"
                   >
+                    {/* The grid's GroupCard, with your part in it (admin / member)
+                        as its badge — each at its picture's own width, one height. */}
                     {userGroups.map((item, i) => (
-                      <MyGroupCard
-                        key={item.internal_id}
-                        group={item}
-                        onPress={() => goToGroup(item.internal_id)}
-                        width={myWidths[i]}
-                      />
+                      <View key={item.internal_id} style={{ width: myWidths[i] }}>
+                        <GroupCard
+                          group={item}
+                          role={item.membership?.member_type === 'admin' ? 'admin' : 'member'}
+                          bannerRatio={myWidths[i] / MY_BANNER_H}
+                          hideSubtitle
+                          onPress={() => goToGroup(item.internal_id)}
+                        />
+                      </View>
                     ))}
                   </ScrollView>
                 </View>
@@ -404,9 +338,7 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
               )}
 
               {/* The browse below, headed the same way as your own groups above. */}
-              <View style={[styles.myGroupsHeadingRow, styles.allGroupsHeadingRow]}>
-                <Text style={[styles.myGroupsHeading, { color: colors.fg }]}>All Groups</Text>
-              </View>
+              <SectionHeader title="All Groups" pad={{ x: 'lg', t: 'md', b: 'sm' }} />
 
               <View style={styles.searchRow}>
                 <SearchPill value={search} onChangeText={setSearch} onClear={() => setSearch('')} placeholder="Search groups..." />
@@ -526,18 +458,6 @@ const styles = StyleSheet.create({
   },
   myGroupsCountText: { fontSize: 11, fontFamily: FONT_INTER.extrabold },
   myGroupsList: { paddingHorizontal: MY_SECTION_MARGIN, gap: MY_CARD_GAP },
-  // A grid card, at the shelf's width — `card` gives it the rest.
-  myCard: { flex: 0 },
-  myCardBody: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  myCardTitle: { flexShrink: 1 },
-  // One height along the shelf; the card's width follows the picture.
-  myCardBanner: { width: '100%', height: MY_BANNER_H },
-  myCardBadge:  {
-    position: 'absolute', top: 6, left: 6,
-    paddingHorizontal: 7, paddingVertical: 2.5,
-    borderRadius: PILL_RADIUS, overflow: 'hidden',
-  },
-  myCardBadgeText: { fontSize: 9, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.5 },
 
   // The search and the filter pill, side by side.
   searchRow: {

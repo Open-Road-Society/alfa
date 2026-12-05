@@ -29,7 +29,11 @@ import { stripHtml } from '../../../utils/text';
 import { shortTimeAgo } from '../../../utils/shortTimeAgo';
 import { DISCUSSION_CATEGORIES } from '../../../constants/groupCategories';
 import {
-  COMMON_RADIUS, GUTTER, COLOR_GRAY_102, GROUP_LISTING_CARD, SURFACE_MID,
+  COMMON_RADIUS,
+  GUTTER,
+  COLOR_GRAY_102,
+  GROUP_LISTING_CARD,
+  COLOR_DARK_GREY,
 } from '../../../constants/config';
 import { FONT_INTER } from '../../../constants/fonts';
 import type { Post, Group, GroupDiscussionPost } from '../../../types/api';
@@ -303,7 +307,7 @@ function DiscussionCard({ item, onPress }: { item: GroupDiscussionPost; onPress:
   const c = useColors();
   return (
     <TouchableOpacity
-      style={[styles.itemCard, { backgroundColor: SURFACE_MID, borderColor: c.borderDark }]}
+      style={[styles.itemCard, { backgroundColor: COLOR_DARK_GREY, borderColor: c.borderDark }]}
       onPress={onPress}
       activeOpacity={0.8}
     >

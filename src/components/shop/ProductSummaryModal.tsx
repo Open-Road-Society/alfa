@@ -218,8 +218,7 @@ export default function ProductSummaryModal({ handle, origin, onClose }: {
       onClose={onClose}
       origin={origin}
       actionLabel={canBuy ? `Buy now · ${money(price, product?.currency)}` : undefined}
-      actionIcon={ShoppingBag}
-      actionColor={COLOR_PRO}
+      actionIcon="bag"
       onAction={canBuy ? buy : undefined}
     >
       {isLoading || !product ? (

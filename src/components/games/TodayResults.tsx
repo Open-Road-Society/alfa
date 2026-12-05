@@ -9,7 +9,7 @@ import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import { DAILY_GAMES } from './game';
-import { COMMON_RADIUS, COLOR_GRAY_160, COLOR_WHITE, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_GRAY_160, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { DailyGameKind } from '../../types/games';
 
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   heading: { color: COLOR_WHITE, fontSize: 17, fontFamily: FONT_INTER.bold },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: SURFACE_MID, borderRadius: COMMON_RADIUS, paddingHorizontal: 12, paddingVertical: 10,
+    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, paddingHorizontal: 12, paddingVertical: 10,
   },
   who: { flex: 1, minWidth: 0, gap: 1 },
   name: { color: COLOR_WHITE, fontSize: 14, fontFamily: FONT_INTER.bold },

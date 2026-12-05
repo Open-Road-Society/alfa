@@ -1,6 +1,6 @@
 import {
   COLOR_BLACK,
-  COLOR_GRAY_141,
+  COLOR_LIGHT_GREY,
   COLOR_GREEN,
   COLOR_HUE_CLAY,
   COLOR_HUE_CORNFLOWER,
@@ -32,14 +32,14 @@ const CATEGORY_COLORS: Record<string, string> = {
   meets:         COLOR_HUE_SEAFOAM,
   announcements: COLOR_HUE_RASPBERRY,
   general:       COLOR_HUE_STEEL,
-  misc:          COLOR_GRAY_141,
-  other:         COLOR_GRAY_141,
+  misc:          COLOR_LIGHT_GREY,
+  other:         COLOR_LIGHT_GREY,
 };
 
 const FALLBACK_HUES = [COLOR_HUE_CORNFLOWER, COLOR_HUE_CLAY, COLOR_HUE_SEAFOAM, COLOR_HUE_ROSE, COLOR_HUE_LAVENDER];
 
 export function categoryColor(key?: string): string {
-  if (!key) return COLOR_GRAY_141;
+  if (!key) return COLOR_LIGHT_GREY;
   const named = CATEGORY_COLORS[key];
   if (named) return named;
   let hash = 0;

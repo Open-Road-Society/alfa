@@ -4,7 +4,7 @@ import {
   useUpdateFeedPreferencesMutation,
 } from '../api/apiService';
 import type {
-  FeedPreferences, FeedSort, FeedContent, FeedContentKey, HideMode, SetupPrompt,
+  FeedPreferences, FeedSort, FeedContent, FeedContentKey, SetupPrompt,
 } from '../types/api';
 
 /** The feed's orders, in the order the panel lists them. See horacio's helpers/feedPrefs. */
@@ -30,21 +30,9 @@ export const DEFAULT_FEED_CONTENT: FeedContent = {
   posts: true, cars: true, mods: true, galleries: true, routes: true, groups: true,
 };
 
-/** The home feed's closable suggestion rows. */
-export type SuggestionRow = 'members' | 'cars';
-
-const ROW_KEY = {
-  members: 'hideSuggestedMembers',
-  cars: 'hideSuggestedCars',
-} as const;
-
-/** Whether a stored mode, with its expiry, currently means hidden. */
-function isHidden(mode?: HideMode, until?: string | null): boolean {
-  if (mode === 'permanent') return true;
-  if (mode !== 'temporary') return false;
-  const ends = until ? new Date(until).getTime() : 0;
-  return Number.isFinite(ends) && ends > Date.now();
-}
+/** The home feed's closable suggestion rows — gandini's, shared with murray. */
+export type { SuggestionRow } from 'gandini/tokens';
+import { isSuggestionRowHidden, SUGGESTION_ROW_KEY, type SuggestionRow } from 'gandini/tokens';
 
 /**
  * The home feed's "stop showing me this" state.
@@ -67,15 +55,11 @@ export function useFeedPreferences() {
    * Each suggestion row closes on its own. The old both-at-once setting still
    * counts, so anyone who closed the pair before this keeps them closed.
    */
-  const isRowHidden = useCallback((row: SuggestionRow) => {
-    const key = ROW_KEY[row];
-    return isHidden(prefs?.[key], prefs?.[`${key}Until`])
-      || isHidden(prefs?.hideSuggestions, prefs?.hideSuggestionsUntil);
-  }, [prefs]);
+  const isRowHidden = useCallback((row: SuggestionRow) => isSuggestionRowHidden(prefs as any, row), [prefs]);
 
   const hideRow = useCallback(
     (row: SuggestionRow, mode: 'temporary' | 'permanent') =>
-      updatePreferences({ [ROW_KEY[row]]: mode }),
+      updatePreferences({ [SUGGESTION_ROW_KEY[row]]: mode }),
     [updatePreferences],
   );
 

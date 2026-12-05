@@ -3,7 +3,7 @@ import { View, TouchableOpacity, StyleSheet, StatusBar, Image, Animated, Easing,
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text } from '../../theme/Text';
 import { FONT_INTER } from '../../constants/fonts';
-import UnderlineTabs, { UNDERLINE_TABS_H, type UnderlineTabsAction } from './UnderlineTabs';
+import { type UnderlineTabsAction } from './UnderlineTabs';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { openHaptic } from '../../utils/haptics';
@@ -16,7 +16,6 @@ import Svg, { Line } from 'react-native-svg';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import NavDrawer from './NavDrawer';
-import Avatar from './Avatar';
 import NotificationsBell from './NotificationsBell';
 import GarageDoor from './GarageDoor';
 import GaragePanel from '../cars/GaragePanel';
@@ -28,10 +27,13 @@ import BookmarksPanel from '../cars/BookmarksPanel';
 import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
 import MainTabs, { DENSE_TRACK_H, type MainTab } from './MainTabs';
 import type { AppStackParamList } from '../../navigation/types';
-import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, COLOR_COUNT_BADGE, APP_BG, SURFACE_BLACK, SURFACE_MID, TAB_IDLE_FG, COLOR_GRAY_58 } from '../../constants/config';
+import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, COLOR_COUNT_BADGE, APP_BG, SURFACE_BLACK, COLOR_DARK_GREY, TAB_IDLE_FG } from '../../constants/config';
 import { colors, withAlpha } from '../../constants/colors';
 import { useCountBadge } from '../../hooks/useCountBadge';
 import HomeMessageBanner, { useHomeMessageInset, collapseLift } from '../homeMessages/HomeMessageBanner';
+import { Tabs, Button, Avatar as GAvatar, SPACE, SIZE, AVATAR_SIZE } from 'gandini';
+import { toPerson } from '../social/PostContextRow';
+import type { TabItem, IconName } from 'gandini';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
@@ -39,13 +41,11 @@ const BTN = 46;          // floating button edge length
 /** How far the garage button runs in under the logo, so it reads as a tab pulled out from behind it. */
 const GARAGE_TUCK = 14;
 /** Each car photo on the garage tab — well inside the button's height. */
-const GARAGE_THUMB = 33;
+const GARAGE_THUMB = AVATAR_SIZE.sm;
 /** Around the photos: the same at the ends as above and below them. */
 const GARAGE_THUMB_PAD = (BTN - GARAGE_THUMB) / 2;
 /** The garage button's own chrome around its photos: padding either end, and the tucked-under length. */
 const GARAGE_CHROME = GARAGE_THUMB_PAD * 2 + GARAGE_TUCK;
-/** And how far each tucks under the last: a little, so the stack is spaced out but still one. */
-const GARAGE_THUMB_OVERLAP = 0.35;
 /** Shown before the room's been measured — what the button always showed. */
 const GARAGE_THUMBS_DEFAULT = 2;
 
@@ -56,9 +56,9 @@ const GARAGE_THUMBS_DEFAULT = 2;
 function fitGarageThumbs(count: number, room: number | null): number {
   if (room == null) return GARAGE_THUMBS_DEFAULT;
   const space = room - GARAGE_CHROME;
-  if (garageThumbsWidth(count, false, GARAGE_THUMB, GARAGE_THUMB_OVERLAP) <= space) return count;
+  if (garageThumbsWidth(count, false, 'sm') <= space) return count;
   for (let n = count - 1; n > 1; n--) {
-    if (garageThumbsWidth(n, true, GARAGE_THUMB, GARAGE_THUMB_OVERLAP) <= space) return n;
+    if (garageThumbsWidth(n, true, 'sm') <= space) return n;
   }
   return 1;
 }
@@ -66,7 +66,6 @@ function fitGarageThumbs(count: number, room: number | null): number {
 /** A bare button's drawn width: narrower than BTN, so the glyphs in the right-hand row sit closer. */
 const BARE_W = 38;
 /** Your photo in the right-hand row: inside a bare button's width. */
-const PROFILE_SIZE = 35;
 /** Its touch target, back out to BTN — neighbours' slop overlaps, and the one under the finger wins. */
 const BARE_SLOP = { left: (BTN - BARE_W) / 2, right: (BTN - BARE_W) / 2 };
 // Half the button: the logo square (and the garage tab's far end) read as a
@@ -141,6 +140,17 @@ export function useHeaderPad({ tabs = false, subTabs = false, proSubTabs = false
     + (proSubTabs ? PRO_SUB_TABS_HEIGHT : subTabs ? HEADER_SUB_TABS_HEIGHT : 0);
 }
 
+/** gandini's Tabs: the tab and the track's padding round it. */
+const TAB_TRACK_H = SIZE.lg + SPACE.xs * 2;
+
+/** The home sections' icons on their tabs, by key. */
+const TAB_ICONS: Record<string, IconName> = { feed: 'home', events: 'calendar', groups: 'users', cars: 'car', members: 'user', photography: 'camera', spotting: 'eye' };
+
+/** The header's tabs as gandini's: an icon by key, Home icon-only, PRO (coloured) as gandini's Pro tab. */
+function toTabItems(tabs: HeaderTab[]): TabItem[] {
+  return tabs.map((t: any) => ({ key: t.key, label: t.label, icon: TAB_ICONS[t.key], iconOnly: t.iconOnly, pro: !!t.color, count: t.count ?? undefined }));
+}
+
 /** Extra room between the button row and the tab row under it. */
 const TABS_GAP = 3;
 
@@ -148,10 +158,12 @@ const TABS_GAP = 3;
  * Height of the tab row under the buttons, on screens that have one: the
  * tabs' track (MainTabs' DENSE_TRACK_H), the room above it (TABS_GAP) and under it (tabsRow's paddingBottom, 4).
  */
-export const HEADER_TABS_HEIGHT = DENSE_TRACK_H + 4 + TABS_GAP;
+export const HEADER_TABS_HEIGHT = TAB_TRACK_H + 4 + TABS_GAP;
 
 /** One of the smaller options under the main tabs — see SubTabsRow. */
-const SUB_TAB_H = UNDERLINE_TABS_H;
+/** The shorter track the options sit in — gandini's Tabs at size sm. */
+const SUB_TRACK_H = SIZE.md + SPACE.xs * 2;
+const SUB_TAB_H = SUB_TRACK_H + 8;
 /**
  * The extra height the tab row grows by when a section's options show under
  * it: the options themselves and the room below them. A screen whose content
@@ -162,7 +174,7 @@ export const HEADER_SUB_TABS_HEIGHT = SUB_TAB_H;
  * PRO's options instead: a contained track like the main row's (MainTabs,
  * dense) rather than plain labels, so a little taller, with room under it.
  */
-export const PRO_SUB_TABS_HEIGHT = DENSE_TRACK_H + 8;
+export const PRO_SUB_TABS_HEIGHT = SUB_TRACK_H + 8;
 
 /** One entry in the header's tab row — see MainTabs. */
 export type HeaderTab = MainTab;
@@ -275,30 +287,10 @@ function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubT
           horizontal place, flush with the header's buttons. */}
       {/* Mounted for good: the row stays the same whichever section is
           showing, and the section's own options open beneath it. */}
-      <MainTabs
-        tabs={tabs}
-        value={activeTab}
-        onChange={onTabPress}
-        inset={TABS_START_PAD}
-        stuck={stuck}
-        // Solid black behind the home tabs, always — docked or not, so the row
-        // never seems to lose its ground mid-scroll.
-        trackColor={SURFACE_BLACK}
-        // The lit tab in a light grey, its label white — quieter than the brand
-        // fill; the same grey as the new-post form's tabs. A Pro member's is
-        // the Pro red, lettered black.
-        thumbColor={isPro ? colors.pro : COLOR_GRAY_58}
-        thumbTextColor={isPro ? COLOR_BLACK : undefined}
-        // The unlit tabs grey, as the section options under them are.
-        idleColor={SUB_IDLE_FG}
-        dense
-        // The track sits at the gutter on both sides and the tabs scroll
-        // inside it, rather than the track running off the screen's edges.
-        contained
-        // Every tab equally close — Home's icon and PRO included — so the gaps all match.
-        compactFrom={0}
-        contentContainerStyle={styles.tabsRow}
-      />
+      {/* gandini's Tabs — the same row murray's home page draws. */}
+      <View style={styles.tabsRow}>
+        <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} />
+      </View>
       {subTabs?.length && proSubTabs ? (
         // PRO's options: one row for all of PRO's screens, so switching
         // between them slides the thumb rather than redrawing the row.
@@ -332,10 +324,12 @@ function SubTabsRow({ tabs, value, onChange, action }: {
   action?: SubTabsAction;
 }) {
   return (
-    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.subRow}>
-      {/* The first label lines up with the inside of the main row's track
-          (its 4pt padding past the gutter), plus a little. */}
-      <UnderlineTabs tabs={tabs} value={value} onChange={onChange} action={action} inset={GUTTER + 4 + 6} />
+    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.subRow, styles.subRowInner]}>
+      {/* gandini's Tabs again, labels only — the section's views. */}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Tabs size="sm" items={tabs.map(({ key, label }) => ({ key, label }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
+      </View>
+      {action ? <Button variant="secondary" size="sm" icon="plus" label={action.label} onPress={() => action.onPress()} /> : null}
     </Reanimated.View>
   );
 }
@@ -351,22 +345,11 @@ function ProTabsRow({ tabs, value, onChange }: {
   value?: string;
   onChange?: (key: string) => void;
 }) {
-  const plain = useMemo(() => tabs.map(({ key, label }) => ({ key, label })), [tabs]);
   return (
-    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.proSubRow}>
-      <MainTabs
-        tabs={plain}
-        value={value}
-        onChange={onChange}
-        inset={TABS_START_PAD}
-        trackColor={SURFACE_BLACK}
-        thumbColor={colors.pro}
-        thumbTextColor={COLOR_BLACK}
-        idleColor={colors.pro}
-        dense
-        contained
-        compactFrom={0}
-      />
+    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.proSubRow, styles.subRowInner]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Tabs tone="pro" size="sm" items={tabs.map(({ key, label }) => ({ key, label }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
+      </View>
     </Reanimated.View>
   );
 }
@@ -426,7 +409,8 @@ function FloatingButton({
         style,
       ]}
     >
-      <View style={[styles.btnIcon, wide && styles.btnIconWide, round && styles.btnRound]}>{children}</View>
+      {/* Round (your photo): no clip — gandini's Avatar crops itself, and its Pro wheel sits on the edge. */}
+      <View style={[styles.btnIcon, wide && styles.btnIconWide, round && styles.btnRound, round && styles.btnIconOpen]}>{children}</View>
     </TouchableOpacity>
   );
 }
@@ -709,13 +693,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
           >
             {/* Your cars are the button; the door only stands in for an empty garage. */}
             {garageCars.length > 0 ? (
-              <GarageThumbs
-                cars={garageCars}
-                max={garageThumbMax}
-                size={GARAGE_THUMB}
-                overlap={GARAGE_THUMB_OVERLAP}
-                shadow
-              />
+              <GarageThumbs cars={garageCars} max={garageThumbMax} size="sm" />
             ) : (
               <View>
                 <GarageDoor size={23} color={COLOR_WHITE} strokeWidth={2.4} />
@@ -771,7 +749,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
             style={styles.profileTight}
             onPress={() => (navigation as any).navigate('MainTabs', { screen: 'FeedTab', params: { screen: 'Profile' } })}
           >
-            <Avatar user={userInfo} size={PROFILE_SIZE} radius={PROFILE_SIZE / 2} edge={false} />
+            <GAvatar person={toPerson(userInfo as any)} size="md" />
           </FloatingButton>
 
           {/* No badge. An unread message raises a notice in the bell next to
@@ -862,6 +840,7 @@ const styles = StyleSheet.create({
   tabsWithProSubs: { height: HEADER_TABS_HEIGHT + PRO_SUB_TABS_HEIGHT },
   // Full width, black, flush under the main row.
   subRow: { height: HEADER_SUB_TABS_HEIGHT },
+  subRowInner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: GUTTER },
   // PRO's track, with a little room above it and the rest below.
   proSubRow: { height: PRO_SUB_TABS_HEIGHT, paddingTop: 2 },
   // Under the scrim and the buttons, over the screen's content.
@@ -872,6 +851,7 @@ const styles = StyleSheet.create({
     // to, and the room under them parts the row from the page.
     paddingTop: TABS_GAP,
     paddingBottom: 4,
+    paddingHorizontal: GUTTER,
   },
 
   // Behind the bar, and starting at the physical top of the screen rather than
@@ -928,7 +908,8 @@ const styles = StyleSheet.create({
   // Bell, bookmark and search sit closer together than the rest of the row.
   searchAfterBookmark: { marginLeft: -10 },
   bookmarkTight: { marginLeft: -10 },
-  profileTight: { marginLeft: -4 },
+  // The full button's width, so the larger photo is a circle, not clipped to the bare 38.
+  profileTight: { marginLeft: -4, width: BTN },
 
   btn: {
     width: BTN, height: BTN,
@@ -953,6 +934,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   btnRound: { borderRadius: BTN / 2 },
+  btnIconOpen: { overflow: 'visible' },
   // Labelled buttons size to their content instead of the fixed square.
   // Unfilled, and no rounded ground to fill — the radius would only show as a
   // pressed-state artefact on a button that has no surface.

@@ -161,7 +161,13 @@ export type AppStackParamList = {
   Notifications: undefined;
   Messages: undefined;
   MessageThread: { threadId: string; recipientId?: string; subject?: string };
-  ComposeMessage: { userId?: string; username?: string; initialBody?: string; subject?: string };
+  ComposeMessage: {
+    userId?: string; username?: string; initialBody?: string; subject?: string;
+    /** Several people at once (a group's admins): one copy to each. */
+    recipients?: { userId: string; username: string }[];
+    /** What the To line says for them: "Porsche Club admins". */
+    toLabel?: string;
+  };
   UserDetail: { userId: string; username?: string };
   Settings: undefined;
   NotificationSettings: undefined;

@@ -1,3 +1,4 @@
+import { shortDateLabel } from 'gandini';
 import React, { useEffect, useState } from 'react';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { View, TouchableOpacity, StyleSheet, Platform, type LayoutChangeEvent } from 'react-native';
@@ -20,8 +21,10 @@ import {
   COLOR_RED,
   COLOR_GREEN,
   COLOR_PRO,
-  COLOR_SPOTTER_GREEN,
-  COLOR_SHEEN_GOLD, SURFACE_BLACK, SURFACE_MID
+  BADGE_SAGE,
+  COLOR_SHEEN_GOLD,
+  SURFACE_BLACK,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import type { CarSpotSummary, CarSpotPlay, CarSpotSharedResult, CarSpotDifficulty } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
@@ -57,7 +60,7 @@ const DIFFICULTY_LABEL: Record<CarSpotDifficulty, string> = { easy: 'Easy', medi
 /** How many chilies each is — the Car Spotter app's own marks. */
 const DIFFICULTY_HEAT: Record<CarSpotDifficulty, number> = { easy: 1, medium: 2, hard: 3 };
 const DIFFICULTY_COLOR: Record<CarSpotDifficulty, string> = {
-  easy: COLOR_SPOTTER_GREEN, medium: COLOR_SHEEN_GOLD, hard: COLOR_RED,
+  easy: BADGE_SAGE, medium: COLOR_SHEEN_GOLD, hard: COLOR_RED,
 };
 
 /**
@@ -358,7 +361,7 @@ export function SpotResultAction({ carspot, author, result }: Pick<SpotResultBod
       onPress={openDailyGames}
       activeOpacity={0.8}
       accessibilityRole="link"
-      style={[styles.appBtn, { backgroundColor: SURFACE_MID, borderColor: colors.borderDark }]}
+      style={[styles.appBtn, { backgroundColor: COLOR_DARK_GREY, borderColor: colors.borderDark }]}
     >
       <View style={styles.appIcon}>
         <Car size={14} color={COLOR_PRO} strokeWidth={2.4} />
@@ -421,11 +424,6 @@ export function SpotDateBadge({ carspot, dark = false }: {
   );
 }
 
-/** "2026-10-08" → "10/8", read from the parts so the viewer's timezone can't shift the day. */
-function shortDateLabel(date: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  return m ? `${Number(m[2])}/${Number(m[3])}` : date;
-}
 
 export function SpotExpandButton({ open, onToggle, color }: {
   open: boolean;

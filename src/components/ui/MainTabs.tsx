@@ -4,7 +4,7 @@ import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, FadeIn, FadeO
 import { TAB_EASING_UI, TAB_LAYOUT, thumbMoveMs } from './tabMotion';
 import { selectionHaptic } from '../../utils/haptics';
 import { Text } from '../../theme/Text';
-import { GUTTER, COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, SURFACE_MID } from '../../constants/config';
+import { GUTTER, COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
 import { FONT_INTER } from '../../constants/fonts';
 
@@ -35,7 +35,7 @@ const TAB_IDLE_FG = COLOR_WHITE;
 /** The track behind the row — solid black, as SubTabs' is. */
 const TRACK_BG = COLOR_BLACK;
 /** A quieter track, for the tabs in a summary panel — the reactions panels (`trackColor`). */
-export const PANEL_TRACK_BG = SURFACE_MID;
+export const PANEL_TRACK_BG = COLOR_DARK_GREY;
 /** The track's inner padding, and the room between tabs. */
 const TRACK_PAD = 4;
 const TRACK_GAP = 4;

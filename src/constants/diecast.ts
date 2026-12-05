@@ -1,4 +1,4 @@
-import { COLOR_DIECAST_BLUE, COLOR_DIECAST_BLUE_DARK } from './config';
+import { BRAND_BASIC, COLOR_DIECAST_BLUE_DARK } from './config';
 // Diecast listing constants — mirrors Murray's CreateDiecast options.
 
 export const DIECAST_BRANDS = [
@@ -29,5 +29,5 @@ export const DIECAST_CONDITION_LEVEL: Record<string, number> = {
 export const DIECAST_RARITIES = ['Common', 'Uncommon', 'Rare', 'Super Rare', 'Limited Edition'];
 
 // Blue used across Murray for diecast listings (gated on category === 'diecast').
-export const DIECAST_BLUE = COLOR_DIECAST_BLUE;
+export const DIECAST_BLUE = BRAND_BASIC;
 export const DIECAST_BLUE_DARK = COLOR_DIECAST_BLUE_DARK;

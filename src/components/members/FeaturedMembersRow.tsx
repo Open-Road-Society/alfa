@@ -6,7 +6,7 @@ import { useGetSiteSettingsQuery } from '../../api/apiService';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { GUTTER } from '../../constants/config';
 import { type SummaryOrigin } from '../ui/SummaryModal';
-import MemberCard from './MemberCard';
+import { FeaturedMemberCard } from '../gandini/featuredCards';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH * 0.6;
@@ -38,13 +38,9 @@ export default function FeaturedMembersRow({ onMemberPress }: Props) {
         pagingEnabled={false}
       >
         {members.map((member) => (
-          <MemberCard
-            key={member.user_id}
-            member={member}
-            featured
-            style={styles.card}
-            onPress={(origin) => onMemberPress(member.user_id, member.username, origin)}
-          />
+          <View key={member.user_id} style={styles.card}>
+            <FeaturedMemberCard member={member} onPress={(origin) => onMemberPress(member.user_id, member.username, origin)} />
+          </View>
         ))}
         <RowEndSpacer width={ROW_PAD} />
       </ScrollView>

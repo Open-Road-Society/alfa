@@ -189,7 +189,6 @@ export default function FilterSummaryRow<T>({
         onClose={() => setOrigin(undefined)}
         origin={origin}
         actionLabel="Apply"
-        actionRounded
         onAction={() => onApply(draft)}
       >
         <View style={styles.body}>{children(draft, setDraft)}</View>

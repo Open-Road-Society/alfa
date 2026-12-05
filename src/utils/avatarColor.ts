@@ -1,19 +1,5 @@
-import {
-  COLOR_AVATAR_BRICK,
-  COLOR_AVATAR_INDIGO,
-  COLOR_AVATAR_MAGENTA,
-  COLOR_AVATAR_OCHRE,
-  COLOR_AVATAR_OLIVE,
-  COLOR_AVATAR_PINE,
-  COLOR_AVATAR_PLUM,
-  COLOR_AVATAR_RUST,
-  COLOR_AVATAR_SADDLE,
-  COLOR_AVATAR_SLATE_BLUE,
-  COLOR_AVATAR_STEEL,
-  COLOR_AVATAR_TEAL,
-  COLOR_AVATAR_UMBER,
-  COLOR_AVATAR_VIOLET,
-} from '../constants/config';
+// The palette and the pick live in gandini (tokens/avatar), shared with murray.
+export { AVATAR_COLORS, avatarColorFor } from 'gandini/tokens';
 /**
  * The colour behind a member's initials when they have no photo.
  *
@@ -26,41 +12,13 @@ import {
  * Keep the two files in step. Reordering the palette here alone would repaint
  * every un-stamped member and leave the stamped ones where they were.
  */
-export const AVATAR_COLORS = [
-  COLOR_AVATAR_BRICK, // brick
-  COLOR_AVATAR_RUST, // rust
-  COLOR_AVATAR_SADDLE, // saddle
-  COLOR_AVATAR_OCHRE, // ochre
-  COLOR_AVATAR_OLIVE, // olive
-  COLOR_AVATAR_PINE, // pine
-  COLOR_AVATAR_TEAL, // teal
-  COLOR_AVATAR_SLATE_BLUE, // slate blue
-  COLOR_AVATAR_INDIGO, // indigo
-  COLOR_AVATAR_VIOLET, // violet
-  COLOR_AVATAR_PLUM, // plum
-  COLOR_AVATAR_MAGENTA, // magenta
-  COLOR_AVATAR_UMBER, // umber
-  COLOR_AVATAR_STEEL, // steel
-];
+
 
 /**
  * FNV-1a over the seed. `Math.imul` keeps the multiply in 32-bit, which is what
  * makes this produce the same number here as it does on the server; `>>> 0`
  * keeps it unsigned so the modulo can't come back negative.
  */
-function hashSeed(seed: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
-
-/** The palette colour for a member, keyed off their user_id. */
-export function avatarColorFor(seed?: string | null): string {
-  return AVATAR_COLORS[hashSeed(String(seed ?? '')) % AVATAR_COLORS.length];
-}
 
 /**
  * The one or two characters that stand in for a member's face.

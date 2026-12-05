@@ -1,4 +1,5 @@
 import React from 'react';
+import { SectionHeader } from 'gandini';
 import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import RowEndSpacer from '../ui/RowEndSpacer';
@@ -7,7 +8,7 @@ import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
 import { categoryFor, eventCityState, formatEventDate } from '../../constants/eventTypes';
 import type { SocietyEvent } from '../../types/api';
-import { COMMON_RADIUS, COLOR_BLACK, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 const CARD_WIDTH = 168;
@@ -15,7 +16,7 @@ const CARD_GAP = 10;
 const ROW_PAD_LEFT = 16;
 const MEDIA_RATIO = 4 / 3;
 /** The profile shelves' card shade — see PostStrip and PhotoSpotShelf. */
-const CARD_BG = SURFACE_MID;
+const CARD_BG = COLOR_DARK_GREY;
 
 /**
  * The events you've been to, as a shelf on your profile — the same shape as
@@ -35,9 +36,8 @@ export default function AttendedEventsShelf({ events, onEventPress }: {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.fg }]}>Events attended</Text>
-      </View>
+      {/* gandini's section heading. */}
+      <SectionHeader title="Events attended" count={events.length} pad={{ x: 'lg', b: 'sm' }} />
 
       <ScrollView
         horizontal
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   // Rounded along its foot too, as the Photo spots cards are.
   imageWrap: { borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
-  image: { width: '100%', aspectRatio: MEDIA_RATIO, backgroundColor: SURFACE_MID },
+  image: { width: '100%', aspectRatio: MEDIA_RATIO, backgroundColor: COLOR_DARK_GREY },
   typeBadge: {
     position: 'absolute', left: 8, bottom: 8, maxWidth: CARD_WIDTH - 16,
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,

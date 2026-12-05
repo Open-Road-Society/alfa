@@ -17,7 +17,8 @@ import SearchPill from '../../components/ui/SearchPill';
 import { GUTTER } from '../../constants/config';
 import { collapseMultiDay } from '../../constants/eventTypes';
 import { useColors } from '../../hooks/useColors';
-import { categoryFor } from '../../constants/eventTypes';
+import { categoryFor, EVENT_CATEGORIES } from '../../constants/eventTypes';
+import { Tabs } from 'gandini';
 import { useEventSheet } from '../../providers/EventSheetProvider';
 import type { SocietyEvent } from '../../types/api';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
@@ -140,6 +141,7 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
           onCategory={setCategory}
           presentCategories={presentCategories}
           compact
+          hideType
         />
       </View>
       {location.fellBack && (
@@ -156,6 +158,20 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
           Next {UPCOMING_DAYS} days
         </Text>
       </View>
+      {/* The type, as gandini's filter buttons: All, then each kind on in the window. */}
+      {presentCategories.size > 1 ? (
+        <View style={styles.typeTabs}>
+          <Tabs
+            variant="filter"
+            items={[
+              { key: 'all', label: 'All' },
+              ...EVENT_CATEGORIES.filter((c) => presentCategories.has(c.key)).map((c) => ({ key: c.key, label: c.label })),
+            ]}
+            value={category ?? 'all'}
+            onChange={(k) => setCategory(k === 'all' ? null : k)}
+          />
+        </View>
+      ) : null}
 
       {isLoading ? (
         <View style={styles.mosaic}>
@@ -205,6 +221,7 @@ const styles = StyleSheet.create({
     zIndex: 20, elevation: 20,
   },
   toolsSearch: { flex: 1 },
+  typeTabs: { paddingHorizontal: GUTTER, paddingBottom: 12 },
   sectionHead: {
     flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
     paddingHorizontal: GUTTER, paddingTop: 20, paddingBottom: 10,

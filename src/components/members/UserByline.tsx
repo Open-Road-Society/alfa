@@ -2,7 +2,14 @@ import React, { useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import type { AvatarUser } from '../ui/Avatar';
-import ProAvatar from '../ui/ProAvatar';
+import { Avatar as GAvatar, AVATAR_SIZE } from 'gandini';
+import { toPerson } from '../social/PostContextRow';
+
+/** The gandini avatar step closest to a diameter. */
+export function nearestAvatarSize(px: number): keyof typeof AVATAR_SIZE {
+  return (Object.keys(AVATAR_SIZE) as (keyof typeof AVATAR_SIZE)[])
+    .reduce((best, k) => (Math.abs(AVATAR_SIZE[k] - px) < Math.abs(AVATAR_SIZE[best] - px) ? k : best));
+}
 import { Image } from '../ui/AppImage';
 import { measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
@@ -94,11 +101,8 @@ export default function UserByline({
 
   const content = (
     <>
-      {behind ? (
-        <TuckedFace user={user} size={size} behind={behind} ring={ring ?? colors.bg} pro={pro} edge={edge} />
-      ) : (
-        <ProAvatar user={user} size={size} pro={pro} edge={edge} />
-      )}
+      {/* gandini's avatar, at the step nearest the size asked for. A Pro member wears the ring wherever they are. */}
+      <GAvatar person={toPerson(user as any)} size={nearestAvatarSize(size)} behind={behind} />
       <View style={[styles.text, fill && styles.fill]}>
         <Text style={[styles.name, { color: color ?? colors.fg }, nameStyle]} numberOfLines={numberOfLines}>
           {label}{meta ? ` · ${meta}` : ''}
@@ -141,21 +145,8 @@ export function TuckedFace({ user, size, behind, pro = false, edge = false }: {
   pro?: boolean;
   edge?: boolean;
 }) {
-  const car = Math.round(size * 0.72);
-  return (
-    <View style={styles.pair}>
-      {/* Raised a touch, so the member sits above the car beside them. */}
-      <View style={{ marginTop: -Math.round(size * 0.12) }}>
-        <ProAvatar user={user} size={size} pro={pro} edge={edge} />
-      </View>
-      {/* The car a step smaller than the member, and set lower — theirs, after them. */}
-      <Image
-        source={{ uri: behind }}
-        style={{ width: car, height: car, borderRadius: car / 2, marginTop: Math.round(size * 0.35) }}
-        contentFit="cover"
-      />
-    </View>
-  );
+  // gandini's: the face, and the car tucked over its lower right.
+  return <GAvatar person={toPerson(user as any)} size={nearestAvatarSize(size)} behind={behind} />;
 }
 
 const styles = StyleSheet.create({

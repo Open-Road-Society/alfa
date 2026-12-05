@@ -20,7 +20,7 @@ import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
 import { stripHtml } from '../../utils/text';
 import { regionLabel } from '../../constants/regions';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, SURFACE_MID, COLOR_PRO_DARK } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_DARK_GREY, COLOR_PRO_DARK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /**
@@ -132,9 +132,7 @@ export default function GroupSummaryModal({
       origin={origin}
       actionLabel="View Group"
       // A pill, as the listing's and the group activity panel's are.
-      actionPill
       // On the red, a white pill rather than the brand's (a Pro member's brand is that red).
-      actionColor={proPanel ? COLOR_WHITE : undefined}
       // The Pro red's darker shade — the full red was loud as a whole panel.
       surfaceColor={proPanel ? COLOR_PRO_DARK : undefined}
       onAction={rosterKnown && isMember ? () => nav.navigate('GroupDetail', { groupId }) : undefined}
@@ -370,7 +368,7 @@ function MemberListBox({ above, below, children }: { above: number; below: numbe
     // `nestedScrollEnabled` is what lets it scroll at all inside the panel's
     // scroller on Android; iOS nests without it.
     <ScrollView
-      style={[styles.memberList, { maxHeight, backgroundColor: SURFACE_MID }]}
+      style={[styles.memberList, { maxHeight, backgroundColor: COLOR_DARK_GREY }]}
       contentContainerStyle={styles.memberListContent}
       nestedScrollEnabled
       showsVerticalScrollIndicator

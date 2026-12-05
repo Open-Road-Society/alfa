@@ -7,7 +7,9 @@ import {
   COLOR_GRAY_138,
   COLOR_GRAY_244,
   COLOR_GRAY_60,
-  COLOR_GRAY_74, SURFACE_BLACK, SURFACE_MID
+  COLOR_GRAY_74,
+  SURFACE_BLACK,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 
 /**
@@ -89,7 +91,7 @@ const styles = StyleSheet.create({
   cell:   { width: 24, height: 36, alignItems: 'center', justifyContent: 'center' },
   cellSm: { width: 17, height: 26, alignItems: 'center', justifyContent: 'center' },
   // The tenths wheel: paler housing, as on the instrument itself.
-  cellLast: { backgroundColor: SURFACE_MID },
+  cellLast: { backgroundColor: COLOR_DARK_GREY },
   divider:  { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: COLOR_GRAY_74 },
 
   digit: {

@@ -43,9 +43,9 @@ import {
   COLOR_BLACK,
   COLOR_GRAY_136,
   COLOR_GRAY_236,
-  COLOR_GRAY_42,
+  COLOR_DARK_GREY,
   COLOR_SUCCESS,
-  COLOR_WHITE, SURFACE_MID
+  COLOR_WHITE,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import PanelEmpty from '../ui/PanelEmpty';
@@ -789,7 +789,7 @@ const styles = StyleSheet.create({
     borderRadius: COMMON_RADIUS,
     overflow: 'hidden',
   },
-  cardRead:   { backgroundColor: SURFACE_MID, borderColor: 'rgba(255,255,255,0.07)' },
+  cardRead:   { backgroundColor: COLOR_DARK_GREY, borderColor: 'rgba(255,255,255,0.07)' },
   swipeAction: { width: 80, paddingLeft: 8 },
   // The panel behind the card; the run behind it covers a long swipe.
   swipeArchiveSide: { width: 80, marginRight: 8 },
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
     position: 'absolute', right: -4, bottom: -4,
     width: 20, height: 20, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.pro, borderWidth: 2, borderColor: SURFACE_MID,
+    backgroundColor: colors.pro, borderWidth: 2, borderColor: COLOR_DARK_GREY,
   },
   message:     { fontSize: 13, lineHeight: 18 },
   // The action's ink: a step back from the name either way, further on read rows.
@@ -837,7 +837,7 @@ const styles = StyleSheet.create({
   joinReqActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   approveBtn:  { backgroundColor: 'rgb(54, 178, 226)', borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 7, justifyContent: 'center' },
   approveText: { color: COLOR_BLACK, fontSize: 13, fontFamily: FONT_INTER.extrabold },
-  denyBtn:     { backgroundColor: COLOR_GRAY_42, borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 7, justifyContent: 'center' },
+  denyBtn:     { backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 7, justifyContent: 'center' },
   denyText:    { color: COLOR_GRAY_236, fontSize: 13, fontFamily: FONT_INTER.bold },
   btnDisabled: { opacity: 0.55 },
   labelHidden: { opacity: 0 },

@@ -38,6 +38,7 @@ import { categoryColor, pillTextColor } from '../../utils/categoryColor';
 import GroupSettingsSheet from '../../components/groups/GroupSettingsSheet';
 import GroupCreateSheet, { type CreateKind } from '../../components/groups/GroupCreateSheet';
 import RecordRow from '../../components/social/RecordRow';
+import GroupThread from '../../components/groups/GroupThread';
 import { withAlpha } from '../../constants/colors';
 import FollowButton from '../../components/social/FollowButton';
 import { firstGalleryUrl, imageUrl, carHeroUrl } from '../../utils/image';
@@ -45,7 +46,7 @@ import { postThumb } from '../../utils/postMedia';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import type { AppStackParamList } from '../../navigation/types';
 import { stripHtml } from '../../utils/text';
-import RouteTrace from '../../components/routes/RouteTrace';
+import { RouteTrace } from 'gandini';
 import { formatDistance, curvinessLabel } from '../../utils/routeGeometry';
 import { ss } from '../../styles/shared';
 import { calendarDate } from '../../utils/calendarDate';
@@ -161,6 +162,14 @@ export default function GroupSectionScreen() {
   const { userInfo } = useAppSelector((s) => s.auth);
 
   const [tab, setTab] = useState<ActiveTab>((initialTab as ActiveTab) ?? 'posts');
+  /**
+   * Every tab opened so far. Each keeps its list subscribed once it's been
+   * seen, so going back to it is the cached list straight away — skipped the
+   * moment you left, RTK dropped it and switching back meant a spinner and a
+   * fetch again.
+   */
+  const [seen, setSeen] = useState<Set<string>>(() => new Set([(initialTab as string) ?? 'posts']));
+  const unseen = (key: string) => !seen.has(key);
   const [search, setSearch] = useState('');
   const [showCarModal, setShowCarModal] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -204,17 +213,17 @@ export default function GroupSectionScreen() {
   const canPostNews = isAdmin || (!!group && isProGroup(group) && isProViewer);
 
   // Lazy per-tab fetches
-  const { data: postsData,     isFetching: postsFetching,     refetch: refetchPosts }     = useGetPostsQuery({ group_id: groupId, limit: 30 }, { skip: tab !== 'posts' });
-  const { data: discussionData,     isFetching: discussionFetching,     refetch: refetchDiscussion }     = useGetGroupDiscussionQuery({ groupId }, { skip: tab !== 'discussion' });
-  const { data: newsData,      isFetching: newsFetching,      refetch: refetchNews }      = useGetGroupNewsQuery({ groupId }, { skip: tab !== 'news' });
-  const { data: resourcesData, isFetching: resourcesFetching, refetch: refetchResources } = useGetGroupResourcesQuery({ groupId }, { skip: tab !== 'resources' });
-  const { data: eventsData,    isFetching: eventsFetching,    refetch: refetchEvents }    = useGetEventsQuery({ limit: 20, group_id: groupId }, { skip: tab !== 'events' });
+  const { data: postsData,     isFetching: postsFetching,     refetch: refetchPosts }     = useGetPostsQuery({ group_id: groupId, limit: 30 }, { skip: unseen('posts') });
+  const { data: discussionData,     isFetching: discussionFetching,     refetch: refetchDiscussion }     = useGetGroupDiscussionQuery({ groupId }, { skip: unseen('discussion') });
+  const { data: newsData,      isFetching: newsFetching,      refetch: refetchNews }      = useGetGroupNewsQuery({ groupId }, { skip: unseen('news') });
+  const { data: resourcesData, isFetching: resourcesFetching, refetch: refetchResources } = useGetGroupResourcesQuery({ groupId }, { skip: unseen('resources') });
+  const { data: eventsData,    isFetching: eventsFetching,    refetch: refetchEvents }    = useGetEventsQuery({ limit: 20, group_id: groupId }, { skip: unseen('events') });
   // The club rallys attached to this group lead its events.
-  const { data: rallysData,    isFetching: rallysFetching,    refetch: refetchRallys }    = useGetRallysQuery({ group_id: groupId, limit: 20 }, { skip: tab !== 'events' });
-  const { data: carsData,      isFetching: carsFetching,      refetch: refetchCars }      = useGetGroupCarsQuery(groupId, { skip: tab !== 'cars' });
+  const { data: rallysData,    isFetching: rallysFetching,    refetch: refetchRallys }    = useGetRallysQuery({ group_id: groupId, limit: 20 }, { skip: unseen('events') });
+  const { data: carsData,      isFetching: carsFetching,      refetch: refetchCars }      = useGetGroupCarsQuery(groupId, { skip: unseen('cars') });
   // Routes shared into this group — `group_ids` on the route, as on a post, plus
   // the earliest routes that were attached by a group tag. The API reads both.
-  const { data: routesData,    isFetching: routesFetching,    refetch: refetchRoutes }    = useGetRoutesQuery({ group_id: groupId, sort: 'votes', limit: 30 }, { skip: tab !== 'routes' });
+  const { data: routesData,    isFetching: routesFetching,    refetch: refetchRoutes }    = useGetRoutesQuery({ group_id: groupId, sort: 'votes', limit: 30 }, { skip: unseen('routes') });
   // Market has no query here: the tab is MarketplaceBrowse, which reads the
   // listing collection (`/api/marketplace?group_id=…`) and owns its own
   // fetching, paging and pull-to-refresh.
@@ -272,6 +281,7 @@ export default function GroupSectionScreen() {
   };
 
   const switchTab = (newTab: ActiveTab) => {
+    setSeen((prev) => (prev.has(newTab) ? prev : new Set(prev).add(newTab)));
     setTab(newTab);
     scrollTabIntoView(newTab);
     setSearch('');
@@ -588,73 +598,30 @@ export default function GroupSectionScreen() {
       );
     }
 
-    if (item._tab === 'discussion') {
-      const timeAgo = d.created_at ? formatDistanceToNow(new Date(d.created_at), { addSuffix: true }) : '';
+    // Discussion, news and resources: gandini's ThreadRow (GroupThread) —
+    // thumbnail, title and two lines, who and when, and the like / comment
+    // rail. Discussion and resources sit in their category's card (the header
+    // above names it); news, ungrouped, says its category on the row.
+    if (item._tab === 'discussion' || item._tab === 'news' || item._tab === 'resources') {
+      const kind = item._tab === 'resources' ? 'resource' : item._tab;
+      const grouped = item._tab !== 'news';
       return (
-        // Avatar demoted to the byline: at 38px leading the row it competed
-        // with the title, and voting now lives in the detail pane.
-        <TouchableOpacity
+        <View
           style={[
-            styles.groupedRow,
-            {
-              backgroundColor: c.card,
-              borderBottomColor: c.borderDark,
-              borderBottomWidth: item.isLast ? 0 : StyleSheet.hairlineWidth,
-            },
-            item.isLast && styles.groupedRowLast,
+            grouped ? styles.groupedThread : styles.newsThread,
+            grouped && { backgroundColor: c.secondary },
+            grouped && item.isLast && styles.groupedRowLast,
           ]}
-          onPress={() => setDetailItem({ _kind: 'discussion', data: d })}
-          activeOpacity={0.8}
         >
-          <Text style={[styles.rowTitle, { color: c.fg }]} numberOfLines={2}>{d.title}</Text>
-          <Text style={[styles.rowBody, { color: c.muted }]} numberOfLines={2}>{stripHtml(d.body ?? '')}</Text>
-          <UserByline user={d.user} size={20} gap={7} meta={timeAgo} color={c.grey} nameStyle={styles.metaText} style={styles.discussionByline} />
-        </TouchableOpacity>
+          <GroupThread
+            kind={kind}
+            item={d}
+            badge={grouped || !d.category ? null : { label: catLabel('news', d.category) ?? d.category, bg: COLOR_BLACK, fg: COLOR_WHITE }}
+            onPress={() => setDetailItem({ _kind: kind, data: d })}
+          />
+        </View>
       );
     }
-
-    if (item._tab === 'news') {
-      const hero = firstGalleryUrl(d.gallery);
-      const timeAgo = d.created_at ? formatDistanceToNow(new Date(d.created_at), { addSuffix: true }) : '';
-      return (
-        <TouchableOpacity style={[styles.newsCard, { backgroundColor: c.card }]} onPress={() => setDetailItem({ _kind: 'news', data: d })} activeOpacity={0.85}>
-          {hero && <Image source={{ uri: hero }} style={styles.newsImage} contentFit="cover" />}
-          {/* Two-line body and an avatar byline, so news reads the same way as
-              discussion and resources do. */}
-          <View style={styles.newsPad}>
-            <Text style={[styles.rowTitle, { color: c.fg }]} numberOfLines={2}>{d.title}</Text>
-            {d.body && <Text style={[styles.rowBody, { color: c.muted }]} numberOfLines={2}>{stripHtml(d.body)}</Text>}
-            <UserByline user={d.user} size={20} gap={7} meta={timeAgo} color={c.grey} nameStyle={styles.metaText} style={styles.discussionByline} />
-          </View>
-        </TouchableOpacity>
-      );
-    }
-
-    if (item._tab === 'resources') {
-      const timeAgo = d.created_at ? formatDistanceToNow(new Date(d.created_at), { addSuffix: true }) : '';
-      return (
-        // Inside a category card now, so the category chip is redundant — the
-        // header above it already says which one this is.
-        <TouchableOpacity
-          style={[
-            styles.groupedRow,
-            {
-              backgroundColor: c.card,
-              borderBottomColor: c.borderDark,
-              borderBottomWidth: item.isLast ? 0 : StyleSheet.hairlineWidth,
-            },
-            item.isLast && styles.groupedRowLast,
-          ]}
-          onPress={() => setDetailItem({ _kind: 'resource', data: d })}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.rowTitle, { color: c.fg }]} numberOfLines={2}>{d.title}</Text>
-          {d.body && <Text style={[styles.rowBody, { color: c.muted }]} numberOfLines={2}>{stripHtml(d.body)}</Text>}
-          <UserByline user={d.user} size={20} gap={7} meta={timeAgo} color={c.grey} nameStyle={styles.metaText} style={styles.discussionByline} />
-        </TouchableOpacity>
-      );
-    }
-
 
     if (item._tab === 'routes') {
       const stats = d.stats;
@@ -664,7 +631,7 @@ export default function GroupSectionScreen() {
           onPress={() => (navigation as any).navigate('RouteDetailModal', { routeId: d.internal_id })}
           activeOpacity={0.8}
         >
-          <RouteTrace polyline={d.polyline} speeds={d.speed_profile} color={c.primaryAlt} style={styles.rowThumb} />
+          <View style={[styles.rowThumb, styles.rowThumbTrace]}><RouteTrace polyline={d.polyline} speeds={d.speed_profile} color={c.primaryAlt} size={52} /></View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.rowTitle, { color: c.fg }]} numberOfLines={2}>{d.title || 'Untitled route'}</Text>
             {stats && (
@@ -871,7 +838,9 @@ export default function GroupSectionScreen() {
     ? rawItems.find((r: any) => r.internal_id === detailItem.data?.internal_id) ?? detailItem.data
     : null;
 
-  const contentItems: any[] = isFetchingTab ? [{ _tab: 'loading' }] : taggedItems.length === 0 ? [{ _tab: 'empty' }] : taggedItems;
+  // The spinner only while there's nothing yet — a seen tab refetching in the
+  // background keeps its rows rather than blanking to a spinner.
+  const contentItems: any[] = taggedItems.length > 0 ? taggedItems : isFetchingTab ? [{ _tab: 'loading' }] : [{ _tab: 'empty' }];
   const carsCta = (tab === 'cars' && isMember) ? [{ _t: 'carsCta' }] : [];
   // Admins can approve people who ask; this is how they ask someone.
   const membersCta = (tab === 'members' && (isMember || isAdmin)) ? [{ _t: 'membersCta' }] : [];
@@ -1099,8 +1068,10 @@ const styles = StyleSheet.create({
   catCaret:       { padding: 2 },
 
   groupedRow:     { paddingHorizontal: 14, paddingVertical: 12, gap: 5, marginHorizontal: GROUP_INSET },
+  // A ThreadRow inside its category's card: the card's ground round it.
+  groupedThread:  { marginHorizontal: GROUP_INSET, paddingHorizontal: 8, paddingBottom: 8 },
+  newsThread:     { marginHorizontal: 12, marginTop: 12 },
   groupedRowLast: { borderBottomLeftRadius: GROUP_RADIUS, borderBottomRightRadius: GROUP_RADIUS },
-  discussionByline:    { marginTop: 2 },
 
 
   searchWrap:     { paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
@@ -1110,10 +1081,10 @@ const styles = StyleSheet.create({
   loader:         { marginVertical: 40 },
 
   rowTitle:       { fontSize: 15, fontFamily: FONT_INTER.bold, marginBottom: 3 },
-  rowBody:        { fontSize: 13, lineHeight: 18, marginBottom: 3 },
   rowMeta:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   metaText:       { fontSize: 12, fontFamily: FONT_INTER.regular },
   rallyTag:       { fontSize: 10, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.6, marginBottom: 2 },
+  rowThumbTrace: { alignItems: 'center', justifyContent: 'center' },
   rowThumb:       { width: 72, height: 52, borderRadius: 8 },
 
   /**
@@ -1137,10 +1108,6 @@ const styles = StyleSheet.create({
   carGridInfo:   { padding: 10, gap: 2 },
   carGridSpacer: { flex: 1 },
 
-  newsCard:       { marginHorizontal: 12, marginTop: 12, borderRadius: COMMON_RADIUS, overflow: 'hidden' },
-  newsImage:      { width: '100%', aspectRatio: 16 / 9 },
-  // Gap rather than per-child margins, matching the discussion and resource rows.
-  newsPad:        { padding: 12, gap: 5 },
 
 
   // Sits inside the tab bar now, so it's ruled off from the pills above it

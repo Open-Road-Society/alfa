@@ -49,6 +49,7 @@ import type { AppStackParamList, FeedStackParamList } from '../../navigation/typ
 import { ss } from '../../styles/shared';
 import { GUTTER, COLOR_BLACK } from '../../constants/config';
 import { recordFeedTab } from '../../utils/screenViews';
+import { readHomeTab, writeHomeTab } from '../../navigation/homeTabPersistence';
 import { SECTION_SUBS, type SectionSub } from '../../components/sections';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -88,10 +89,10 @@ const FEED_TABS: HeaderTab[] = [
   // PRO for everyone, through December (freeProOpen) — shown only to members
   // without Pro, and gone in 2027. The Daily Games live under PRO › Games.
   { key: FREE_PRO_TAB,  label: 'Free PRO',    Icon: TreeEmoji, color: colors.pro },
-  { key: 'events',      label: 'Events',      Icon: Calendar },
-  { key: 'groups',      label: 'Groups',      Icon: Users },
   { key: 'cars',        label: 'Cars',        Icon: Car },
   { key: 'members',     label: 'Members',     Icon: User },
+  { key: 'events',      label: 'Events',      Icon: Calendar },
+  { key: 'groups',      label: 'Groups',      Icon: Users },
   { key: 'photography', label: 'Photography', Icon: Camera },
   // Every post typed Spotted, last in the row — see SpottingView.
   { key: 'spotting',    label: 'Car Spotting', Icon: Eye },
@@ -221,10 +222,15 @@ export default function FeedScreen() {
     () => FEED_TABS.filter((t) => (showFreePro ? t.key !== 'pro' : t.key !== FREE_PRO_TAB)),
     [showFreePro],
   );
-  const [tab, setTab] = useState<FeedTab>('feed');
+  // Where you were before a reload — a section, and its sub-screen; the feed if it's gone.
+  const [saved] = useState(() => {
+    const v = readHomeTab();
+    return v && FEED_TABS.some((t) => t.key === v.tab) ? v : undefined;
+  });
+  const [tab, setTab] = useState<FeedTab>(() => (saved?.tab as FeedTab) ?? 'feed');
   /** Bumped by the logo on the feed tab — FeedList refreshes on each change. */
   const [feedRefresh, setFeedRefresh] = useState(0);
-  const [mounted, setMounted] = useState<ReadonlySet<FeedTab>>(() => new Set<FeedTab>(['feed']));
+  const [mounted, setMounted] = useState<ReadonlySet<FeedTab>>(() => new Set<FeedTab>(['feed', tab]));
   /**
    * The pane arriving on a switch starts invisible and TAB_ENTER_RISE points
    * low, then fades up and rises into place. Only the incoming pane moves —
@@ -270,9 +276,11 @@ export default function FeedScreen() {
    * Inside a section, which of its sub-screens is showing (SECTION_SUBS) —
    * null for the section's own landing pane. Always null on the feed.
    */
-  const [sub, setSub] = useState<string | null>(null);
+  const [sub, setSub] = useState<string | null>(() => (saved?.tab !== 'feed' ? saved?.sub ?? null : null));
   /** Sub-screens opened so far, as "section:key" — mounted on first pick and kept, as the panes are. */
-  const [mountedSubs, setMountedSubs] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [mountedSubs, setMountedSubs] = useState<ReadonlySet<string>>(() => new Set<string>(sub ? [`${tab}:${sub}`] : []));
+  // Kept for the next reload.
+  useEffect(() => { writeHomeTab({ tab, sub }); }, [tab, sub]);
   const subRef = useRef(sub);
   subRef.current = sub;
   /** Whether a section's own landing pane is the one showing. */
@@ -405,11 +413,6 @@ export default function FeedScreen() {
     if (tab === FREE_PRO_TAB && !showFreePro) selectTabRef.current('pro');
     else if (tab === 'pro' && showFreePro) selectTabRef.current(FREE_PRO_TAB);
   }, [tab, showFreePro]);
-  const eventsNew = useMemo(() => ({
-    label: 'New',
-    accessibilityLabel: 'Create a new event',
-    onPress: () => (navigation as any).navigate('SocietyEventCreate'),
-  }), [navigation]);
   const onSubTabRef = useRef<(key: string) => void>(() => {});
   const onSubTab = (key: string) => {
     // The landing: selectTab on the section you're in brings it back (or to its top).
@@ -561,7 +564,6 @@ export default function FeedScreen() {
         activeSubTab={sub ?? LANDING}
         onSubTabPress={onSubTab}
         // Events' Add New, after its options rather than on the page.
-        subTabsAction={tab === 'events' ? eventsNew : undefined}
         // Already home: the logo has nowhere to go, so it does what a pull
         // does — back to the top, header showing, and a fresh page with the
         // spinner turning. On another tab it brings you back to the feed.

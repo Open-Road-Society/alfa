@@ -5,9 +5,12 @@ import {
   APP_BG,
   COLOR_GRAY_160,
   COLOR_GRAY_180,
-  COLOR_GRAY_224,
+  COLOR_LIGHT_GREY,
   COLOR_GRAY_40,
-  COLOR_GRAY_74, SURFACE_BLACK, SURFACE_MID, COLOR_LINE
+  COLOR_GRAY_74,
+  SURFACE_BLACK,
+  COLOR_DARK_GREY,
+  COLOR_LINE,
 } from '../constants/config';
 
 // Dark-mode overrides — only surfaces that need to change from the light palette
@@ -17,13 +20,13 @@ export const DarkColors = {
   // app's dark grey ground, the medium grey cards on it.
   cream:    APP_BG,
   bg:       APP_BG,
-  segment:  SURFACE_MID,
+  segment:  COLOR_DARK_GREY,
   secondary:COLOR_GRAY_40,
   inputBg:  SURFACE_BLACK,
   // Cards / surfaces
-  card:     SURFACE_MID,
+  card:     COLOR_DARK_GREY,
   // Text
-  fg:       COLOR_GRAY_224,
+  fg:       COLOR_LIGHT_GREY,
   muted:    COLOR_GRAY_160,
   // Borders
   border:   COLOR_LINE,

@@ -1,23 +1,15 @@
 import React from 'react';
+import { SectionHeader } from 'gandini';
 import {
   View, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import { Image } from '../ui/AppImage';
 import { ChevronRight } from 'lucide-react-native';
 import RowEndSpacer from '../ui/RowEndSpacer';
-import { priceLabel } from './listingFormat';
+import ListingCard from './ListingCard';
 import { useGetListingsQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
-import { firstGalleryUrl } from '../../utils/image';
 import type { Listing, ListingKind } from '../../types/api';
-import {
-  COMMON_RADIUS,
-  PILL_RADIUS,
-  COLOR_BLACK,
-  COLOR_DANGER,
-  COLOR_WHITE, SURFACE_MID
-} from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** As many as fit before "View all" is the better answer — as PostStrip has it. */
@@ -25,52 +17,8 @@ export const LISTING_STRIP_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
 const ROW_PAD_LEFT = 12;
-/** Narrow enough that the next one peeks out and says the row scrolls. */
-const CARD_WIDTH = Math.min(Dimensions.get('window').width * 0.42, 190);
-
-function ListingTile({ listing, onPress }: { listing: Listing; onPress: () => void }) {
-  const colors = useColors();
-  const hero = firstGalleryUrl(listing.gallery, 'small');
-  const price = priceLabel(listing);
-
-  return (
-    <TouchableOpacity
-      style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
-      onPress={onPress}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel={[listing.title, price].filter(Boolean).join(', ')}
-    >
-      <View style={styles.thumbWrap}>
-        <Image
-          source={hero ? { uri: hero } : require('../../../assets/car-placeholder.jpg')}
-          style={styles.thumb}
-          contentFit="cover"
-        />
-        {/* Sold is the state the picture can't show — and on a profile it's
-            most of the shelf, so it has to read at a glance. */}
-        {listing.sold && (
-          <View style={styles.soldScrim}>
-            <View style={styles.soldPill}><Text style={styles.soldText}>SOLD</Text></View>
-          </View>
-        )}
-        {/* The price on the photo's bottom-left corner, so the words under it
-            are only the title. A green tag: money reads as money, and it
-            doesn't change colour with the viewer's account. */}
-        {!!price && (
-          <View style={[styles.pricePill, { backgroundColor: colors.green }]}>
-            <Text style={styles.price} numberOfLines={1}>{price}</Text>
-          </View>
-        )}
-      </View>
-      <View style={styles.info}>
-        <Text style={[styles.title, { color: colors.fg }]} numberOfLines={2}>
-          {listing.title || 'Listing'}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-}
+/** Wide enough for the seller and the actions; narrow enough that the next one peeks out. */
+const CARD_WIDTH = Math.min(Dimensions.get('window').width * 0.66, 260);
 
 /**
  * What a member has on the marketplace, as a shelf on their profile.
@@ -128,21 +76,8 @@ export default function MemberListingsShelf({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Text style={[styles.heading, { color: colors.fg }]}>{title}</Text>
-        {hasMore && (
-          <TouchableOpacity
-            style={styles.viewAll}
-            onPress={onViewAll}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`View all ${total} ${title.toLowerCase()}`}
-          >
-            <Text style={[styles.viewAllText, { color: colors.primaryAlt }]}>View all</Text>
-            <ChevronRight size={14} color={colors.primaryAlt} />
-          </TouchableOpacity>
-        )}
-      </View>
+      {/* gandini's section heading: the title, how many, and View all when there's more. */}
+      <SectionHeader title={title} count={total} onViewAll={hasMore ? onViewAll : undefined} pad={{ x: 'lg', b: 'sm' }} />
 
       <ScrollView
         horizontal
@@ -153,8 +88,9 @@ export default function MemberListingsShelf({
         decelerationRate="fast"
       >
         {listings.map((listing) => (
+          // gandini's ListingCard, as the marketplace draws one.
           <View key={listing.internal_id} style={styles.item}>
-            <ListingTile listing={listing} onPress={() => onListingPress(listing)} />
+            <ListingCard listing={listing} fill onPress={() => onListingPress(listing)} />
           </View>
         ))}
         <RowEndSpacer width={ROW_PAD_LEFT} />
@@ -174,31 +110,7 @@ const styles = StyleSheet.create({
   viewAllText: { fontSize: 13, fontFamily: FONT_INTER.bold },
 
   row:  { paddingLeft: ROW_PAD_LEFT, gap: CARD_GAP },
+  // The row stretches every card to the tallest.
   item: { width: CARD_WIDTH },
 
-  tile: {
-    borderRadius: COMMON_RADIUS, borderWidth: 1, overflow: 'hidden',
-  },
-  // Rounded along its foot as well as at the tile's top, so the photo reads
-  // as its own piece over the title.
-  thumbWrap: { width: '100%', aspectRatio: 1, borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
-  thumb:     { width: '100%', height: '100%', backgroundColor: SURFACE_MID },
-  soldScrim: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  soldPill: {
-    backgroundColor: COLOR_DANGER,
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: PILL_RADIUS,
-  },
-  soldText: { color: COLOR_WHITE, fontSize: 11, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.6 },
-
-  info:  { padding: 10, gap: 3 },
-  title: { fontSize: 13, fontFamily: FONT_INTER.bold, lineHeight: 17 },
-  pricePill: {
-    position: 'absolute', left: 8, bottom: 8, maxWidth: CARD_WIDTH - 16,
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
-  },
-  price: { fontSize: 13, fontFamily: FONT_INTER.extrabold, letterSpacing: -0.2, color: COLOR_BLACK },
 });

@@ -3,19 +3,19 @@
  * so an event reads the same on both platforms.
  */
 import { calendarDate } from '../utils/calendarDate';
-import { COLOR_BADGE_RECORD, COLOR_EVENT_CARS_AND_COFFEE, COLOR_EVENT_MISC, COLOR_EVENT_MOTORSPORTS, COLOR_EVENT_SHOW, COLOR_EVENT_TECH_SESSION, COLOR_SOFT_GOLD } from './config';
+import { BADGE_SKY, BADGE_SAGE, BADGE_LILAC, BADGE_CLAY, BADGE_SAND, COLOR_SOFT_GOLD } from './config';
 
 // One hex per category, used by the card's category pill and the calendar dots
 // so a colour means the same thing in both places. Kept deliberately distinct and
 // light enough for black text. Mirrored in murray's helpers/eventHelpers.js —
 // change both together.
 export const EVENT_CATEGORIES: { key: string; label: string; color: string }[] = [
-  { key: 'cars-and-coffee',   label: 'Cars & Coffee',  color: COLOR_EVENT_CARS_AND_COFFEE },
-  { key: 'drive',             label: 'Drive',          color: COLOR_BADGE_RECORD },
-  { key: 'show',              label: 'Show',           color: COLOR_EVENT_SHOW },
-  { key: 'tech-session',      label: 'Tech Session',   color: COLOR_EVENT_TECH_SESSION },
-  { key: 'motorsports',       label: 'Motorsports',    color: COLOR_EVENT_MOTORSPORTS },
-  { key: 'misc',              label: 'Misc',           color: COLOR_EVENT_MISC },
+  { key: 'cars-and-coffee',   label: 'Cars & Coffee',  color: BADGE_SAGE },
+  { key: 'drive',             label: 'Drive',          color: BADGE_SKY },
+  { key: 'show',              label: 'Show',           color: BADGE_LILAC },
+  { key: 'tech-session',      label: 'Tech Session',   color: BADGE_SAND },
+  { key: 'motorsports',       label: 'Motorsports',    color: BADGE_CLAY },
+  { key: 'misc',              label: 'Misc',           color: BADGE_LILAC },
 ];
 
 /**

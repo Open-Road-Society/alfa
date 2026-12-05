@@ -1,4 +1,5 @@
 import React from 'react';
+import { SectionHeader } from 'gandini';
 import {
   View, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
 } from 'react-native';
@@ -8,7 +9,7 @@ import RouteCard from '../cards/RouteCard';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
 import type { DrivingRoute } from '../../types/api';
-import { COMMON_RADIUS, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** As many as fit before "View all" is the better answer — same as PostStrip. */
@@ -62,21 +63,8 @@ export default function RouteStrip({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.fg }]}>{title}</Text>
-        {hasMore && (
-          <TouchableOpacity
-            style={styles.viewAll}
-            onPress={onViewAll}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`View all ${total} routes`}
-          >
-            <Text style={[styles.viewAllText, { color: colors.primaryAlt }]}>View all</Text>
-            <ChevronRight size={14} color={colors.primaryAlt} />
-          </TouchableOpacity>
-        )}
-      </View>
+      {/* gandini's section heading: the title, how many, and View all when there's more. */}
+      <SectionHeader title={title} count={total} onViewAll={hasMore ? onViewAll : undefined} pad={{ x: 'lg', b: 'sm' }} />
 
       <ScrollView
         horizontal
@@ -126,7 +114,7 @@ const styles = StyleSheet.create({
   card: {
     marginVertical: 0, paddingBottom: 12,
     // The darker card shade the car page and profile shelves share.
-    backgroundColor: SURFACE_MID,
+    backgroundColor: COLOR_DARK_GREY,
     borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
-import SummaryUserRow from '../members/SummaryUserRow';
+import MemberRow from '../members/MemberRow';
 import { useStackedUserSummary } from '../members/useStackedUserSummary';
 import { useGetLikeUsersQuery, useGetUserByIdQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
@@ -25,22 +25,13 @@ export function LikerRow({ userId, onOpen, last, rule = true, dense = false, tra
   /** At the row's end — see SummaryUserRow. */
   trailing?: React.ReactNode;
 }) {
-  const colors = useColors();
   const { data: user } = useGetUserByIdQuery(userId, { skip: !userId });
   if (!user) return null;
-
+  // gandini's member row: face, handle, place and counts, the follow control.
   return (
-    <SummaryUserRow
-      userId={userId}
-      user={user}
-      onOpen={onOpen}
-      avatarSize={40}
-      at={false}
-      edge={false}
-      viewButton={false}
-      trailing={trailing}
-      style={[styles.row, { borderBottomColor: colors.border }, (last || !rule) && styles.rowLast, dense && styles.rowDense]}
-    />
+    <View style={[styles.memberRow, last && styles.memberRowLast]}>
+      <MemberRow user={user as any} compact onPress={(o) => onOpen(userId, o ?? null)} end={trailing} />
+    </View>
   );
 }
 
@@ -120,6 +111,9 @@ export default function LikersSheet({
 }
 
 const styles = StyleSheet.create({
+  // Rows are their own cards now: a gap between them, not a rule.
+  memberRow: { marginBottom: 8 },
+  memberRowLast: { marginBottom: 0 },
   body:   { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   title:  { fontSize: 19, fontFamily: FONT_INTER.bold },

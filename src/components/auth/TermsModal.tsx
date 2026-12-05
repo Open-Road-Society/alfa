@@ -6,7 +6,7 @@ import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { useColors } from '../../hooks/useColors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_224, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type Props = {
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 20, paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLOR_GRAY_224,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLOR_LIGHT_GREY,
   },
   title:  { fontSize: 17, fontFamily: FONT_INTER.bold, color: COLOR_BLACK },
   scroll: { flex: 1 },

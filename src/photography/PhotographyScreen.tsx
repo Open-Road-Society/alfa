@@ -590,7 +590,7 @@ export default function PhotographyScreen({
             choice={draft.choice}
             onChoose={(choice) => setDraft((d) => ({ ...d, choice }))}
             allLabel="All spots"
-            AllIcon={Camera}
+            allIcon="camera"
           />
           {/* Unlabelled, ruled off like the location section above it. */}
           <View style={styles.typeGap}>

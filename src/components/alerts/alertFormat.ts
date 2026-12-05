@@ -8,7 +8,7 @@ import {
   COLOR_ALERT_KEYWORD,
   COLOR_ALERT_PLACE,
   COLOR_ALERT_PRICE,
-  COLOR_BADGE_GROUP,
+  BADGE_LILAC,
 } from '../../constants/config';
 import { categoryLabel, LISTING_CONDITIONS } from '../marketplace/listingFormat';
 import type {
@@ -675,7 +675,7 @@ export function sentenceToneColor(
     case 'action':    return COLOR_ALERT_ACTION;   // what happens — cool, and never a value
     case 'price':     return COLOR_ALERT_PRICE;   // the marketplace's green, legible on black
     case 'condition': return COLOR_ALERT_CONDITION;
-    case 'group':     return COLOR_BADGE_GROUP;   // the group badge
+    case 'group':     return BADGE_LILAC;   // the group badge
     case 'place':     return COLOR_ALERT_PLACE;
     case 'keyword':   return COLOR_ALERT_KEYWORD;
     default:          return palette.fg;

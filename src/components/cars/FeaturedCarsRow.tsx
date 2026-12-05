@@ -1,16 +1,14 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { useGetSiteSettingsQuery } from '../../api/apiService';
-import CarPosterCard from '../cards/CarPosterCard';
+import { FeaturedCarCard } from '../gandini/featuredCards';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useShuffled } from '../../hooks/useShuffled';
 import { GUTTER } from '../../constants/config';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_GAP = 10;
 /** The row's inset — the app's gutter, as the heading and tools around it. */
 const ROW_PAD = GUTTER;
-const CARD_WIDTH = SCREEN_WIDTH * 0.85;
 
 interface Props {
   /** Optional now: a tap opens the car's summary, which has its own way to the car. */
@@ -49,27 +47,10 @@ function FeaturedCarsRow({ onCarPress }: Props) {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
-        snapToInterval={CARD_WIDTH + CARD_GAP}
         decelerationRate="fast"
       >
         {cars.map((car: any) => (
-          <CarPosterCard
-            key={car.internal_id}
-            car={car}
-            // A featured car belongs to someone, and this row is the one place
-            // you meet it without having come from their profile.
-            showOwner
-            featured
-            // Dressed as a garage card: its plate — name, then year/make/model —
-            // and what's been logged against it down the bottom right.
-            plain
-            // Squares, so the row lines up; and a preview first, like the
-            // members row — the summary has its own View Car.
-            square
-            summaryOnPress
-            onBeforeNavigate={onCarPress ? () => onCarPress(car.internal_id) : undefined}
-            style={styles.card}
-          />
+          <FeaturedCarCard key={car.internal_id} car={car} />
         ))}
         <RowEndSpacer width={ROW_PAD} />
       </ScrollView>
@@ -85,5 +66,4 @@ const styles = StyleSheet.create({
   // Padding rather than margin on the cards: a horizontal ScrollView clips at
   // its content bounds, so the glow needs the room to be inside them.
   scroll: { gap: CARD_GAP, paddingLeft: ROW_PAD, paddingTop: 4, paddingBottom: 18 },
-  card:   { width: CARD_WIDTH, marginHorizontal: 0, marginVertical: 0 },
 });

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { COLOR_GRAY_42, COMMON_RADIUS } from '../../constants/config';
+import { COLOR_DARK_GREY, COMMON_RADIUS } from '../../constants/config';
 
 /**
  * Dark grey stand-ins for content that hasn't arrived.
@@ -136,7 +136,7 @@ export function FadeIn({ children, duration = 220, style }: { children: React.Re
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: COLOR_GRAY_42 },
+  box: { backgroundColor: COLOR_DARK_GREY },
   card: { marginBottom: 16 },
   lines: { paddingHorizontal: 4, paddingTop: 10, gap: 8 },
   row: { flexDirection: 'row', gap: 12 },

@@ -29,6 +29,8 @@ interface EventFiltersProps {
   };
   /** The small pill beside the search, rather than the full row. */
   compact?: boolean;
+  /** No type picker — Upcoming has its filter tabs instead. */
+  hideType?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -52,7 +54,7 @@ interface EventFilterValue {
  * members and cars; what's here is only what events filter by.
  */
 export default function EventFilters({
-  location, states, category, onCategory, presentCategories, window, compact, style,
+  location, states, category, onCategory, presentCategories, window, compact, hideType, style,
 }: EventFiltersProps) {
   const activeCategory = category ? EVENT_CATEGORIES.find((c) => c.key === category) : undefined;
   const typeLabel = category ? activeCategory?.label ?? category : 'All types';
@@ -64,7 +66,7 @@ export default function EventFilters({
     : null;
   const applied = [
     where,
-    ...(category ? [{ key: 'type', label: typeLabel, color: activeCategory?.color }] : []),
+    ...(category && !hideType ? [{ key: 'type', label: typeLabel, color: activeCategory?.color }] : []),
     ...(windowLabel ? [{ key: 'when', label: windowLabel }] : []),
   ];
 
@@ -93,8 +95,8 @@ export default function EventFilters({
               choice={draft.choice}
               onChoose={(choice) => setDraft((d) => ({ ...d, choice }))}
               states={states}
-              // No All chip on events: Near me toggles, and clearing the state is everywhere.
-              showAll={false}
+              allLabel="All events"
+              allIcon="calendar"
             />
 
             {/* When — the map's date window, once tabs over the map. */}
@@ -110,7 +112,7 @@ export default function EventFilters({
             ) : null}
 
             {/* No heading: the types follow the state field. */}
-            <FilterChoiceRow<string | null>
+            {hideType ? null : <FilterChoiceRow<string | null>
               options={[
                 { key: null, label: 'All' },
                 ...categories.map((c) => ({ key: c.key, label: c.label, color: c.color })),
@@ -121,7 +123,7 @@ export default function EventFilters({
                 ...d,
                 category: key === d.category ? null : key,
               }))}
-            />
+            />}
           </>
         );
       }}

@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import type { AvatarUser } from '../ui/Avatar';
 import UserByline from './UserByline';
 import { measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
-import { COMMON_RADIUS, COLOR_GRAY_42, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
   viewBtn: {
     paddingHorizontal: 12, paddingVertical: 5,
     borderRadius: COMMON_RADIUS,
-    backgroundColor: COLOR_GRAY_42,
+    backgroundColor: COLOR_DARK_GREY,
   },
   viewText: { fontSize: 12, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
 });

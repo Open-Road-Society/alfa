@@ -8,6 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { Settings, Warehouse, Plus, MoreVertical, X, Search, Camera } from 'lucide-react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel } from 'gandini';
+import { toPerson } from '../../components/social/PostContextRow';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   useGetLoggedInUserQuery,
@@ -31,7 +33,6 @@ import AttendedEventsShelf from '../../components/society/AttendedEventsShelf';
 import EventSummaryModal from '../../components/society/EventSummaryModal';
 import { useAppDispatch, useAppSelector } from '../../store/store';
 import { addBlockedUser, removeBlockedUser } from '../../store/moderationSlice';
-import Avatar from '../../components/ui/Avatar';
 import ImageLightbox from '../../components/ui/ImageLightbox';
 import UserByline from '../../components/members/UserByline';
 import AppHeader, { APP_HEADER_HEIGHT } from '../../components/ui/AppHeader';
@@ -51,6 +52,7 @@ import SettingsPanel from '../../components/profile/SettingsPanel';
 import { regionForCityState } from '../../constants/regions';
 import { BannerSheet } from '../../components/members/ProfileSetupSheets';
 import ListCard from '../../components/lists/ListCard';
+import MemberRow from '../../components/members/MemberRow';
 import ListShelf, { LIST_SHELF_PREVIEW_COUNT } from '../../components/lists/ListShelf';
 import ListSummaryModal from '../../components/lists/ListSummaryModal';
 import { ProUpsellModal } from '../../components/pro/ProUpsell';
@@ -68,17 +70,17 @@ import {
   PANE_OPEN_MS,
   PANE_OPEN_OVERSHOOT,
   PANE_SCRIM,
-  SHEET_RADIUS, SURFACE_MID
+  SHEET_RADIUS,
+  COLOR_DARK_GREY,
+  garageFull, showProGarageFull, GARAGE_UPSELL,
 } from '../../constants/config';
 import { Skeleton, SkeletonLine, SkeletonCard } from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
 import { colors } from '../../constants/colors';
-import SteeringWheel from '../../components/ui/SteeringWheel';
 import RegionTile from '../../components/members/RegionTile';
 import ProfileLinks from '../../components/members/ProfileLinks';
 import ProfileSocials from '../../components/members/ProfileSocials';
-import PostStrip, { STRIP_PREVIEW_COUNT } from '../../components/social/PostStrip';
-import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
+import ProfileProVideos from '../../components/videos/ProfileProVideos';
 import RouteStrip, { ROUTE_STRIP_PREVIEW_COUNT } from '../../components/routes/RouteStrip';
 import PollShelf, { POLL_SHELF_PREVIEW_COUNT } from '../../components/social/PollShelf';
 import FeedItemCard from '../../components/cards/FeedItemCard';
@@ -113,9 +115,11 @@ type Tab = 'posts' | 'followers' | 'following' | 'lists' | 'routes'
   | 'forSale' | 'wants' | 'polls' | 'photoSpots';
 
 /** The page's sections, in order — each a sub tab that scrolls to it. */
-type SectionKey = 'activity' | 'garage' | 'polls' | 'routes' | 'lists' | 'photoSpots' | 'events' | 'listings';
-const PAGE_SECTIONS: { key: SectionKey; label: string }[] = [
+type SectionKey = 'activity' | 'proVideos' | 'garage' | 'polls' | 'routes' | 'lists' | 'photoSpots' | 'events' | 'listings';
+const PAGE_SECTIONS: { key: SectionKey; label: string; pro?: boolean }[] = [
   { key: 'activity',   label: 'Activity' },
+  // Pro red with the wheel.
+  { key: 'proVideos',  label: 'Pro videos', pro: true },
   { key: 'garage',     label: 'Garage' },
   { key: 'polls',      label: 'Polls' },
   { key: 'routes',     label: 'Routes' },
@@ -155,7 +159,6 @@ const SECTION_LABELS: Record<Tab, string> = {
  * Each taking its photo's own (3:2 or 2:3) left a wide car's card short beside
  * a tall one, over a gap. Square: shorter, and neither shape loses much.
  */
-const GARAGE_CARD_RATIO = 1;
 /**
  * Membership badge colours, read from the raw palette rather than useColors():
  * that hook remaps `primaryAlt` to gold for a pro *viewer*, which would put a
@@ -173,7 +176,8 @@ const POSTS_PAGE_SIZE = 12;
 const POST_CARD_RATIO = 16 / 10;
 
 /** The profile photo. The banner overlap, the ring and the badges all follow from it. */
-const AVATAR_SIZE = 96;
+/** gandini's page avatar — the photo's overlap of the banner, and its skeleton. */
+const AVATAR_SIZE = 112;
 
 /** The Pro ring's thickness around the photo. */
 const PRO_RING = 3.5;
@@ -198,171 +202,9 @@ const GARAGE_GUTTER = 12;
 const GARAGE_CARD_WIDTH = Dimensions.get('window').width * 0.9 - GARAGE_GUTTER;
 /** The Activity shelf's cards: 80% of the screen, so the next one peeks in. */
 const ACTIVITY_CARD_WIDTH = Math.round(Dimensions.get('window').width * 0.8);
+/** Activity's posts: three at first, three more per "Load more". */
+const ACTIVITY_STEP = 3;
 
-function UserRow({ user, onPress, currentUserId }: { user: User; onPress: () => void; currentUserId?: string }) {
-  const colors = useColors();
-  const dispatch = useAppDispatch();
-  const [blockUser] = useBlockUserMutation();
-  const [unblockUser] = useUnblockUserMutation();
-  const [createReport] = useCreateReportMutation();
-  const isBlocked = useAppSelector((s) => s.moderation.blockedUserIds.includes(user.user_id));
-  const brand = useBrandColor();
-
-  // Following: no button in the row — the unfollow lives in the ⋯ menu, a
-  // step away from a stray tap. Not following: an outlined Follow.
-  const canFollow = !!user.username && user.user_id !== currentUserId && !isBlocked;
-  const { data: followStatus } = useGetFollowStatusQuery(user.username ?? '', { skip: !canFollow });
-  const [follow, { isLoading: followBusy }] = useFollowUserMutation();
-  const [unfollow] = useUnfollowUserMutation();
-  /** The tap's answer, until the status query catches up. */
-  const [pendingFollow, setPendingFollow] = useState<boolean | null>(null);
-  const isFollowing = pendingFollow ?? followStatus?.isFollowing;
-  const setFollow = async (next: boolean) => {
-    if (!user.username) return;
-    setPendingFollow(next);
-    try {
-      await (next ? follow(user.username) : unfollow(user.username)).unwrap();
-    } catch {
-      Alert.alert(next ? "Couldn't follow" : "Couldn't unfollow", 'Please try again.');
-    }
-    setPendingFollow(null);
-  };
-
-  const handleUnblock = () => {
-    Alert.alert(
-      'Unblock user',
-      `Unblock @${user.username}? You'll be able to see each other's content again.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Unblock',
-          onPress: async () => {
-            try {
-              await unblockUser({ blocked_id: user.user_id }).unwrap();
-              dispatch(removeBlockedUser(user.user_id));
-            } catch {
-              Alert.alert('Error', 'Could not unblock user. Please try again.');
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleMorePress = () => {
-    Alert.alert(
-      `@${user.username}`,
-      undefined,
-      [
-        ...(canFollow && isFollowing ? [{ text: 'Unfollow', onPress: () => { void setFollow(false); } }] : []),
-        {
-          text: 'Block user',
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              'Block user',
-              `Block @${user.username}? They won't be able to see your content and you won't see theirs.`,
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Block',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      await blockUser({ blocked_id: user.user_id }).unwrap();
-                      dispatch(addBlockedUser(user.user_id));                                   // hide their content instantly
-                      createReport({ content_type: 'user', content_id: user.user_id }).catch(() => {}); // notify moderation
-                      Alert.alert('Blocked', `@${user.username} has been blocked. You won't see their content anymore.`);
-                    } catch {
-                      Alert.alert('Error', 'Could not block user. Please try again.');
-                    }
-                  },
-                },
-              ]
-            );
-          },
-        },
-        {
-          text: 'Report user',
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              'Report user',
-              `Report @${user.username} as inappropriate?`,
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Report',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      await createReport({ content_type: 'user', content_id: user.user_id }).unwrap();
-                      Alert.alert('Reported', `@${user.username} has been reported for review.`);
-                    } catch (err: any) {
-                      if (err?.status === 409) {
-                        Alert.alert('Already reported', 'You\'ve already reported this user.');
-                      } else {
-                        Alert.alert('Error', 'Could not report user. Please try again.');
-                      }
-                    }
-                  },
-                },
-              ]
-            );
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
-  };
-
-  return (
-    <UserByline
-      user={user}
-      size={44}
-      gap={12}
-      fill
-      nameStyle={styles.userRowName}
-      style={[ss.listRow, styles.userRow]}
-      onPress={onPress}
-    >
-      {isBlocked ? (
-        <>
-          <View style={[styles.blockedPill, { backgroundColor: colors.red + '18' }]}>
-            <Text style={[styles.blockedPillText, { color: colors.red }]}>Blocked</Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.unblockBtn, { borderColor: colors.border }]}
-            onPress={handleUnblock}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.unblockBtnText, { color: colors.primaryAlt }]}>Unblock</Text>
-          </TouchableOpacity>
-        </>
-      ) : (
-        <>
-          {canFollow && isFollowing === false && (
-            <TouchableOpacity
-              style={[styles.followOutline, { borderColor: brand }]}
-              onPress={() => { void setFollow(true); }}
-              disabled={followBusy}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel={`Follow ${user.username}`}
-            >
-              <Text style={[styles.followOutlineText, { color: brand }]}>Follow</Text>
-            </TouchableOpacity>
-          )}
-          {user.user_id !== currentUserId && (
-            <TouchableOpacity onPress={handleMorePress} hitSlop={10} style={styles.moreBtn}>
-              <MoreVertical size={18} color={colors.grey} />
-            </TouchableOpacity>
-          )}
-        </>
-      )}
-    </UserByline>
-  );
-}
 
 export default function ProfileScreen() {
   const route = useRoute<any>();
@@ -380,6 +222,9 @@ export default function ProfileScreen() {
   // list" opens the form or the Pro pitch — and nothing about what they may see.
   const isPro = userInfo?.accountType === 'pro' || userInfo?.accountType === 'admin';
   const [activeSection, setActiveSection] = useState<Tab | null>(paramInitialTab ?? null);
+  const [activityShown, setActivityShown] = useState(ACTIVITY_STEP);
+  /** The garage's Pro pitch, for a basic member at their car limit. */
+  const [garageUpsell, setGarageUpsell] = useState(false);
   // Kept mounted through the slide-out so content doesn't vanish mid-animation.
   const [renderedSection, setRenderedSection] = useState<Tab | null>(paramInitialTab ?? null);
   const [userSearch, setUserSearch] = useState('');
@@ -500,17 +345,6 @@ export default function ProfileScreen() {
   const closePaneThen = (fn: () => void) => { afterPane.current = fn; setActiveSection(null); };
 
   const isOwnProfile = !paramUserId || paramUserId === userInfo?.user_id;
-  /**
-   * Your own cars carry their owner's buttons — tasks and edit — as they do in
-   * the header's garage pane (GarageCarCard); anyone else's are the card alone.
-   */
-  const ownerControls = (car: GarageCar) => (isOwnProfile ? {
-    onTasksPress: () => (navigation as any).navigate('CarTasks', {
-      carId: car.internal_id,
-      carTitle: [car.year, car.make, car.model].filter(Boolean).join(' '),
-    }),
-    onEditPress: () => (navigation as any).navigate('CarCreate', { carId: car.internal_id }),
-  } : {});
 
   const { data: loggedInUser, isLoading: loadingOwn, refetch: refetchOwn } = useGetLoggedInUserQuery(undefined, { skip: !isOwnProfile });
   const { data: publicUser, isLoading: loadingOther, refetch: refetchOther } = useGetPublicUserByIdQuery(paramUserId!, { skip: isOwnProfile || !paramUserId });
@@ -528,6 +362,13 @@ export default function ProfileScreen() {
   // All sections fetched up front so the tiles can show counts and content is
   // ready the moment a tile opens its modal.
   const { data: postsData, isLoading: postsLoading, refetch: refetchPosts } = useGetPostsQuery({ user_id: userId, limit: 30 }, { skip: !userId });
+  // Activity narrowed to one kind of post (Updates, Records, Spotted…) — the
+  // web profile's filter. The kinds come from their latest posts.
+  const [activityType, setActivityType] = useState<string | null>(null);
+  const { data: typedPostsData, isFetching: typedFetching } = useGetPostsQuery(
+    { user_id: userId, limit: 30, type: activityType ?? undefined },
+    { skip: !userId || !activityType },
+  );
 
   /**
    * The posts of theirs that carry a poll — the Polls shelf, and its pane.
@@ -735,6 +576,10 @@ export default function ProfileScreen() {
 
   const bannerUri = user.banners?.[0]?.filename ? imageUrl(user.banners[0].filename) : null;
   const posts     = postsData?.entries ?? [];
+  // Stories are retired: no pill for them.
+  const activityTypes = Array.from(new Set(posts.map((p) => p.type).filter((t): t is string => !!t && t !== 'story')));
+  const activityData = activityType ? typedPostsData : postsData;
+  const activityPosts = activityData?.entries ?? [];
   const polls     = pollsData?.entries ?? [];
   const cars      = carsData?.entries ?? [];
   const photoSpots = spotsData?.entries ?? [];
@@ -789,20 +634,24 @@ export default function ProfileScreen() {
     // tiles they were: who follows whom is a fact about the person, not a
     // section heading. Few enough to sit in a row without scrolling.
     <View style={styles.tilesRow}>
+      {/* Your own profile: Edit profile first, as murray has it. */}
+      {isOwnProfile ? (
+        <GButton
+          label="Edit profile"
+          icon="penLine"
+          variant="primary"
+          size="sm"
+          onPress={() => setSettingsOpen(true)}
+        />
+      ) : null}
       {visibleTabs.map((t) => (
-        <TouchableOpacity
+        <GButton
           key={t.key}
-          style={[styles.tile, { borderColor: colors.border }]}
+          variant="outlined"
+          size="sm"
+          label={`${(t.key === 'followers' ? followersLoading : followingLoading) ? '–' : countFor(t.key)} ${t.label}`}
           onPress={() => setActiveSection(t.key)}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={`${countFor(t.key)} ${t.label}`}
-        >
-          {(t.key === 'followers' ? followersLoading : followingLoading)
-            ? <Skeleton width={18} height={12} radius={4} />
-            : <Text style={[styles.tileCount, { color: colors.fg }]}>{countFor(t.key)}</Text>}
-          <Text style={[styles.tileLabel, { color: colors.grey }]}>{t.label}</Text>
-        </TouchableOpacity>
+        />
       ))}
     </View>
   );
@@ -814,17 +663,16 @@ export default function ProfileScreen() {
 
   const garageEl = (
     <View style={styles.garageSection}>
-      <View style={styles.garageHeader}>
-        <Text style={[styles.garageTitle, { color: colors.fg }]}>Garage</Text>
-        {/* The count as a round badge, as the main tabs carry theirs. */}
-        {carsLoading ? (
-          <Skeleton width={26} height={26} radius={13} />
-        ) : (
-          <View style={styles.garageCountBadge}>
-            <Text style={[styles.garageCount, { color: colors.fg }]}>{carsData?.total ?? cars.length}</Text>
-          </View>
-        )}
-      </View>
+      {/* gandini's section heading: the title, how many, and your Add new. */}
+      <SectionHeader
+        title="Garage"
+        count={carsLoading ? null : carsData?.total ?? cars.length}
+        // At the limit this can't open the form — the server would refuse the save (the dashboard's check).
+        onAdd={isOwnProfile ? () => {
+          if (garageFull(isPro, cars.length)) { if (isPro) showProGarageFull(); else setGarageUpsell(true); }
+          else (navigation as any).navigate('CarCreate', {});
+        } : undefined}
+      />
 
       {/* A card's shape in grey until the cars land — not "No cars yet" for a
           garage that simply hasn't loaded. */}
@@ -834,12 +682,12 @@ export default function ProfileScreen() {
         <EmptyState title="No cars yet" />
       ) : (
         <>
-          {featuredCar && <GarageCarCard car={featuredCar} featured summaryOnPress {...ownerControls(featuredCar)} />}
+          {featuredCar && <GarageCarCard car={featuredCar} />}
           {/* A lone card gets the full width. In the carousel it stopped short
               to hint at a next card that doesn't exist, and the row it sat in
               had nowhere to scroll to. Covers a featured car plus one other,
               too — that carousel would hold the same single card. */}
-          {restCars.length === 1 && <GarageCarCard car={restCars[0]} ratio={GARAGE_CARD_RATIO} summaryOnPress {...ownerControls(restCars[0])} />}
+          {restCars.length === 1 && <GarageCarCard car={restCars[0]} />}
           {restCars.length > 1 && (
             <ScrollView
               horizontal
@@ -855,7 +703,7 @@ export default function ProfileScreen() {
                   {/* Nearly full-screen width, so it takes the full plate and
                       just drops its margins — `compact` scales the name down
                       for half-width grids, which these aren't. */}
-                  <GarageCarCard car={car} ratio={GARAGE_CARD_RATIO} style={styles.garageCarouselCard} summaryOnPress {...ownerControls(car)} />
+                  <GarageCarCard car={car} style={styles.garageCarouselCard} />
                 </View>
               ))}
               <RowEndSpacer width={GARAGE_GUTTER} />
@@ -944,57 +792,16 @@ export default function ProfileScreen() {
             itself clips to a circle, so a badge inside it would be cut in half.
             Same gold ring and wheel a pro member gets in the member list. */}
         <View style={styles.avatarBox}>
-          {/* A Pro member's ring: a flat band of the Pro red, showing around
-              the photo. No sheen, and no edge of the avatar's
-              own between the two. The badges stay outside it. */}
-          {/* Tap for the full photo. Carries the badges' shadow, on the
-              outer circle — the inner one clips, which would cut it off. */}
+          {/* gandini's avatar at its page size (112): the Pro ring, the wheel and the member number are its own. Tap for the full photo. */}
           <TouchableOpacity
             activeOpacity={0.85}
             disabled={!avatarFullUrl}
             onPress={() => setAvatarOpen(true)}
             accessibilityRole="imagebutton"
             accessibilityLabel="View profile photo"
-            style={[styles.avatarShadow, viewedIsPro && styles.avatarShadowPro]}
           >
-            {viewedIsPro ? (
-              <View style={[styles.proRing, { backgroundColor: COLOR_PRO }]}>
-                <View style={[styles.avatarWrap, { backgroundColor: COLOR_PRO }]}>
-                  <Avatar user={user} size={AVATAR_SIZE} edge={false} />
-                </View>
-              </View>
-            ) : (
-              <View style={styles.avatarWrap}>
-                <Avatar user={user} size={AVATAR_SIZE} edge={false} />
-              </View>
-            )}
+            <GAvatar person={toPerson(user)} size="page" number={user.memberNumber} />
           </TouchableOpacity>
-          {viewedIsPro && (
-            <View style={styles.proWheel}>
-              <SteeringWheel size={29} color={COLOR_BLACK} strokeWidth={2.5} />
-            </View>
-          )}
-          {/* Membership number, worn on the photo like the pro wheel — opposite
-              corner so the two never sit on top of each other. */}
-          {user.memberNumber ? (
-            // Gold is the pro mark — the wheel beside it says the same thing.
-            // Three digits or more and the circle becomes a pill, wide
-            // enough for the number at full size rather than shrinking it.
-            <View style={[
-              styles.memberBadge,
-              String(user.memberNumber).length >= 3 && styles.memberBadgeWide,
-              { backgroundColor: viewedIsPro ? BADGE_PRO : BADGE_MEMBER },
-            ]}>
-              <Text
-                style={[styles.memberBadgeText, { color: COLOR_BLACK }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit={String(user.memberNumber).length < 3}
-                minimumFontScale={0.6}
-              >
-                {user.memberNumber}
-              </Text>
-            </View>
-          ) : null}
           {avatarFullUrl ? (
             <ImageLightbox images={[avatarFullUrl]} visible={avatarOpen} onClose={() => setAvatarOpen(false)} />
           ) : null}
@@ -1020,15 +827,15 @@ export default function ProfileScreen() {
             {/* Darker than the app's usual grey, in step with the tiles below.
                 Wrapped so it can take half the row: Button has no style prop,
                 and a column child stretches to its parent's width. */}
-            <View style={styles.actionGrow}>
-              <FollowButton username={user.username} radius={PILL_RADIUS} followingBackground={SURFACE_MID} />
-            </View>
-            <TouchableOpacity
-              style={[styles.msgBtn, styles.actionGrow, { borderColor: colors.border }]}
+            <FollowButton username={user.username} grow />
+            <GButton
+              variant="outlined"
+              size="sm"
+              icon="message"
+              label="Message"
+              grow
               onPress={() => navigation.navigate('ComposeMessage', { userId: user.user_id, username: user.username })}
-            >
-              <Text style={[styles.msgBtnText, { color: colors.fg }]}>Message</Text>
-            </TouchableOpacity>
+            />
             <TouchableOpacity
               style={[styles.profileMenuBtn, { borderColor: colors.border }]}
               onPress={handleProfileMenu}
@@ -1254,11 +1061,14 @@ export default function ProfileScreen() {
               </View>
             }
             renderItem={({ item }) => (
-              <UserRow
-                user={item}
-                currentUserId={userInfo?.user_id}
-                onPress={() => openAndClose(() => (navigation as any).navigate('UserDetail', { userId: item.user_id, username: item.username }))}
-              />
+              // gandini's member row, without where they are or their counts.
+              <View style={styles.followsItem}>
+                <MemberRow
+                  user={item}
+                  compact
+                  onPress={() => openAndClose(() => (navigation as any).navigate('UserDetail', { userId: item.user_id, username: item.username }))}
+                />
+              </View>
             )}
             ListEmptyComponent={
               <EmptyState title={q ? 'No users match' : (renderedSection === 'followers' ? 'No followers yet' : 'Not following anyone yet')} />
@@ -1332,29 +1142,55 @@ export default function ProfileScreen() {
             </View>
           </View>
         ) : (
-        <PostStrip
-          title="Activity"
-          // No "2 days ago" on these — the posts are theirs, and recent first.
-          showTime={false}
-          // One line under each picture, so every card in the row is the
-          // same height.
-          captionLines={1}
-          cardWidth={ACTIVITY_CARD_WIDTH}
-          // Text posts as tall as their words; the row evens up to its tallest.
-          naturalText
-          posts={posts.slice(0, STRIP_PREVIEW_COUNT)}
-          total={postsData?.total ?? posts.length}
-          // Every post here is theirs, so a byline on each card would just be
-          // the same name six times.
-          showByline={false}
-          // Same shade as the section tiles, so the page's surfaces agree.
-          cardBackground={SURFACE_MID}
-          onPostPress={(post) => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
-          onViewAll={() => setActiveSection('posts')}
-        />
+        posts.length ? (
+          // One column of the feed's post cards: three, then more on demand.
+          <View style={styles.activityCol}>
+            <SectionHeader
+              title="Activity"
+              count={postsData?.total ?? posts.length}
+              onAdd={isOwnProfile ? () => (navigation as any).navigate('Create') : undefined}
+            />
+            {/* gandini's filter: one pill per kind of post they've made. */}
+            {activityTypes.length > 1 ? (
+              <View style={styles.activityFilter}>
+                <Tabs
+                  variant="filter"
+                  items={[{ key: 'all', label: 'All' }, ...activityTypes.map((t) => ({ key: t, label: formatLabel(t) ?? t }))]}
+                  value={activityType ?? 'all'}
+                  onChange={(k) => { setActivityType(k === 'all' ? null : k); setActivityShown(ACTIVITY_STEP); }}
+                />
+              </View>
+            ) : null}
+            {activityType && typedFetching && !activityPosts.length ? <ActivityIndicator color={colors.primaryAlt} /> : null}
+            {activityPosts.slice(0, activityShown).map((post) => (
+              <FeedItemCard
+                key={post.internal_id}
+                post={post}
+                onPress={() => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
+                onCommentPress={() => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
+              />
+            ))}
+            {activityShown < activityPosts.length || (!activityType && (postsData?.total ?? 0) > posts.length) ? (
+              <View style={styles.activityMore}>
+                <GButton
+                  label="Load more"
+                  variant="outlined"
+                  size="sm"
+                  onPress={() => {
+                    if (activityShown < activityPosts.length) setActivityShown((n) => n + ACTIVITY_STEP);
+                    else setActiveSection('posts');
+                  }}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null
         )}
-        {/* Their Pro videos, and ones they're tagged in — locked for anyone who isn't Pro. */}
-        {userId ? <TaggedProVideosShelf params={{ user_id: userId }} /> : null}
+        </View>
+        {/* A Pro member's videos, and ones they're tagged in — their own tab, as
+            gandini's Pro video cards. Locked for a viewer who isn't Pro. */}
+        <View onLayout={sectionTabs.measure('proVideos')}>
+          {userId && viewedIsPro ? <ProfileProVideos userId={userId} /> : null}
         </View>
         <View onLayout={sectionTabs.measure('garage')}>{garageEl}</View>
         {/* The questions they've asked, drawn as the feed draws them so the
@@ -1505,6 +1341,13 @@ export default function ProfileScreen() {
       <EventSummaryModal eventId={eventSummaryId} onClose={() => setEventSummaryId(null)} />
 
       <ProUpsellModal
+        visible={garageUpsell}
+        onClose={() => setGarageUpsell(false)}
+        title={GARAGE_UPSELL.title}
+        message={GARAGE_UPSELL.message}
+      />
+
+      <ProUpsellModal
         visible={listUpsell}
         onClose={() => setListUpsell(false)}
         title={LIST_UPSELL.title}
@@ -1621,6 +1464,11 @@ const styles = StyleSheet.create({
   moreLink:   { textDecorationLine: 'underline' },
   location:   { fontSize: 13, marginTop: 4 },
   // Across the screen, the pills sharing it — and up toward the header.
+  activityCol:   { paddingHorizontal: GUTTER, paddingTop: 16 },
+  activityTitle: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
+  activityMore:  { alignItems: 'center', paddingTop: 8 },
+  followsItem:   { marginBottom: 10 },
+  activityFilter: { paddingTop: 8, paddingBottom: 4 },
   tilesRow:   { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginTop: -6 },
   // The loading page's pieces — see the early return.
   skelHead:     { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingLeft: 18, paddingRight: 16, marginTop: -AVATAR_SIZE / 2, marginBottom: 16 },
@@ -1632,7 +1480,7 @@ const styles = StyleSheet.create({
   tile:       {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
     height: 32, paddingHorizontal: 10, borderRadius: PILL_RADIUS, borderWidth: 1,
-    backgroundColor: SURFACE_MID,
+    backgroundColor: COLOR_DARK_GREY,
   },
   tileCount:  { fontSize: 13, fontFamily: FONT_INTER.bold },
   tileLabel:  { fontSize: 13, fontFamily: FONT_INTER.semibold },

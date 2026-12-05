@@ -27,7 +27,7 @@ import { store, useAppSelector } from '../../store/store';
 import { forgetProVideo } from '../../utils/proVideoUpload';
 import { formatActionCount } from '../../utils/text';
 import { colors } from '../../constants/colors';
-import { APP_BG, COLOR_BLACK, COLOR_GRAY_160, COLOR_WHITE, GUTTER, SURFACE_MID, PILL_RADIUS } from '../../constants/config';
+import { APP_BG, COLOR_BLACK, COLOR_GRAY_160, COLOR_WHITE, GUTTER, COLOR_DARK_GREY, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { aspectOf, formatDuration, formatViewCount, muxHls, type ProVideo } from '../../types/proVideos';
 import type { FeedStackParamList } from '../../navigation/types';
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   metaLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { color: COLOR_GRAY_160, fontSize: 13, fontFamily: FONT_INTER.medium },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { backgroundColor: SURFACE_MID, borderRadius: PILL_RADIUS, paddingHorizontal: 10, paddingVertical: 4 },
+  tag: { backgroundColor: COLOR_DARK_GREY, borderRadius: PILL_RADIUS, paddingHorizontal: 10, paddingVertical: 4 },
   tagText: { color: COLOR_WHITE, fontSize: 12, fontFamily: FONT_INTER.semibold },
   author: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   authorText: { flex: 1 },
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   actionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 38,
-    borderRadius: PILL_RADIUS, backgroundColor: SURFACE_MID,
+    borderRadius: PILL_RADIUS, backgroundColor: COLOR_DARK_GREY,
   },
   more: { marginLeft: 'auto' },
   count: { color: COLOR_WHITE, fontSize: 13, fontFamily: FONT_INTER.medium },

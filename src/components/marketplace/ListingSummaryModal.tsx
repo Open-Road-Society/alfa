@@ -1,21 +1,26 @@
-import React, { useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, Alert, Keyboard,
+  KeyboardAvoidingView, Platform, useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from 'gandini';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import OilSheen, { WARM_SHEEN_FILL } from '../ui/OilSheen';
 import GalleryLightbox from '../media/GalleryLightbox';
 import { useNavigation } from '@react-navigation/native';
-import { MapPin, Truck, Settings, MessageCircle, Check, Pencil, Trash2, Tag, RotateCcw } from 'lucide-react-native';
+import { MapPin, Truck, Settings, MessageCircle, Check, Pencil, Trash2, Tag, RotateCcw, X } from 'lucide-react-native';
 import ActionSheet from '../ui/ActionSheet';
-import SummaryModal, { useSummaryPanel, type SummaryOrigin } from '../ui/SummaryModal';
+import SlideSheet from '../ui/SlideSheet';
+import type { SummaryOrigin } from '../ui/SummaryModal';
+import { useSummary } from '../../providers/SummaryProvider';
+import { userPreview } from '../members/UserSummaryModal';
 import Spinner from '../ui/Spinner';
 import LikeButton from '../social/LikeButton';
 import CommentRow from '../social/CommentRow';
 import Composer from '../social/Composer';
 import { useComposerPhotos } from '../../hooks/useComposerPhotos';
-import { useStackedUserSummary } from '../members/useStackedUserSummary';
 import UserByline from '../members/UserByline';
 import { useStartListingThread } from '../../screens/marketplace/useStartListingThread';
 import {
@@ -33,7 +38,8 @@ import {
   COLOR_BLACK,
   COLOR_DANGER,
   COLOR_WHITE,
-  COLOR_GREEN, SURFACE_MID
+  COLOR_GREEN,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import {
   categoryLabel, conditionLabel, distanceLabel, matchLabel, categoryColor, conditionColor,
@@ -51,7 +57,14 @@ import { FONT_INTER } from '../../constants/fonts'
 const LISTING_ENTRY_TYPE = 'listing';
 
 /**
- * A listing, answered in place.
+ * The sheet, for what's drawn inside it: close it and then do something (the
+ * owner's Edit, a seller's summary), or scroll down to the thread.
+ */
+const SheetCtx = createContext<{ closeThen: (run?: () => void) => void; scrollToEnd: () => void } | null>(null);
+
+/**
+ * A listing, answered in place — a sheet that slides up from the foot and
+ * scrolls, the way the web's listing pane does.
  *
  * Everything a marketplace card raises — what is it, what condition, who's
  * selling, where is it, does it fit my car — used to cost a screen push. This
@@ -74,20 +87,34 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
    */
   omitGroupId?: string;
 }) {
+  void origin;
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   const { startThread, isStarting } = useStartListingThread();
+  const { openUser: openUserSummary } = useSummary();
+  const scrollRef = useRef<ScrollView>(null);
 
-  const { data, isLoading } = useGetListingQuery(listingId ?? '', { skip: !listingId });
+  // The listing on show — kept through the slide down, after `listingId` has
+  // gone null, so the sheet doesn't empty as it leaves.
+  const [shownId, setShownId] = useState<string | null>(listingId);
+  useEffect(() => { if (listingId) setShownId(listingId); }, [listingId]);
+  /** What to run once the sheet has gone — a navigation can't happen under it. */
+  const after = useRef<(() => void) | null>(null);
+  const closeThen = (run?: () => void) => { after.current = run ?? null; onClose(); };
+  const sheet = { closeThen, scrollToEnd: () => scrollRef.current?.scrollToEnd({ animated: true }) };
+
+  const { data, isLoading } = useGetListingQuery(shownId ?? '', { skip: !shownId });
   const { data: meta } = useGetListingMetaQuery();
   const listing = data?.entry;
 
-  // A seller's summary opens over this one, so you can look at who's selling
-  // and still be in the listing you were deciding about.
-  const { openUser, stacked } = useStackedUserSummary(!!listingId);
+  // The seller's summary: the sheet goes down first, then theirs opens.
+  const openSeller = (u: NonNullable<typeof seller>) =>
+    closeThen(() => openUserSummary(u.user_id, null, userPreview(u)));
 
   const { rows: commentRows, comments } = useCommentThread(
-    LISTING_ENTRY_TYPE, listingId ?? '', { skip: !listingId },
+    LISTING_ENTRY_TYPE, shownId ?? '', { skip: !shownId },
   );
   const [createComment, { isLoading: posting }] = useCreateCommentMutation();
   const [commentText, setCommentText] = useState('');
@@ -137,9 +164,9 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
   ].filter((s) => s.value) as { label: string; value: string }[]) : [];
 
   const submitComment = async () => {
-    if (!listingId) return false;
+    if (!shownId) return false;
     const fd = new FormData();
-    fd.append('document_id', listingId);
+    fd.append('document_id', shownId);
     fd.append('document_type', LISTING_ENTRY_TYPE);
     fd.append('body', commentText.trim());
     attachments.appendTo(fd);
@@ -165,23 +192,25 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
     ? `Ask @${seller.username} about this`
     : listing?.kind === 'want' ? 'Ask the buyer' : 'Ask the seller';
 
+  const canContact = !!shownId && !isMine && !isLoading && !!listing && !listing.sold;
+
   return (
-    <SummaryModal
+    <SlideSheet
       visible={!!listingId}
       onClose={onClose}
-      origin={origin}
-      actionLabel={isStarting ? 'Opening…' : contactLabel}
-      actionIcon={MessageCircle}
-      actionPill
-      // Runs once the panel has finished closing, which is exactly when a
-      // navigation out of it is safe — see SummaryModal.
-      onAction={listingId && !isMine && !isLoading
-        // The title rides along so the conversation's header has something to
-        // say before its own snapshot of the listing lands.
-        ? () => startThread(listingId, { listingTitle: listing?.title })
-        : undefined}
-      stacked={stacked}
+      onDismissed={() => { const run = after.current; after.current = null; setShownId(null); run?.(); }}
+      sheetStyle={[styles.sheet, { maxHeight: winH - insets.top - 24 }]}
     >
+      <SheetCtx.Provider value={sheet}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetInner}>
+      {/* A grab bar, and the close at the right. */}
+      <View style={styles.sheetHead}>
+        <View style={[styles.grabber, { backgroundColor: colors.border }]} />
+        <TouchableOpacity style={styles.sheetClose} onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+          <X size={20} color={COLOR_WHITE} />
+        </TouchableOpacity>
+      </View>
+      <ScrollView ref={scrollRef} style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {isLoading || !listing ? (
         // Reserved height rather than a bare spinner: the panel takes its size
         // from its content, so an unsized loading state opens as a sliver.
@@ -334,7 +363,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
                   size={30}
                   gap={8}
                   style={styles.sellerRow}
-                  onPress={(origin) => openUser(seller.user_id, origin)}
+                  onPress={() => openSeller(seller)}
                   activeOpacity={0.75}
                 >
                   {distance ? (
@@ -381,16 +410,9 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
                 from the listing above it. */}
             <View style={[styles.threadRule, { borderTopColor: colors.borderDark }]} />
 
-            {/* A bounded scroller inside the panel's own: unbounded, a busy
-                listing's thread pushed everything else out of a panel that
-                tops out at 90% of the screen. `nestedScrollEnabled` is what
-                lets it scroll at all inside another scroller on Android. */}
+            {/* The thread, in the sheet's own scroll. */}
             {commentRows.length > 0 && (
-              <ScrollView
-                style={styles.commentList}
-                nestedScrollEnabled
-                keyboardShouldPersistTaps="handled"
-              >
+              <View style={styles.commentList}>
                 {(commentRows as CommentRowItem[]).map((item) => (
                   <CommentRow
                     key={item.comment.internal_id ?? item.comment._id}
@@ -402,7 +424,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
                     threadId={item.threadId}
                   />
                 ))}
-              </ScrollView>
+              </View>
             )}
 
             {/* The panel lifts itself clear of the keyboard, so the bar rides
@@ -423,6 +445,21 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
         </View>
       )}
 
+      </ScrollView>
+      {/* Pinned under the scroll: the way to get in touch. */}
+      {canContact ? (
+        <View style={[styles.sheetFoot, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+          <Button
+            label={isStarting ? 'Opening…' : contactLabel}
+            icon="message"
+            grow
+            busy={isStarting}
+            // Once the sheet is down: the conversation is a screen of its own.
+            onPress={() => closeThen(() => startThread(shownId!, { listingTitle: listing?.title }))}
+          />
+        </View>
+      ) : <View style={{ height: insets.bottom }} />}
+      </KeyboardAvoidingView>
       {/* The photos full screen, from the one tapped — the car gallery's viewer. */}
       {viewing !== null && listing ? (
         <GalleryLightbox
@@ -432,7 +469,8 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
           onClose={() => setViewing(null)}
         />
       ) : null}
-    </SummaryModal>
+      </SheetCtx.Provider>
+    </SlideSheet>
   );
 }
 
@@ -444,7 +482,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
  */
 function ListingOwnerCog({ listingId, sold }: { listingId: string; sold: boolean }) {
   const nav = useNavigation<any>();
-  const panel = useSummaryPanel();
+  const panel = useContext(SheetCtx);
   const [menuOpen, setMenuOpen] = useState(false);
   const [markSold, { isLoading: marking }] = useMarkListingSoldMutation();
   const [deleteListing, { isLoading: deleting }] = useDeleteListingMutation();
@@ -510,7 +548,7 @@ function ListingOwnerCog({ listingId, sold }: { listingId: string; sold: boolean
  * modal's own body, useSummaryPanel answers with the panel underneath.
  */
 function CommentsJump({ count }: { count: number }) {
-  const panel = useSummaryPanel();
+  const panel = useContext(SheetCtx);
   return (
     <TouchableOpacity
       style={styles.commentCount}
@@ -545,13 +583,13 @@ const styles = StyleSheet.create({
   photoStrip: { flexGrow: 0 },
   // In line with the body's 18, above it.
   photoRow:   { gap: 8, paddingHorizontal: 18, paddingTop: 18 },
-  photoTile:  { height: TILE_H, borderRadius: 10, backgroundColor: SURFACE_MID },
+  photoTile:  { height: TILE_H, borderRadius: 10, backgroundColor: COLOR_DARK_GREY },
   // One or two photos: inside the body's 18 margins, below the top of the panel.
   photoInset: { marginHorizontal: 18, marginTop: 18 },
-  photoSingle:{ width: '100%', borderRadius: 10, backgroundColor: SURFACE_MID },
+  photoSingle:{ width: '100%', borderRadius: 10, backgroundColor: COLOR_DARK_GREY },
   photoPair:  { flexDirection: 'row', gap: 8 },
   photoHalf:  { flex: 1 },
-  photoHalfImage: { width: '100%', height: TILE_H, borderRadius: 10, backgroundColor: SURFACE_MID },
+  photoHalfImage: { width: '100%', height: TILE_H, borderRadius: 10, backgroundColor: COLOR_DARK_GREY },
   // Beside the title, at its end — the height of the title's first line, so
   // the two sit on one centre. Bare, just the cog, but still 26 square so it's
   // as easy to hit.
@@ -618,8 +656,16 @@ const styles = StyleSheet.create({
   commentCount: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   commentCountText: { fontSize: 13, fontFamily: FONT_INTER.medium, color: COLOR_WHITE },
 
-  // A ceiling, like the panel's: a short thread gets a short list.
-  commentList: { maxHeight: 260, marginTop: 4 },
+  commentList: { marginTop: 4 },
+
+  // The sheet: rounded at the top, as tall as it needs up to under the status bar.
+  sheet: { borderTopLeftRadius: COMMON_RADIUS, borderTopRightRadius: COMMON_RADIUS, overflow: 'hidden' },
+  sheetInner: { flexShrink: 1 },
+  sheetHead: { height: 36, alignItems: 'center', justifyContent: 'center' },
+  grabber: { width: 40, height: 5, borderRadius: 3 },
+  sheetClose: { position: 'absolute', right: 14, top: 8 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  sheetFoot: { paddingHorizontal: 18, paddingTop: 10 },
 
   composer:   { marginHorizontal: -12, marginTop: 4 },
 });

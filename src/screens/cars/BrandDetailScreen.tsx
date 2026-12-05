@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { SURFACE_DARK } from '../../constants/config';
-import SubTabs from '../../components/ui/SubTabs';
+import { Tabs } from 'gandini';
 import PageBanner, { PAGE_BANNER_OVERLAP } from '../../components/cars/PageBanner';
 import { imageUrl, firstGalleryUrl } from '../../utils/image';
 import { View, StyleSheet, ScrollView, Dimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -9,11 +9,10 @@ import { Car } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CarMosaic from '../../components/cars/CarMosaic';
 import ModelTile from '../../components/cars/ModelTile';
-import MakeTile from '../../components/cars/MakeTile';
 import GarageMatchBadge from '../../components/cars/GarageMatchBadge';
 import { useGarageMatch } from '../../hooks/useGarageMatch';
 import CarGroupsRow from '../../components/cars/CarGroupsRow';
-import { useGetCarsQuery, useGetCarModelsQuery } from '../../api/apiService';
+import { useGetCarsQuery, useGetCarModelsQuery, useGetCarBannerQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import type { CarsScreenProps } from '../../navigation/types';
 import { modelShortTitle } from './ModelDetailScreen';
@@ -93,7 +92,11 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
   const { data: totalData } = useGetCarsQuery({ page: 0, limit: 1, make: brand.toLowerCase() });
   const total = totalData?.total;
   const bannerCar = totalData?.entries?.[0];
-  const bannerPhoto = bannerCar ? (imageUrl(bannerCar.profile_image) ?? firstGalleryUrl(bannerCar.gallery)) : null;
+  // An admin's chosen banner, if there is one; else its newest car's photo.
+  const { data: bannerOverride } = useGetCarBannerQuery({ make: brand });
+  const bannerPhoto = bannerOverride
+    ? imageUrl(bannerOverride)
+    : bannerCar ? (imageUrl(bannerCar.profile_image) ?? firstGalleryUrl(bannerCar.gallery)) : null;
 
   const { ownsModel, ownsGeneration } = useGarageMatch();
   const ownsGen = (m: { model_handle: string }, g: { generation_handle: string }) =>
@@ -160,7 +163,6 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
               count={m.qty}
               countLabel={`${m.qty} ${m.qty === 1 ? 'car' : 'cars'}`}
               style={styles.modelTile}
-              compact
               badgeLeft={ownsModel(brand, m.model_handle) ? <GarageMatchBadge /> : undefined}
               onPress={() => onOpenModel({
                 brand,
@@ -171,7 +173,7 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
             // Then the model's generations that have cars — "993" after "911",
             // each its own page.
             ...(m.generations ?? []).map((g) => (
-              <MakeTile
+              <ModelTile
                 key={`${m.model_handle}-${g.generation_handle}`}
                 // "Atlas 1st Gen", not "1st Gen" — see modelShortTitle.
                 name={modelShortTitle({ model: m.model, generation: g.generation, standalone: g.standalone })}
@@ -179,8 +181,7 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
                 count={g.qty}
                 countLabel={`${g.qty} ${g.qty === 1 ? 'car' : 'cars'}`}
                 style={styles.modelTile}
-                compact
-                badgeLeft={ownsGen(m, g) ? <GarageMatchBadge /> : undefined}
+                  badgeLeft={ownsGen(m, g) ? <GarageMatchBadge /> : undefined}
                 onPress={() => onOpenModel({
                   brand,
                   model: m.model,
@@ -196,7 +197,8 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
       )}
 
       {/* Every group of this make — model groups and make-wide ones alike. */}
-      <CarGroupsRow make={brand} />
+      {/* Between the models and the cars. */}
+      <View style={styles.divider} />
 
       {/* The heading and its sub tabs, measured so picking one can bring
           them to the top of the screen, the grid it narrows right under. */}
@@ -205,8 +207,9 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
 
         {filters.length > 1 && (
           <View style={styles.pills} onLayout={(e) => { tabsInBlock.current = e.nativeEvent.layout.y; noteTabsY(); }}>
-            <SubTabs
-              options={[
+            <Tabs
+              variant="filter"
+              items={[
                 { key: ALL, label: 'All' },
                 ...filters.map((f) => ({ key: f.key, label: f.label })),
               ]}
@@ -229,6 +232,8 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
         model={filter?.model}
         generation={filter?.generation}
         header={header}
+        // Every group of this make, under its cars.
+        footer={<CarGroupsRow make={brand} />}
         emptyTitle={filter ? `No ${brand} ${filter.label}s yet` : `No ${brand}s yet`}
         onScroll={onScroll}
         scrollRef={scrollRef}
@@ -243,6 +248,7 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
 const styles = StyleSheet.create({
   // The name and the filter, pulled up over the banner's faded foot — the
   // model page's intro does the same.
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 16, marginTop: 14 },
   overBanner: { marginTop: -PAGE_BANNER_OVERLAP },
   brandHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
@@ -260,8 +266,8 @@ const styles = StyleSheet.create({
   // 38% of the screen — two and a half, so more of the make's models show
   // at once. Two or three cars show as MakeTile's angled, shadowed slices;
   // one fills the photo. Compact: small name, count on the photo.
-  modelTile: { width: SCREEN_WIDTH * 0.38 },
-  // SubTabs brings its own side margin.
-  pills:     { paddingBottom: 12 },
+  modelTile: { width: SCREEN_WIDTH * 0.46 },
+  // The filter buttons at the page's gutter.
+  pills:     { paddingBottom: 12, paddingHorizontal: 16 },
   // The count in its own small circle, centred on the label, set off from it.
 });

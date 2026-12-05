@@ -135,7 +135,6 @@ function FollowSuggestions({ myId }: { myId: string }) {
         <MemberRow
           key={u.user_id}
           user={u}
-          plain
           showStats={false}
           isFollowing={u.username ? followData?.statuses?.[u.username] : undefined}
           onPress={() => go('UserDetail', { userId: u.user_id, username: u.username })}

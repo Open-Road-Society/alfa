@@ -10,48 +10,9 @@ interface BadgeProps {
   label?: string;
 }
 
-export const TYPE_LABELS: Record<string, string> = {
-  general:   'Post',
-  record:    'Record',
-  listing:   'Listing',
-  want:      'Want Ad',
-  'want-ad': 'Want Ad',
-  wants:     'Want Ad',
-  spot:      'Spotted',
-  spotted:   'Spotted',
-  // A shared Car Spotter result — nothing to do with 'spot' ("Spotted").
-  spot_result: 'Car Spotter',
-  update:    'Update',
-  garage:    'Garage',
-  event:     'Event',
-  group:     'Group',
-  post:      'Post',
-  story:     'Story',
-};
-
-export const CATEGORY_LABELS: Record<string, string> = {
-  // general
-  show:         'Show',
-  misc:         'Misc.',
-  // record
-  mod:          'Mod',
-  restoration:  'Restoration',
-  maintenance:  'Maintenance',
-  detailing:    'Detailing',
-  // listing
-  new:          'New Part',
-  used:         'Used Part',
-  accessories:  'Accessories',
-  // want / listing shared
-  car:          'Car',
-  part:         'Part',
-  other:        'Other',
-  // spot
-  museum:       'Museum',
-  wild:         'In the Wild',
-  // general catch-all
-  general:      'General',
-};
+// The labels live in gandini (tokens/postTypes), with their colours.
+import { TYPE_LABELS, CATEGORY_LABELS } from 'gandini/tokens';
+export { TYPE_LABELS, CATEGORY_LABELS };
 
 export default function Badge({ variant, label }: BadgeProps) {
   const colors = BADGE_COLORS[variant] ?? BADGE_COLORS.default;

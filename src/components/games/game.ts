@@ -3,7 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { Car, Gavel } from 'lucide-react-native';
 import type React from 'react';
 import { appConfig } from '../../constants/appConfig';
-import { COLOR_GREEN, COLOR_PRO, SURFACE_BLACK, SURFACE_DARK, SURFACE_MID } from '../../constants/config';
+import { COLOR_GREEN, COLOR_PRO, SURFACE_BLACK, SURFACE_DARK, COLOR_DARK_GREY } from '../../constants/config';
 import { MAX_ATTEMPTS, type CarAnswer, type DailyGameKind } from '../../types/games';
 
 /**
@@ -30,7 +30,7 @@ export const nextLabel = (_g: DailyGameKind) => 'Resets in';
 
 /** The game screens' ground and their raised pieces — alfa's three surfaces. */
 export const GAME_BG = SURFACE_DARK;
-export const GAME_CARD = SURFACE_MID;
+export const GAME_CARD = COLOR_DARK_GREY;
 export const GAME_INSET = SURFACE_BLACK;
 
 /** The game's side margin. */

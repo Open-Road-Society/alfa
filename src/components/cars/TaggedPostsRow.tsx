@@ -2,7 +2,7 @@ import React from 'react';
 import PostStrip, { STRIP_PREVIEW_COUNT, type PostCardLook } from '../social/PostStrip';
 import { useGetCarTaggedPostsQuery } from '../../api/apiService';
 import type { Post } from '../../types/api';
-import { SURFACE_MID } from '../../constants/config';
+import { COLOR_DARK_GREY } from '../../constants/config';
 
 /**
  * How a tagged post's card looks — on the shelf and in the list behind it: all
@@ -10,7 +10,7 @@ import { SURFACE_MID } from '../../constants/config';
  * the top.
  */
 export const TAGGED_LOOK: PostCardLook = {
-  cardBackground: SURFACE_MID,
+  cardBackground: COLOR_DARK_GREY,
   showTime: false,
   captionLines: 1,
   captionOnImage: true,

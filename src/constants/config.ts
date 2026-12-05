@@ -1,6 +1,52 @@
 import { Alert, Platform } from 'react-native';
 import { FONT_INTER } from '../theme/fonts';
 import { colors as THEME_COLORS } from '../theme/colors';
+
+/**
+ * The palette and measures gandini owns (../gandini/src/tokens/palette) —
+ * defined there once for alfa and murray. Re-exported so imports from here keep working.
+ */
+import {
+  COLOR_WHITE,
+  COLOR_BLACK,
+  COLOR_GLOBAL_BG,
+  COLOR_LIGHT_GREY,
+  BADGE_SAGE,
+  COLOR_DARK_GREY,
+  COMMON_RADIUS,
+  PILL_RADIUS,
+  BADGE_CLAY,
+  BADGE_SAND,
+  BADGE_LILAC,
+  BADGE_SKY,
+  AVATAR_BRICK,
+  AVATAR_PINE,
+  AVATAR_SLATE,
+  BRAND_BASIC,
+  BRAND_PRO,
+  COLOR_GREEN,
+} from 'gandini/tokens';
+export {
+  COLOR_GREEN,
+  COLOR_GLOBAL_BG,
+  COLOR_DARK_GREY,
+  COLOR_WHITE,
+  COLOR_BLACK,
+  COLOR_LIGHT_GREY,
+  BADGE_SAGE,
+  COMMON_RADIUS,
+  PILL_RADIUS,
+  BADGE_CLAY,
+  BADGE_SAND,
+  BADGE_LILAC,
+  BADGE_SKY,
+  AVATAR_BRICK,
+  AVATAR_PINE,
+  AVATAR_SLATE,
+  BRAND_BASIC,
+  BRAND_PRO,
+};
+
 /** The live API. */
 const PRODUCTION_API = 'https://factory.openroadsociety.co';
 
@@ -88,7 +134,6 @@ export const MAIN_SCREEN_TOP_GAP = 12;
  * they're not a rectangle with a corner, they're a circle, and half their own
  * height is the only value that works.
  */
-export const COMMON_RADIUS = 20;
 /**
  * A form's blocks and fields — its inputs and the cards that hold them
  * (Optional Details, the tag cards, Post To). Tighter than COMMON_RADIUS so
@@ -102,7 +147,6 @@ export const FORM_RADIUS = 10;
  * Use it where the pill *is* the design — a circular avatar ring, a dot badge —
  * not merely to soften a button.
  */
-export const PILL_RADIUS = 999;
 
 // ─── Inputs ──────────────────────────────────────────────────────────────────
 
@@ -127,8 +171,6 @@ export const INPUT_TEXT = { fontSize: INPUT_FONT_SIZE, fontFamily: INPUT_FONT_FA
 // in step when you change a brand colour.
 
 /* Core — the app's own colours; reach for these first. */
-export const COLOR_WHITE      = '#FFFFFF';
-export const COLOR_BLACK      = '#000000';
 export const COLOR_PRIMARY    = '#36B2E2'; // the accent blue
 export const COLOR_SECONDARY  = '#DDD8D6'; // the light-mode secondary surface
 export const COLOR_CREAM      = '#F5EFED'; // the light-mode page background
@@ -145,7 +187,6 @@ export const COLOR_SOFT_GOLD  = '#CDA96F';
 export const COLOR_GOLD       = '#C1911B';
 export const COLOR_ON_GOLD    = '#14110B'; // text sitting on a gold fill
 export const COLOR_TANGERINE  = '#FA7921';
-export const COLOR_GREEN      = '#85C27D';
 export const COLOR_RED        = '#EC4632';
 /**
  * The account's second colour, beside the brand — light blue for Pro, teal
@@ -163,27 +204,22 @@ export const COLOR_ON_ALERT = COLOR_BLACK;
 export const COLOR_GUARDS_RED = '#D00000';
 export const COLOR_TEAL       = '#01777A';
 export const COLOR_SLATE      = '#2F3A4C'; // a surface, not a text colour
-export const COLOR_LINK_BLUE  = '#6FC3EC'; // a link on a dark ground
 export const COLOR_BORDER     = '#FFFFFF40';
 
 /**
  * Grays — numbered by brightness: the number is each RGB channel, from 0
- * (black) to 255 (white). `COLOR_GRAY_42` is `#2A2A2A`. None darker than
+ * (black) to 255 (white). `COLOR_DARK_GREY` is `#2A2A2A`. None darker than
  * #262626: dark grounds and cards are the three SURFACE_ colours below.
  */
 export const COLOR_GRAY_244 = '#F4F4F4';
 export const COLOR_GRAY_240 = '#F0F0F0';
 export const COLOR_GRAY_236 = '#ECECEC';
-export const COLOR_GRAY_224 = '#E0E0E0';
-export const COLOR_GRAY_214 = '#D6D6D6';
-export const COLOR_GRAY_211 = '#D3D3D3';
 export const COLOR_GRAY_208 = '#D0D0D0';
 export const COLOR_GRAY_187 = '#BBBBBB';
 export const COLOR_GRAY_184 = '#B8B8B8';
 export const COLOR_GRAY_180 = '#B4B4B4';
 export const COLOR_GRAY_170 = '#AAAAAA';
 export const COLOR_GRAY_160 = '#A0A0A0';
-export const COLOR_GRAY_141 = '#8D8D8D';
 export const COLOR_GRAY_138 = '#8A8A8A';
 export const COLOR_GRAY_136 = '#888888';
 export const COLOR_GRAY_102 = '#666666';
@@ -199,9 +235,7 @@ export const COLOR_GRAY_60  = '#3C3C3C';
  * the shared `borderStrong`, which the filter button reads, so the pair match.
  */
 export const SEARCH_EDGE = COLOR_GRAY_60;
-export const COLOR_GRAY_58  = '#3A3A3A';
 export const COLOR_GRAY_46  = '#2E2E2E';
-export const COLOR_GRAY_42  = '#2A2A2A';
 export const COLOR_GRAY_40  = '#282828';
 export const COLOR_GRAY_38  = '#262626';
 
@@ -213,11 +247,10 @@ export const COLOR_GRAY_38  = '#262626';
  * - SURFACE_BLACK: the header's tabs and garage button, the active state's
  *   track, inputs, the summary modal, and anything sunk below the page.
  * - SURFACE_DARK: the app's background — every screen and pane.
- * - SURFACE_MID: cards and tiles, and the lit tab. Anything that sits on the page.
+ * - COLOR_DARK_GREY: cards and tiles, and the lit tab. Anything that sits on the page.
  */
 export const SURFACE_BLACK = '#000000';
-export const SURFACE_DARK  = '#161616';
-export const SURFACE_MID   = '#262626';
+export const SURFACE_DARK  = COLOR_GLOBAL_BG;
 /** Hairlines and edges on those surfaces — the one dark line colour. */
 export const COLOR_LINE    = '#2E2E2E';
 /** An unlit tab's lettering on a black track — the home header's tabs and options, the group page's. */
@@ -257,7 +290,7 @@ export const PANE_SCRIM = 'rgba(100,100,100,0.55)';
 /** The group pages' ground — the app's, like every other page. */
 export const GROUP_GROUND = SURFACE_DARK;
 /** A listing card on that ground. */
-export const GROUP_LISTING_CARD = SURFACE_MID;
+export const GROUP_LISTING_CARD = COLOR_DARK_GREY;
 
 /* Status */
 export const COLOR_DANGER           = '#EF4444'; // recording dot, destructive fills
@@ -266,10 +299,7 @@ export const COLOR_ERROR_BG         = '#FEE2E2'; // the error box behind a form 
 export const COLOR_ERROR_TEXT_LIGHT = '#FFB4A8'; // a field error on a dark ground
 export const COLOR_ERROR_TEXT_DARK  = '#7A1508'; // an error on a gold ground
 export const COLOR_SUCCESS          = '#4CAF50';
-export const COLOR_LIKE             = '#FF4060'; // a liked heart
 export const COLOR_STORY_RING       = '#22C55E'; // an unseen story
-export const COLOR_FOREST           = '#3A8A3A';
-export const COLOR_SPOTTER_GREEN    = '#2FA84F'; // Car Spotter's green
 export const COLOR_LISTING_GREEN    = '#00C851';
 export const COLOR_MEMBER_BLUE      = '#2F6FED'; // the MEMBER badge
 
@@ -285,35 +315,12 @@ export const COLOR_ROUTE_START  = '#2E9E4F';
 export const COLOR_ROUTE_FINISH = '#E23B3B';
 
 /* Post type badges */
-export const COLOR_BADGE_LISTING = '#00FF3F';
-export const COLOR_BADGE_WANT    = '#F1184C';
-export const COLOR_BADGE_GARAGE  = '#FF479C';
-export const COLOR_BADGE_EVENT   = '#FFFB38';
 /** Group news — a muted amber; the event yellow was too loud for a notice. */
-export const COLOR_BADGE_NEWS    = '#E2B347';
-export const COLOR_BADGE_GROUP   = '#E93CEC';
-export const COLOR_BADGE_RECORD  = '#35B5FF';
-export const COLOR_BADGE_DEFAULT = '#F0C330';
-export const COLOR_BADGE_SPOT    = '#F36943';
-export const COLOR_BADGE_UPDATE  = '#2E9599';
 
 /*
  * Category badges — saturated rather than pastel, but each still light enough
  * that the badge's black lettering reads on it.
  */
-export const COLOR_CATEGORY_SHOW        = '#A47BFF';
-export const COLOR_CATEGORY_MISC        = '#FFC9A3'; // peach — was a grey that read as disabled
-export const COLOR_CATEGORY_MOD         = '#1FB6FF';
-export const COLOR_CATEGORY_RESTORATION = '#FF7A45';
-export const COLOR_CATEGORY_MAINTENANCE = '#1FC8CF';
-export const COLOR_CATEGORY_DETAILING   = '#19D3B0';
-export const COLOR_CATEGORY_NEW         = '#22E06B';
-export const COLOR_CATEGORY_USED        = '#F2C230';
-export const COLOR_CATEGORY_ACCESSORIES = '#F25CF5';
-export const COLOR_CATEGORY_CAR         = '#FFE600';
-export const COLOR_CATEGORY_PART        = '#3FA9FF';
-export const COLOR_CATEGORY_MUSEUM      = '#D9A400';
-export const COLOR_CATEGORY_WILD        = '#7CC74A';
 
 /* Group categories — group resource/discussion categories, and the hues unknown ones cycle through. */
 export const COLOR_HUE_ORCHID     = '#B57EDC';
@@ -337,11 +344,6 @@ export const COLOR_GROUP_TAB_MARKET     = '#1ABC9C';
 export const COLOR_GROUP_TAB_RESOURCES  = '#95A5A6';
 
 /* Events */
-export const COLOR_EVENT_CARS_AND_COFFEE    = '#C6F24E';
-export const COLOR_EVENT_SHOW               = '#FF6FA5';
-export const COLOR_EVENT_TECH_SESSION       = '#FFB020';
-export const COLOR_EVENT_MOTORSPORTS        = '#FF5C39';
-export const COLOR_EVENT_MISC               = '#C9A2FF'; // lavender — was a grey that read as disabled
 export const COLOR_ORS_EVENT_GRADIENT_START = '#34C46E';
 export const COLOR_ORS_EVENT_GRADIENT_END   = '#9A6BE0';
 /**
@@ -360,25 +362,10 @@ export const COLOR_ALERT_PLACE     = '#E9D26A';
 export const COLOR_ALERT_KEYWORD   = '#C6A0F6';
 
 /* Marketplace */
-export const COLOR_DIECAST_BLUE      = '#284682';
 export const COLOR_DIECAST_BLUE_DARK = '#1A2F5A';
 export const COLOR_SOURCE_APP_ACCENT = '#E0B252';
 
 /* Avatars — fallback avatar backgrounds, picked per member. */
-export const COLOR_AVATAR_BRICK      = '#8E3B46';
-export const COLOR_AVATAR_RUST       = '#A64B2A';
-export const COLOR_AVATAR_SADDLE     = '#9C6644';
-export const COLOR_AVATAR_OCHRE      = '#8A6B1F';
-export const COLOR_AVATAR_OLIVE      = '#5B7B3A';
-export const COLOR_AVATAR_PINE       = '#2E6B4F';
-export const COLOR_AVATAR_TEAL       = '#1F6F6B';
-export const COLOR_AVATAR_SLATE_BLUE = '#2B5F7E';
-export const COLOR_AVATAR_INDIGO     = '#3F4E8C';
-export const COLOR_AVATAR_VIOLET     = '#5D4A8C';
-export const COLOR_AVATAR_PLUM       = '#7A3E77';
-export const COLOR_AVATAR_MAGENTA    = '#A03A63';
-export const COLOR_AVATAR_UMBER      = '#7A4A3A';
-export const COLOR_AVATAR_STEEL      = '#4A5A6B';
 
 /* Oil sheen — the iridescent gradient stops in OilSheen. */
 export const COLOR_SHEEN_MAGENTA       = '#FF4FD8';

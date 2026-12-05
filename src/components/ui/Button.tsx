@@ -8,7 +8,7 @@ import {
   COLOR_BLACK,
   COLOR_CYAN,
   COLOR_GRAY_187,
-  COLOR_GRAY_42,
+  COLOR_DARK_GREY,
   COLOR_PURE_RED,
   COLOR_WHITE,
   COLOR_BORDER,
@@ -59,7 +59,7 @@ export default function Button({
   const getStyles = (): { bg: string; fg: string; border?: string } => {
     switch (variant) {
       case 'primary':     return { bg: COLOR_CYAN, fg: COLOR_BLACK };
-      case 'secondary':   return { bg: COLOR_GRAY_42, fg: COLOR_WHITE };
+      case 'secondary':   return { bg: COLOR_DARK_GREY, fg: COLOR_WHITE };
       case 'dark':        return { bg: brand, fg: brandText };
       // White with black lettering — the auction's Guess.
       case 'light':       return { bg: COLOR_WHITE, fg: COLOR_BLACK };

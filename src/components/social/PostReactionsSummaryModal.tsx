@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
-import { Heart, MessageCircle } from 'lucide-react-native';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
-import PanelTabs from '../ui/PanelTabs';
+import { Tabs } from 'gandini';
 import InlineComments from './InlineComments';
 import { LikerRow } from './LikersSheet';
 import { useStackedUserSummary } from '../members/useStackedUserSummary';
@@ -13,7 +12,7 @@ import { useCommentThread } from '../../hooks/useCommentThread';
 import { useColors } from '../../hooks/useColors';
 import { useAppSelector } from '../../store/store';
 import type { PostLike } from '../../hooks/usePostLike';
-import { COMMON_RADIUS, COLOR_GRAY_42, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import PanelEmpty from '../ui/PanelEmpty';
 
@@ -66,8 +65,8 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
   const { openUser, stacked } = useStackedUserSummary(visible);
 
   const tabs = [
-    { key: 'likes' as const, label: 'Likes', Icon: Heart, count: like.count },
-    { key: 'comments' as const, label: 'Comments', Icon: MessageCircle, count: commentRows.length },
+    { key: 'likes', label: 'Likes', icon: 'heart' as const, count: like.count },
+    { key: 'comments', label: 'Comments', icon: 'comment' as const, count: commentRows.length },
   ];
 
   const confirmUnlike = () => Alert.alert('Unlike this post?', undefined, [
@@ -118,12 +117,15 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
       minHeightRatio={0.6}
       stacked={stacked}
     >
-      <PanelTabs tabs={tabs} value={tab} onChange={setTab} iconOnly />
+      {/* In from the panel's edges, like the list under it. */}
+      <View style={styles.tabs}>
+        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as PostReactionsTab)} fill />
+      </View>
       <View style={[styles.body, tab === 'comments' && styles.bodyComments]}>
         {tab === 'likes' ? likesBody() : (
           // No heading — the tab says "Comments" and how many — and no
-          // ground of its own behind the thread or the composer.
-          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" pinComposer />
+          // ground of its own; the box follows the last comment, as in gandini's thread.
+          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" />
         )}
       </View>
     </SummaryModal>
@@ -131,14 +133,15 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
 }
 
 const styles = StyleSheet.create({
-  body:     { paddingHorizontal: 16, paddingBottom: 8 },
+  tabs:     { paddingHorizontal: 16, paddingTop: 16 },
+  body:     { paddingHorizontal: 16, paddingBottom: 16 },
   // More room between the tabs and the first comment.
-  bodyComments: { paddingTop: 12 },
+  bodyComments: { paddingTop: 16 },
   loader:   { marginTop: 30 },
   // The summaries' secondary-button grey (SummaryUserRow's View).
   unlikeBtn: {
     paddingHorizontal: 12, paddingVertical: 6,
-    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_GRAY_42,
+    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY,
   },
   unlikeText: { fontSize: 12, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
 });

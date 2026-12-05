@@ -24,7 +24,7 @@ import { imageUrl, firstGalleryUrl } from '../../utils/image';
 import { carDisplayName } from '../../utils/mentions';
 import SummaryMessageButton from './SummaryMessageButton';
 import { FONT_INTER } from '../../constants/fonts'
-import { COLOR_BLACK, COLOR_GRAY_38, COLOR_GRAY_58, COLOR_WHITE } from '../../constants/config';
+import { COLOR_BLACK, COLOR_GRAY_38, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
 
 /**
  * Enough of a member to decide whether you want their profile.
@@ -117,8 +117,7 @@ export default function UserSummaryModal({
       topLeftRadius={bannerUri && !isLoading ? undefined : TOP_RADIUS}
       topRightRadius={bannerUri && !isLoading ? undefined : TOP_RADIUS}
       actionLabel="View Profile"
-      actionIcon={UserIcon}
-      actionRounded
+      actionIcon="user"
       bottomRadius={BOTTOM_RADIUS}
       onAction={userId ? () => nav.navigate('UserDetail', { userId, username: user?.username }) : undefined}
     >
@@ -184,7 +183,7 @@ export default function UserSummaryModal({
                     a stranger on its own. */}
                 {user.cityState ? (
                   <View style={styles.placeRow}>
-                    <RegionBadge region={regionForCityState(user.cityState)?.key} size={34} outline={COLOR_GRAY_58} style={styles.placeMap} />
+                    <RegionBadge region={regionForCityState(user.cityState)?.key} size={34} outline={COLOR_DARK_GREY} style={styles.placeMap} />
                     <Text style={[styles.place, { color: colors.grey }]} numberOfLines={1}>
                       {user.cityState}
                     </Text>

@@ -39,7 +39,7 @@ import { useColors } from '../../hooks/useColors';
 import { contrastText, useBrandColor, useIsPro } from '../../hooks/useBrandColor';
 import type { AppStackParamList } from '../../navigation/types';
 import type { PostPlace } from '../../types/api';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_GRAY_42, COLOR_WHITE, INPUT_LINE_HEIGHT, INPUT_TEXT, COLOR_BLACK, FORM_PANE_BG, SURFACE_BLACK, COLOR_GRAY_58, TAB_IDLE_FG, COLOR_PRO } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_DARK_GREY, COLOR_WHITE, INPUT_LINE_HEIGHT, INPUT_TEXT, COLOR_BLACK, FORM_PANE_BG, SURFACE_BLACK, TAB_IDLE_FG, COLOR_PRO } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type AppNav = NativeStackNavigationProp<AppStackParamList>;
@@ -704,7 +704,7 @@ export default function CreateScreen() {
               stretch
               trackColor={SURFACE_BLACK}
               // A step lighter than the header's card grey, so the pick stands out here.
-              thumbColor={COLOR_GRAY_58}
+              thumbColor={COLOR_DARK_GREY}
               idleColor={TAB_IDLE_FG}
               dense
               contentContainerStyle={styles.kindRow}
@@ -942,7 +942,7 @@ const styles = StyleSheet.create({
   addTileText:  { fontSize: 10, fontFamily: FONT_INTER.bold, textAlign: 'center' },
   thumbWrap:    { marginRight: 8, position: 'relative' },
   thumb:        { width: 72, height: 72, borderRadius: 8 },
-  thumbPlaceholder: { backgroundColor: COLOR_GRAY_42 },
+  thumbPlaceholder: { backgroundColor: COLOR_DARK_GREY },
   importingTile: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   // Over a photo still being shrunk for upload.
   thumbBusy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 8 },

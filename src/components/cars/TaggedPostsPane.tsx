@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Button as GButton } from 'gandini';
 import { View, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { PostCard } from '../social/PostStrip';
@@ -66,18 +67,7 @@ export default function TaggedPostsPane({
       />
 
       {hasMore && (
-        <TouchableOpacity
-          style={[styles.more, { borderColor: colors.borderDark }]}
-          onPress={loadMore}
-          disabled={isFetching}
-          activeOpacity={0.8}
-        >
-          {isFetching
-            ? <ActivityIndicator size="small" color={colors.primaryAlt} />
-            : <Text style={[styles.moreText, { color: colors.primaryAlt }]}>
-                Load more ({total - all.length})
-              </Text>}
-        </TouchableOpacity>
+        <View style={styles.more}><GButton variant="outlined" label={`Load more (${total - all.length})`} busy={isFetching} onPress={loadMore} /></View>
       )}
     </View>
   );
@@ -86,11 +76,5 @@ export default function TaggedPostsPane({
 const styles = StyleSheet.create({
   wrap: { paddingTop: 8, gap: 10 },
   grid: { paddingHorizontal: 12 },
-  more: {
-    alignSelf: 'center', minWidth: 180,
-    paddingVertical: 11, paddingHorizontal: 24,
-    borderRadius: 999, borderWidth: 1,
-    alignItems: 'center', marginTop: 6,
-  },
-  moreText: { fontSize: 14, fontFamily: FONT_INTER.extrabold },
+  more: { alignItems: 'center', marginTop: 6 },
 });

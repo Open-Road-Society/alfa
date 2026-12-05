@@ -88,7 +88,7 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
             <LocationFilterRow
               choice={draft.location}
               allLabel="All finds"
-              AllIcon={SearchIcon}
+              allIcon="search"
               onChoose={(choice) => setDraft({ location: choice })}
             />
           )}

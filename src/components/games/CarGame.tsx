@@ -11,7 +11,7 @@ import Button from '../ui/Button';
 import Avatar from '../ui/Avatar';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { useGuessCarGameMutation, useRevealCarGameHintMutation } from '../../api/apiService';
-import { COLOR_BLACK, COLOR_GRAY_224, COLOR_WHITE } from '../../constants/config';
+import { COLOR_BLACK, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import {
   MAX_ATTEMPTS, type CarCredit, type CarMode, type CarPhotoCredit, type CarPlay, type CarPuzzle,
 } from '../../types/games';
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   hintSpent: { opacity: 0.4 },
   hintLine: { alignSelf: 'center', alignItems: 'flex-start' },
   hintPill: { backgroundColor: GAME_INSET, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 5 },
-  hintLineText: { color: COLOR_GRAY_224, fontSize: 12, lineHeight: 15, fontWeight: '600' },
+  hintLineText: { color: COLOR_LIGHT_GREY, fontSize: 12, lineHeight: 15, fontWeight: '600' },
   hintLabel: { color: COLOR_WHITE, fontSize: 15, fontWeight: '700' },
   guesses: { gap: 8 },
   // Tucked under the photo, small: a credit, not a caption.
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.25)',
   },
   creditWho: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  creditLine: { flex: 1, color: COLOR_GRAY_224, fontSize: 14, lineHeight: 19 },
+  creditLine: { flex: 1, color: COLOR_LIGHT_GREY, fontSize: 14, lineHeight: 19 },
   creditHandle: { color: COLOR_WHITE, fontWeight: '700' },
   viewCar: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 30, paddingHorizontal: 11, borderRadius: 999 },
   viewCarText: { fontSize: 12, fontWeight: '600' },

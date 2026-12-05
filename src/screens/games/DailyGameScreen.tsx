@@ -24,7 +24,7 @@ import {
   useGetAuctionGameTodayQuery, useGetAuctionGameDayQuery, useGetAuctionGameStatsQuery,
 } from '../../api/apiService';
 import { useAppDispatch } from '../../store/store';
-import { COLOR_BLACK, COLOR_GRAY_160, COLOR_GRAY_224, COLOR_WHITE } from '../../constants/config';
+import { COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import type { DailyGameKind, CarPlay } from '../../types/games';
 import type { FeedStackParamList } from '../../navigation/types';
 
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   link: {
     // Squared off like the guess table and the result bar, not pills.
     flex: 1, height: 36, borderRadius: 10, flexDirection: 'row', gap: 6,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_GRAY_224,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_LIGHT_GREY,
   },
   linkText: { color: COLOR_BLACK, fontSize: 13.5, fontWeight: '700' },
   noGameLinks: { alignSelf: 'stretch' },

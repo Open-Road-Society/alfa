@@ -8,7 +8,7 @@ import Avatar from '../ui/Avatar';
 import { useLikeState } from '../../hooks/useLikeState';
 import { formatActionCount } from '../../utils/text';
 import { colors } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_WHITE, SURFACE_MID, COLOR_GRAY_160 } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_WHITE, COLOR_DARK_GREY, COLOR_GRAY_160 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { muxPoster, formatDuration, formatViewCount, type ProVideo } from '../../types/proVideos';
 import type { ProVideoUpload } from '../../utils/proVideoUpload';
@@ -184,7 +184,7 @@ function SmallAction({ label, Icon, onPress }: { label: string; Icon: React.Comp
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: SURFACE_MID,
+    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY,
     // Each card casts onto the one beneath it, so the cascade reads as layers.
     shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
     elevation: 6,

@@ -33,7 +33,8 @@ import {
   COLOR_GRAY_38,
   COLOR_PURE_RED,
   COLOR_TANGERINE,
-  COLOR_WHITE, SURFACE_MID
+  COLOR_WHITE,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -64,7 +65,7 @@ const CAT_ORDER = (key?: string) => {
  * grey. The cogs on it take a lighter step, to read as buttons rather than
  * more row.
  */
-const SECTION_BG = SURFACE_MID;
+const SECTION_BG = COLOR_DARK_GREY;
 const SECTION_BTN_BG = COLOR_GRAY_38;
 
 /**

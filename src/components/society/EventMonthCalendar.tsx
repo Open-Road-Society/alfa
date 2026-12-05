@@ -11,7 +11,7 @@ import { toDayKey, isOrsEvent } from '../../constants/eventTypes';
 import { calendarDate } from '../../utils/calendarDate';
 import { rallyColors } from '../../utils/rally';
 import type { SocietyEvent, Rally, EventLocationParams } from '../../types/api';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_GRAY_79, COLOR_GRAY_102, COLOR_GRAY_141, GUTTER, ORS_GRADIENT, SURFACE_BLACK } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_GRAY_79, COLOR_GRAY_102, COLOR_LIGHT_GREY, GUTTER, ORS_GRADIENT, SURFACE_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** The most a day's count shows before it becomes "99+". */
@@ -264,10 +264,10 @@ export default function EventMonthCalendar({
             there's something. Capped at "99+" so it never runs to three digits. */}
         <View style={styles.countRow}>
           {hasEvents ? (<>
-            <CalendarDays size={11} color={isToday ? COLOR_GRAY_102 : COLOR_GRAY_141} strokeWidth={2.2} style={styles.countIcon} />
+            <CalendarDays size={11} color={isToday ? COLOR_GRAY_102 : COLOR_LIGHT_GREY} strokeWidth={2.2} style={styles.countIcon} />
             <Text
               maxFontSizeMultiplier={MAX_TEXT_SCALE}
-              style={[styles.countText, { color: isToday ? COLOR_GRAY_102 : COLOR_GRAY_141 }]}
+              style={[styles.countText, { color: isToday ? COLOR_GRAY_102 : COLOR_LIGHT_GREY }]}
             >
               {dayEvents.length > MAX_DAY_COUNT ? `${MAX_DAY_COUNT}+` : dayEvents.length}
             </Text>

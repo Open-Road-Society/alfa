@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { skipToken } from '@reduxjs/toolkit/query/react';
-import { UpcomingEventCard, UpcomingRallyCard, UPCOMING_CARD_WIDTH } from '../cards/UpcomingCard';
+import { UpcomingRallyCard, UPCOMING_CARD_WIDTH } from '../cards/UpcomingCard';
+import EventGridCard from '../society/EventGridCard';
 import RallyDetailSheet from '../society/RallyDetailSheet';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import SuggestionCard, { SUGGESTION_BARE_PAD } from './SuggestionCard';
@@ -96,12 +97,9 @@ export default function UpcomingEventsRow() {
           ) : (
             // A repeating event can appear on several dates in the window, so
             // the occurrence's day is part of the key.
-            <UpcomingEventCard
-              key={`${entry.item.internal_id}-${entry.item.day}-${i}`}
-              event={entry.item}
-              width={CARD_WIDTH}
-              onPress={open}
-            />
+            <View key={`${entry.item.internal_id}-${entry.item.day}-${i}`} style={{ width: CARD_WIDTH }}>
+              <EventGridCard event={entry.item} onPress={open} />
+            </View>
           )
         )}
         <RowEndSpacer width={SUGGESTION_BARE_PAD} />

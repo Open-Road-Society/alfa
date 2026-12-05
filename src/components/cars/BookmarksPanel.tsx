@@ -19,7 +19,7 @@ import { useColors } from '../../hooks/useColors';
 import { bookmarkTitle, bookmarkRoute } from '../../utils/modelBookmark';
 import type { GarageCar, ModelBookmark, Post } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
-import { SURFACE_MID } from '../../constants/config';
+import { COLOR_DARK_GREY } from '../../constants/config';
 import PanelEmpty from '../ui/PanelEmpty';
 
 type Tab = 'posts' | 'cars' | 'models';
@@ -259,11 +259,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingRight: 8, borderRadius: 12, overflow: 'hidden',
-    backgroundColor: SURFACE_MID,
+    backgroundColor: COLOR_DARK_GREY,
   },
   // Rounded on the right only — the side that meets the words.
   thumb: {
-    width: 88, height: 64, backgroundColor: SURFACE_MID,
+    width: 88, height: 64, backgroundColor: COLOR_DARK_GREY,
     borderTopRightRadius: 10, borderBottomRightRadius: 10,
   },
   thumbBlank: { alignItems: 'center', justifyContent: 'center' },

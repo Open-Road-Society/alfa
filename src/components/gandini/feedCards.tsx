@@ -1,0 +1,153 @@
+/**
+ * alfa's adapters for gandini's feed cards — the shared design system in
+ * ../gandini, which murray renders too.
+ *
+ * gandini draws; alfa supplies. This boils a GarageCar down to the props
+ * gandini's card takes, and hands over alfa's own behaviour for each tap.
+ * A post's adapter is cards/FeedItemCard.
+ */
+import React, { useState } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { CarFeedCard, carCardActions, ActionRail, configureGandini, carBadges, SPACE } from 'gandini';
+import type { CarFeedCardProps } from 'gandini';
+import { toPerson } from '../social/PostContextRow';
+import { Text } from '../../theme/Text';
+import { Image } from '../ui/AppImage';
+import { carHeroUrl } from '../../utils/image';
+import { shortTimeAgo } from '../../utils/shortTimeAgo';
+import { usePostLike } from '../../hooks/usePostLike';
+import { useSummary } from '../../providers/SummaryProvider';
+import { userPreview } from '../members/UserSummaryModal';
+import { carPreview } from '../cars/CarSummaryModal';
+import { useAppSelector } from '../../store/store';
+import type { GarageCar } from '../../types/api';
+import { useBrandColor } from '../../hooks/useBrandColor';
+import {
+  apiService, useGetUserByIdQuery, useGetCarFollowerCountQuery, useGetCommentCountQuery,
+  useGetLoggedInUserQuery, useToggleCarBookmarkMutation, useGetLikeUsersQuery,
+} from '../../api/apiService';
+import { useLikeState } from '../../hooks/useLikeState';
+import { usePeople } from '../social/LikerFaces';
+import CarActivitySummaryModal, { type CarActivityTab } from '../cars/CarActivitySummaryModal';
+import ReportButton from '../ui/ReportButton';
+import type { SummaryOrigin } from '../ui/SummaryModal';
+import { FEED_CARD_GUTTER } from '../../constants/config';
+
+/** Inter by weight, and alfa's cached image component, in gandini's cards. */
+configureGandini({ Text, Image });
+
+/** The car's activity panels a feed card opens: followers, comments, likes. */
+const FEED_ACTIVITY_TABS: CarActivityTab[] = ['followers', 'comments', 'likes'];
+
+/**
+ * "@someone added a car to their garage" in the home feed — gandini's
+ * CarFeedCard, which murray's feed draws too. Here: the car's data, and
+ * alfa's behaviour for each tap — the summary panels grown from where you
+ * tapped, the like, the bookmark, reporting.
+ */
+export function GandiniGarageCarCard({ car, hideByline, stats = 'card', onPress, onActivity, style }: {
+  car: GarageCar;
+  /** A car in a garage: no "@someone added…" line. */
+  hideByline?: boolean;
+  /** The stats: down the photo (the feed), none (a garage list), or in a row under the card (a summary). */
+  stats?: 'card' | 'none' | 'below';
+  /** Where a tap goes; left out, the car's summary grows from it. */
+  onPress?: () => void;
+  /** Inside a panel already: hand the counts' taps to it, to stack its own activity panel. */
+  onActivity?: (tab: CarActivityTab, origin: SummaryOrigin | null) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { openCar, openUser } = useSummary();
+  const accent = useBrandColor();
+  const isLoggedIn = useAppSelector((s) => s.auth.isLoggedIn);
+  const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
+  const hiddenIds = useAppSelector((s) => (s as any).moderation?.hiddenContentIds ?? []);
+  const blockedUserIds = useAppSelector((s) => (s as any).moderation?.blockedUserIds ?? []);
+  const carId = car.internal_id;
+
+  const { data: fetchedOwner } = useGetUserByIdQuery(car.user_id, { skip: !car.user_id || !!car.user?.username });
+  const owner: any = car.user?.username ? car.user : fetchedOwner;
+
+  // A shared car is the co-owner's too: theirs to see the likes of, not to like.
+  const isOwn = !!myId && (myId === car.user_id || myId === car.coowner_id);
+  const like = usePostLike({
+    postId: carId,
+    entryType: 'garagecar',
+    ownerId: myId && myId === car.coowner_id ? car.coowner_id : car.user_id,
+    initialLiked: car.isLiked ?? false,
+    initialCount: car.like_count ?? 0,
+  });
+
+  // Who liked it: what's known locally, else the list.
+  const known = useLikeState(carId);
+  const { data: likeData } = useGetLikeUsersQuery(carId, { skip: !carId || !!known });
+  const likers = usePeople(known?.users ?? likeData?.users ?? []);
+
+  const inlineFollowers = (car as any).followersCount as number | undefined;
+  const { data: fetchedFollowers } = useGetCarFollowerCountQuery(carId, { skip: inlineFollowers != null || !carId });
+  // The live comment count once a comment's been posted or deleted here, over the payload's snapshot.
+  const countArg = carId ? { id: carId } : skipToken;
+  const { data: liveComments } = apiService.endpoints.getCommentCount.useQueryState(countArg);
+  useGetCommentCountQuery(countArg, { skip: liveComments === undefined });
+
+  const { data: me } = useGetLoggedInUserQuery(undefined, { skip: !isLoggedIn });
+  const [toggleBookmark] = useToggleCarBookmarkMutation();
+
+  const [activity, setActivity] = useState<{ tab: CarActivityTab; origin: SummaryOrigin | null } | null>(null);
+  const open = (tab: CarActivityTab) => (origin: SummaryOrigin | null) => (onActivity ? onActivity(tab, origin) : setActivity({ tab, origin }));
+
+  if (hiddenIds.includes(carId) || (car.user_id && blockedUserIds.includes(car.user_id))) return null;
+
+  const carTitle = [car.year, car.make, car.model].filter(Boolean).join(' ');
+  const cardProps: CarFeedCardProps = {
+    hideByline,
+    owner: toPerson(owner),
+    time: shortTimeAgo(car.created_at),
+    car: {
+      title: car.title || carTitle || 'a car',
+      subtitle: (car.title ? [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ') : car.trim) || undefined,
+      badges: carBadges(car.type, car.category),
+      photoUri: carHeroUrl(car),
+    },
+    counts: { followers: inlineFollowers ?? fetchedFollowers ?? 0, comments: liveComments ?? car.comment_count ?? 0, likes: like.count },
+    liked: like.liked,
+    likers: likers.people,
+    onPressLikers: open('likes'),
+    bookmarked: !!me?.carBookmarks?.includes(carId),
+    accent,
+    isOwn,
+    onPress: (o) => (onPress ? onPress() : openCar(carId, o, carPreview(car))),
+    onPressOwner: (o) => { if (owner?.user_id) openUser(owner.user_id, o, userPreview(owner)); },
+    onFollowers: open('followers'),
+    onComments: open('comments'),
+    // Yours, or already liked: the heart shows who liked it. Otherwise it likes.
+    onLike: (o) => (like.mine || like.liked ? open('likes')(o) : like.toggle()),
+    onBookmark: () => {
+      if (!isLoggedIn || !carId) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      toggleBookmark({ car_id: carId });
+    },
+    menu: isOwn ? null : <ReportButton contentType="garagecar" contentId={carId} size={18} />,
+  };
+
+  return (
+    <View style={style ?? { marginHorizontal: FEED_CARD_GUTTER }}>
+      <CarFeedCard {...cardProps} hideActions={stats !== 'card'} />
+      {stats === 'below' ? (
+        <View style={{ alignItems: 'flex-end', paddingTop: SPACE.sm, paddingHorizontal: SPACE.xs }}>
+          <ActionRail actions={carCardActions(cardProps)} />
+        </View>
+      ) : null}
+      {likers.extras}
+      {onActivity ? null : <CarActivitySummaryModal
+        car={car}
+        only={FEED_ACTIVITY_TABS}
+        tab={activity?.tab ?? null}
+        origin={activity?.origin}
+        onClose={() => setActivity(null)}
+      />}
+    </View>
+  );
+}

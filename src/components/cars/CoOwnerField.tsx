@@ -8,7 +8,7 @@ import { useSearchUsersQuery, useGetUserByIdQuery } from '../../api/apiService';
 import { useDebounced } from '../../hooks/useDebounced';
 import { useColors } from '../../hooks/useColors';
 import { useAppSelector } from '../../store/store';
-import { COMMON_RADIUS, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { User } from '../../types/api';
 
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   // Above the field, its foot just clear of it.
   list: {
     position: 'absolute', left: 0, right: 0, bottom: '100%', marginBottom: 6,
-    backgroundColor: SURFACE_MID, borderRadius: COMMON_RADIUS, borderWidth: 1,
+    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, borderWidth: 1,
     overflow: 'hidden', boxShadow: '0px 6px 24px rgba(0,0,0,0.45)',
   },
   row: { paddingHorizontal: 12, paddingVertical: 9 },
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   none: { fontSize: 13, paddingHorizontal: 12, paddingVertical: 12 },
   chosen: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: SURFACE_MID, borderRadius: COMMON_RADIUS, borderWidth: 1,
+    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, borderWidth: 1,
     paddingHorizontal: 12, height: 50,
   },
 });

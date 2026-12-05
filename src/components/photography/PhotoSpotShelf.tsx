@@ -1,8 +1,11 @@
 import React from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { SectionHeader } from 'gandini';
+import { View, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { PostCard } from 'gandini';
+import { toPerson } from '../social/PostContextRow';
+import { stripHtml } from '../../utils/text';
 import { Text } from '../../theme/Text';
-import { Image } from '../ui/AppImage';
-import { ChevronRight, Images } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import type { PhotoSpot } from '../../types/ors';
 import { spotTypeLabel, spotTypeColor } from '../../photography/constants';
 import RowEndSpacer from '../ui/RowEndSpacer';
@@ -11,18 +14,22 @@ import { imageUrl } from '../../utils/image';
 import {
   COMMON_RADIUS,
   COLOR_BLACK,
-  COLOR_WHITE, SURFACE_MID
+  COLOR_WHITE,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** As many as fit before "View all" is the better answer — same as PostStrip. */
 export const PHOTO_SPOT_SHELF_COUNT = 6;
-const CARD_WIDTH = 168;
+/** 80% of the screen, so the next card peeks in. */
+const CARD_WIDTH = Math.round(Dimensions.get('window').width * 0.8);
 const CARD_GAP = 10;
 const ROW_PAD_LEFT = 16;
+/** A lone card: the screen less the row's two side margins. */
+const SINGLE_WIDTH = Dimensions.get('window').width - ROW_PAD_LEFT * 2;
 const MEDIA_RATIO = 4 / 3;
 /** The profile shelves' card shade — see PostStrip and ListShelf. */
-const CARD_BG = SURFACE_MID;
+const CARD_BG = COLOR_DARK_GREY;
 
 /**
  * The photography pins a member has dropped, as a shelf on their profile.
@@ -45,72 +52,42 @@ export default function PhotoSpotShelf({ spots, total, onSpotPress, onViewAll }:
   if (spots.length === 0) return null;
   const shown = spots.slice(0, PHOTO_SPOT_SHELF_COUNT);
   const hasMore = total > shown.length;
+  // Just one: the full width, and nothing to scroll.
+  const single = shown.length === 1;
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.fg }]}>Photo spots</Text>
-        {hasMore && (
-          <TouchableOpacity
-            style={styles.viewAll}
-            onPress={onViewAll}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`View all ${total} photo spots`}
-          >
-            <Text style={[styles.viewAllText, { color: colors.primaryAlt }]}>View all</Text>
-            <ChevronRight size={14} color={colors.primaryAlt} />
-          </TouchableOpacity>
-        )}
-      </View>
+      {/* gandini's section heading: the title, how many, and View all when there's more. */}
+      <SectionHeader title={'Photo spots'} count={total} onViewAll={hasMore ? onViewAll : undefined} pad={{ x: 'lg', b: 'sm' }} />
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
         snapToInterval={CARD_WIDTH + CARD_GAP}
+        scrollEnabled={!single}
         snapToAlignment="start"
         decelerationRate="fast"
       >
         {shown.map((spot) => {
-          const cover = imageUrl(spot.gallery?.[0]?.filename, 'small');
           const type = spotTypeLabel(spot.type);
-          const photos = spot.gallery?.length ?? 0;
           return (
-            <TouchableOpacity
-              key={spot.internal_id}
-              style={[styles.card, { borderColor: colors.borderDark }]}
-              onPress={() => onSpotPress(spot)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={spot.title || spot.location || 'Photo spot'}
-            >
-              <View style={styles.imageWrap}>
-                <Image
-                  source={cover ? { uri: cover } : require('../../../assets/car-placeholder.jpg')}
-                  style={styles.image}
-                  contentFit="cover"
-                  transition={150}
-                />
-                {/* The pin's own colour, so the card and the map agree. */}
-                {type ? (
-                  <View style={[styles.typeBadge, { backgroundColor: spotTypeColor(spot.type) }]}>
-                    <Text style={styles.typeText} numberOfLines={1}>{type}</Text>
-                  </View>
-                ) : null}
-                {photos > 0 ? (
-                  <View style={styles.photoBadge}>
-                    <Images size={10} color={COLOR_WHITE} />
-                    <Text style={styles.photoText}>{photos}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <View style={styles.body}>
-                <Text style={[styles.name, { color: colors.fg }]} numberOfLines={2}>
-                  {spot.title || spot.location || 'Photo spot'}
-                </Text>
-              </View>
-            </TouchableOpacity>
+            // gandini's post card: the spot's photos, its type's badge, the
+            // title and words, and where it is.
+            <View key={spot.internal_id} style={{ width: single ? SINGLE_WIDTH : CARD_WIDTH }}>
+              <PostCard
+                author={spot.user ? toPerson(spot.user as any) : null}
+                title={spot.title || spot.location || 'Photo spot'}
+                body={spot.body ? stripHtml(spot.body) : undefined}
+                media={(spot.gallery ?? []).map((g) => ({ uri: imageUrl(g.filename, 'medium') }))}
+                mediaRatio={MEDIA_RATIO}
+                badges={type ? [{ label: type, bg: spotTypeColor(spot.type), fg: COLOR_BLACK }] : []}
+                place={spot.location ? { name: spot.location } : undefined}
+                hideActions
+                fill
+                onPress={() => onSpotPress(spot)}
+              />
+            </View>
           );
         })}
         <RowEndSpacer />
@@ -138,7 +115,7 @@ const styles = StyleSheet.create({
   // the name. On a frame, not the image: per-corner radii on an image can
   // stretch it rather than crop it.
   imageWrap: { borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
-  image: { width: '100%', aspectRatio: MEDIA_RATIO, backgroundColor: SURFACE_MID },
+  image: { width: '100%', aspectRatio: MEDIA_RATIO, backgroundColor: COLOR_DARK_GREY },
   typeBadge: {
     position: 'absolute', left: 8, bottom: 8, maxWidth: CARD_WIDTH - 60,
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,

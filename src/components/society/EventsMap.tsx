@@ -11,7 +11,7 @@ import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import { categoryFor, parseDayKey } from '../../constants/eventTypes';
 import { firstGalleryUrl } from '../../utils/image';
 import { useColors } from '../../hooks/useColors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_38, COLOR_GRAY_90, COLOR_WHITE, GUTTER, SURFACE_BLACK, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_38, COLOR_GRAY_90, COLOR_WHITE, GUTTER, SURFACE_BLACK, COLOR_DARK_GREY } from '../../constants/config';
 import type { SocietyEvent } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
 

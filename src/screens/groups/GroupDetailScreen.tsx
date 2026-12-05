@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, FlatList, Alert, Animated, Easing,
   ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent, Platform, Dimensions } from 'react-native';
@@ -11,8 +10,8 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ChevronLeft, ChevronRight, MessageSquare, MessageCircle, Newspaper,
-  Car, Calendar, ShoppingBag, BookOpen, Settings, Plus, Check, X, UserPlus, PenSquare,
-  Route as RouteIcon,
+  Car, Calendar, ShoppingBag, BookOpen, Plus, Check, X, UserPlus,
+  Route as RouteIcon, Users, Pencil, LogOut,
 } from 'lucide-react-native';
 import { format } from 'date-fns';
 import {
@@ -24,6 +23,7 @@ import {
   useGetGroupDiscussionFeedInfiniteQuery,
   useGetGroupNewsFeedInfiniteQuery,
   useGetGroupResourcesFeedInfiniteQuery,
+  useGetGroupResourcesQuery,
   useGetGroupPostsFeedInfiniteQuery,
   useGetGroupCarsFeedInfiniteQuery,
   useGetGroupEventsFeedInfiniteQuery,
@@ -31,27 +31,26 @@ import {
   useGetRallysQuery,
 } from '../../api/apiService';
 import type { GarageCar } from '../../types/api';
-import { GroupSettingsBody } from '../../components/groups/GroupSettingsSheet';
+import GroupSettingsSheet from '../../components/groups/GroupSettingsSheet';
 import FollowButton from '../../components/social/FollowButton';
 import { useAppSelector } from '../../store/store';
 import UserByline from '../../components/members/UserByline';
-import AvatarStack from '../../components/ui/AvatarStack';
+import { Tabs, SearchBar, TitleActions } from 'gandini';
 import AppHeader, { useHeaderPad, APP_HEADER_HEIGHT } from '../../components/ui/AppHeader';
-import MainTabs from '../../components/ui/MainTabs';
 import { headerOffset, hideHeader, holdHeader, useHeaderScroll } from '../../hooks/useHeaderScroll';
 import CarGridItem from '../../components/cars/CarGridItem';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import Spinner from '../../components/ui/Spinner';
 import { useCreateRoute } from '../../hooks/useCreateRoute';
-import SearchPill from '../../components/ui/SearchPill';
+import MemberRow from '../../components/members/MemberRow';
+import GroupThread from '../../components/groups/GroupThread';
 import { COMPACT_FILTER_HEIGHT } from '../../components/ui/FilterSummaryRow';
 import EmptyState from '../../components/ui/EmptyState';
 import FeedItemCard from '../../components/cards/FeedItemCard';
-import RouteTrace from '../../components/routes/RouteTrace';
+import { RouteTrace, Button as GButton } from 'gandini';
 import MarketplaceBrowse from '../../components/marketplace/MarketplaceBrowse';
 import ListingSummaryModal from '../../components/marketplace/ListingSummaryModal';
 import GroupItemDetailModal from '../../components/groups/GroupItemDetailModal';
-import GroupItemActions from '../../components/groups/GroupItemActions';
 import GroupCreateSheet, { type CreateKind } from '../../components/groups/GroupCreateSheet';
 import ActionSheet from '../../components/ui/ActionSheet';
 import SlideSheet from '../../components/ui/SlideSheet';
@@ -69,6 +68,7 @@ import { ss } from '../../styles/shared';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { useStackedUserSummary } from '../../components/members/useStackedUserSummary';
 import CarSummaryModal from '../../components/cars/CarSummaryModal';
+import GroupManageMembersModal from '../../components/groups/GroupManageMembersModal';
 import GroupInviteModal from '../../components/groups/GroupInviteModal';
 import JoinRequestsPanel from '../../components/groups/JoinRequests';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../../components/ui/SummaryModal';
@@ -83,7 +83,9 @@ import {
   GROUP_GROUND,
   GROUP_LISTING_CARD,
   PANE_BG,
-  SHEET_RADIUS, SURFACE_MID, COLOR_ON_ALERT, TAB_IDLE_FG
+  SHEET_RADIUS,
+  COLOR_DARK_GREY,
+  COLOR_ON_ALERT,
 } from '../../constants/config';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
 import { FONT_INTER } from '../../constants/fonts'
@@ -97,7 +99,7 @@ type AppNav = NativeStackNavigationProp<AppStackParamList>;
  * The header band's own surface — a shade under the app's card colour.
  *
  * The banner, the title card and the members strip read as one masthead rather
- * than as three stacked cards, and dropping them below `card` (SURFACE_MID) sets
+ * than as three stacked cards, and dropping them below `card` (COLOR_DARK_GREY) sets
  * that whole block back from the content beneath it. The banner's bottom fade
  * has to land on exactly this value or the seam it exists to hide comes back.
  *
@@ -106,16 +108,13 @@ type AppNav = NativeStackNavigationProp<AppStackParamList>;
  */
 const HERO_SURFACE = APP_BG;
 /** Controls sitting on the banner — one step up, so they read as raised. */
-const HERO_CONTROL = SURFACE_MID;
+const HERO_CONTROL = COLOR_DARK_GREY;
 /**
  * Border for the back and options buttons on the banner. A translucent white
  * rather than a fixed grey: the buttons sit on a photo, and a dark rule
  * disappeared against the darker ones.
  */
 const HERO_BTN_BORDER = 'rgba(255,255,255,0.28)';
-/** The discussion, news and resource cards' ground — a shade under the other cards'. */
-// A step up from the ground (GROUP_GROUND).
-const ITEM_CARD = SURFACE_MID;
 const GUTTER = 12;
 /** Rows added each time the roster list reaches its end. */
 const MEMBER_PAGE_SIZE = 25;
@@ -133,7 +132,7 @@ const SCREEN_HEIGHT = Dimensions.get('window').height;
 /** The back and cog squares on the banner. */
 const HEADER_BTN = 34;
 
-type TabKey = 'discussion' | 'posts' | 'news' | 'cars' | 'events' | 'routes' | 'market' | 'resources';
+type TabKey = 'discussion' | 'posts' | 'news' | 'cars' | 'events' | 'routes' | 'market' | 'resources' | 'members';
 
 const TABS: {
   key: TabKey;
@@ -152,6 +151,7 @@ const TABS: {
   // The group's own marketplace — GroupSectionScreen's market tab. Keyed to match.
   { key: 'market',     label: 'Marketplace', Icon: ShoppingBag,   blurb: 'Parts and cars members are selling.' },
   { key: 'resources',  label: 'Resources',   Icon: BookOpen,      blurb: 'Guides, links and references the group has collected.' },
+  { key: 'members',    label: 'Members',     Icon: Users,         blurb: "Who's in the group, its admins first." },
 ];
 
 const NEWS_CATEGORIES: { key: string; label: string }[] = [
@@ -194,6 +194,7 @@ export default function GroupDetailScreen() {
   const [listingSummary, setListingSummary] = useState<{ listingId: string; origin: SummaryOrigin | null } | null>(null);
   const [rosterOrigin, setRosterOrigin] = useState<SummaryOrigin | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
   // Non-undefined while the admin's join-request panel is open, and the rect
   // it grows out of.
   const [requestsOrigin, setRequestsOrigin] = useState<SummaryOrigin | null | undefined>(undefined);
@@ -201,10 +202,11 @@ export default function GroupDetailScreen() {
   // The settings panel, and the cog it grows out of.
   const [settingsOrigin, setSettingsOrigin] = useState<SummaryOrigin | null | undefined>(undefined);
   const settingsOpen = settingsOrigin !== undefined;
-  const { openUser: openSettingsUser, stacked: settingsStackedUser } = useStackedUserSummary(settingsOpen);
   // A member's summary opens over the roster rather than after it closes: a
   // second modal presented while the first is still fading out froze iOS.
   const { openUser: openRosterUser, stacked: rosterStackedUser } = useStackedUserSummary(membersOpen);
+  // The Members tab's: a member's summary over the page.
+  const { openUser: openTabUser, stacked: tabStackedUser } = useStackedUserSummary(true);
   // The roster arrives in one response, so paging is done here: render a page
   // at a time and grow as you reach the end, rather than mounting hundreds of
   // rows at once.
@@ -214,6 +216,7 @@ export default function GroupDetailScreen() {
   const [feedQuery, setFeedQuery] = useState('');
   // "Post to group": the menu of what to post, then the sheet for the kind chosen.
   const [postMenuOpen, setPostMenuOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [createKind, setCreateKind] = useState<Extract<CreateKind, 'discussion' | 'resources' | 'news'> | null>(null);
   const [detailItem, setDetailItem] = useState<{ kind: DetailKind; data: any } | null>(null);
 
@@ -314,7 +317,14 @@ export default function GroupDetailScreen() {
   const discussionFeed = useGetGroupDiscussionFeedInfiniteQuery(feedArg, feedOpts('discussion'));
   const postsFeed = useGetGroupPostsFeedInfiniteQuery(feedArg, feedOpts('posts'));
   const newsFeed = useGetGroupNewsFeedInfiniteQuery(feedArg, feedOpts('news'));
-  const resourcesFeed = useGetGroupResourcesFeedInfiniteQuery(feedArg, feedOpts('resources'));
+  // Resources narrowed to a category — '' for all. Only the categories something is filed under are offered.
+  const [resourceCategory, setResourceCategory] = useState('');
+  const resourcesFeed = useGetGroupResourcesFeedInfiniteQuery({ ...feedArg, ...(resourceCategory ? { category: resourceCategory } : {}) }, feedOpts('resources'));
+  const { data: allResources } = useGetGroupResourcesQuery({ groupId, limit: 500 }, { skip: tab !== 'resources' || !groupId });
+  const resourceCats = useMemo(() => {
+    const used = new Set((allResources?.entries ?? []).map((r: any) => r.category || 'general'));
+    return RESOURCE_CATEGORIES.filter((cat) => used.has(cat.key));
+  }, [allResources]);
   const eventsFeed = useGetGroupEventsFeedInfiniteQuery(feedArg, feedOpts('events'));
   const routesFeed = useGetGroupRoutesFeedInfiniteQuery(feedArg, feedOpts('routes'));
   // Cars page the same way, without a search.
@@ -353,6 +363,8 @@ export default function GroupDetailScreen() {
     events: () => Promise.all([eventsFeed.refetch(), refetchRallys()]),
     // The market's browse refreshes itself.
     routes: routesFeed.refetch, market: () => undefined, cars: carsFeed.refetch,
+    // The roster is refetched with the members below.
+    members: () => undefined,
   };
   const refreshControl = useRefreshControl(() =>
     Promise.all([refetchGroup(), refetchMembers(), refetchTab[tab]()]));
@@ -456,7 +468,10 @@ export default function GroupDetailScreen() {
   // before it has answered.
   if (isLoading || !group || !membersLoaded || redirecting) return <Spinner fullScreen />;
 
-  const banner   = firstGalleryUrl(group.banners) ?? firstGalleryUrl(group.gallery);
+  // An admin's chosen banner first, else the group's own, else its first photo.
+  const overrideRaw = (group as { banner_override?: string | { filename?: string } | null }).banner_override;
+  const overrideFile = typeof overrideRaw === 'string' ? overrideRaw : overrideRaw?.filename;
+  const banner   = (overrideFile ? imageUrl(overrideFile) : null) ?? firstGalleryUrl(group.banners) ?? firstGalleryUrl(group.gallery);
   /**
    * Only people who have actually joined.
    *
@@ -482,10 +497,10 @@ export default function GroupDetailScreen() {
     (navigation as any).navigate('GroupSection', { groupId, groupTitle: group.title, initialTab });
   };
 
-  // Whoever runs the group, for "Message admin". First active admin — a group
-  // can have several and any of them can field a question.
-  const groupAdmin = members.find((m) => m.member_type === 'admin' && m.status === 'active');
-  const canMessageAdmin = !!groupAdmin?.user_id && groupAdmin.user_id !== userInfo?.user_id;
+  // Whoever runs the group, for "Message admin" — every active admin gets the
+  // message. Not offered to an admin, who'd be writing to themselves.
+  const groupAdmins = members.filter((m) => m.member_type === 'admin' && m.status === 'active' && m.user_id);
+  const canMessageAdmin = groupAdmins.length > 0 && !isAdmin;
 
   // Admins lead the roster; everyone else keeps the order the server sent.
   const roster = [...activeMembers].sort(
@@ -493,13 +508,17 @@ export default function GroupDetailScreen() {
   );
 
   const messageAdmin = () => {
-    if (!groupAdmin) return;
+    if (!groupAdmins.length) return;
     setSettingsOrigin(undefined);
     // After the panel has gone — a screen can't be presented over a modal
     // that's still dismissing.
     setTimeout(() => (navigation as any).navigate('ComposeMessage', {
-      userId: groupAdmin.user_id,
-      username: groupAdmin.user?.username,
+      ...(groupAdmins.length === 1
+        ? { userId: groupAdmins[0].user_id, username: groupAdmins[0].user?.username }
+        : {
+            recipients: groupAdmins.map((a) => ({ userId: a.user_id, username: a.user?.username ?? '' })),
+            toLabel: `${group.title} admins`,
+          }),
     }), 250);
   };
 
@@ -570,27 +589,14 @@ export default function GroupDetailScreen() {
           <Text style={[styles.groupTitle, { color: c.fg }]} numberOfLines={2}>{group.title}</Text>
         </View>
         <View style={styles.bannerActions}>
-          <SummaryTouchable
-            style={[styles.headerBtn, { borderColor: HERO_BTN_BORDER }]}
-            onPress={(origin) => setSettingsOrigin(origin)}
-            accessibilityLabel="Group settings"
-          >
-            <Settings size={20} color={c.fg} />
-          </SummaryTouchable>
-          {/* One way in for everything a member can add — the sections' own
-              plus buttons live a screen away, on the section screen. */}
-          {(isMember || isAdmin) && (
-            <TouchableOpacity
-              style={[styles.postToBtn, { backgroundColor: c.primaryAlt }]}
-              onPress={() => setPostMenuOpen(true)}
-              activeOpacity={0.85}
-              hitSlop={6}
-              accessibilityRole="button"
-            >
-              <PenSquare size={14} color={COLOR_BLACK} strokeWidth={2.6} />
-              <Text style={styles.postToText}>Post to group</Text>
-            </TouchableOpacity>
-          )}
+          {/* gandini's title actions: Post to group and Invite for members, then ⋯ for the group's options. */}
+          <TitleActions
+            actions={isMember || isAdmin ? [
+              { key: 'post', icon: 'plus', label: 'Add', onPress: () => setPostMenuOpen(true) },
+            ] : []}
+            onMore={() => setOptionsOpen(true)}
+            moreLabel="Group options"
+          />
         </View>
       </View>
     </View>
@@ -603,13 +609,11 @@ export default function GroupDetailScreen() {
   // Two of them — the one in the page and the docked copy — on the same value.
   const tabBar = (
     <View style={[styles.tabBar, { backgroundColor: HERO_SURFACE }]}>
-      <MainTabs
-        tabs={TABS.map(({ key, label, Icon }) => ({ key, label, Icon }))}
+      {/* gandini's main tabs. Marketplace is every member's, so not Pro red. */}
+      <Tabs
+        items={TABS.map(({ key, label }) => ({ key, label }))}
         value={tab}
-        onChange={switchTab}
-        inset={GUTTER}
-        thumbColor={SURFACE_MID}
-        idleColor={TAB_IDLE_FG}
+        onChange={(k) => switchTab(k as TabKey)}
       />
     </View>
   );
@@ -649,22 +653,11 @@ export default function GroupDetailScreen() {
   // body, then who posted it and how long ago — face, name, "2d" —
   // bottom-left, and the like and comment bottom-right. Those are their own
   // touchables inside the card's, so a like doesn't also open the item.
+  // gandini's ThreadRow, the same as the group's own Discussion and Resources screens.
   const itemCard = (d: any, kind: DetailKind) => (
-    <TouchableOpacity
-      key={d.internal_id}
-      style={[styles.card, styles.textCard, { backgroundColor: ITEM_CARD, borderColor: c.borderDark }]}
-      onPress={() => setDetailItem({ kind, data: d })}
-      activeOpacity={0.8}
-    >
-      <Text style={[styles.rowTitle, styles.cardTitle, { color: c.fg }]} numberOfLines={2}>{d.title}</Text>
-      {d.body ? <Text style={[styles.rowBody, styles.cardBody, { color: c.muted }]} numberOfLines={2}>{stripHtml(d.body)}</Text> : null}
-      <View style={styles.cardFoot}>
-        <UserByline user={d.user} size={22} gap={7} nameStyle={styles.cardAuthorName} style={styles.cardAuthor}>
-          {d.created_at ? <Text style={[styles.cardAuthorName, styles.cardWhen]}>{shortTimeAgo(d.created_at)}</Text> : null}
-        </UserByline>
-        <GroupItemActions kind={kind} item={d} />
-      </View>
-    </TouchableOpacity>
+    <View key={d.internal_id} style={styles.feedCard}>
+      <GroupThread kind={kind} item={d} onPress={() => setDetailItem({ kind, data: d })} />
+    </View>
   );
 
   // Every item its own object — inset, rounded and edged — so the section
@@ -740,7 +733,7 @@ export default function GroupDetailScreen() {
             onPress={() => (navigation as any).navigate('RouteDetailModal', { routeId: d.internal_id })}
             activeOpacity={0.8}
           >
-            <RouteTrace polyline={d.polyline} speeds={d.speed_profile} color={c.primaryAlt} style={styles.rowThumb} />
+            <View style={[styles.rowThumb, styles.rowThumbTrace]}><RouteTrace polyline={d.polyline} speeds={d.speed_profile} color={c.primaryAlt} size={52} /></View>
             <View style={ss.fill}>
               <Text style={[styles.rowTitle, { color: c.fg }]} numberOfLines={2}>{d.title || 'Untitled route'}</Text>
               {stats && (
@@ -769,7 +762,6 @@ export default function GroupDetailScreen() {
             <CarGridItem
               key={car.internal_id}
               item={car}
-              overlay
               onPress={(origin) => setCarSummary({ carId: car.internal_id, origin })}
             />
           ))}
@@ -800,25 +792,27 @@ export default function GroupDetailScreen() {
           would go in it. */}
       {/* Cars and Market have no head: Cars is just the cars, and the
           market brings its own rows (For sale / Want ads, Add listing, the search). */}
-      {tab === 'cars' || tab === 'market' ? <View style={styles.carsTop} /> : (
+      {tab === 'cars' || tab === 'market' || tab === 'members' ? <View style={styles.carsTop} /> : (
       <View style={styles.tabIntro}>
         {/* A feed tab: a search in place of the blurb — the events and
             marketplace row, with + New where their filter sits. */}
         {isFeed ? (
-          <SearchPill
-            style={styles.tabSearch}
-            value={feedQuery}
-            onChangeText={setFeedQuery}
-            onClear={() => setFeedQuery('')}
-            placeholder={`Search ${activeTab.label.toLowerCase()}...`}
-          />
+          // gandini's search bar, with the section's New.
+          <View style={styles.tabSearch}>
+            <SearchBar
+              value={feedQuery}
+              onChange={setFeedQuery}
+              placeholder={`Search ${activeTab.label.toLowerCase()}…`}
+              onNew={createNew ? () => createNew() : undefined}
+            />
+          </View>
         ) : (
           <Text style={[styles.tabBlurb, { color: c.grey }]}>{activeTab.blurb}</Text>
         )}
         {/* A new one of whatever the tab holds. Events and routes have no
             "new" of their own here — both are made elsewhere — and news is
             the admins' to write. */}
-        {createNew && (
+        {createNew && !isFeed && (
           <TouchableOpacity
             style={isFeed ? styles.newBtnOutline : [styles.newBtn, { backgroundColor: c.primaryAlt }]}
             onPress={createNew}
@@ -847,7 +841,36 @@ export default function GroupDetailScreen() {
         )}
       </View>
       )}
-      {tab === 'market' ? (
+      {/* Resources' categories, under the search. */}
+      {tab === 'resources' && resourceCats.length > 0 ? (
+        <View style={styles.categoryTabs}>
+          <Tabs
+            variant="filter"
+            items={[{ key: '', label: 'All' }, ...resourceCats]}
+            value={resourceCategory}
+            onChange={setResourceCategory}
+          />
+        </View>
+      ) : null}
+      {tabStackedUser}
+      {tab === 'members' ? (
+        // gandini member rows, admins first with an Admin pill.
+        <>
+          <View style={styles.memberSearch}>
+            <SearchBar value={feedQuery} onChange={setFeedQuery} placeholder="Search members…" />
+          </View>
+          {roster
+            .filter((m) => m.user && (!feedQuery.trim() || String(m.user.username ?? '').toLowerCase().includes(feedQuery.trim().toLowerCase())))
+            .map((m) => m.user ? (
+          <MemberRow
+            key={m.user_id}
+            user={m.user}
+            admin={m.member_type === 'admin'}
+            onPress={(origin?: SummaryOrigin | null) => openTabUser(m.user_id, origin ?? null)}
+          />
+        ) : null)}
+        </>
+      ) : tab === 'market' ? (
         // The main marketplace's browse — for sale or wanted, categories,
         // search, filter and the mosaic — narrowed to this group. It fetches
         // for itself.
@@ -905,25 +928,6 @@ export default function GroupDetailScreen() {
 
   // Members strip — opens the full roster. Under the description, right
   // over the tabs.
-  if (activeMembers.length > 0) rows.push({ key: 'members', node: (
-    <SummaryTouchable
-      // No rule over it: the description above shares this surface, and
-      // the two are meant to read as one block.
-      style={[styles.membersStrip, { backgroundColor: HERO_SURFACE }]}
-      onPress={(origin) => {
-        setMemberPage(1);
-        setRosterOrigin(origin);
-        setMembersOpen(true);
-      }}
-      activeOpacity={0.75}
-      accessibilityLabel={`View all ${activeMembers.length} members`}
-    >
-      <View style={styles.avatarRow}>
-        {/* Bare faces — no ring, no edge — and the "+N" in white. */}
-        <AvatarStack users={activeMembers.map((m) => m.user)} size={38} edge={false} moreColor={COLOR_WHITE} moreTextColor={COLOR_BLACK} />
-      </View>
-    </SummaryTouchable>
-  ) });
 
   if (isMember || isAdmin) {
     rows.push({ key: 'tabs', node: tabBar });
@@ -1088,48 +1092,43 @@ export default function GroupDetailScreen() {
         {/* A page at a time, on request. Without a list underneath there's
             nothing to reach the end of. */}
         {memberPage * MEMBER_PAGE_SIZE < roster.length && (
-          <TouchableOpacity
-            style={styles.rosterMore}
-            onPress={() => setMemberPage((p) => p + 1)}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.rosterMoreText, { color: c.primaryAlt }]}>
-              Show more
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.rosterMore}><GButton variant="outlined" label={'Show more'} busy={false} onPress={() => setMemberPage((p) => p + 1)} /></View>
         )}
       </SummaryModal>
 
       {/* ── Settings ──
-          The same contents the section screen's sheet holds, grown out of the
-          cog rather than slid up from the foot. Membership actions ride along
-          — the ⋮ menu that used to carry them is gone. */}
-      <SummaryModal
+          The edit group form, slid up from the foot (GroupSettingsSheet) — a
+          form wants the room a pane gives, not a panel grown out of the cog. */}
+      <GroupSettingsSheet
+        groupId={groupId}
         visible={settingsOpen}
         onClose={() => setSettingsOrigin(undefined)}
-        origin={settingsOrigin ?? null}
-        stacked={settingsStackedUser}
-      >
-        <View style={styles.panelHead}>
-          <Text style={[styles.panelTitle, { color: c.fg }]}>Group settings</Text>
-        </View>
-        <GroupSettingsBody
-          groupId={groupId}
-          visible={settingsOpen}
-          onClose={() => setSettingsOrigin(undefined)}
-          // Every screen in this stack is a view of the group that just stopped
-          // existing, so popping one would only land on another of them. After
-          // the panel has gone, since it's a modal.
-          onDeleted={() => setTimeout(() => navigation.popToTop(), 250)}
-          onOpenUser={openSettingsUser}
-          onMessageAdmin={canMessageAdmin ? messageAdmin : undefined}
-          onLeave={isMember ? leaveGroup : undefined}
-        />
-      </SummaryModal>
+        // Every screen in this stack is a view of the group that just stopped
+        // existing, so popping one would only land on another of them. After
+        // the sheet has gone, since it's a modal.
+        onDeleted={() => setTimeout(() => navigation.popToTop(), 250)}
+      />
 
       {/* The menu closes before its choice runs, but the fade is still going
           — iOS won't present the next modal over one that's dismissing, and
           the Create screen is a modal too. */}
+      {/* The ⋯: the group's options, as murray's dialog has them. Each waits for the sheet to go (iOS won't stack modals mid-fade). */}
+      <ActionSheet
+        visible={optionsOpen}
+        onClose={() => setOptionsOpen(false)}
+        title="Group options"
+        message={group.title}
+        options={[
+          ...(isMember || isAdmin ? [{ label: 'Invite', Icon: UserPlus, onPress: () => setTimeout(() => setInviteOpen(true), 300) }] : []),
+          ...(isAdmin ? [
+            { label: 'Edit group', Icon: Pencil, onPress: () => setTimeout(() => setSettingsOrigin(null), 300) },
+            { label: 'Manage members', Icon: Users, onPress: () => setTimeout(() => setManageOpen(true), 300) },
+          ] : []),
+          ...(canMessageAdmin ? [{ label: groupAdmins.length > 1 ? 'Message admins' : 'Message admin', Icon: MessageCircle, onPress: messageAdmin }] : []),
+          ...(isMember ? [{ label: 'Leave group', Icon: LogOut, destructive: true, onPress: leaveGroup }] : []),
+        ]}
+      />
+
       <ActionSheet
         visible={postMenuOpen}
         onClose={() => setPostMenuOpen(false)}
@@ -1185,6 +1184,14 @@ export default function GroupDetailScreen() {
         onClose={() => setRequestsOrigin(undefined)}
       />
 
+      {/* Manage members (admins): Invite's shape — a search, then the member
+          rows of who's in, each ⋯ with Make / Remove admin and Remove. */}
+      <GroupManageMembersModal
+        groupId={groupId}
+        visible={manageOpen}
+        onClose={() => setManageOpen(false)}
+      />
+
       <GroupInviteModal
         groupId={groupId}
         groupTitle={group.title}
@@ -1206,7 +1213,6 @@ const styles = StyleSheet.create({
   },
   panelTitle:   { fontSize: 19, fontFamily: FONT_INTER.bold },
   rosterMore:    { paddingVertical: 16, alignItems: 'center' },
-  rosterMoreText:{ fontSize: 14, fontFamily: FONT_INTER.bold },
 
   bannerWrap:     { position: 'relative' },
   // Short enough to stay a header rather than a hero, while leaving the
@@ -1283,7 +1289,9 @@ const styles = StyleSheet.create({
 
   // The app header's tab row, brought into the page. Opaque, since it sticks
   // over whatever scrolls under it.
-  tabBar:       { paddingTop: 4, paddingBottom: 10 },
+  memberSearch: { paddingHorizontal: GUTTER, paddingBottom: 12 },
+  categoryTabs: { paddingHorizontal: GUTTER, paddingBottom: 12 },
+  tabBar:       { paddingTop: 4, paddingBottom: 10, paddingHorizontal: GUTTER },
   // Between the page and the app header (zIndex 20), so the header's
   // buttons stay on top of it.
   // The group's name over the docked tabs, so you know whose they are.
@@ -1298,6 +1306,7 @@ const styles = StyleSheet.create({
   rowBody:      { fontSize: 13, lineHeight: 18, marginBottom: 3 },
   metaText:     { fontSize: 12 },
   rallyTag:     { fontSize: 10, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.6, marginBottom: 2 },
+  rowThumbTrace: { alignItems: 'center', justifyContent: 'center' },
   rowThumb:     { width: 72, height: 52, borderRadius: 8 },
   // Room under it before the first item, so the search row reads as the
   // section's head rather than the top of its list.

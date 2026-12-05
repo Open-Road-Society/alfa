@@ -4,7 +4,7 @@ import SharedModal from '../ui/SharedModal';
 import SubTabs from '../ui/SubTabs';
 import EmptyState from '../ui/EmptyState';
 import Spinner from '../ui/Spinner';
-import ExpandableEventCard from './ExpandableEventCard';
+import EventGridCard from './EventGridCard';
 import { useGetMyEventsQuery, useGetMyRallysQuery } from '../../api/apiService';
 import RallyCard from '../rallys/RallyCard';
 import RallyDetailSheet from './RallyDetailSheet';
@@ -33,7 +33,6 @@ export default function MyEventsSheet({
 }) {
   const { data, isLoading } = useGetMyEventsQuery(undefined, { skip: !visible });
   const [tab, setTab] = useState<Tab>('upcoming');
-  const [openId, setOpenId] = useState<string | null>(null);
   // Rallys you're interested in, above the events — they open their own pane.
   const { data: rallyData } = useGetMyRallysQuery(undefined, { skip: !visible });
   const [rallyId, setRallyId] = useState<string | null>(null);
@@ -48,14 +47,14 @@ export default function MyEventsSheet({
     <SharedModal
       visible={visible}
       onClose={onClose}
-      onDismissed={() => { setTab('upcoming'); setOpenId(null); }}
+      onDismissed={() => { setTab('upcoming'); }}
       title="My Events"
       headFade={false}
       // Full height either tab, so switching doesn't resize the pane.
       heightRatio={0.9}
     >
       <View style={styles.tabs}>
-        <SubTabs options={TABS} value={tab} onChange={(k) => { setTab(k); setOpenId(null); }} />
+        <SubTabs options={TABS} value={tab} onChange={(k) => { setTab(k); }} />
       </View>
       {/* Scrolls: the cards take their photos' own heights, so a handful of
           them run past the sheet, and the sheet clips whatever it's handed. */}
@@ -80,13 +79,9 @@ export default function MyEventsSheet({
             // One row per date you're going to — a weekly meet can be here twice.
             const key = `${event.internal_id}-${event.day ?? ''}`;
             return (
-            <ExpandableEventCard
-              key={key}
-              event={event}
-              expanded={openId === key}
-              onToggleExpanded={() => setOpenId(openId === key ? null : key)}
-              onOpenFull={onSelectEvent}
-            />
+            <View key={key} style={{ marginBottom: 12 }}>
+                <EventGridCard event={event} onPress={onSelectEvent} />
+              </View>
             );
           })}
           </>

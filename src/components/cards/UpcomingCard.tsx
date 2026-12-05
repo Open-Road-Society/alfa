@@ -13,7 +13,8 @@ import {
   COMMON_RADIUS,
   COLOR_BLACK,
   COLOR_GRAY_38,
-  COLOR_WHITE, SURFACE_MID
+  COLOR_WHITE,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
@@ -92,38 +93,6 @@ function UpcomingCard({ tag, color, badge, title, when, image, region, width, on
   );
 }
 
-/** A society event — or one occurrence of a repeating one. */
-export function UpcomingEventCard({ event, width, showRegion, onPress }: {
-  event: SocietyEvent;
-  width?: number;
-  /**
-   * Draw the little US map on the thumbnail. On the Events screen, where a row
-   * of cards spans the country and where each one is is worth knowing at a
-   * glance; off in the feed, which is already a column of somewhere else.
-   */
-  showRegion?: boolean;
-  onPress: (event: SocietyEvent) => void;
-}) {
-  const category = categoryFor(event.category);
-  // The day only — no time, no address. A multi-day event arrives once and
-  // says its whole span rather than just the day it starts.
-  const when = formatEventRange(event) ?? formatEventDate(occurrenceDate(event), { weekday: true });
-
-  return (
-    <UpcomingCard
-      tag={category.label}
-      color={category.color}
-      badge={orsBadgeLabel(event)}
-      title={event.title}
-      when={when}
-      image={firstGalleryUrl(event.gallery)}
-      region={showRegion ? event.region : null}
-      width={width}
-      onPress={() => onPress(event)}
-    />
-  );
-}
-
 /**
  * An ORS rally, as one more card among the events.
  *
@@ -156,7 +125,7 @@ const styles = StyleSheet.create({
     // No padding on the picture's side: it runs to the card's top, bottom and
     // left edges, and the card's clip rounds its left corners.
     paddingRight: 10,
-    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: SURFACE_MID,
+    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY,
   },
   thumb: {
     // The card's full height (what the padding used to add), square.

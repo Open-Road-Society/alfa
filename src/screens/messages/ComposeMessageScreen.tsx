@@ -57,6 +57,8 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
       ? { user_id: route.params.userId, username: route.params.username ?? '' } as User
       : null,
   );
+  /** A group's admins: sent to each, one message apiece — messages are one to one. */
+  const many: { userId: string; username: string }[] | null = route.params?.recipients?.length ? route.params.recipients : null;
   const [search, setSearch] = useState('');
   const [subject, setSubject] = useState(route.params?.subject ?? '');
   const [body, setBody] = useState(route.params?.initialBody ?? '');
@@ -68,12 +70,12 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
 
   // Find the most recent existing thread with the selected recipient
   const existingThread = React.useMemo(() => {
-    if (!recipient || !allMessages.length) return null;
+    if (many || !recipient || !allMessages.length) return null;
     return allMessages.find((m) => {
       const otherId = m.sender_id === myId ? m.recipient_id : m.sender_id;
       return otherId === recipient.user_id;
     }) ?? null;
-  }, [allMessages, recipient, myId]);
+  }, [allMessages, recipient, myId, many]);
 
   // If there's already a thread with this person, go there instead — once.
   // The inbox query refetches whenever any message changes (the thread marking
@@ -95,6 +97,21 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
   const [sendMessage, { isLoading: sending }] = useSendMessageMutation();
 
   const handleSend = useCallback(async () => {
+    if (many) {
+      if (!body.trim()) { Alert.alert('Missing fields', 'Please write a message.'); return false; }
+      try {
+        await Promise.all(many.map((r) => sendMessage({
+          recipient_id: r.userId,
+          subject: subject.trim() || undefined,
+          body: body.trim(),
+        }).unwrap()));
+        Alert.alert('Sent', `Your message went to ${route.params?.toLabel ?? many.map((r) => `@${r.username}`).join(', ')}.`);
+        navigation.goBack();
+      } catch {
+        Alert.alert('Error', "Your message didn't reach everyone. Please try again.");
+      }
+      return false;
+    }
     if (!recipient || (!body.trim() && !photos.hasPhotos)) {
       Alert.alert('Missing fields', 'Please select a recipient and write a message.');
       return false;
@@ -126,9 +143,9 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
       Alert.alert('Error', 'Failed to send message. Please try again.');
       return false;
     }
-  }, [recipient, subject, body, photos, sendMessage, navigation]);
+  }, [recipient, subject, body, photos, sendMessage, navigation, many, route.params?.toLabel]);
 
-  const canSend = !!recipient && (!!body.trim() || photos.hasPhotos) && !sending;
+  const canSend = many ? (!!body.trim() && !sending) : (!!recipient && (!!body.trim() || photos.hasPhotos) && !sending);
 
   // Send's height, kept clear under the focused field.
   const [footerH, setFooterH] = useState(0);
@@ -147,7 +164,13 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
         {/* To: */}
         <View style={[styles.field, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
           <Text style={[styles.label, { color: colors.grey }]}>To</Text>
-          {recipient ? (
+          {many ? (
+            <View style={[styles.recipientPill, { backgroundColor: colors.segment }]}>
+              <Text style={[styles.recipientName, { color: colors.fg }]}>
+                {route.params?.toLabel ?? many.map((r) => `@${r.username}`).join(', ')}
+              </Text>
+            </View>
+          ) : recipient ? (
             <View style={[styles.recipientPill, { backgroundColor: colors.segment }]}>
               <Text style={[styles.recipientName, { color: colors.fg }]}>@{recipient.username}</Text>
               <TouchableOpacity onPress={() => setRecipient(null)} hitSlop={8}>

@@ -39,7 +39,7 @@ export function muxStreamUrl(videoId: string): string {
  * decide what to keep, and Mux choosing the subject beats cropping the centre.
  */
 export function muxThumbnailUrl(videoId: string, width = 720): string {
-  return `https://image.mux.com/${videoId}/thumbnail.jpg?width=${width}&fit_mode=smartcrop`;
+  return `https://image.mux.com/${videoId}/thumbnail.jpg?width=${width}&fit_mode=preserve`;
 }
 
 /** What a gallery entry is — mirrors helpers/postMedia.js on the server. */

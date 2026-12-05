@@ -176,7 +176,7 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
                 compact
               >
                 {(choice, setDraft) => (
-                  <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All cars" AllIcon={Car} />
+                  <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All cars" allIcon="car" />
                 )}
               </FilterSummaryRow>
               </View>
@@ -190,22 +190,18 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
           </>
         }
         renderItem={() => (
+          // One column: a card the screen's width, at its photo's shape.
           <View style={styles.mosaic}>
-            {[0, 1].map((col) => (
-              <View key={col} style={styles.column}>
-                {filteredCars.filter((_, i) => i % 2 === col).map((item) => (
-                  <WindowGate key={item.internal_id} window={scrollWindow}>
-                    <CarGridItem
-                      item={item}
-                      overlay
-                      // A summary first, as the home feed's suggestions do: a
-                      // grid of cars is a list of things to decide about, and
-                      // the full page is one button inside the panel.
-                      onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
-                    />
-                  </WindowGate>
-                ))}
-              </View>
+            {filteredCars.map((item) => (
+              <WindowGate key={item.internal_id} window={scrollWindow}>
+                <CarGridItem
+                  item={item}
+                  // A summary first, as the home feed's suggestions do: a
+                  // grid of cars is a list of things to decide about, and
+                  // the full page is one button inside the panel.
+                  onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
+                />
+              </WindowGate>
             ))}
           </View>
         )}
@@ -249,7 +245,6 @@ const styles = StyleSheet.create({
   toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: 8, marginBottom: 10 },
   list: { paddingBottom: 20 },
-  // The brand page's mosaic (CarMosaic): two columns, each card its photo's shape.
-  mosaic: { flexDirection: 'row', gap: 8, paddingHorizontal: 8 },
-  column: { flex: 1 },
+  // One column of cards, each its photo's shape.
+  mosaic: { paddingHorizontal: 8 },
 });

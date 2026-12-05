@@ -4,7 +4,9 @@ import {
 import { Text, TextInput } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, X } from 'lucide-react-native';
-import MakeTile from '../../components/cars/MakeTile';
+import { PhotoCard } from 'gandini';
+import { imageUrl } from '../../utils/image';
+import { appConfig } from '../../constants/appConfig';
 import GarageMatchBadge from '../../components/cars/GarageMatchBadge';
 import { useGetCarBrandSummariesQuery } from '../../api/apiService';
 import Spinner from '../../components/ui/Spinner';
@@ -48,7 +50,8 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
     () =>
       brands
         .filter((b) => b.make.toLowerCase().includes(query.trim().toLowerCase()))
-        .sort((a, b) => Number(owned(b)) - Number(owned(a)) || a.make.localeCompare(b.make)),
+        // A to Z.
+        .sort((a, b) => a.make.localeCompare(b.make)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [brands, query, ownsMake]
   );
@@ -91,15 +94,23 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
           // A few of the make's own cars, stacked like the header's garage
           // button — a different handful each visit — its name, and how many
           // distinct models of it are on the site.
-          <MakeTile
-            name={b.make}
-            photos={b.sample_photos}
-            count={b.model_count}
-            countLabel={b.model_count ? `${b.model_count} ${b.model_count === 1 ? 'model' : 'models'}` : undefined}
-            style={styles.tile}
-            badgeLeft={owned(b) ? <GarageMatchBadge /> : undefined}
-            onPress={() => onPickBrand(b.make)}
-          />
+          <View style={styles.tile}>
+            {/* gandini's PhotoCard: up to three of the make's cars as a mosaic,
+                its name and member cars on the fade, its model count above. */}
+            <PhotoCard
+              title={b.make}
+              subtitle={`${b.qty} member ${b.qty === 1 ? 'car' : 'cars'}`}
+              photos={(b.sample_photos ?? []).filter(Boolean).map((f) => imageUrl(f, 'small') ?? '')}
+              // The original, if the CDN's resize fails.
+              photosAlts={(b.sample_photos ?? []).filter(Boolean).map((f) => [`${appConfig().S3_BASE_URL}/${f}`])}
+              car
+              ratio={4 / 3}
+              count={b.model_count ? { icon: 'car', n: b.model_count } : undefined}
+              action={owned(b) ? <GarageMatchBadge /> : undefined}
+              onPress={() => onPickBrand(b.make)}
+              label={b.model_count ? `${b.make}, ${b.model_count} ${b.model_count === 1 ? 'model' : 'models'}` : b.make}
+            />
+          </View>
         )}
         onScroll={onScroll}
         scrollEventThrottle={16}

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { MoreVertical } from 'lucide-react-native';
+import { MenuDots } from 'gandini';
 import ActionSheet from '../ui/ActionSheet';
 import { useReportContent } from '../ui/ReportButton';
 
@@ -51,7 +51,7 @@ export default function PostOptionsButton({ postId, author, size = 18, color, re
       >
         {/* Vertical, and dim, like the report button it replaces: a way to do
             something with the post, not part of reading it. */}
-        <MoreVertical size={size} color={color ?? 'rgba(255,255,255,0.34)'} />
+        <MenuDots size={size} color={color} />
       </TouchableOpacity>
       <ActionSheet visible={open} onClose={() => setOpen(false)} options={options} />
     </>

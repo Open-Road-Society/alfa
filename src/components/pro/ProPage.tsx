@@ -6,11 +6,22 @@ import SteeringWheel from '../ui/SteeringWheel';
 import { useProSignup } from './ProUpsell';
 import { colors } from '../../constants/colors';
 import {
-  COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS, SURFACE_MID,
-  CAR_LIMIT_BASIC, CAR_LIMIT_PRO, POST_LIMIT_BASIC, POST_LIMIT_PRO,
-  ALERT_LIMIT_BASIC, ALERT_LIMIT_PRO,
-  EVENT_LIMIT_BASIC, ROUTE_LIMIT_BASIC, GROUP_LIMIT_BASIC,
-  EVENT_LIMIT_PRO, GROUP_LIMIT_PRO, ROUTE_LIMIT_PRO,
+  COLOR_BLACK,
+  COLOR_WHITE,
+  COMMON_RADIUS,
+  COLOR_DARK_GREY,
+  CAR_LIMIT_BASIC,
+  CAR_LIMIT_PRO,
+  POST_LIMIT_BASIC,
+  POST_LIMIT_PRO,
+  ALERT_LIMIT_BASIC,
+  ALERT_LIMIT_PRO,
+  EVENT_LIMIT_BASIC,
+  ROUTE_LIMIT_BASIC,
+  GROUP_LIMIT_BASIC,
+  EVENT_LIMIT_PRO,
+  GROUP_LIMIT_PRO,
+  ROUTE_LIMIT_PRO,
 } from '../../constants/config';
 import { PHOTO_SPOT_LIMIT_BASIC, PHOTO_SPOT_LIMIT_PRO } from '../../photography';
 import { FONT_INTER } from '../../constants/fonts';
@@ -180,7 +191,7 @@ const styles = StyleSheet.create({
 
   youre: {
     flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16,
-    paddingVertical: 12, paddingHorizontal: 14, borderRadius: COMMON_RADIUS, backgroundColor: SURFACE_MID,
+    paddingVertical: 12, paddingHorizontal: 14, borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY,
   },
   youreTop: { marginTop: 0 },
   youreText: { flex: 1, fontSize: 14, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },

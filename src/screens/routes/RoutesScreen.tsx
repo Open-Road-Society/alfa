@@ -121,7 +121,7 @@ export default function RoutesScreen() {
                 choice={draft.location}
                 onChoose={(next) => setDraft((d) => ({ ...d, location: next }))}
                 allLabel="All routes"
-                AllIcon={Car}
+                allIcon="car"
               />
               {/* Unlabelled, ruled off like the location section above it. */}
               <View style={styles.sortGap}>

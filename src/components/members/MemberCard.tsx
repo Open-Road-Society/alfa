@@ -12,7 +12,8 @@ import {
   COMMON_RADIUS,
   COLOR_BLACK,
   COLOR_PRO,
-  COLOR_WHITE, SURFACE_MID
+  COLOR_WHITE,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
 import { FONT_INTER } from '../../constants/fonts'
@@ -39,7 +40,7 @@ export default function MemberCard({ member, onPress, featured = false, style }:
       {photo ? (
         <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: SURFACE_MID }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: COLOR_DARK_GREY }]} />
       )}
       <View style={styles.overlay} />
       {/* Gold with the oil-slick film, as on the featured car cards. */}
@@ -87,7 +88,7 @@ const styles = StyleSheet.create({
     aspectRatio: 3 / 2.5,
     borderRadius: COMMON_RADIUS,
     overflow: 'hidden',
-    backgroundColor: SURFACE_MID,
+    backgroundColor: COLOR_DARK_GREY,
   },
   overlay:    {
     ...StyleSheet.absoluteFill,

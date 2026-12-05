@@ -23,7 +23,11 @@ import {
   LISTING_LIMIT_UPSELL,
   COMMON_RADIUS,
   PILL_RADIUS,
-  COLOR_BLACK, COLOR_WHITE, GUTTER, SURFACE_DARK, SURFACE_MID
+  COLOR_BLACK,
+  COLOR_WHITE,
+  GUTTER,
+  SURFACE_DARK,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { useLocationFilter, useNearFallback, isNear } from '../../hooks/useLocationFilter';
 import NoResultsNear from '../ui/NoResultsNear';
@@ -470,7 +474,7 @@ export default function MarketplaceBrowse({
             <LocationFilterRow
               choice={draft.location}
               allLabel="All Listings"
-              AllIcon={Tag}
+              allIcon="tag"
               onChoose={(choice) => setDraft((d) => ({
                 ...d,
                 location: choice,
@@ -494,7 +498,7 @@ export default function MarketplaceBrowse({
       {/* Shows and hides the categories under this row. White while open;
           a dot while closed with a category still applied. */}
       <TouchableOpacity
-        style={[styles.typesBtn, { backgroundColor: showTypes ? COLOR_WHITE : SURFACE_MID }]}
+        style={[styles.typesBtn, { backgroundColor: showTypes ? COLOR_WHITE : COLOR_DARK_GREY }]}
         onPress={() => setShowTypes((v) => !v)}
         hitSlop={6}
         accessibilityRole="button"

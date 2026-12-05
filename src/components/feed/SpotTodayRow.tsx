@@ -4,13 +4,14 @@ import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import { Image } from '../ui/AppImage';
 import { useFocusEffect } from '@react-navigation/native';
-import Avatar from '../ui/Avatar';
+import { Avatar as GAvatar, AVATAR_SIZE } from 'gandini';
+import { toPerson } from '../social/PostContextRow';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { HEADER_GUTTER } from '../ui/AppHeader';
 import { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
 import { UPCOMING_CARD_WIDTH } from '../cards/UpcomingCard';
 import SpotDaySummaryModal, { SPOT_GAMES } from './SpotDaySummaryModal';
-import { HIT, MISS } from './SpotResultBody';
+import { HIT } from './SpotResultBody';
 import { useColors } from '../../hooks/useColors';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useIsPro } from '../../hooks/useBrandColor';
@@ -18,7 +19,12 @@ import { useAppSelector } from '../../store/store';
 import { openDailyGames } from '../games/openDailyGames';
 import { imageUrl } from '../../utils/image';
 import {
-  COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_38, COLOR_SHEEN_GOLD, COLOR_WHITE, SURFACE_MID
+  COMMON_RADIUS,
+  COLOR_BLACK,
+  COLOR_GRAY_38,
+  COLOR_SHEEN_GOLD,
+  COLOR_WHITE,
+  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { SpotDayGames, SpotFeedToday, SpotGameKind } from '../../types/api';
@@ -40,9 +46,20 @@ const CARD_GAP = 12;
 
 /** A game's chip colour on a card: how it went, or null for one not played. */
 function chipColor(game: SpotGameKind, day: SpotDayGames): string | null {
-  if (game === 'car') return day.car ? (day.car.won ? HIT : MISS) : null;
+  // Green when close, yellow otherwise — never red: a miss isn't a failing grade.
+  if (game === 'car') return day.car ? (day.car.won ? HIT : COLOR_SHEEN_GOLD) : null;
   if (!day.auction) return null;
-  return day.auction.bullseye ? HIT : day.auction.score >= 50 ? COLOR_SHEEN_GOLD : MISS;
+  return day.auction.bullseye ? HIT : COLOR_SHEEN_GOLD;
+}
+
+/** A chip's words: "in 3" for the car, "+12%" / "−8%" off the price for the auction. */
+function chipText(game: SpotGameKind, day: SpotDayGames): string | null {
+  if (game === 'car') return day.car ? `in ${day.car.attempts}` : null;
+  const off = day.auction?.off_pct;
+  if (off == null) return null;
+  const pct = Math.abs(off);
+  const n = pct < 10 ? pct.toFixed(1).replace(/\.0$/, '') : String(Math.round(pct));
+  return n === '0' ? '0%' : `${off > 0 ? '+' : '−'}${n}%`;
 }
 
 /**
@@ -59,16 +76,17 @@ function PlayerCard({ player, onPress, full = false, self = false }: {
   full?: boolean;
 }) {
   const { user } = player;
-  const photo = imageUrl(user.gallery?.[0]?.filename ?? user.profilePicture, 'thumb');
   const chips = (
     <View style={styles.chips}>
       {/* Only the games they played — a skipped one has nothing to say. */}
       {SPOT_GAMES.map(({ key, Icon }) => {
         const color = chipColor(key, player);
         if (!color) return null;
+        const text = chipText(key, player);
         return (
-          <View key={key} style={[styles.chip, { backgroundColor: color }]}>
+          <View key={key} style={[styles.chip, text ? styles.chipWide : null, { backgroundColor: color }]}>
             <Icon size={15} color={COLOR_BLACK} strokeWidth={2.4} />
+            {text ? <Text style={styles.chipText} numberOfLines={1}>{text}</Text> : null}
           </View>
         );
       })}
@@ -76,16 +94,13 @@ function PlayerCard({ player, onPress, full = false, self = false }: {
   );
   return (
     <SummaryTouchable
-      style={[styles.card, full ? styles.cardFull : { width: UPCOMING_CARD_WIDTH }]}
+      style={[styles.card, full ? styles.cardFull : styles.cardFit]}
       onPress={onPress}
       accessibilityLabel={self ? 'You played the Daily Games today' : `${user.username} played the Daily Games today`}
     >
+      {/* gandini's large avatar, in place of the photo square. */}
       <View style={styles.thumb}>
-        {photo ? (
-          <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-        ) : (
-          <Avatar user={user} size={THUMB} radius={0} />
-        )}
+        <GAvatar person={toPerson(user as any)} size="lg" />
       </View>
       {/* Stacked in a carousel card, chips over the name. Full width there's
           room to lay it out flat: the name centred in the card's height, the
@@ -174,9 +189,6 @@ export default function SpotTodayRow() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.carousel}
-          snapToInterval={UPCOMING_CARD_WIDTH + CARD_GAP}
-          snapToAlignment="start"
-          decelerationRate="fast"
         >
           {players.map((p) => (
             <PlayerCard key={p.user.user_id} self={isMine(p)} player={p} onPress={(origin) => setOpen({ player: p, origin, self: isMine(p) })} />
@@ -222,20 +234,21 @@ const styles = StyleSheet.create({
   // The lone card: the carousel's start gutter, and the same on the right.
   single:   { paddingHorizontal: HEADER_GUTTER },
   cardFull: { alignSelf: 'stretch' },
+  // As wide as its chips need, never narrower than a carousel card.
+  cardFit: { minWidth: UPCOMING_CARD_WIDTH, maxWidth: UPCOMING_CARD_WIDTH + 80 },
 
   card: {
-    flexDirection: 'row', alignItems: 'center', gap: 11, paddingRight: 10,
-    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: SURFACE_MID,
+    flexDirection: 'row', alignItems: 'center', gap: 11, paddingRight: 14,
+    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY,
   },
-  thumb: {
-    width: THUMB, height: THUMB,
-    borderTopRightRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden',
-    backgroundColor: COLOR_GRAY_38,
-  },
-  text: { flex: 1, minWidth: 0, height: THUMB, paddingVertical: 10, justifyContent: 'space-between' },
+  thumb: { height: THUMB, paddingLeft: (THUMB - AVATAR_SIZE.lg) / 2, justifyContent: 'center' },
+  text: { flexGrow: 1, flexShrink: 1, minWidth: 0, height: THUMB, paddingVertical: 10, justifyContent: 'space-between' },
   textFull: { justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 5 },
-  chip: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  chip: { minWidth: 28, height: 28, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // With its result: a pill, the icon then the words.
+  chipWide: { gap: 4, paddingLeft: 8, paddingRight: 10 },
+  chipText: { fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK, fontVariant: ['tabular-nums'] },
   foot: { gap: 1 },
   title: { fontSize: 13.5, lineHeight: 17, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
   meta: { fontSize: 12, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.6)' },

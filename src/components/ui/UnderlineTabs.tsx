@@ -3,7 +3,7 @@ import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Plus } from 'lucide-react-native';
 import { selectionHaptic } from '../../utils/haptics';
-import { COLOR_GRAY_58, COLOR_WHITE, TAB_IDLE_FG } from '../../constants/config';
+import { COLOR_DARK_GREY, COLOR_WHITE, TAB_IDLE_FG } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /** One option in an UnderlineTabs row. */
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   tab: { height: UNDERLINE_TABS_H, justifyContent: 'center' },
   // Every option has the pill's box, filled only on the lit one, so the labels sit level.
   pill: { height: PILL_H, paddingHorizontal: PILL_PAD_H, borderRadius: PILL_H / 2, justifyContent: 'center' },
-  pillOn: { backgroundColor: COLOR_GRAY_58 },
+  pillOn: { backgroundColor: COLOR_DARK_GREY },
   text: { fontSize: 14, fontFamily: FONT_INTER.medium, color: TAB_IDLE_FG },
   textOn: { fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
   action: {

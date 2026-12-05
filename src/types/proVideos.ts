@@ -78,7 +78,9 @@ export interface ProVideoTagged {
 }
 
 /** Whose page a list of Pro videos is for — a member's (theirs and ones they're in), a car's or an event's. */
-export type ProVideoTaggedParams = { user_id: string } | { car_id: string } | { event_id: string };
+export type ProVideoTaggedParams = { user_id: string } | { car_id: string } | { event_id: string }
+  /** A model's page: videos tagged with one of its cars (or filed under it). */
+  | { make: string; model: string; generation?: string };
 
 export interface ProVideoMeta {
   max_bytes: number;

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
-import { COLOR_GRAY_58, COMMON_RADIUS, GUTTER, SURFACE_MID } from '../../constants/config';
+import { COLOR_DARK_GREY, COMMON_RADIUS, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /**
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 12,
     borderRadius: COMMON_RADIUS,
-    backgroundColor: SURFACE_MID,
+    backgroundColor: COLOR_DARK_GREY,
     overflow: 'hidden',
   },
   // With no surface to sit inside, the card's padding was only empty space
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   headerBare: { paddingHorizontal: SUGGESTION_BARE_PAD },
   heading: { fontSize: 15, fontFamily: FONT_INTER.bold, letterSpacing: 0.3 },
   headerEnd: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  close: { height: 28, paddingHorizontal: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_GRAY_58 },
+  close: { height: 28, paddingHorizontal: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_DARK_GREY },
   closeText: { fontSize: 12, fontFamily: FONT_INTER.bold },
   action: { fontSize: 12, fontFamily: FONT_INTER.bold },
 });

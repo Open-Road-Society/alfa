@@ -9,7 +9,7 @@ import { DAILY_GAMES, dayLabel } from './game';
 import { imageUrl } from '../../utils/image';
 import { useGetCarGameTodayQuery, useGetAuctionGameTodayQuery } from '../../api/apiService';
 import { colors as palette } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /** Each tile's picture, in DAILY_GAMES' order — both blurred, so neither gives its answer away. */
@@ -150,12 +150,12 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   tile: {
     flex: 1, aspectRatio: 2, borderRadius: COMMON_RADIUS, overflow: 'hidden',
-    backgroundColor: SURFACE_MID, justifyContent: 'flex-end',
+    backgroundColor: COLOR_DARK_GREY, justifyContent: 'flex-end',
   },
   // Stacked: a full-width row, the picture a square at its left.
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 14, height: ROW_H, paddingRight: 16,
-    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: SURFACE_MID,
+    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY,
   },
   // Flush left (the row's corners round it there); its own right corners match the row's.
   square: {

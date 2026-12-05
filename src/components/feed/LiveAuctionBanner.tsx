@@ -9,7 +9,14 @@ import { useAppDispatch } from '../../store/store';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import { imageUrl } from '../../utils/image';
 import {
-  COMMON_RADIUS, COLOR_ALERT, COLOR_BLACK, COLOR_RED, COLOR_WHITE, GUTTER, SURFACE_MID, COLOR_ON_ALERT
+  COMMON_RADIUS,
+  COLOR_ALERT,
+  COLOR_BLACK,
+  COLOR_RED,
+  COLOR_WHITE,
+  GUTTER,
+  COLOR_DARK_GREY,
+  COLOR_ON_ALERT,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { SponsoredAuction, SponsoredAuctionSource } from '../../types/api';
@@ -264,11 +271,11 @@ function Reveal({ children }: { children: React.ReactNode }) {
 
 /**
  * Across the whole card: clear over its first 10%, then easing all the way to
- * the card's grey (SURFACE_MID) at its right edge. The clear end is the same
+ * the card's grey (COLOR_DARK_GREY) at its right edge. The clear end is the same
  * grey at no opacity, so the fade doesn't pass through a muddy darker band.
  */
 const COVER_FADE = {
-  colors: ['rgba(38,38,38,0)', SURFACE_MID] as const,
+  colors: ['rgba(38,38,38,0)', COLOR_DARK_GREY] as const,
   locations: [0.1, 1] as const,
 };
 
@@ -281,7 +288,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end',
     minHeight: CARD_MIN_H, padding: CARD_PAD,
-    borderRadius: COMMON_RADIUS, backgroundColor: SURFACE_MID, overflow: 'hidden',
+    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY, overflow: 'hidden',
   },
   badge: { position: 'absolute', top: 10, left: 10 },
   // The right half, set against the card's right edge; the photo has the left.

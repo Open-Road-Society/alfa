@@ -1,5 +1,5 @@
 import { colors } from './colors';
-import { COLOR_BADGE_WANT, COLOR_LISTING_GREEN } from './config';
+import { BADGE_CLAY, COLOR_LISTING_GREEN } from './config';
 
 /**
  * What a post can be, and what it can be about.
@@ -16,7 +16,7 @@ export const POST_TYPES: { type: PostType; label: string; color: string }[] = [
   { type: 'general',  label: 'General',    color: colors.primaryAlt },
   { type: 'record',   label: 'Car Record', color: colors.teal },
   { type: 'listing',  label: 'Listing',    color: COLOR_LISTING_GREEN },
-  { type: 'want',     label: 'Want Ad',    color: COLOR_BADGE_WANT },
+  { type: 'want',     label: 'Want Ad',    color: BADGE_CLAY },
   { type: 'spot',     label: 'Spotted',    color: colors.tangerine },
 ];
 

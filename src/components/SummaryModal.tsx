@@ -14,7 +14,9 @@ import { useKeyboardOverlap } from '../hooks/useKeyboardOverlap';
 import { COMMON_RADIUS } from '../theme/radius';
 import { FONT_INTER } from '../theme/fonts';
 
-const COLOR_BLACK = '#000000';
+import { COLOR_BLACK } from 'gandini/tokens';
+import { Button } from 'gandini';
+import type { IconName } from 'gandini';
 
 /** The rectangle a summary grows out of, in window coordinates. */
 export interface SummaryOrigin { x: number; y: number; w: number; h: number }
@@ -276,10 +278,7 @@ export default function SummaryModal({
   origin,
   actionLabel = 'View more',
   onAction,
-  actionIcon: ActionIcon,
-  actionPill = false,
-  actionRounded = false,
-  actionColor,
+  actionIcon,
   actionAside,
   stacked,
   header,
@@ -318,17 +317,8 @@ export default function SummaryModal({
    */
   onAction?: () => void;
   /** An icon before the bottom button's label — a message bubble, say. */
-  actionIcon?: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-  /**
-   * The bottom button as a pill in the body font, rather than the rounded
-   * rectangle in the heading face — for an action phrased as a sentence
-   * ("Message @matt about this") rather than a word.
-   */
-  actionPill?: boolean;
-  /** The bottom button as a full pill, keeping its usual words and weight — a filter panel's Apply. */
-  actionRounded?: boolean;
-  /** The bottom button's fill, instead of the brand colour — gold for a purchase. */
-  actionColor?: string;
+  /** gandini's icon before the words: 'car', 'user', 'message', 'bag'. */
+  actionIcon?: IconName;
   /**
    * A smaller button to the right of the bottom one, sharing its row — the
    * car summary's Follow. The bottom button takes what's left of the width.
@@ -947,24 +937,8 @@ export default function SummaryModal({
               onLayout={(e) => setFooterH(e.nativeEvent.layout.height)}
             >
               <View style={styles.actionRow}>
-              <TouchableOpacity
-                style={[styles.actionBtn, styles.actionMain, actionPill && styles.actionPill, actionRounded && styles.actionRounded, { backgroundColor: actionColor ?? brand }]}
-                onPress={runAction}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-              >
-                {/* Black rather than `contrastText(brand)`. Both brand fills are
-                    light — a mid blue and a gold — and the automatic contrast
-                    picked white on the blue, which read as thin against it.
-                    Black is the deliberate answer on both. */}
-                {ActionIcon ? <ActionIcon size={16} color={COLOR_BLACK} strokeWidth={2.4} /> : null}
-                <Text
-                  style={[actionPill ? styles.actionPillText : styles.actionText, styles.onBrand]}
-                  numberOfLines={1}
-                >
-                  {actionLabel}
-                </Text>
-              </TouchableOpacity>
+              {/* gandini's primary button — the same one murray's summaries use. */}
+              <Button label={actionLabel} icon={actionIcon} grow onPress={runAction} />
               {actionAside}
               </View>
             </View>
@@ -1068,14 +1042,4 @@ const styles = StyleSheet.create({
   // No rule over the button: the panel's one ground runs to its foot.
   footer:    { padding: 14 },
   actionRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  actionMain: { flex: 1 },
-  actionBtn: {
-    borderRadius: COMMON_RADIUS, paddingVertical: 14,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-  },
-  actionPill: { borderRadius: 999, paddingVertical: 13, paddingHorizontal: 16 },
-  actionRounded: { borderRadius: 999 },
-  actionPillText: { fontSize: 14.5, fontFamily: FONT_INTER.bold, flexShrink: 1 },
-  actionText:{ fontSize: 16, fontFamily: FONT_INTER.semibold },
-  onBrand:   { color: COLOR_BLACK },
 });

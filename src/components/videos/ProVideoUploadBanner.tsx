@@ -4,7 +4,7 @@ import { RotateCcw, X, CloudUpload, AlertCircle, WifiOff } from 'lucide-react-na
 import { Text } from '../../theme/Text';
 import ActionSheet from '../ui/ActionSheet';
 import { colors } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_RED, COLOR_WHITE, SURFACE_MID } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_RED, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import {
   useProVideoUploads, describeProgress, retryProVideoUpload, cancelProVideoUpload,
@@ -91,7 +91,7 @@ function Bar({ upload, onStop }: { upload: ProVideoUpload; onStop: () => void })
 
 const styles = StyleSheet.create({
   wrap: { gap: 8, marginBottom: 12 },
-  card: { borderRadius: COMMON_RADIUS, backgroundColor: SURFACE_MID, overflow: 'hidden' },
+  card: { borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 14, lineHeight: 18, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },

@@ -6,7 +6,7 @@ import { selectionHaptic } from '../../utils/haptics';
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_58, COLOR_WHITE, TAB_IDLE_FG } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_DARK_GREY, COLOR_WHITE, TAB_IDLE_FG } from '../../constants/config';
 
 /** `tone="grey"`'s track — the home header's (AppHeader's MainTabs). */
 const GREY_TRACK = 'rgba(0,0,0,0.8)';
@@ -75,7 +75,7 @@ export default function SubTabs<T extends string>({ options, value, onChange, on
   const header = tone === 'header';
   // `grey` here is "a quiet tone": both grey and header drop the brand fill.
   const grey = tone === 'grey' || header;
-  const brand = grey ? COLOR_GRAY_58 : brandColor;
+  const brand = grey ? COLOR_DARK_GREY : brandColor;
   const litText = grey ? COLOR_WHITE : contrastText(brandColor);
   const unlitText = header ? TAB_IDLE_FG : grey ? COLOR_WHITE : colors.muted;
   const trackBg = header ? TRACK_BG : grey ? GREY_TRACK : TRACK_BG;

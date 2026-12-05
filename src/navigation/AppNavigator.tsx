@@ -5,9 +5,9 @@ import { X } from 'lucide-react-native';
 import type { AppStackParamList } from './types';
 import MainTabNavigator from './MainTabNavigator';
 import { colors } from '../constants/colors';
-import { COLOR_WHITE, SURFACE_MID, PANE_BG } from '../constants/config';
+import { COLOR_WHITE, COLOR_DARK_GREY, PANE_BG } from '../constants/config';
 
-const MODAL_HEADER_BG = SURFACE_MID;
+const MODAL_HEADER_BG = COLOR_DARK_GREY;
 
 function CloseButton({ onPress }: { onPress: () => void }) {
   return (

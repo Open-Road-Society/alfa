@@ -15,6 +15,7 @@ import UserByline from '../../components/members/UserByline';
 import {
   useGetCarsQuery, useGetModelDiscussionQuery, useGetModelResourcesQuery, useGetModelProfileQuery,
   useGetModelProposalsQuery, useReviewModelProposalMutation, useGetGroupsForCarQuery, type ModelProposal,
+  useGetCarBannerQuery, useGetTaggedProVideosQuery,
 } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
@@ -22,10 +23,11 @@ import { firstGalleryUrl, imageUrl } from '../../utils/image';
 import type { CarsScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import { FONT_INTER } from '../../constants/fonts';
-import MainTabs from '../../components/ui/MainTabs';
-import { COLOR_BLACK, COLOR_GREEN, COLOR_WHITE, GUTTER, PILL_RADIUS, SURFACE_MID } from '../../constants/config';
+import { Tabs, StatCard } from 'gandini';
+import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
+import { COLOR_BLACK, COLOR_GREEN, COLOR_WHITE, GUTTER, PILL_RADIUS } from '../../constants/config';
 
-type Tab = 'cars' | 'discussion' | 'resources' | 'groups';
+type Tab = 'cars' | 'discussion' | 'resources' | 'groups' | 'videos';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 /**
@@ -147,7 +149,11 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
 
   // The banner: a member's car of this model — its main photo, else its first.
   const car = firstCar?.entries?.[0];
-  const banner = car ? (imageUrl(car.profile_image) ?? firstGalleryUrl(car.gallery)) : null;
+  // An admin's chosen banner first, if there is one.
+  const { data: bannerOverride } = useGetCarBannerQuery({ make: brand, model: modelHandle, generation: generationHandle ?? undefined });
+  const banner = bannerOverride
+    ? imageUrl(bannerOverride)
+    : car ? (imageUrl(car.profile_image) ?? firstGalleryUrl(car.gallery)) : null;
 
   // The description, 3 lines until "more" — measured off an invisible copy,
   // so "more" only shows when there's more to show.
@@ -170,11 +176,17 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
     return head + (atWord > room * 0.6 ? cut.slice(0, atWord) : cut).trimEnd();
   }, [clamps, lines]);
 
-  const tabs: { key: Tab; label: string; count?: number }[] = [
+  // Pro videos tagged with one of its cars — a tab only when there are some.
+  const videoParams = { make: brand, model: modelHandle, ...(generationHandle ? { generation: generationHandle } : {}) };
+  const { data: videosData } = useGetTaggedProVideosQuery(videoParams);
+  const videoCount = videosData?.total ?? videosData?.entries?.length ?? 0;
+  const tabs: { key: Tab; label: string; count?: number; red?: boolean }[] = [
     { key: 'cars', label: 'Cars', count: total },
     { key: 'discussion', label: 'Discussion', count: discussion?.entries?.length },
     { key: 'resources', label: 'Resources', count: resources?.entries?.length },
     { key: 'groups', label: 'Groups', count: groupsData?.entries?.length },
+    // Pro's, in Pro red.
+    ...(videoCount > 0 ? [{ key: 'videos' as Tab, label: 'Pro videos', count: videoCount, red: true }] : []),
   ];
 
   useLayoutEffect(() => {
@@ -302,12 +314,8 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
 
       {profile?.stats?.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stats}>
-          {profile.stats.map((s) => (
-            <View key={s.label} style={styles.stat}>
-              <Text style={[styles.statLabel, { color: colors.grey }]}>{s.label}</Text>
-              <Text style={[styles.statValue, { color: colors.fg }]} numberOfLines={1}>{s.value}</Text>
-            </View>
-          ))}
+          {/* gandini's StatCard, as on a car's page. */}
+          {profile.stats.map((s) => <StatCard key={s.label} label={s.label} value={s.value} />)}
         </ScrollView>
       ) : null}
 
@@ -316,13 +324,14 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
       {/* Measured, so picking a tab rests the row at the top of the screen —
           see pickTab. */}
       <View onLayout={(e) => setTabsY(e.nativeEvent.layout.y)}>
-        <MainTabs
-          tabs={tabs}
-          value={tab}
-          onChange={pickTab}
-          inset={GUTTER + 8}
-          style={styles.tabsScroll}
-        />
+        <View style={styles.tabsScroll}>
+          <Tabs
+            variant="filter"
+            items={tabs.map((t) => ({ key: t.key, label: t.label, count: t.count || undefined, red: t.red }))}
+            value={tab}
+            onChange={(k) => pickTab(k as Tab)}
+          />
+        </View>
       </View>
     </>
   );
@@ -352,7 +361,9 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
         >
           {/* A plain View, which never grows — see CarMosaic. */}
           <View>{header}</View>
-          {tab === 'groups'
+          {tab === 'videos'
+            ? <TaggedProVideosShelf params={videoParams} />
+            : tab === 'groups'
             ? <CarGroupsRow make={brand} model={model} layout="list" />
             : <ModelPostsSection kind={tab === 'discussion' ? 'discussion' : 'resource'} make={brand} model={model} />}
         </ScrollView>
@@ -450,13 +461,6 @@ const styles = StyleSheet.create({
   stats: { gap: 8, paddingHorizontal: GUTTER + 8, paddingTop: 14 },
   // As wide as its value on one line — the row scrolls, so a tile can widen
   // rather than wrap — up to a cap, past which the value ends in "…".
-  stat: {
-    minWidth: 112, maxWidth: 280,
-    paddingHorizontal: 12, paddingVertical: 10, gap: 3,
-    borderRadius: 14, backgroundColor: SURFACE_MID,
-  },
-  statLabel: { fontSize: 11.5, fontFamily: FONT_INTER.semibold },
-  statValue: { fontSize: 14, lineHeight: 18, fontFamily: FONT_INTER.bold },
 
   // Outlined, like the page's other small buttons.
   suggestBtn: {

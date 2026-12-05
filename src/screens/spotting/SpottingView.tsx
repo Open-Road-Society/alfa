@@ -54,7 +54,7 @@ export function SpottingView({ headerPad, onScroll, scrollRef }: {
             <LocationFilterRow
               choice={draft.location}
               allLabel="All spotted"
-              AllIcon={Eye}
+              allIcon="eye"
               onChoose={(choice) => setDraft({ location: choice })}
             />
           )}

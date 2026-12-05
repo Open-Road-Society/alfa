@@ -1,24 +1,25 @@
 import React, { useLayoutEffect, useState, useRef, useEffect } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import {
-  View, StyleSheet, ActivityIndicator, Alert, Keyboard, Platform, TouchableOpacity,
+  View, StyleSheet, Alert, Keyboard, Platform, TouchableOpacity,
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { Text } from '../../theme/Text';
-import { useCreateCommentMutation } from '../../api/apiService';
+import { useCreateCommentMutation, useSearchUsersQuery } from '../../api/apiService';
 import { useCommentThread } from '../../hooks/useCommentThread';
 import { useAppSelector } from '../../store/store';
 import Avatar from '../ui/Avatar';
 import CommentRow from './CommentRow';
-import Composer, { type ComposerHandle } from './Composer';
+import { CommentThread, CommentComposer } from 'gandini';
+import type { CommentComposerProps } from 'gandini';
+import { toPerson } from './PostContextRow';
 import { useComposerPhotos } from '../../hooks/useComposerPhotos';
 import UserSummaryModal from '../members/UserSummaryModal';
 import { type SummaryOrigin, useSummaryPanel } from '../ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
 import { PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
-import PanelEmpty from '../ui/PanelEmpty';
 
 interface InlineCommentsProps {
   /** internal_id of the thing being commented on. */
@@ -126,7 +127,10 @@ export default function InlineComments({
   // once the keyboard has had its time. On a page the FormScrollView does
   // its own keyboard work and this is null.
   const panel = useSummaryPanel();
-  const composerRef = useRef<ComposerHandle>(null);
+  const [focusKey, setFocusKey] = useState(0);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const { data: mentionData } = useSearchUsersQuery(mentionQuery ?? '', { skip: !mentionQuery });
+  const mentionNames = useRef(new Map<string, string>());
   /** Each row's view, by id — to scroll to the comment you just posted. */
   const rowViews = useRef(new Map<string, View | null>());
   /**
@@ -181,6 +185,8 @@ export default function InlineComments({
     const sub = Keyboard.addListener('keyboardDidShow', () => {
       sub.remove();
       panel.scrollToEnd();
+      // Android resizes the window after the keyboard settles; once more after that.
+      setTimeout(() => panel.scrollToEnd(), 250);
     });
     // Not every open raises the keyboard (it may already be up).
     setTimeout(() => sub.remove(), 1500);
@@ -199,51 +205,37 @@ export default function InlineComments({
     return () => clearTimeout(t);
   }, [rows, awaitingPost, panel, userInfo?.user_id]);
 
-  const replyBanner = replyingTo ? (
-    <View style={[styles.replyBanner, { borderColor: c.borderDark }]}>
-      <Text style={[styles.replyText, { color: c.greyDark }]} numberOfLines={1}>
-        Replying to <Text style={[styles.replyName, { color: c.fg }]}>@{replyingTo.username}</Text>
-      </Text>
-      <TouchableOpacity
-        onPress={() => setReplyingTo(null)}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="Stop replying"
-      >
-        <X size={16} color={c.greyDark} />
-      </TouchableOpacity>
-    </View>
-  ) : null;
+  // gandini's box: your face, the field, a camera, send; who you're replying
+  // to above it, and @-mentions offered as you type one.
+  const composerProps: CommentComposerProps = {
+        value: commentText,
+        onChange: (text) => {
+          setCommentText(text);
+          // A mention whose @name was deleted no longer counts.
+          setMentionedUserIds((ids) => ids.filter((id) => mentionNames.current.get(id) && text.includes(`@${mentionNames.current.get(id)}`)));
+        },
+        onSend: handleSubmit,
+        sending: submitting || photos.preparing,
+        me: variant === 'inline' ? toPerson(userInfo) : null,
+        placeholder: replyingTo ? `Reply to @${replyingTo.username}...` : 'Write a comment...',
+        focusKey: focusKey,
+        onFocusChange: toFootOnOpen,
+        replyTo: replyingTo ? { username: replyingTo.username, onCancel: () => setReplyingTo(null) } : null,
+        photos: photos.photos.map((ph) => ph.uri),
+        onAddPhoto: photos.full ? undefined : () => photos.add('library'),
+        onRemovePhoto: photos.remove,
+        mention: {
+          results: (mentionData?.entries ?? []).map((u: any) => toPerson(u)).filter(Boolean) as any,
+          onQuery: setMentionQuery,
+          onPick: (person) => {
+            if (!person.user_id) return;
+            mentionNames.current.set(person.user_id, person.username ?? '');
+            setMentionedUserIds((ids) => (ids.includes(person.user_id!) ? ids : [...ids, person.user_id!]));
+          },
+        },
+  };
+  const composerEl = <View style={styles.composer}><CommentComposer {...composerProps} /></View>;
 
-  const composerEl = (
-    <Composer
-      ref={composerRef}
-      value={commentText}
-      onOpenChange={toFootOnOpen}
-      onChangeText={(text, ids) => { setCommentText(text); setMentionedUserIds(ids); }}
-      placeholder={replyingTo ? `Reply to @${replyingTo.username}...` : 'Write a comment...'}
-      photos={photos}
-      onSend={handleSubmit}
-      sending={submitting}
-      mentions
-      sendLabel={replyingTo ? 'Reply' : 'Post'}
-      banner={replyBanner}
-      onSuggestionsOpenChange={makeRoom ? setSuggesting : undefined}
-      tone={tone}
-      barStyle={styles.composer}
-      sendIcon
-      attachField
-      // Boxed at a fixed size: in a row whose other child grows, the avatar
-      // was picking up the leftover width and drawing as a wide rectangle
-      // instead of a circle.
-      leading={variant === 'inline' ? (
-        <View style={styles.avatarBox}>
-          <Avatar user={userInfo} size={30} />
-        </View>
-      ) : undefined}
-    />
-  );
-  /** Pinned to the panel's foot instead of after the thread — see `pinComposer`. */
   const pinned = pinComposer && !!panel;
   useLayoutEffect(() => {
     if (pinned) panel!.setFooter(
@@ -265,51 +257,40 @@ export default function InlineComments({
         // the foot by the time the frame draws.
         <View style={{ height: SUGGESTIONS_ROOM }} onLayout={() => panel?.scrollToEnd(false)} />
       ) : null}
-      {title ? <CommentsHeading title={title} count={rows.length} /> : null}
-
-      {isFetching && comments.length === 0 ? (
-        <ActivityIndicator color={c.primaryAlt} style={{ marginVertical: 24 }} />
-      ) : rows.length === 0 ? (
-        variant === 'panel'
-          ? <PanelEmpty>No comments yet</PanelEmpty>
-          : <Text style={[styles.empty, { color: c.greyDark }]}>No comments yet. Be first!</Text>
-      ) : (
-        rows.map((item: any) => {
-          const rowId = rowKey(item);
-          const replyOpen = replyingTo?.rowId === rowId;
-          return (
-          <View key={rowId} ref={(v) => { rowViews.current.set(rowId, v); }} collapsable={false}>
-          <CommentRow
-            comment={item.comment}
-            currentUserId={userInfo?.user_id}
-            isReply={item.isReply}
-            // A thread is one card: without these every reply drew its own
-            // outline, so an answer read as a separate comment that happened
-            // to mention someone.
-            isThreadStart={item.isThreadStart}
-            isThreadEnd={item.isThreadEnd}
-            threadId={item.threadId}
-            onOpenUser={(userId, origin) => setUserSummary({ userId, origin })}
-            backgroundColor={bg}
-            // A panel already insets its content, so the cards take its full width.
-            flush={variant === 'panel'}
-            // The button toggles: a second tap on the lit one stops replying,
-            // and a tap on another comment's moves the reply there.
-            replyOpen={replyOpen}
-            onReply={(threadId, username) => {
-              if (replyOpen) { setReplyingTo(null); return; }
-              setReplyingTo({ rowId, threadId, username });
-              composerRef.current?.open();
-              // Already focused, the field won't announce opening again.
-              if (!pinned) panel?.scrollToEnd();
-            }}
-          />
-          </View>
-          );
-        })
-      )}
-
-      {pinned ? null : composerEl}
+      {/* gandini's thread: the heading, the empty line, each comment, then the box. */}
+      <View style={styles.thread}>
+        <CommentThread
+          title={title || undefined}
+          loading={isFetching && comments.length === 0}
+          empty={variant === 'panel' ? 'No comments yet' : 'No comments yet. Be first!'}
+          comments={rows.map((item: any) => ({ id: rowKey(item), isReply: item.isReply, removed: item.comment.removed }))}
+          item={(c) => {
+            const item: any = rows.find((r: any) => rowKey(r) === c.id);
+            const replyOpen = replyingTo?.rowId === c.id;
+            return (
+              <View ref={(v) => { rowViews.current.set(c.id, v); }} collapsable={false}>
+                <CommentRow
+                  comment={item.comment}
+                  currentUserId={userInfo?.user_id}
+                  isReply={item.isReply}
+                  isThreadStart={item.isThreadStart}
+                  isThreadEnd={item.isThreadEnd}
+                  threadId={item.threadId}
+                  onOpenUser={(userId, origin) => setUserSummary({ userId, origin })}
+                  replyOpen={replyOpen}
+                  onReply={(threadId, username) => {
+                    if (replyOpen) { setReplyingTo(null); return; }
+                    setReplyingTo({ rowId: c.id, threadId, username });
+                    setFocusKey((k) => k + 1);
+                    if (!pinned) panel?.scrollToEnd();
+                  }}
+                />
+              </View>
+            );
+          }}
+          composer={pinned ? null : composerProps}
+        />
+      </View>
 
       <UserSummaryModal
         userId={userSummary?.userId ?? null}
@@ -326,6 +307,7 @@ function rowKey(item: { comment: any }): string {
 }
 
 const styles = StyleSheet.create({
+  thread: { paddingHorizontal: 16 },
   // Set apart from the shelves above it: more room, and a rule you can see.
   // Comments are the page's conversation, not another row of its content.
   framed:     { marginTop: 28, paddingTop: 20, borderTopWidth: 1 },

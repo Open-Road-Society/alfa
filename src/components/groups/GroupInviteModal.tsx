@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { MemberRow } from 'gandini';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { toPerson } from '../social/PostContextRow';
 import {
   View, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, FlatList,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
-import { Search, X, Check, UserPlus, Clock, Ban } from 'lucide-react-native';
+import { TextInput } from '../../theme/Text';
+import { Search, X } from 'lucide-react-native';
 import {
   useGetUsersQuery,
   useGetGroupMembersQuery,
   useInviteGroupMemberMutation,
 } from '../../api/apiService';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
-import UserByline from '../members/UserByline';
 import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
 import EmptyState from '../ui/EmptyState';
 import { useAppSelector } from '../../store/store';
@@ -80,6 +82,7 @@ export default function GroupInviteModal({
   const [pending, setPending] = useState<string | null>(null);
 
   const [inviteMember] = useInviteGroupMemberMutation();
+  const insets = useSafeAreaInsets();
   const { data: members = [] } = useGetGroupMembersQuery(groupId, { skip: !visible });
   // The same endpoint the Members screen browses and searches with — `q` is
   // just a narrower page, so typing and scrolling are one code path.
@@ -166,52 +169,22 @@ export default function GroupInviteModal({
     const requested = status === 'pending';
     const declined = status === 'declined';
     const busy = pending === user.user_id;
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+    const person = toPerson(user);
+    if (!person) return null;
 
-    const state = done
-      ? { label: 'Pending', Icon: Clock }
-      : requested
-        ? { label: 'Requested', Icon: Check }
-        : declined
-          ? { label: 'Declined', Icon: Ban }
-          : null;
-
+    // gandini's member row with its Invite button — or where they stand.
     return (
-      <UserByline
-        user={user}
-        size={38}
-        gap={12}
-        fill
-        sub={name}
-        nameStyle={styles.username}
-        style={[styles.row, { borderBottomColor: c.borderDark }]}
-      >
-
-        {state ? (
-          <View style={[styles.statusPill, { backgroundColor: c.segment }]}>
-            <state.Icon size={12} color={c.grey} strokeWidth={2.6} />
-            <Text style={[styles.statusText, { color: c.grey }]}>{state.label}</Text>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={[styles.inviteBtn, { backgroundColor: c.primaryAlt }, busy && styles.inviteBtnBusy]}
-            onPress={() => invite(user)}
-            disabled={busy}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={`Invite @${user.username}`}
-          >
-            {busy
-              ? <ActivityIndicator size="small" color={COLOR_BLACK} />
-              : (
-                <>
-                  <UserPlus size={14} color={COLOR_BLACK} strokeWidth={2.6} />
-                  <Text style={styles.inviteText}>Invite</Text>
-                </>
-              )}
-          </TouchableOpacity>
-        )}
-      </UserByline>
+      <View style={styles.memberRow}>
+        <MemberRow
+          person={person}
+          compact
+          invite={{
+            status: done ? 'invited' : requested ? 'requested' : declined ? 'declined' : null,
+            busy,
+            onInvite: () => invite(user),
+          }}
+        />
+      </View>
     );
   };
 
@@ -220,7 +193,9 @@ export default function GroupInviteModal({
       visible={visible}
       onClose={onClose}
       title={groupTitle ? `Invite to ${groupTitle}` : 'Invite Members'}
-      heightRatio={0.9}
+      // The whole height, the list running to the device's bottom edge and padding its own foot.
+      fullHeight
+      edgeToEdge
     >
       {/* Outside the list, so it stays put while the names scroll under it. */}
       <View style={styles.searchWrap}>
@@ -249,7 +224,7 @@ export default function GroupInviteModal({
         keyExtractor={(u) => u.user_id}
         renderItem={renderRow}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 32 }]}
         keyboardShouldPersistTaps="handled"
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
@@ -272,6 +247,8 @@ export default function GroupInviteModal({
 }
 
 const styles = StyleSheet.create({
+  // The pane's own gutter is the only side room — each row runs the full width.
+  memberRow: { alignSelf: 'stretch', paddingBottom: 8 },
   searchWrap: { paddingHorizontal: PANE_GUTTER, paddingTop: 12, paddingBottom: 4 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 9,

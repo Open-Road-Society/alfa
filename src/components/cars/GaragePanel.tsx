@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Car } from 'lucide-react-native';
 import GrowPanel, { type GrowOrigin } from '../ui/GrowPanel';
 import SlidePanel from '../ui/SlidePanel';
-import CarTasksPane from './CarTasksPane';
 import GarageCarCard from './GarageCarCard';
 import HeadingActionButton from '../ui/HeadingActionButton';
 import EmptyState from '../ui/EmptyState';
@@ -16,7 +15,7 @@ import { useGetUserGarageQuery, useGetCarsQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
 import { useIsPro, useBrandColor } from '../../hooks/useBrandColor';
-import { PILL_RADIUS, COMMON_RADIUS, carLimitFor, garageFull, showProGarageFull, GARAGE_UPSELL } from '../../constants/config';
+import { PILL_RADIUS, COMMON_RADIUS, carLimitFor, garageFull, showProGarageFull, GARAGE_UPSELL, FEED_CARD_GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /**
@@ -70,8 +69,6 @@ export default function GaragePanel({ visible, origin, onClose, owner, drop = fa
   const [headHeight, setHeadHeight] = useState(0);
   const { height: screenH } = useWindowDimensions();
   const atLimit = garageFull(isPro, cars.length);
-  // A car's tasks, open in the pane over the garage (CarTasksPane).
-  const [tasksCar, setTasksCar] = useState<{ id: string; title: string } | null>(null);
 
   const body = ({ closeThen, fitHeight }: { closeThen: (run?: () => void) => void; fitHeight: (h: number) => void }) => {
     const go = (name: string, params?: object) => closeThen(() => navigation.navigate(name, params));
@@ -162,19 +159,8 @@ export default function GaragePanel({ visible, origin, onClose, owner, drop = fa
               ListHeaderComponent={drop ? head : undefined}
               data={cars}
               keyExtractor={(item) => item.internal_id}
-              renderItem={({ item }) => visiting ? (
-                <GarageCarCard car={item} onPress={() => go('CarDetail', { carId: item.internal_id })} />
-              ) : (
-                <GarageCarCard
-                  car={item}
-                  onPress={() => go('CarDetail', { carId: item.internal_id })}
-                  // Over the garage, which stays open — not a page the garage closes for.
-                  onTasksPress={() => setTasksCar({
-                    id: item.internal_id,
-                    title: [item.year, item.make, item.model].filter(Boolean).join(' '),
-                  })}
-                  onEditPress={() => go('CarCreate', { carId: item.internal_id })}
-                />
+              renderItem={({ item }) => (
+                <GarageCarCard car={item} stats="none" onPress={() => go('CarDetail', { carId: item.internal_id })} />
               )}
               // Your own empty garage gets the one big thing to do, centred
               // half way down the screen in the full-height pane. Someone
@@ -222,7 +208,6 @@ export default function GaragePanel({ visible, origin, onClose, owner, drop = fa
           message={GARAGE_UPSELL.message}
         />
         {/* Inside the panel, so it comes up over it (both are Modals). */}
-        <CarTasksPane car={tasksCar} onClose={() => setTasksCar(null)} />
       </>
     );
   };
@@ -262,7 +247,7 @@ const styles = StyleSheet.create({
   loading:     { paddingVertical: 60, alignItems: 'center' },
   // No flexGrow: the list's content height is what sizes the panel, and
   // stretched to fill it, it would only ever report the panel back.
-  list:        { paddingTop: LIST_TOP, paddingBottom: LIST_FOOT },
+  list:        { paddingTop: LIST_TOP, paddingBottom: LIST_FOOT, paddingHorizontal: FEED_CARD_GUTTER },
   firstCar:    { paddingHorizontal: 16, paddingVertical: 24 },
   firstCarBtn: {
     alignSelf: 'center', height: FIRST_CAR_H, paddingHorizontal: 28,

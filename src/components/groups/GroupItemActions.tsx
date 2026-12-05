@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import PostActionRail from '../social/PostActionRail';
 import { usePostLike } from '../../hooks/usePostLike';
+import { groupPostKind } from 'gandini';
 import type { Post } from '../../types/api';
 
 export type GroupItemKind = 'news' | 'discussion' | 'resource';
@@ -29,7 +30,7 @@ export default function GroupItemActions({ kind, item, style }: {
 }) {
   const like = usePostLike({
     postId: item.internal_id,
-    entryType: ENTRY_TYPE[kind],
+    entryType: groupPostKind(kind).entryType,
     ownerId: item.user_id,
     initialLiked: item.isLiked ?? false,
     initialCount: item.like_count ?? 0,
@@ -40,7 +41,7 @@ export default function GroupItemActions({ kind, item, style }: {
       <PostActionRail
         // The rail reads a post's id and comment count; these have both.
         post={{ internal_id: item.internal_id, comment_count: item.comment_count ?? 0 } as Post}
-        entryType={ENTRY_TYPE[kind]}
+        entryType={groupPostKind(kind).entryType}
         like={like}
         likers={item.likers ?? []}
         vertical={false}
@@ -54,11 +55,6 @@ export default function GroupItemActions({ kind, item, style }: {
  * What likes and comments on each are filed under — the strings horacio's
  * contentRef resolves, and the ones the detail's comment thread already used.
  */
-const ENTRY_TYPE: Record<GroupItemKind, string> = {
-  news: 'groupnews',
-  discussion: 'groupdiscussion',
-  resource: 'groupresource',
-};
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'flex-end' },

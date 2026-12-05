@@ -1,4 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { toPerson } from '../../components/social/PostContextRow';
+import { StatCard, PhotoCard, ActionRail, Avatar as GAvatar, Tabs, CarHeader, RoundButton, Button as GButton } from 'gandini';
+import { usePostLike } from '../../hooks/usePostLike';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, Pressable, Dimensions, FlatList, Modal, StatusBar, SafeAreaView as RNSafeAreaView, ActivityIndicator, Alert, Animated, Platform, Share,
 } from 'react-native';
@@ -97,18 +100,18 @@ import { handleize } from '../../utils/handleize';
 import {
   COMMON_RADIUS,
   PILL_RADIUS,
-  COLOR_BADGE_DEFAULT,
-  COLOR_BADGE_GARAGE,
-  COLOR_BADGE_UPDATE,
-  COLOR_BADGE_LISTING,
-  COLOR_BADGE_RECORD,
-  COLOR_BADGE_SPOT,
+  BADGE_SAND,
+  BADGE_CLAY,
+  BADGE_SKY,
+  BADGE_SAGE,
   COLOR_BLACK,
-  COLOR_GRAY_141,
+  COLOR_LIGHT_GREY,
   COLOR_GRAY_236,
-  COLOR_GRAY_42,
+  COLOR_DARK_GREY,
   COLOR_WHITE,
-  SHEET_RADIUS, SURFACE_BLACK, SURFACE_DARK, SURFACE_MID
+  SHEET_RADIUS,
+  SURFACE_BLACK,
+  SURFACE_DARK,
 } from '../../constants/config';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
 import { FONT_INTER } from '../../constants/fonts'
@@ -154,18 +157,18 @@ const REACTION_TABS: CarActivityTab[] = ['followers', 'likes', 'comments'];
 const SHEET_BG = SURFACE_DARK;
 const SHEET_HEADER_BG = SURFACE_BLACK;
 const SHEET_FG = COLOR_GRAY_236;
-const SHEET_BORDER = COLOR_GRAY_42;
-const SHEET_PLACEHOLDER = COLOR_GRAY_42;
+const SHEET_BORDER = COLOR_DARK_GREY;
+const SHEET_PLACEHOLDER = COLOR_DARK_GREY;
 
 // Car-type badge colors — mirrors CarPosterCard so type badges read the same everywhere.
 const CAR_TYPE_COLORS: Record<string, { bg: string; text: string }> = {
-  'daily':        { bg: COLOR_BADGE_DEFAULT, text: COLOR_BLACK },
-  'weekend':      { bg: COLOR_BADGE_RECORD, text: COLOR_BLACK },
-  'project':      { bg: COLOR_BADGE_SPOT, text: COLOR_BLACK },
-  'garage-queen': { bg: COLOR_BADGE_GARAGE, text: COLOR_BLACK },
-  'overland':     { bg: COLOR_BADGE_UPDATE, text: COLOR_BLACK },
-  'part-out':     { bg: COLOR_BADGE_LISTING, text: COLOR_BLACK },
-  'other':        { bg: COLOR_BADGE_DEFAULT, text: COLOR_BLACK },
+  'daily':        { bg: BADGE_SAND, text: COLOR_BLACK },
+  'weekend':      { bg: BADGE_SKY, text: COLOR_BLACK },
+  'project':      { bg: BADGE_CLAY, text: COLOR_BLACK },
+  'garage-queen': { bg: BADGE_CLAY, text: COLOR_BLACK },
+  'overland':     { bg: BADGE_SKY, text: COLOR_BLACK },
+  'part-out':     { bg: BADGE_SAGE, text: COLOR_BLACK },
+  'other':        { bg: BADGE_SAND, text: COLOR_BLACK },
 };
 
 const CAR_TILES: {
@@ -186,26 +189,25 @@ const CAR_TILES: {
 // ── Album card ───────────────────────────────────────────────────────────────
 
 function AlbumCard({ album, onPress, onManage, height }: { album: CarGalleryAlbum; onPress: () => void; onManage?: () => void; /** Half the strip, less the gap — see CarGalleryStrip's stripH. */ height?: number }) {
+  const h = height ?? (GALLERY_HEIGHT - 10) / 2;
   const thumb = album.gallery?.[0] ? imageUrl(album.gallery[0].filename, 'small') : null;
+  // gandini's PhotoCard at the strip's cell shape; the owner's ⋯ over its corner.
   return (
-    <TouchableOpacity style={[styles.albumCard, height != null && { height }]} onPress={onPress} activeOpacity={0.85}>
-      {thumb
-        ? <Image source={{ uri: thumb }} style={StyleSheet.absoluteFill} contentFit="cover" />
-        : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.brgLight }]} />
-      }
-      <View style={styles.albumOverlay}>
-        <Text style={styles.albumTitle} numberOfLines={1}>{album.title ?? 'Album'}</Text>
-        <View style={styles.albumCountRow}>
-          <Images size={12} color="rgba(255,255,255,0.85)" />
-          <Text style={styles.albumCount}>{album.gallery?.length ?? 0}</Text>
-        </View>
-      </View>
+    <View style={{ width: ALBUM_COL_WIDTH }}>
+      <PhotoCard
+        photoUri={thumb}
+        title={album.title ?? 'Album'}
+        badge={{ label: String(album.gallery?.length ?? 0), icon: 'images' }}
+        emptyIcon="images"
+        ratio={ALBUM_COL_WIDTH / h}
+        onPress={onPress}
+      />
       {onManage && (
-        <TouchableOpacity style={styles.albumManageBtn} onPress={(e) => { e.stopPropagation(); onManage(); }} hitSlop={6}>
+        <TouchableOpacity style={styles.albumManageBtn} onPress={onManage} hitSlop={6}>
           <MoreHorizontal size={16} color="rgba(255,255,255,0.9)" />
         </TouchableOpacity>
       )}
-    </TouchableOpacity>
+    </View>
   );
 }
 
@@ -387,23 +389,6 @@ function FilterChip({ label, active, onPress, accent }: { label: string; active:
       activeOpacity={0.8}
     >
       <Text style={[styles.filterChipText, { color: active ? pillTextColor(accent) : SHEET_FG }]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
-// ── Record pill (the Records section's category filter) ──────────────────────
-
-/** Light grey when it's the one showing, a dark wash otherwise — the web's pills. */
-function RecordPill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <TouchableOpacity
-      style={[styles.recordPill, { backgroundColor: active ? '#D9D9D9' : 'rgba(255,255,255,0.08)' }]}
-      onPress={onPress}
-      activeOpacity={0.8}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-    >
-      <Text style={[styles.recordPillText, { color: active ? COLOR_BLACK : COLOR_WHITE }]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -1120,7 +1105,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
             <CarGridItem
               key={c.internal_id}
               item={c}
-              overlay
               // Back to the top of the page as the panel goes, so the car
               // that's opened starts at its photo rather than down here.
               onPress={() => closePaneThen(() => {
@@ -1305,6 +1289,15 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     }
   };
 
+  // The heart's state — a hook, so above the early return.
+  const carLike = usePostLike({
+    postId: car?.internal_id ?? '',
+    entryType: (car as any)?.entry_type ?? 'garagecar',
+    ownerId: car?.user_id,
+    initialLiked: (car as any)?.isLiked ?? false,
+    initialCount: (car as any)?.like_count ?? 0,
+  });
+
   if (isLoading || !car) return <Spinner fullScreen />;
 
   const owner = car.user;
@@ -1342,11 +1335,9 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 
   // Three to a row. Named for what it is rather than `specPairs`, which stopped
   // being true the moment the table gained a column.
-  // The specs as columns of two — the carousel fills down, then across.
-  const specColumns: (typeof specs)[] = [];
-  for (let i = 0; i < specs.length; i += 2) {
-    specColumns.push(specs.slice(i, i + 2));
-  }
+  // The specs as two rows, filled down then across (Year over Make, Model over Trim…).
+  const specRowsNatural: (typeof specs)[] = [specs.filter((_, i) => i % 2 === 0), specs.filter((_, i) => i % 2 === 1)]
+    .filter((row) => row.length > 0);
 
   /**
    * The sections this car actually has something in.
@@ -1433,6 +1424,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
       image: photo?.filename ? imageUrl(photo.filename) : null,
       title: mod.title ?? 'Mod',
       badge: MOD_TYPES.find((t) => t.key === (mod.type || mod.category))?.label,
+      emptyIcon: 'wrench',
       onPress: () => setModSummary(mod),
     };
   };
@@ -1446,7 +1438,9 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
       key: entry.internal_id,
       image: photo?.filename ? imageUrl(photo.filename) : null,
       title: entry.title ?? 'Entry',
-      subtitle: entry.created_at ? format(new Date(entry.created_at), 'MMM d, yyyy') : undefined,
+      // The date in the badge, as murray has it.
+      badge: entry.created_at ? format(new Date(entry.created_at), 'MMM d, yyyy') : undefined,
+      emptyIcon: 'book',
       onPress: () => setJournalSummary(entry),
     };
   };
@@ -1464,7 +1458,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     image: album.gallery?.[0]?.filename ? imageUrl(album.gallery[0].filename) : null,
     title: album.title ?? 'Album',
     badge: String(album.gallery?.length ?? 0),
-    BadgeIcon: Images,
+    badgeIcon: 'images',
     onPress: () => openAlbum(album),
   });
 
@@ -1477,24 +1471,15 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 
   const recordFiltersEl = categoryKeys.length > 1 ? (
     <View style={[styles.recordFilters, { borderBottomColor: SHEET_BORDER }]}>
-      {/* One row that scrolls sideways, rather than a block of wrapped
-          chips above the list it filters. */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.recordFilterRow}
-      >
-        <FilterChip label="All" active={!recordCategory} accent={colors.primaryAlt} onPress={() => setRecordCategory(null)} />
-        {categoryKeys.map((c) => (
-          <FilterChip
-            key={c}
-            label={CATEGORY_LABELS[c] ?? c}
-            active={recordCategory === c}
-            accent={categoryColor(c)}
-            onPress={() => setRecordCategory(recordCategory === c ? null : c)}
-          />
-        ))}
-      </ScrollView>
+      {/* gandini's filter buttons: All, then each kind this car has. */}
+      <View style={styles.recordFilterRow}>
+        <Tabs
+          variant="filter"
+          items={[{ key: 'all', label: 'All' }, ...categoryKeys.map((c) => ({ key: c, label: CATEGORY_LABELS[c] ?? c }))]}
+          value={recordCategory ?? 'all'}
+          onChange={(k) => setRecordCategory(k === 'all' ? null : k)}
+        />
+      </View>
     </View>
   ) : null;
 
@@ -1664,201 +1649,50 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           />
         </View>
 
-        {/* The car's name, under its photos and over its owners: the
-            pictures lead the page, and the name reads as the caption to them.
-            The spec sits under it, close to the name it describes. */}
-        <ScreenHeading
-          dense
-          title={car.title || [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ')}
-          // At the name's right — the car's own settings, apart from like and
-          // comment, which are things you do to the car rather than to the page.
-          right={
-            isOwnerOrCoOwner ? (
-              // Adding to the car, then its settings. The + on the brand colour
-              // (blue, or Pro red) in black — it's the one that adds; the cog
-              // an outline.
-              <View style={styles.headerActions}>
+        {/* gandini's CarHeader: the name and the car's controls, what kind of
+            car it is, then who owns it opposite how it's been received. */}
+        <View style={[styles.titleSection]}>
+          <CarHeader
+            title={car.title || [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ')}
+            subtitle={car.title ? [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ') || undefined : undefined}
+            type={car.type}
+            category={car.category}
+            pad={{ x: 'xs', t: 'md' }}
+            actions={isOwnerOrCoOwner ? (
+              <>
                 {/* A Pro member's to-do list, first in the row. */}
                 {isPro && todosButton}
-                <TouchableOpacity
-                  onPress={handleAddPress}
-                  hitSlop={8}
-                  style={[styles.cogBtn, { backgroundColor: brand }]}
-                  activeOpacity={0.75}
-                  accessibilityRole="button"
-                  accessibilityLabel="Add content to this car"
-                >
-                  <Plus size={24} color={COLOR_BLACK} strokeWidth={2.6} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleMenuPress}
-                  hitSlop={8}
-                  style={[styles.cogBtn, styles.cogOutline, { borderColor: colors.grey }]}
-                  activeOpacity={0.75}
-                  accessibilityRole="button"
-                  accessibilityLabel="Car options"
-                >
-                  <Settings size={21} color={COLOR_WHITE} />
-                </TouchableOpacity>
-              </View>
+                <GButton label="Add" icon="plus" size="sm" onPress={handleAddPress} />
+                <RoundButton icon="settings" label="Car options" onPress={handleMenuPress} />
+              </>
             ) : (
               // Someone else's car: save it, or report it.
-              <View style={styles.headerActions}>
-                <View style={styles.headerMenuBtn}>
-                  <CarBookmarkButton carId={carId} size={20} color={colors.grey} />
-                </View>
-                <View style={styles.headerMenuBtn}>
-                  <ReportButton contentType="car" contentId={carId} size={18} />
-                </View>
-              </View>
-            )
-          }
-          meta={car.title || car.type || car.category ? (
-            <>
-              {/* The spec, then what kind of car it is, under it. The spec
-                  only appears when the name isn't already the spec. */}
-              <View style={styles.metaLeft}>
-              {car.title ? (
-                <View style={styles.specChip}>
-                  {/* Plain words under the name, not a chip. One line: a long
-                      trim trails off rather than wrapping. */}
-                  <Text style={[styles.specChipText, { color: COLOR_WHITE }]} numberOfLines={1}>
-                    {[car.year, car.make, car.model, car.trim].filter(Boolean).join(' ')}
-                  </Text>
-                </View>
-              ) : null}
-              {car.type || car.category ? (
-                <View style={styles.carBadges}>
-                  {car.type ? (
-                    <View style={[styles.carBadge, { backgroundColor: (CAR_TYPE_COLORS[car.type] ?? CAR_TYPE_COLORS.other).bg }]}>
-                      <Text style={[styles.carBadgeText, { color: (CAR_TYPE_COLORS[car.type] ?? CAR_TYPE_COLORS.other).text }]}>{carTypeLabel(car.type)}</Text>
-                    </View>
-                  ) : null}
-                  {car.category ? (
-                    <View style={[styles.carBadge, { backgroundColor: CATEGORY_COLORS[car.category]?.bg ?? colors.segment }]}>
-                      <Text style={[styles.carBadgeText, { color: CATEGORY_COLORS[car.category]?.text ?? COLOR_WHITE }]}>{carCategoryLabel(car.category)}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-              </View>
-
-            </>
-          ) : undefined}
-        />
-
-        {/* ── Title + owners ── */}
-        <View style={[styles.titleSection]}>
-          <View style={styles.titleRow}>
-            {/* Who owns the car, opposite what you can do to it. This used to
-                sit on its own line below; in the row it fills the left side the
-                actions were being pushed away from, and the two read as one
-                band rather than two half-empty ones. */}
-            <View style={styles.titleLeft}>
-              {(owner || coOwnerData) && (
-                <View style={styles.ownersRow}>
-                  {owner && (
-                    // Their summary first, grown from the chip — the profile
-                    // is the summary's own button.
-                    <UserByline
-                      user={owner}
-                      size={26}
-                      gap={7}
-                      name={displayName}
-                      color={colors.fgDark}
-                      nameStyle={styles.ownerChipName}
-                      style={styles.ownerChip}
-                      onPress={(o) => openUser(owner.user_id, o, userPreview(owner))}
-                      activeOpacity={0.8}
-                      accessibilityLabel={displayName}
-                    />
-                  )}
-                  {coOwnerData && (
-                    <>
-                      {/* A link between the two: the second co-owns the first's car. */}
-                      <Link2 size={14} color={colors.grey} strokeWidth={2.4} />
-                      <UserByline
-                        user={coOwnerData}
-                        size={26}
-                        gap={7}
-                        name={coOwnerName}
-                        color={colors.fgDark}
-                        nameStyle={styles.ownerChipName}
-                        style={styles.ownerChip}
-                        onPress={(o) => openUser(coOwnerData.user_id, o, userPreview(coOwnerData))}
-                        activeOpacity={0.8}
-                        accessibilityLabel={coOwnerName}
-                      />
-                    </>
-                  )}
-                </View>
-              )}
-            </View>
-            {/* Liking and commenting sit with the car's other controls rather
-                than in a bar of their own below the description — they are two
-                icons, and a full-width rule under a paragraph to hold them read
-                as the end of the page. */}
-            <View style={styles.titleActions}>
-              {/* Like and comment in one solid black pill — the feed cards'
-                  actions pill, so the car's reactions look the same everywhere. */}
-              <View style={styles.actionsPill}>
-                {/* Who follows the car, first. Followers, likers and comments
-                    are one panel, tabbed, opened on whichever was tapped. */}
-                <SummaryTouchable
-                  style={styles.pillItem}
-                  onPress={(o) => setReactions({ tab: 'followers', origin: o })}
-                  activeOpacity={0.7}
-                  accessibilityLabel={`${carFollowersData?.total ?? carFollowers.length} followers`}
-                >
-                  <Users size={18} color={COLOR_WHITE} />
-                  <Text style={styles.pillItemCount}>{carFollowersData?.total ?? carFollowers.length}</Text>
-                </SummaryTouchable>
-                {/* The count stays white; only the heart goes red, and only
-                    once you've liked it. Your own car — owner or co-owner —
-                    can't be liked: its heart opens who did. */}
-                <LikeButton
-                  documentId={car.internal_id}
-                  entryType={(car as any).entry_type ?? 'garagecar'}
-                  ownerId={car.user_id}
-                  isOwn={isOwnerOrCoOwner}
-                  initialCount={(car as any).like_count ?? 0}
-                  initialLiked={(car as any).isLiked ?? false}
-                  size={18}
-                  color={COLOR_WHITE}
-                  countColor={COLOR_WHITE}
-                  onShowLikers={(o) => setReactions({ tab: 'likes', origin: o })}
-                />
-                <View ref={commentBtnRef} collapsable={false}>
-                  <CommentButton
-                    documentId={car.internal_id}
-                    count={commentCount ?? 0}
-                    onPress={() => measureOrigin(commentBtnRef.current, (o) => setReactions({ tab: 'comments', origin: o }))}
-                    color={COLOR_WHITE}
-                  />
-                </View>
-                {/* Share the car's page on the website, not a deep link — the
-                    point is sending it to people who don't have the app. */}
-                <TouchableOpacity
-                  style={styles.pillItem}
-                  onPress={() => {
-                    const url = `https://openroadsociety.co/car/${car.internal_id}`;
-                    const title = carShareTitle(car);
-                    // iOS shows `url` as a link preview; Android only shares
-                    // `message`, so the link has to ride in it there.
-                    Share.share(
-                      Platform.OS === 'ios' ? { url, title } : { message: url, title },
-                    ).catch(() => {});
-                  }}
-                  hitSlop={6}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel="Share car"
-                >
-                  <ShareIcon size={18} color={COLOR_WHITE} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
+              <>
+                <RoundButton><CarBookmarkButton carId={carId} size={20} color={colors.grey} /></RoundButton>
+                <RoundButton><ReportButton contentType="car" contentId={carId} size={18} /></RoundButton>
+              </>
+            )}
+            owners={[
+              ...(owner ? [{ person: toPerson(owner)!, role: 'Owner' }] : []),
+              ...(coOwnerData ? [{ person: toPerson(coOwnerData)!, role: 'Co-owner' }] : []),
+            ]}
+            onPressOwner={(person, o) => {
+              const u = [owner, coOwnerData].find((x) => x?.username === person.username);
+              if (u) openUser(u.user_id, o, userPreview(u));
+            }}
+            reactions={[
+              { key: 'followers', icon: 'users', count: carFollowersData?.total ?? carFollowers.length, label: 'Followers', onPress: (o) => setReactions({ tab: 'followers', origin: o as any }) },
+              { key: 'comments', icon: 'comment', count: commentCount ?? 0, label: 'Comments', onPress: (o) => setReactions({ tab: 'comments', origin: o as any }) },
+              { key: 'like', icon: 'heart', count: carLike.count, on: carLike.liked, label: carLike.liked ? 'Liked' : 'Like',
+                onPress: (o) => (isOwnerOrCoOwner || carLike.liked ? setReactions({ tab: 'likes', origin: o as any }) : carLike.toggle()),
+                faces: { people: [], total: carLike.count, label: 'See who liked this', onPress: (o) => setReactions({ tab: 'likes', origin: o as any }) } },
+              { key: 'share', icon: 'share', label: 'Share car', onPress: () => {
+                // The website's page, not a deep link — for people without the app.
+                const url = `https://openroadsociety.co/car/${car.internal_id}`;
+                Share.share(Platform.OS === 'ios' ? { url, title: carShareTitle(car) } : { message: url, title: carShareTitle(car) }).catch(() => {});
+              } },
+            ]}
+          />
 
           {/* What's still missing on your own car — a photo, its specs, a first
               mod — each finished in a panel right here. Nothing once done. */}
@@ -1932,23 +1766,20 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            // Its content's height, never more: a ScrollView grows by default,
+            // and took the page's spare height while the sections below loaded.
+            style={styles.specsScroll}
             contentContainerStyle={styles.specsTable}
-            snapToInterval={SPEC_TILE_W + 8}
-            snapToAlignment="start"
-            decelerationRate="fast"
           >
-            {specColumns.map((col) => (
-              <View key={col.map((sp) => sp.label).join('-')} style={styles.specsColumn}>
-                {col.map((spec) => (
-                  <View key={spec.label} style={styles.specsCell}>
-                    <Text style={[styles.specsLabel, { color: COLOR_GRAY_141 }]} numberOfLines={1}>{spec.label}</Text>
-                    <Text style={[styles.specsValue, { color: colors.fg }]} numberOfLines={1}>
-                      {spec.value}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ))}
+            {/* Two rows, each card as wide as its own words — the rows needn't line up. */}
+            <View style={styles.specsRows}>
+              {specRowsNatural.map((row) => (
+                <View key={row.map((sp) => sp.label).join('-')} style={styles.specsRow}>
+                  {/* Each card its own width, up to gandini's cap (SIZE.stat). */}
+                  {row.map((spec) => <StatCard key={spec.label} label={spec.label} value={spec.value!} />)}
+                </View>
+              ))}
+            </View>
           </ScrollView>
         )}
 
@@ -1990,43 +1821,29 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
               {/* Restoration, Maintenance, Show… — only the kinds this car
                   has, and only when there's more than one to choose between. */}
               {recordKinds.length > 1 && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.recordPills}
-                >
-                  {[null, ...recordKinds].map((k) => (
-                    <RecordPill
-                      key={k ?? 'all'}
-                      label={k ? (CATEGORY_LABELS[k] ?? k) : 'All'}
-                      active={recordKind === k}
-                      onPress={() => pickRecordKind(k)}
-                    />
-                  ))}
-                  <RowEndSpacer />
-                </ScrollView>
+                // gandini's filter: outlined pills, the chosen one filled — the web's.
+                <View style={styles.recordPills}>
+                  <Tabs
+                    variant="filter"
+                    items={[{ key: 'all', label: 'All' }, ...recordKinds.map((k) => ({ key: k, label: CATEGORY_LABELS[k] ?? k }))]}
+                    value={recordKind ?? 'all'}
+                    onChange={(k) => pickRecordKind(k === 'all' ? null : k)}
+                  />
+                </View>
               )}
               {records.length === 0
                 ? (recordsPaging ? <PaneLoading /> : null)
                 : (
-                  // Each card its own height, alternating left and right.
-                  <MasonryGrid
-                    style={styles.recordsGrid}
-                    items={records}
-                    keyOf={(p) => p.internal_id}
-                    renderItem={(item) => (
-                      <FeedItemCard post={item} noInset onPress={() => setRecordSummary(item)} />
-                    )}
-                  />
+                  // One column, each card the full width.
+                  <View style={styles.recordsGrid}>
+                    {records.map((item) => (
+                      <FeedItemCard key={item.internal_id} post={item} noInset onPress={() => setRecordSummary(item)} />
+                    ))}
+                  </View>
                 )}
               {records.length > 0 && records.length < recordsTotal && (
                 <View style={styles.recordsMore}>
-                  <Button
-                    label="Load more"
-                    variant="outline"
-                    loading={recordsPaging}
-                    onPress={() => setRecordsPage((p) => p + 1)}
-                  />
+                  <GButton variant="outlined" label={'Load more'} busy={recordsPaging} onPress={() => setRecordsPage((p) => p + 1)} />
                 </View>
               )}
             </View>
@@ -2134,7 +1951,9 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           onPostPress={(post) => setRecordSummary(post)}
           onViewAll={() => setPane('tagged')}
         />
-        {/* Pro videos it's tagged in — locked for anyone who isn't Pro. */}
+        </View>
+        {/* Pro videos it's tagged in — their own tab; locked for anyone who isn't Pro. */}
+        <View onLayout={sectionTabs.measure('proVideos')}>
         <TaggedProVideosShelf params={{ car_id: car.internal_id }} ruled />
         </View>
 
@@ -2603,17 +2422,16 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 /** The car's lists at the foot of the page. Off for now. */
 const SHOW_CAR_LISTS = false;
 
-/** A spec tile's width in the carousel — most of the screen, so the next column peeks in. */
-const SPEC_TILE_W = Math.round(Dimensions.get('window').width * 0.45);
-
 /** The page's sections under the specs, in order — each a sub tab that scrolls to it. */
-const CAR_SECTIONS: { key: 'journal' | 'records' | 'mods' | 'galleries' | 'related' | 'tagged' | 'routes' | 'lists'; label: string }[] = [
+const CAR_SECTIONS: { key: 'journal' | 'records' | 'mods' | 'galleries' | 'related' | 'tagged' | 'proVideos' | 'routes' | 'lists'; label: string; pro?: boolean }[] = [
   { key: 'journal',   label: 'Journal' },
   { key: 'records',   label: 'Records' },
   { key: 'mods',      label: 'Mods' },
   { key: 'galleries', label: 'Galleries' },
   { key: 'related',   label: 'More' },
   { key: 'tagged',    label: 'Tagged' },
+  // Pro red with the wheel; only there when Pro videos are tagged with the car.
+  { key: 'proVideos', label: 'Pro videos', pro: true },
   { key: 'routes',    label: 'Routes' },
   { key: 'lists',     label: 'Lists' },
 ];
@@ -2657,11 +2475,7 @@ function useAccumulated<T extends { internal_id: string }>(entries: T[] | undefi
 function ShowMore({ shown, total, loading, onPress }: { shown: number; total: number; loading: boolean; onPress: () => void }) {
   if (shown >= total) return null;
   return (
-    <TouchableOpacity style={styles.showMore} onPress={onPress} disabled={loading} activeOpacity={0.8}>
-      {loading
-        ? <ActivityIndicator size="small" color={COLOR_WHITE} />
-        : <Text style={styles.showMoreText}>Show more ({total - shown})</Text>}
-    </TouchableOpacity>
+    <View style={styles.showMore}><GButton variant="outlined" label={`Show more (${total - shown})`} busy={loading} onPress={onPress} /></View>
   );
 }
 
@@ -2680,16 +2494,10 @@ const PILL_ROW_H = 38;
 
 const styles = StyleSheet.create({
   paneGrid: { paddingHorizontal: 12, paddingTop: 12 },
-  recordPills: { paddingLeft: 16, gap: 8, paddingBottom: 12 },
-  recordPill: { height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  recordPillText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
-  recordsGrid: { paddingHorizontal: 16 },
+  recordPills: { paddingLeft: 16, paddingBottom: 12 },
+  recordsGrid: { paddingHorizontal: 16, gap: 12 },
   recordsMore: { alignItems: 'center', marginTop: 20 },
-  showMore: {
-    alignSelf: 'center', marginTop: 14, minWidth: 160, alignItems: 'center',
-    paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  showMoreText: { fontSize: 13.5, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  showMore: { alignItems: 'center', marginTop: 14 },
 
   /**
    * Sizes to what's in it.
@@ -2778,8 +2586,9 @@ const styles = StyleSheet.create({
   // Centred, not top-aligned: the actions are 34pt tall and the subtitle is one
   // small line, so flex-start left it hanging off the top of the buttons.
   // On the section's own side padding — the rest of the page's.
-  titleRow:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  titleLeft:      { flex: 1, marginRight: 8 },
+  // Owners on one row, the rail on its own row under them.
+  titleRow:       { flexDirection: 'column', alignItems: 'flex-start', gap: 12 },
+  titleLeft:      { alignSelf: 'stretch' },
   // No circle behind it. The width stays so the glyph keeps a real tap target
   // and the heading's right edge doesn't shift with it.
   headerMenuBtn: {
@@ -2800,7 +2609,7 @@ const styles = StyleSheet.create({
   pillItem:       { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 4 },
   pillItemCount:  { fontSize: 13, fontFamily: FONT_INTER.medium, color: COLOR_WHITE },
   cogBtn:         { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_BLACK },
-  titleActions:   { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  titleActions:   { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: -4 },
   // `flexShrink` on the left group only: a long spec truncates before it can
   // push the type and category chips off the row.
   metaLeft:       { flexShrink: 1, minWidth: 0 },
@@ -2831,9 +2640,8 @@ const styles = StyleSheet.create({
   // The owners in one solid black pill, the height of the like/comment pill beside it.
   ownersRow:       {
     flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1,
-    height: PILL_ROW_H, paddingLeft: 6, paddingRight: 12, borderRadius: 999,
     // As wide as the names in it, no wider.
-    backgroundColor: COLOR_BLACK, alignSelf: 'flex-start',
+    alignSelf: 'flex-start',
   },
   ownerChip:       { flexShrink: 1 },
   ownerChipName:   { fontSize: 14, fontFamily: FONT_INTER.bold },
@@ -2868,7 +2676,7 @@ const styles = StyleSheet.create({
   // The row runs to the panel's edges; its inset is the content's padding.
   // The panel's header now, so it brings the room from the panel's top edge.
   recordFilters:   { paddingTop: 14, paddingBottom: 10, borderBottomWidth: 1 },
-  recordFilterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 12 },
+  recordFilterRow: { paddingHorizontal: 12 },
   filterChip:      { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   filterChipText:  { fontSize: 12, fontFamily: FONT_INTER.bold },
 
@@ -2877,22 +2685,16 @@ const styles = StyleSheet.create({
   // the spacing between rows.
   // The carousel's row: from the page's edge, the columns 8 apart.
   specsTable: {
-    flexDirection: 'row', gap: 8,
-    paddingHorizontal: 12, marginTop: 4, marginBottom: 14,
+    // No margin under: the section tabs below bring their own 14 on top.
+    paddingHorizontal: 12, marginTop: 4,
   },
-  specsColumn: { width: SPEC_TILE_W, gap: 8 },
+  specsScroll: { flexGrow: 0, flexShrink: 0 },
+  specsRows: { gap: 8 },
+  specsRow: { flexDirection: 'row', gap: 8 },
   // `minWidth: 0` so a long value truncates inside its own box.
   // Filled and borderless: these are facts, not buttons, and an outline was
   // the one thing making them look like the tappable tiles below.
-  specsCell: {
-    flex: 1, minWidth: 0,
-    paddingTop: 8, paddingBottom: 11, paddingLeft: 12, paddingRight: 9, gap: 8,
-    borderRadius: 9,
-    backgroundColor: SURFACE_MID,
-  },
   // Sentence case, a shade under the value — the label, not a heading.
-  specsLabel:  { fontSize: 11.5, fontFamily: FONT_INTER.semibold },
-  specsValue:  { fontSize: 14, fontFamily: FONT_INTER.bold },
   // 12, to line the tiles up with the specs table and the heading above them —
   // they were the one block on the page still inset at 16.
   // The room above is the tiles' own, not the last shelf's: a shelf with

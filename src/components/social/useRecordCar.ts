@@ -1,3 +1,5 @@
+import { recordParts } from 'gandini';
+export { recordParts };
 import { useGetPostTagsQuery, useGetCarQuery } from '../../api/apiService';
 import { carHeroUrl } from '../../utils/image';
 import type { Post } from '../../types/api';
@@ -33,19 +35,10 @@ export function useRecordCar(post: Pick<Post, 'internal_id' | 'type' | 'category
   };
 }
 
-type RecordCarFields = { title?: string | null; year?: string | number | null; make?: string | null; model?: string | null; user_id?: string | null };
-
 /** The sentence's pieces, for a card that styles them: the kind of record, "their " or not, and the car. */
-export function recordParts(category: string | null | undefined, car: RecordCarFields, authorId?: string | null) {
-  return {
-    kind: category && category !== 'general' ? `${String(category).toLowerCase()} record` : 'record',
-    whose: car.user_id && authorId && car.user_id === authorId ? 'their ' : '',
-    name: car.title || [car.year, car.make, car.model].filter(Boolean).join(' ') || 'a car',
-  };
-}
 
 /** "added a maintenance record for their 2017 Subaru Forester" — "their" only when it's the author's own car. */
-export function recordSentence(category: string | null | undefined, car: RecordCarFields, authorId?: string | null): string {
+export function recordSentence(category: string | null | undefined, car: Parameters<typeof recordParts>[1], authorId?: string | null): string {
   const { kind, whose, name } = recordParts(category, car, authorId);
   return `added a ${kind} for ${whose}${name}`;
 }

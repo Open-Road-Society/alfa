@@ -35,12 +35,13 @@ import {
   COMMON_RADIUS,
   PILL_RADIUS,
   COLOR_BLACK,
-  COLOR_GRAY_141,
+  COLOR_LIGHT_GREY,
   COLOR_GRAY_180,
   COLOR_GRAY_236,
-  COLOR_GRAY_42,
+  COLOR_DARK_GREY,
   COLOR_GRAY_102,
-  COLOR_WHITE, SURFACE_BLACK
+  COLOR_WHITE,
+  SURFACE_BLACK,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -224,7 +225,7 @@ export default function GroupItemDetailModal({
                 accessibilityRole="button"
                 accessibilityLabel={`${kindLabel} options`}
               >
-                <Settings size={18} color={COLOR_GRAY_141} />
+                <Settings size={18} color={COLOR_LIGHT_GREY} />
               </TouchableOpacity>
             )}
           </View>
@@ -280,7 +281,7 @@ export default function GroupItemDetailModal({
           </View>
 
           {isFetching && comments.length === 0 ? (
-            <ActivityIndicator size="small" color={COLOR_GRAY_141} style={{ marginTop: 16 }} />
+            <ActivityIndicator size="small" color={COLOR_LIGHT_GREY} style={{ marginTop: 16 }} />
           ) : rows.length === 0 ? (
             <Text style={styles.empty}>No comments yet. Be the first!</Text>
           ) : (
@@ -378,7 +379,7 @@ const styles = StyleSheet.create({
   // The feed card's gallery pill — see FeedItemCard.
   galleryRow:  { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center' },
   galleryPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 13, paddingVertical: 9, borderRadius: PILL_RADIUS },
-  catChip: { alignSelf: 'flex-start', backgroundColor: COLOR_GRAY_42, paddingHorizontal: 8, paddingVertical: 3, borderRadius: PILL_RADIUS, marginBottom: 12 },
+  catChip: { alignSelf: 'flex-start', backgroundColor: COLOR_DARK_GREY, paddingHorizontal: 8, paddingVertical: 3, borderRadius: PILL_RADIUS, marginBottom: 12 },
   catChipText: { color: COLOR_GRAY_180, fontSize: 10, fontFamily: FONT_INTER.extrabold },
   titleRow:{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 8 },
   title:   { flex: 1, fontSize: 20, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, lineHeight: 26 },
@@ -393,12 +394,12 @@ const styles = StyleSheet.create({
   // Out through the body's padding, edge to edge.
   rule:    { height: 1, marginTop: 24, marginBottom: 18, marginHorizontal: -PANE_GUTTER, backgroundColor: 'rgba(255,255,255,0.08)' },
   replyBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 4 },
-  replyBannerText: { color: COLOR_GRAY_141, fontSize: 13 },
+  replyBannerText: { color: COLOR_LIGHT_GREY, fontSize: 13 },
   replyCancel: { color: 'rgb(54, 178, 226)', fontSize: 13, fontFamily: FONT_INTER.bold },
   inputRow:{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginBottom: 12 },
   // One line tall to start, growing to a few — not a paragraph field's height.
   commentInput: { minHeight: 0, maxHeight: 120 },
   postBtn: { borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 9 },
   postBtnText: { color: COLOR_BLACK, fontFamily: FONT_INTER.bold, fontSize: 14 },
-  empty:   { color: COLOR_GRAY_141, fontSize: 14, textAlign: 'center', paddingVertical: 20 },
+  empty:   { color: COLOR_LIGHT_GREY, fontSize: 14, textAlign: 'center', paddingVertical: 20 },
 });

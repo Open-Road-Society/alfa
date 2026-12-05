@@ -2,7 +2,7 @@ import React from 'react';
 import { type StyleProp, type TextStyle } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../../theme/Text';
-import { COLOR_LINK_BLUE } from '../../constants/config';
+import { BRAND_BASIC } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { recordParts } from './useRecordCar';
 
@@ -29,7 +29,7 @@ export default function RecordSentence({ parts, carId, who, style, numberOfLines
     <Text style={style} numberOfLines={numberOfLines}>
       {who ? <Text style={{ fontFamily: FONT_INTER.bold }}>{who} </Text> : null}{parts.lead ?? 'added a '}<Text style={{ fontFamily: FONT_INTER.bold }}>{parts.kind}</Text>{parts.join ?? ' for '}{parts.whose}
       <Text
-        style={{ fontFamily: FONT_INTER.bold, color: COLOR_LINK_BLUE }}
+        style={{ fontFamily: FONT_INTER.bold, color: BRAND_BASIC }}
         onPress={() => nav.navigate('CarDetail', { carId })}
         suppressHighlighting
         accessibilityRole="link"

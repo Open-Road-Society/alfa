@@ -19,7 +19,7 @@ import GenerationField from '../cars/GenerationField';
 import { toUploadableJpeg, uploadFile } from '../../utils/upload';
 import { carHeroUrl } from '../../utils/image';
 import { useColors } from '../../hooks/useColors';
-import { APP_BG, COLOR_BORDER, COLOR_WHITE, COLOR_BLACK, COLOR_PRIMARY, SURFACE_MID } from '../../constants/config';
+import { APP_BG, COLOR_BORDER, COLOR_WHITE, COLOR_BLACK, COLOR_PRIMARY, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 const EMPTY = {
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   recentScroll: { marginHorizontal: -20 },
   recentRow: { gap: 10, paddingHorizontal: 20 },
   recentCard: { width: 132 },
-  recentImage: { aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden', backgroundColor: SURFACE_MID },
+  recentImage: { aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY },
   recentTitle: { marginTop: 6, fontSize: 12, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
   recentSub: { fontSize: 11 },
 });

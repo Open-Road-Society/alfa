@@ -6,10 +6,9 @@ import { Text, TextInput } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search } from 'lucide-react-native';
 import { useGetGroupMembersQuery } from '../../api/apiService';
-import UserByline from '../../components/members/UserByline';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
-import { colors } from '../../constants/colors';
+import { colors, colors as palette } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import type { GroupsScreenProps } from '../../navigation/types';
 import type { GroupMember } from '../../types/api';
@@ -20,32 +19,8 @@ import { type SummaryOrigin } from '../../components/ui/SummaryModal';
 import { PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
-
-function MemberRow({ member, onPress }: {
-  member: GroupMember;
-  onPress: (origin: SummaryOrigin | null) => void;
-}) {
-  const colors = useColors();
-  const isAdmin = member.member_type === 'admin';
-  return (
-    <UserByline
-      user={member.user}
-      size={42}
-      gap={12}
-      fallback=""
-      fill
-      nameStyle={styles.name}
-      style={[ss.listRow, { backgroundColor: colors.card, borderBottomColor: colors.border }]}
-      onPress={onPress}
-    >
-      {isAdmin && (
-        <View style={styles.adminBadge}>
-          <Text style={styles.adminText}>Admin</Text>
-        </View>
-      )}
-    </UserByline>
-  );
-}
+import MemberRow from '../../components/members/MemberRow';
+import { Badge } from 'gandini';
 
 export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMembers'>) {
   const { groupId } = route.params;
@@ -72,10 +47,14 @@ export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMe
         data={active}
         keyExtractor={(m) => m.user_id}
         renderItem={({ item }) => (
-          <MemberRow
-            member={item}
-            onPress={(origin) => item.user_id && setUserSummary({ userId: item.user_id, origin })}
-          />
+          item.user ? (
+            <MemberRow
+              user={item.user}
+              showStats={false}
+              end={item.member_type === 'admin' ? <Badge label="Admin" bg={palette.primaryAlt} fg={COLOR_WHITE} /> : null}
+              onPress={(origin) => item.user_id && setUserSummary({ userId: item.user_id, origin: origin ?? null })}
+            />
+          ) : null
         )}
         ListHeaderComponent={
           <View>
@@ -118,8 +97,5 @@ const styles = StyleSheet.create({
   searchInput: { ...INPUT_TEXT_STYLE, flex: 1 },
   listHeader:  { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
   listHeaderText: { fontSize: 12, fontFamily: FONT_INTER.extrabold, textTransform: 'uppercase', letterSpacing: 0.5 },
-  name:        { fontSize: 15, fontFamily: FONT_INTER.semibold },
   username:    { fontSize: 13, marginTop: 1 },
-  adminBadge:  { backgroundColor: colors.primaryAlt, borderRadius: PILL_RADIUS, paddingHorizontal: 8, paddingVertical: 3 },
-  adminText:   { fontSize: 11, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
 });

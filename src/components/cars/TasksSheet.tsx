@@ -14,7 +14,7 @@ import {
   COMMON_RADIUS,
   COLOR_BLACK,
   COLOR_GRAY_236,
-  COLOR_GRAY_42,
+  COLOR_DARK_GREY,
   COLOR_MUTED_GREEN,
   COLOR_WHITE,
 } from '../../constants/config';
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   row:         {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: PANE_GUTTER, paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLOR_GRAY_42,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLOR_DARK_GREY,
   },
   check:       {
     width: 22, height: 22, borderRadius: 6, borderWidth: 2,

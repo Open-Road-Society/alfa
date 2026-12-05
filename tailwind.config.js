@@ -2,8 +2,10 @@
 module.exports = {
   // NativeWind v4: use 'class' strategy for dark mode
   darkMode: 'class',
-  content: ['./App.tsx', './src/**/*.{ts,tsx}'],
-  presets: [require('nativewind/preset')],
+  // gandini: the design system shared with murray (../gandini).
+  content: ['./App.tsx', './src/**/*.{ts,tsx}', './node_modules/gandini/dist/**/*.js'],
+  // gandini's tokens as g- classes (text-g-body, bg-g-badge-listing…) — see gandini/tailwind-preset.js.
+  presets: [require('nativewind/preset'), require('gandini/tailwind-preset')],
   theme: {
     extend: {
       // Font sizes (rem → pixel approximations for RN)

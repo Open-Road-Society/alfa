@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
 import { Mail } from 'lucide-react-native';
 import { useSummaryPanel } from '../ui/SummaryModal';
-import { COMMON_RADIUS, COLOR_GRAY_42, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, paddingVertical: 6,
     borderRadius: COMMON_RADIUS,
-    backgroundColor: COLOR_GRAY_42,
+    backgroundColor: COLOR_DARK_GREY,
   },
   text: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
 });

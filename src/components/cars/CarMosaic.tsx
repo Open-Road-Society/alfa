@@ -23,7 +23,7 @@ const PAGE_SIZE = 12;
  *
  * A tap opens the car's summary over the page, as on the Cars screen.
  */
-export default function CarMosaic({ make, model, generation, header, emptyTitle, onScroll, scrollRef, minContentHeight }: {
+export default function CarMosaic({ make, model, generation, header, footer, emptyTitle, onScroll, scrollRef, minContentHeight }: {
   /** A make's display value or handle — the listing matches either. */
   make: string;
   /** One model's handle, to narrow to it. */
@@ -32,6 +32,8 @@ export default function CarMosaic({ make, model, generation, header, emptyTitle,
   generation?: string;
   /** Scrolls with the grid, above it. */
   header?: React.ReactNode;
+  /** Under the cars, once they're loaded — a make page's groups. */
+  footer?: React.ReactNode;
   emptyTitle: string;
   /** A host's own scroll handler — the header's hide-on-scroll, where the grid is a page's body. */
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -115,7 +117,6 @@ export default function CarMosaic({ make, model, generation, header, emptyTitle,
                   <CarGridItem
                     key={item.internal_id}
                     item={item}
-                    overlay
                     onPress={(origin) => setSummary({ carId: item.internal_id, origin })}
                   />
                 ))}
@@ -124,6 +125,7 @@ export default function CarMosaic({ make, model, generation, header, emptyTitle,
           </View>
         )}
         {isFetching && page > 0 ? <ActivityIndicator size="small" color={colors.grey} style={{ padding: 20 }} /> : null}
+        {footer}
       </ScrollView>
 
       <CarSummaryModal

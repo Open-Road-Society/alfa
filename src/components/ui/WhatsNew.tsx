@@ -9,9 +9,11 @@ import { latestChangelog, changelogBefore, EARLIEST_SHOWN, type ChangelogEntry }
 import {
   COMMON_RADIUS,
   PILL_RADIUS,
-  COLOR_GRAY_42,
+  COLOR_DARK_GREY,
   COLOR_GRAY_60,
-  COLOR_WHITE, SURFACE_BLACK, PANE_BG
+  COLOR_WHITE,
+  SURFACE_BLACK,
+  PANE_BG,
 } from '../../constants/config';
 import { FONT_INTER, FONT_MONO, monoWeight } from '../../constants/fonts';
 
@@ -36,7 +38,7 @@ const TEXT_HI = COLOR_WHITE;
 const TEXT_MID = 'rgba(255,255,255,0.72)';
 const TEXT_FAINT = 'rgba(255,255,255,0.45)';
 /** Rules in solid greys rather than white at low alpha. */
-const DIVIDER = COLOR_GRAY_42;
+const DIVIDER = COLOR_DARK_GREY;
 const DIVIDER_STRONG = COLOR_GRAY_60;
 
 /**

@@ -1,213 +1,72 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { Text } from '../../theme/Text';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Lock } from 'lucide-react-native';
-import AvatarStack from '../ui/AvatarStack';
+import { Poll } from 'gandini';
+import type { PostCardProps } from 'gandini';
 import PollVotersSheet from './PollVotersSheet';
-import { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
+import { type SummaryOrigin } from '../ui/SummaryModal';
 import { useVotePollMutation, useUnvotePollMutation } from '../../api/apiService';
-import { useColors } from '../../hooks/useColors';
 import type { Post, PollOptionSummary } from '../../types/api';
-import { COLOR_BLACK, COLOR_GRAY_211, COLOR_WHITE } from '../../constants/config';
-import { FONT_INTER } from '../../constants/fonts';
-
-/** Faces shown on an option before the rest collapse into "+N". */
-const FACES_PER_OPTION = 5;
-const FACE_SIZE = 24;
-/** How much each face covers the one before — a tight stack, like the likers'. */
-const FACE_OVERLAP = 0.4;
+import { toPerson } from './PostContextRow';
 
 /**
- * A post's poll — the question, then its options, in a card of its own on
- * the post: a dark ground with a faint oil-sheen film, set apart from the
- * words above and the photo below.
- *
- * The results are always up. Every option is a bar: its share as a fill
- * behind the row, the percentage at the end, and up to five of the people
- * who chose it. Tapping a row is the vote — no confirm, no submit button, the
- * bar moving is the receipt — and your pick carries a check. The faces open
- * the full list for that option in a panel over the card.
- *
- * (Results used to be withheld until you'd voted, against bandwagons. They
- * are shown up front now: a poll on a feed is read far more than it is
- * answered, and a row of blank buttons told the reader nothing.)
- *
- * Everything it draws comes off `post.poll_summary`, which the vote mutations
- * patch in the cache (optimistically, then with the server's word) — so this
- * holds no tally of its own and can't drift from the copy a scroll away.
+ * A post's poll, for gandini: the options boiled down to what's drawn, the
+ * vote and unvote, and the sheet of who voted for an option.
  */
-export default function PostPoll({ post, style }: {
-  post: Post;
-  /** Outer spacing, which differs between the feed card and the detail sheet. */
-  style?: StyleProp<ViewStyle>;
-}) {
-  const colors = useColors();
+export function usePoll(post: Pick<Post, 'internal_id' | 'poll_summary'>) {
   const [votePoll] = useVotePollMutation();
   const [unvotePoll] = useUnvotePollMutation();
-  // The option whose voters are open, and the faces the panel grew out of.
   const [voters, setVoters] = useState<{ option: PollOptionSummary; origin: SummaryOrigin | null } | null>(null);
 
-  const poll = post.poll_summary;
-  if (!poll || poll.options.length === 0) return null;
+  const s = post.poll_summary;
+  const myVote = s?.my_option_id;
+  const canVote = !!s && !s.closed && (!myVote || s.allow_change !== false);
+  const pct = (o: PollOptionSummary) => (s && s.total_votes > 0 ? Math.round((o.count / s.total_votes) * 100) : 0);
 
-  const myVote = poll.my_option_id;
-  // Whether a cast vote can be moved. A refused change (409 `vote_locked`)
-  // is undone by the mutation, so a stale summary still ends up right.
-  const canChange = poll.allow_change !== false;
-  const canVote = !poll.closed && (!myVote || canChange);
-  // An anonymous poll sends no voters, so there's nothing to stack or list.
-  const showFaces = !poll.anonymous;
+  const poll: PostCardProps['poll'] = s && s.options.length ? {
+    question: s.question || undefined,
+    closed: !!s.closed,
+    canVote,
+    showVoters: !s.anonymous,
+    options: s.options.map((o) => ({
+      id: o.internal_id,
+      label: o.label,
+      count: o.count,
+      share: pct(o),
+      mine: o.internal_id === myVote,
+      voters: (o.voters ?? []).map(toPerson).filter(Boolean) as any,
+      voterTotal: o.voter_total,
+    })),
+    onVote: (id) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (id === myVote) unvotePoll({ postId: post.internal_id });
+      else votePoll({ postId: post.internal_id, option_id: id });
+    },
+    onPressVoters: (id, origin) => {
+      const option = s.options.find((o) => o.internal_id === id);
+      if (option) setVoters({ option, origin });
+    },
+  } : undefined;
 
-  const tap = (option: PollOptionSummary) => {
-    if (!canVote) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (option.internal_id === myVote) {
-      // Tapping your own pick again takes it back.
-      unvotePoll({ postId: post.internal_id });
-    } else {
-      votePoll({ postId: post.internal_id, option_id: option.internal_id });
-    }
-  };
+  const extras = (
+    <PollVotersSheet
+      option={voters?.option ?? null}
+      visible={voters !== null}
+      origin={voters?.origin}
+      onClose={() => setVoters(null)}
+    />
+  );
+  return { poll, extras };
+}
 
-  const pct = (o: PollOptionSummary) =>
-    poll.total_votes > 0 ? Math.round((o.count / poll.total_votes) * 100) : 0;
-
+/** The poll on its own, outside a post card. */
+export default function PostPoll({ post, style }: { post: Post; style?: StyleProp<ViewStyle> }) {
+  const { poll, extras } = usePoll(post);
+  if (!poll) return null;
   return (
     <View style={style}>
-    <View style={styles.card}>
-      <View style={styles.head}>
-        {/* The question, in grey under the post's own title, a lighter weight than it;
-            the bars are a translucent white. */}
-        {poll.question ? (
-          <Text style={[styles.question, { color: colors.grey }]}>{poll.question}</Text>
-        ) : <View style={styles.headSpacer} />}
-      </View>
-
-      <View style={styles.options}>
-      {poll.options.map((o) => {
-        const mine = o.internal_id === myVote;
-        const share = pct(o);
-        /** The row's words and tally — drawn once, over the bar. */
-        const content = (ink: string) => (
-          <View style={styles.optionRow}>
-            <Text
-              style={[styles.optionLabel, { color: ink }, mine && styles.optionLabelMine]}
-              numberOfLines={2}
-            >
-              {o.label}
-            </Text>
-            {/* The faces and the share together, at the row's end. */}
-            <View style={styles.tally}>
-              {showFaces && o.voter_total > 0 && (
-                // The faces are the way into the list, so they're the
-                // pressable part — the row itself is still the vote.
-                <SummaryTouchable
-                  onPress={(origin) => setVoters({ option: o, origin })}
-                  accessibilityLabel={`See who voted ${o.label}`}
-                  // Room for the stack's trailing overlap, which AvatarStack
-                  // leaves as a negative margin on its last face.
-                  style={styles.faces}
-                >
-                  <AvatarStack
-                    users={o.voters}
-                    total={o.voter_total}
-                    max={FACES_PER_OPTION}
-                    size={FACE_SIZE}
-                    overlap={FACE_OVERLAP}
-                    edge={false}
-                  />
-                </SummaryTouchable>
-              )}
-              {/* How many voted for it, in the same bubble — only once someone has. */}
-              {o.count > 0 ? (
-                <View style={[styles.pctBubble, styles.countBubble]}>
-                  <Text style={styles.pct}>{o.count}</Text>
-                </View>
-              ) : null}
-              {/* The share in a small black bubble, the same on the bar and off it. */}
-              <View style={styles.pctBubble}>
-                <Text style={styles.pct}>{share}%</Text>
-              </View>
-            </View>
-          </View>
-        );
-        return (
-          <TouchableOpacity
-            key={o.internal_id}
-            style={styles.option}
-            onPress={() => tap(o)}
-            disabled={!canVote}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityState={{ selected: mine }}
-            accessibilityLabel={`${o.label}, ${share} percent${canVote ? '. Tap to vote' : ''}`}
-          >
-            {/* The share, as a translucent white fill behind the words. Width is
-                the percentage, so the bar is the number drawn; the words stay
-                white across it and past its end. */}
-            {share > 0 && (
-              <View style={[styles.bar, { width: `${share}%` }]} pointerEvents="none" />
-            )}
-            {content(COLOR_WHITE)}
-          </TouchableOpacity>
-        );
-      })}
-      </View>
-
-      {poll.closed ? (
-        <View style={styles.foot}>
-          <Lock size={11} color={colors.grey} />
-          <Text style={[styles.footText, { color: colors.grey }]}>Closed</Text>
-        </View>
-      ) : null}
-    </View>
-
-      <PollVotersSheet
-        option={voters?.option ?? null}
-        visible={voters !== null}
-        origin={voters?.origin}
-        onClose={() => setVoters(null)}
-      />
+      <Poll {...poll} />
+      {extras}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  // No panel of its own: the question and the options sit straight on the
-  // post — a card inside the card read as a box in a box. The option rows
-  // are what give it shape. The host's padding sets the sides.
-  card: { paddingTop: 0 },
-  // The question, and the tally at its right.
-  head:       { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 14 },
-  headSpacer: { flex: 1 },
-  question:   { flex: 1, minWidth: 0, fontSize: 14, fontFamily: FONT_INTER.semibold, lineHeight: 19 },
-  options:  { gap: 5 },
-  // A bar, not a button: no outline, the fill behind it is its shape. The
-  // row is a dark well in the post; the share is the Pro red on it.
-  option: {
-    borderRadius: 9,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  bar: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.2)' },
-  tally: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  optionRow: {
-    // Wide gap: the words and the faces are separate things.
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    paddingLeft: 14, paddingRight: 8, paddingVertical: 13,
-  },
-  optionLabel:     { flex: 1, minWidth: 0, fontSize: 14, fontFamily: FONT_INTER.semibold, lineHeight: 18 },
-  optionLabelMine: { fontWeight: '800' },
-  // Room for the last face's negative margin, so the stack ends inside the row.
-  faces: { paddingRight: Math.round(FACE_SIZE * FACE_OVERLAP), paddingVertical: 1 },
-  pctBubble: {
-    height: 22, minWidth: 38, paddingHorizontal: 7, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_BLACK,
-  },
-  // The count's bubble: narrower — a number, not a percentage.
-  countBubble: { minWidth: 22 },
-  pct:   { color: COLOR_GRAY_211, fontSize: 13, lineHeight: 16, fontFamily: FONT_INTER.bold, includeFontPadding: false },
-  foot:     { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8 },
-  footText: { fontSize: 12, fontFamily: FONT_INTER.semibold },
-});

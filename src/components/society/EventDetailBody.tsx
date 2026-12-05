@@ -9,8 +9,8 @@ import { Repeat, MapPin, UserPlus, UserCheck, CalendarPlus, Settings, Pencil, Tr
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import { format } from 'date-fns';
 import { calendarDate } from '../../utils/calendarDate';
-import { useEventInterest, BringingRow } from './ExpandableEventCard';
-import { AttendeeCarBadge } from '../cards/EventCard';
+import { useEventInterest, BringingRow } from './eventInterest';
+import { AttendeeCarBadge } from './eventInterest';
 import { carName } from './AttendCarSheet';
 import Avatar from '../ui/Avatar';
 import ActionSheet from '../ui/ActionSheet';

@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { Timer } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
-import { COLOR_GRAY_160, COLOR_GRAY_224 } from '../../constants/config';
+import { COLOR_GRAY_160, COLOR_LIGHT_GREY } from '../../constants/config';
 import { formatElapsed, GAME_INSET } from './game';
 
 const seenKey = (day: string) => `daily_game_seen_${day}`;
@@ -65,5 +65,5 @@ const styles = StyleSheet.create({
     height: 28, borderRadius: 14, backgroundColor: GAME_INSET,
     flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10,
   },
-  text: { color: COLOR_GRAY_224, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 34 },
+  text: { color: COLOR_LIGHT_GREY, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 34 },
 });

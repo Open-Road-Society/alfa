@@ -59,6 +59,4 @@ export function linkLabel(url: string): string {
  * "9+". Past that the number is noise at a glance — the likers panel and the
  * thread itself say how many.
  */
-export function formatActionCount(count: number): string {
-  return count > 9 ? '9+' : String(count);
-}
+export { formatActionCount } from 'gandini/tokens';

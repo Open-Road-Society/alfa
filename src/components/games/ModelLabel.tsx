@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { Text } from '../../theme/Text';
-import { COLOR_GRAY_224 } from '../../constants/config';
+import { COLOR_LIGHT_GREY } from '../../constants/config';
 
 /** "911 (996)" → the model, and its generation on its own. */
 const GENERATION = /^(.*\S)\s*\(([^()]+)\)$/;
@@ -29,5 +29,5 @@ const styles = StyleSheet.create({
   label: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minWidth: 0 },
   name: { flex: 0, flexShrink: 1 },
   gen: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)', flexShrink: 0 },
-  genText: { color: COLOR_GRAY_224, fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  genText: { color: COLOR_LIGHT_GREY, fontSize: 10, lineHeight: 12, fontWeight: '700' },
 });

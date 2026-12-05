@@ -5,7 +5,7 @@ import ActionSheet from '../ui/ActionSheet';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { useFollowUserMutation, useUnfollowUserMutation, useGetFollowStatusQuery } from '../../api/apiService';
-import Button from '../ui/Button';
+import { Button as GButton } from 'gandini';
 
 interface FollowButtonProps {
   username: string;
@@ -16,20 +16,12 @@ interface FollowButtonProps {
    * `undefined` means "I don't know, go and find out"; a boolean is trusted.
    */
   isFollowing?: boolean;
-  /**
-   * Force one appearance for both states, instead of the brand fill for
-   * "Follow" and a grey for "Following".
-   *
-   * For places where this sits beside another button and the pair should read
-   * as a set — a summary panel's Follow and Message, say. The label still
-   * carries the state, which is the part that has to be legible.
-   */
+  /** Take the room it's given — beside Message on a profile. */
+  grow?: boolean;
+  /** Old look options; gandini's Button decides the look now. Ignored. */
   variant?: 'dark' | 'secondary';
-  /** Passed through — see Button. The profile squares this off to match Message. */
   radius?: number;
-  /** The "Following" fill, where the default grey is too bright for its surroundings. */
   followingBackground?: string;
-  /** Passed through — see Button. Holds one width across both labels. */
   minWidth?: number;
   /**
    * A square icon button instead of a labelled one: a person with a plus to
@@ -56,7 +48,7 @@ interface FollowButtonProps {
  * It doesn't swallow failures. The press used to be a bare await with no catch,
  * so a rejected follow looked exactly like a successful one.
  */
-export default function FollowButton({ username, isFollowing: known, variant, radius, followingBackground, minWidth, iconOnly }: FollowButtonProps) {
+export default function FollowButton({ username, isFollowing: known, iconOnly, grow }: FollowButtonProps) {
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
   // A caller that already has the answer doesn't need us to ask again.
@@ -150,20 +142,20 @@ export default function FollowButton({ username, isFollowing: known, variant, ra
   // Nothing sensible to offer: we asked and couldn't find out. Shown rather
   // than hidden so the row doesn't change shape, and disabled so it can't
   // send a follow whose result we'd have no way to reflect.
+  // gandini's Button: Follow in the primary fill, Following outlined with a check.
   if (!skip && isError && resolved === undefined) {
-    return <Button label="Follow" onPress={() => refetch()} variant="dark" size="sm" radius={radius} minWidth={minWidth} disabled />;
+    return <GButton label="Follow" variant="primary" size="sm" grow={grow} disabled />;
   }
 
   return (
-    <Button
+    <GButton
       label={isFollowing ? 'Following' : 'Follow'}
-      onPress={handlePress}
-      variant={variant ?? (isFollowing ? 'secondary' : 'dark')}
+      icon={isFollowing ? 'check' : 'userPlus'}
+      onPress={() => { void handlePress(); }}
+      variant={isFollowing ? 'outlined' : 'primary'}
       size="sm"
-      radius={radius}
-      background={isFollowing ? followingBackground : undefined}
-      minWidth={minWidth}
-      loading={busy}
+      grow={grow}
+      busy={busy}
     />
   );
 }

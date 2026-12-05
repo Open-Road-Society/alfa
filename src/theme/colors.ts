@@ -1,3 +1,5 @@
+import { COLOR_BLACK, COLOR_GLOBAL_BG, COLOR_DARK_GREY, COLOR_LIGHT_GREY, BRAND_BASIC, BRAND_PRO, TINT } from 'gandini/tokens';
+
 /**
  * The Open Road Society palette, as alfa ships it.
  *
@@ -5,17 +7,19 @@
  * `useColors` swaps one for the other so a screen written against `primaryAlt`
  * follows the account without asking. Hex throughout — a dozen places tint
  * these by appending an alpha pair (`primaryAlt + '22'`), which only works on a
- * hex string.
+ * hex string — so the colours tinted that way (brand, card) stay hex; the
+ * borders and quiet greys are gandini's see-through TINTs.
  */
 export const colors = {
-  brg:       '#262626',
-  brgDark:   '#000000',
-  brgLight:  '#262626',
+  // Grounds and surfaces — gandini's core palette.
+  brg:       COLOR_DARK_GREY,
+  brgDark:   COLOR_BLACK,
+  brgLight:  COLOR_DARK_GREY,
 
-  primaryAlt: '#36B2E2',
-  primaryPro: '#CE4F4F',
-  // The Pro red — the one place it's set. alfa's COLOR_PRO reads it from here.
-  pro:       '#FF5F6A',
+  primaryAlt: BRAND_BASIC,
+  primaryPro: BRAND_PRO,
+  // The Pro red — alfa's COLOR_PRO reads it from here.
+  pro:       BRAND_PRO,
   proLight:  '#F7CE8C',
   proDark:   '#82683F',
   guards:    '#D00000',
@@ -23,31 +27,30 @@ export const colors = {
   green:     '#85C27D',
   success:   '#2FA84F',
 
-  // Surfaces — alfa's three: black #000000, dark #161616 (grounds), mid
-  // #262626 (cards). See SURFACE_* in alfa's constants/config.
-  cream:     '#161616',
-  bg:        '#161616',
-  segment:   '#262626',
-  secondary: '#282828',
-  card:      '#262626',
-  fg:        '#E0E0E0',
-  muted:     '#A0A0A0',
-  border:    '#2E2E2E',
-  borderStrong: '#3C3C3C',
-  inputBg:   '#000000',
-  inputBorder: '#555555',
+  // The page is the global background, cards and controls dark grey.
+  cream:     COLOR_GLOBAL_BG,
+  bg:        COLOR_GLOBAL_BG,
+  segment:   COLOR_DARK_GREY,
+  secondary: COLOR_DARK_GREY,
+  card:      COLOR_DARK_GREY,
+  fg:        COLOR_LIGHT_GREY,
+  muted:     TINT.muted,
+  border:    TINT.faint,
+  borderStrong: TINT.faint,
+  inputBg:   COLOR_BLACK,
+  inputBorder: TINT.faint,
 
-  grey:      '#B4B4B4',
-  greyDark:  '#666666',
-  greyLight: '#D3D3D3',
+  grey:      COLOR_LIGHT_GREY,
+  greyDark:  TINT.muted,
+  greyLight: COLOR_LIGHT_GREY,
 
   red:       '#EC4632',
   /** Waiting on you: count bubbles, unread dots, LIVE. alfa's COLOR_ALERT. */
-  alert:     '#3AA9EA',
+  alert:     BRAND_BASIC,
   gold:      '#C1911B',
   teal:      '#01777A',
   blue:      '#2F3A4C',
-  blueLight: '#6FC3EC',
+  blueLight: BRAND_BASIC,
 } as const;
 
 export type ThemeColors = { [K in keyof typeof colors]: string };

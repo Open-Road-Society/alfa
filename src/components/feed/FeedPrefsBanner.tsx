@@ -80,7 +80,6 @@ export default function FeedPrefsBanner() {
         onClose={() => setOrigin(undefined)}
         origin={origin}
         actionLabel="Apply"
-        actionRounded
         onAction={apply}
       >
         <View style={styles.body}>
