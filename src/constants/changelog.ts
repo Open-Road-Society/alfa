@@ -25,6 +25,106 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '2.0': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Home',
+        items: [
+          'The home tabs are reordered: Feed, PRO, Cars, Members, Events, Groups, Photography and Car Spotting. Picking a tab slides it to the start of the row.',
+          'The app remembers which home tab you were on when it reloads.',
+          'Featured members and featured cars are larger cards with a Pro badge and car count.',
+          'Members are shown as rows with a round follow button and a menu.',
+          'The Cars grids are one column, so the cards aren’t squished.',
+          'The PRO sub-tab is shown in Pro red.',
+          'Daily Games results show how you did: the car game says how many guesses it took, the auction how far off your price was.',
+        ],
+      },
+      {
+        title: 'Feed cards',
+        items: [
+          'A refreshed look for post, car, event and photo cards, the same as on the web.',
+          'Posts with several photos can be swiped through.',
+          'Likes and comments open in one panel with tabs; likes show each member with a follow button, and the comment box follows the last comment.',
+          'Car records show the car’s photo overlapping yours, and the "Post" and "General" badges are no longer shown.',
+          'Event cards: badges on the photo, an Attend button, a bookmark, and shorter times like 8–11 am.',
+          'Fixed video posts sometimes showing a blank frame instead of a still from the video.',
+          'Tagged cars, members and groups under a post: one sits at its own size, two share the row, more scroll sideways.',
+        ],
+      },
+      {
+        title: 'Events',
+        items: [
+          'Filter upcoming events by type with buttons under the heading.',
+          'Tapping a calendar day shows its events in two columns, with type filters.',
+        ],
+      },
+      {
+        title: 'Cars',
+        items: [
+          'A car’s preview shows its card, its owners and its description; a shared car shows both owners side by side.',
+          'On a car’s page, larger owner photos, with like, comment, bookmark and Share in a row beneath them.',
+          'Mods, galleries and journal entries are photo cards, and specs are cleaner tiles.',
+          'A car’s name, badges and owners sit under its photos with followers, comments, like and Share.',
+          'Specs are sized to fit what they say, Records are one column, and Records can be filtered by type.',
+          'Pro videos of a car have their own tab, in Pro red.',
+        ],
+      },
+      {
+        title: 'Makes & models',
+        items: [
+          'Make and model pages use an admin’s chosen banner, with taller banners and filter buttons.',
+          'A make’s groups sit below its cars; Brands are sorted A to Z.',
+          'A model’s page has a Pro Videos tab when there are Pro videos of it, and its Posts include posts that tag a car of that model.',
+          'You’re no longer asked to join groups you’re already in.',
+          'A model’s discussions and resources show a photo when there is one, with likes and comments on each, and a search beside "Start a discussion".',
+        ],
+      },
+      {
+        title: 'Groups',
+        items: [
+          'New group tabs, and a Members tab: search members, admins listed first.',
+          '"+ Add" and a menu beside the group’s name: Invite, Edit group, Manage members, Message admin and Leave group.',
+          'Admins manage members from that menu: search the group, then make someone an admin, remove their admin, or remove them from the group.',
+          'Message admin writes to every admin of the group, and Edit group slides up from the bottom.',
+          'Your groups at the top of Groups use the same cards as every other group.',
+          'Comments on discussions, news and resources now show in the app and on the web, wherever they were left.',
+          'Switching between a group’s tabs is quicker, and tabs you’ve opened stay loaded.',
+          'Invite lists everyone not already in the group, full screen, each with an Invite button.',
+          'Discussions, news and resources show a small photo when there is one, a two-line preview, who posted it, and likes and comments.',
+          'Resource categories under the search, and a red card for the Pro Drivers group.',
+        ],
+      },
+      {
+        title: 'Profiles',
+        items: [
+          'A new profile photo with the Pro wheel and member number, Edit profile beside Followers, and new tabs.',
+          'Followers and Following list members as rows, each with a menu to message them.',
+          'Each section has its count and an Add button in its heading, and the same Load more button.',
+          'A Pro member’s profile has a Pro Videos tab, in Pro red.',
+          'Activity is a single column of posts with filter buttons and Load more.',
+          'Lists and photo spots scroll sideways, or fill the width when there’s only one.',
+        ],
+      },
+      {
+        title: 'PRO',
+        items: [
+          'Finds you submitted have a menu to delete them.',
+          'Marketplace listings have a new card: a large green price, the title and what it fits under the photo, and the seller with how long ago it was listed.',
+          'Tap a listing to slide its details up from the bottom.',
+          'Pro videos have a new card with a Pro red edge and the poster’s photo.',
+        ],
+      },
+      {
+        title: 'Look & feel',
+        items: [
+          'A shared design system with the web: cards, profile photos, buttons, tabs and colours look the same everywhere.',
+          'One set of icons everywhere, and your profile photo in the header is larger and no longer cut off.',
+          'A member’s menu always offers Message, even if you don’t follow them.',
+        ],
+      },
+    ],
+  },
   '1.96': {
     date: 'December 2026',
     groups: [
