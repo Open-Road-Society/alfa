@@ -49,7 +49,8 @@
       },
       "android": {
         "serviceAccountKeyPath": "./open-road-society-194d5ef4d908.json",
-        "track": "production"
+        "track": "production",
+        "changesNotSentForReview": true
       }
     },
     "closed-test": {
