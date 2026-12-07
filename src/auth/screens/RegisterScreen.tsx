@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Alert, Image, Dimensions,
+  Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { TextField, Checkbox } from 'gandini';
@@ -104,10 +105,14 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
   };
 
   const handlePickPhoto = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Please allow photo access to upload a profile picture.');
-      return;
+    // Android uses the system photo picker, which needs no permission — and
+    // Play rejects apps that ask for READ_MEDIA_IMAGES, so it isn't declared.
+    if (Platform.OS === 'ios') {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Please allow photo access to upload a profile picture.');
+        return;
+      }
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: 'images',

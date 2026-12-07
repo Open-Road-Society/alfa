@@ -89,7 +89,7 @@ function FounderBlock({ founder, flipped }: { founder: (typeof FOUNDERS)[number]
           <ChevronRight size={14} color={brand} />
         </TouchableOpacity>
       )}
-      <Text style={[styles.body, { color: colors.muted }]}>{founder.bio}</Text>
+      <Text style={[styles.body, { color: COLOR_WHITE }]}>{founder.bio}</Text>
       <Text style={[styles.blankCheck, { color: colors.grey }]}>
         Blank Check Cars: <Text style={{ color: colors.fg, fontWeight: '800' }}>{founder.blankCheck}</Text>
       </Text>
@@ -224,7 +224,7 @@ export default function AboutScreen() {
         <View style={styles.intro}>
           <Text style={[styles.title, { color: colors.fg }]}>About the Open Road Society</Text>
           {PARAGRAPHS.map((p, i) => (
-            <Text key={i} style={[styles.body, { color: colors.muted }]}>{p}</Text>
+            <Text key={i} style={[styles.body, { color: COLOR_WHITE }]}>{p}</Text>
           ))}
           <Text style={[styles.quote, { color: colors.fg }]}>{PULL_QUOTE}</Text>
         </View>
@@ -249,7 +249,10 @@ export default function AboutScreen() {
 const styles = StyleSheet.create({
   scroll:  { paddingBottom: 48 },
 
-  marquee:       { width: '100%', aspectRatio: 3 / 4, maxHeight: SCREEN_HEIGHT * 0.6 },
+  marquee:       {
+    width: '100%', aspectRatio: 3 / 4, maxHeight: SCREEN_HEIGHT * 0.6,
+    borderBottomLeftRadius: 24, borderBottomRightRadius: 24, overflow: 'hidden',
+  },
   marqueeScrim:  { position: 'absolute', top: 0, left: 0, right: 0, height: '45%' },
 
   intro:   { paddingHorizontal: 16, paddingTop: 20, gap: 14 },
