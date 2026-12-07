@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Reanimated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import {
-  View, StyleSheet, TouchableOpacity, Switch, Alert, ActivityIndicator,
+  View, StyleSheet, TouchableOpacity, Alert, ActivityIndicator,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
@@ -36,38 +36,16 @@ import SocialIcon from '../../components/members/SocialIcon';
 import { ss } from '../../styles/shared';
 import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
-import FormInput from '../../components/ui/FormInput';
+import { TextField, Switch } from 'gandini';
 
 type SectionKey = 'photos' | 'profile' | 'socials' | 'links' | 'username' | 'email' | 'password';
 type LucideIcon = React.ComponentType<{ size?: number; color?: string }>;
 
-function Field({
-  label, value, onChangeText, placeholder, secureTextEntry, autoCapitalize, keyboardType, error, hint, multiline,
-}: {
-  label: string; value: string; onChangeText: (v: string) => void;
-  placeholder?: string; secureTextEntry?: boolean;
-  autoCapitalize?: 'none' | 'words' | 'sentences';
-  keyboardType?: 'default' | 'email-address' | 'number-pad';
-  error?: string; hint?: string; multiline?: boolean;
-}) {
-  const colors = useColors();
+/** A settings field: gandini's, with the room under it these cards give every field. */
+function Field(props: React.ComponentProps<typeof TextField>) {
   return (
     <View style={styles.fieldWrap}>
-      <Text style={[styles.fieldLabel, { color: colors.fg }]}>{label}</Text>
-      <FormInput
-        // An error edges the field in red.
-        style={error ? { borderColor: colors.red } : undefined}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        secureTextEntry={secureTextEntry}
-        autoCapitalize={autoCapitalize ?? 'sentences'}
-        keyboardType={keyboardType}
-        autoCorrect={false}
-        multiline={multiline}
-      />
-      {error ? <Text style={[styles.fieldError, { color: colors.red }]}>{error}</Text> : null}
-      {hint && !error ? <Text style={[styles.fieldHint, { color: colors.grey }]}>{hint}</Text> : null}
+      <TextField autoCorrect={false} {...props} />
     </View>
   );
 }
@@ -123,6 +101,8 @@ export default function SettingsScreen() {
   // Password
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  /** Return in the new password moves to this one. */
+  const confirmPasswordRef = useRef<any>(null);
   const [passwordError, setPasswordError] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
@@ -345,9 +325,9 @@ export default function SettingsScreen() {
       body: () => (
             <View style={[styles.card, { backgroundColor: colors.bgDark }]}>
               <View style={styles.cardPad}>
-                <Field label="First Name" value={firstName} onChangeText={setFirstName} placeholder="First name" autoCapitalize="words" />
-                <Field label="Last Name" value={lastName} onChangeText={setLastName} placeholder="Last name" autoCapitalize="words" />
-                <Field label="Bio" value={bio} onChangeText={setBio} placeholder="Tell us about yourself" multiline />
+                <Field label="First Name" value={firstName} onChange={setFirstName} placeholder="First name" autoCapitalize="words" autoComplete="given-name" />
+                <Field label="Last Name" value={lastName} onChange={setLastName} placeholder="Last name" autoCapitalize="words" autoComplete="family-name" />
+                <Field label="Bio" value={bio} onChange={setBio} placeholder="Tell us about yourself" multiline />
                 {/* A zip rather than a typed city: it's what the region, the map
                     and "near me" are all worked out from, and it can't be
                     half-right the way free text can. The city it resolves to is
@@ -355,9 +335,10 @@ export default function SettingsScreen() {
                 <Field
                   label="Zip code"
                   value={zip}
-                  onChangeText={(text) => setZip(text.replace(/[^0-9]/g, '').slice(0, 5))}
+                  onChange={(text) => setZip(text.replace(/[^0-9]/g, '').slice(0, 5))}
                   placeholder="98021"
-                  keyboardType="number-pad"
+                  keyboard="numeric"
+                  autoComplete="postal-code"
                   hint={cityState
                     ? `Shown on your profile as ${cityState}. Your zip stays private.`
                     : 'Sets your region, your map tile and what "near me" measures from. Your zip stays private.'}
@@ -385,7 +366,7 @@ export default function SettingsScreen() {
                       <Field
                         label={label}
                         value={socials[key] ?? ''}
-                        onChangeText={(v) => setSocials((prev) => ({ ...prev, [key]: v }))}
+                        onChange={(v) => setSocials((prev) => ({ ...prev, [key]: v }))}
                         placeholder={placeholder}
                         autoCapitalize="none"
                       />
@@ -417,16 +398,17 @@ export default function SettingsScreen() {
                         <Field
                           label="Title"
                           value={link.title}
-                          onChangeText={setLinkField(i, 'title')}
+                          onChange={setLinkField(i, 'title')}
                           placeholder="e.g. My Shop"
                           autoCapitalize="words"
                         />
                         <Field
                           label="URL"
                           value={link.url}
-                          onChangeText={setLinkField(i, 'url')}
+                          onChange={setLinkField(i, 'url')}
                           placeholder="e.g. instagram.com/yourhandle"
                           autoCapitalize="none"
+                          keyboard="url"
                         />
                       </View>
                       <TouchableOpacity
@@ -467,9 +449,10 @@ export default function SettingsScreen() {
                   value={username}
                   // Spaces are dropped as they're typed — they can never be part
                   // of a handle, so there's nothing to tell someone about later.
-                  onChangeText={(v) => { setUsername(v.replace(/\s+/g, '')); setUsernameError(''); }}
+                  onChange={(v) => { setUsername(v.replace(/\s+/g, '')); setUsernameError(''); }}
                   placeholder="username"
                   autoCapitalize="none"
+                  autoComplete="username"
                   error={usernameError}
                   hint="Must be unique. Changing your username will update your public profile URL."
                 />
@@ -486,10 +469,11 @@ export default function SettingsScreen() {
                 <Field
                   label="Email"
                   value={email}
-                  onChangeText={(v) => { setEmail(v); setEmailError(''); }}
+                  onChange={(v) => { setEmail(v); setEmailError(''); }}
                   placeholder="email@example.com"
                   autoCapitalize="none"
-                  keyboardType="email-address"
+                  keyboard="email"
+                  autoComplete="email"
                   error={emailError}
                 />
               </View>
@@ -505,18 +489,25 @@ export default function SettingsScreen() {
                 <Field
                   label="New Password"
                   value={newPassword}
-                  onChangeText={(v) => { setNewPassword(v); setPasswordError(''); }}
+                  onChange={(v) => { setNewPassword(v); setPasswordError(''); }}
                   placeholder="At least 6 characters"
-                  secureTextEntry
+                  secure
                   autoCapitalize="none"
+                  autoComplete="new-password"
+                  returnKey="next"
+                  onSubmit={() => confirmPasswordRef.current?.focus()}
                 />
                 <Field
                   label="Confirm Password"
                   value={confirmPassword}
-                  onChangeText={(v) => { setConfirmPassword(v); setPasswordError(''); }}
+                  onChange={(v) => { setConfirmPassword(v); setPasswordError(''); }}
                   placeholder="Repeat new password"
-                  secureTextEntry
+                  secure
                   autoCapitalize="none"
+                  autoComplete="new-password"
+                  returnKey="done"
+                  inputRef={confirmPasswordRef}
+                  onSubmit={handleSavePassword}
                   error={passwordError}
                 />
               </View>
@@ -574,15 +565,14 @@ export default function SettingsScreen() {
               <View style={styles.row}>
                 <ShieldCheck size={19} color={colors.fg} />
                 <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: colors.fg }]}>Filter objectionable content</Text>
-                  <Text style={[styles.rowHint, { color: colors.grey }]}>Hide potentially offensive content from your feed.</Text>
+                  <Switch
+                    label="Filter objectionable content"
+                    description="Hide potentially offensive content from your feed."
+                    value={contentFilterEnabled}
+                    onChange={(v) => { dispatch(setContentFilter(v)); }}
+                    accent={colors.primaryAlt}
+                  />
                 </View>
-                <Switch
-                  value={contentFilterEnabled}
-                  onValueChange={(v) => { dispatch(setContentFilter(v)); }}
-                  trackColor={{ false: colors.greyLight, true: colors.primaryAlt }}
-                  thumbColor={COLOR_WHITE}
-                />
               </View>
             </View>
 
@@ -656,8 +646,6 @@ const styles = StyleSheet.create({
   cardPad:      { padding: 16, gap: 4 },
 
   fieldWrap:    { marginBottom: 12 },
-  fieldLabel:   { fontSize: 13, fontFamily: FONT_INTER.bold, marginBottom: 6 },
-  fieldError:   { fontSize: 12, marginTop: 4 },
   fieldHint:    { fontSize: 12, marginTop: 4, lineHeight: 16 },
 
   photoRow:     { flexDirection: 'row', gap: 16, padding: 16, marginHorizontal: 16, borderRadius: COMMON_RADIUS, overflow: 'hidden', position: 'relative' },

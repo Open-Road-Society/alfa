@@ -26,7 +26,7 @@ import AddressField from '../../components/ui/AddressField';
 import { ss } from '../../styles/shared';
 import PhotoPickerField from '../../components/ui/PhotoPickerField';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
-import FormInput from '../../components/ui/FormInput';
+import { TextField } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 const FREQUENCIES = [
@@ -210,12 +210,15 @@ export default function SocietyEventCreateScreen() {
       <FormScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: 40 + insets.bottom }}
       >
-        <Text style={[styles.fieldLabel, { color: colors.grey }]}>Title *</Text>
-        <FormInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Saturday morning cars & coffee"
-        />
+        <View style={styles.field}>
+          <TextField
+            label="Title"
+            required
+            value={title}
+            onChange={setTitle}
+            placeholder="Saturday morning cars & coffee"
+          />
+        </View>
 
         <Text style={[styles.fieldLabel, { color: colors.grey }]}>Category</Text>
         <View style={styles.pillRow}>
@@ -230,13 +233,16 @@ export default function SocietyEventCreateScreen() {
           ))}
         </View>
 
-        <Text style={[styles.fieldLabel, { color: colors.grey }]}>Description</Text>
-        <FormInput
-          value={body}
-          onChangeText={setBody}
-          placeholder="What happens, who it's for, what to bring..."
-          multiline
-        />
+        <View style={styles.field}>
+          <TextField
+            label="Description"
+            value={body}
+            onChange={setBody}
+            placeholder="What happens, who it's for, what to bring..."
+            multiline
+            minLines={4}
+          />
+        </View>
 
         {/* ── Schedule ─────────────────────────────────────────────────────── */}
         <Text style={[styles.sectionTitle, { color: colors.fg }]}>When</Text>
@@ -320,18 +326,18 @@ export default function SocietyEventCreateScreen() {
           placeholder="Cafe name, address, or meeting point"
         />
 
-        <Text style={[styles.fieldLabel, { color: colors.grey }]}>City, state (optional)</Text>
-        <FormInput
-          value={cityState}
-          onChangeText={setCityState}
-          placeholder="Santa Monica, CA"
-          autoCapitalize="words"
-        />
-        <Text style={[styles.hint, { color: colors.grey }]}>
-          {place
-            ? 'Found from the address above — no need to fill this in.'
-            : "If the address wasn't picked from the list, this is how the event finds its region and shows up near people."}
-        </Text>
+        <View style={styles.field}>
+          <TextField
+            label="City, state (optional)"
+            value={cityState}
+            onChange={setCityState}
+            placeholder="Santa Monica, CA"
+            autoCapitalize="words"
+            hint={place
+              ? 'Found from the address above — no need to fill this in.'
+              : "If the address wasn't picked from the list, this is how the event finds its region and shows up near people."}
+          />
+        </View>
 
         {/* ── Image ────────────────────────────────────────────────────────── */}
         <Text style={[styles.fieldLabel, { color: colors.grey }]}>Image</Text>
@@ -365,7 +371,8 @@ export default function SocietyEventCreateScreen() {
 
 const styles = StyleSheet.create({
   fieldLabel: { fontSize: 12, fontFamily: FONT_INTER.bold, marginBottom: 6, marginTop: 16 },
-  hint: { fontSize: 12, lineHeight: 17, marginTop: 6 },
+  /** A gandini field's room above it — where its own label sat, `fieldLabel`'s margin. */
+  field: { marginTop: 16 },
 
   sectionTitle: { fontSize: 19, fontFamily: FONT_INTER.bold, marginTop: 28 },
 

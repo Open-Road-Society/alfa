@@ -4,7 +4,7 @@ import { FaceStack } from 'gandini';
 import type { Person } from 'gandini';
 import { type SummaryOrigin } from '../ui/SummaryModal';
 import { useGetUserByIdQuery } from '../../api/apiService';
-import { toPerson } from './PostContextRow';
+import { toPerson } from '../../utils/person';
 
 // One fetcher per member — each is its own query. They draw nothing.
 function Fetch({ id, report }: { id: string; report: (id: string, p: Person | null) => void }) {

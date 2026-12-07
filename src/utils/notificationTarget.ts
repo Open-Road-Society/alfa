@@ -80,13 +80,19 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
   }
 
   /**
-   * A new marketplace find in the area the member listens to (horacio's
-   * helpers/findAlertNotify) — PRO › Finds.
+   * A new marketplace find (horacio's helpers/findAlertNotify): PRO, with the
+   * find in a panel over it — its "View in marketplace" goes on to PRO › Finds
+   * (FeedScreen, FindDetailModal). `pro_finds_new` is what the push was
+   * called before. FREE PRO for a member without Pro while that's open
+   * (FeedScreen does the swap).
    */
-  if (n.type === 'pro_finds_new' || kind === 'marketplace_find') {
+  if (n.type === 'marketplace_finds' || n.type === 'pro_finds_new' || kind === 'marketplace_find') {
     return {
       name: 'MainTabs',
-      params: { screen: 'FeedTab', params: { screen: 'Feed', params: { tab: 'pro', sub: 'finds', at: Date.now() } } },
+      params: {
+        screen: 'FeedTab',
+        params: { screen: 'Feed', params: id ? { tab: 'pro', findId: id, at: Date.now() } : { tab: 'pro', sub: 'finds', at: Date.now() } },
+      },
     };
   }
 

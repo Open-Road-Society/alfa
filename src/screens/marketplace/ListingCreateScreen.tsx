@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Alert, Platform, Switch, ScrollView } from 'react-native';
+  View, StyleSheet, TouchableOpacity, Alert, Platform, ScrollView } from 'react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { Image } from '../../components/ui/AppImage';
@@ -40,7 +40,7 @@ import {
 } from '../../components/marketplace/listingFormat';
 import type { AppScreenProps } from '../../navigation/types';
 import type { ListingKind, ListingPriceMode, ListingShipping } from '../../types/api';
-import FormInput from '../../components/ui/FormInput';
+import { TextField, Switch } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 import { alertPermissionDenied } from '../../utils/permissionAlert';
 
@@ -597,21 +597,25 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
 
             {/* The post form's title and description: the placeholder is the
                 label. */}
-            <FormInput
-              style={styles.formField}
-              value={form.title}
-              onChangeText={set('title')}
-              placeholder="Title"
-              maxLength={120}
-            />
-            <FormInput
-              style={styles.formField}
-              value={form.body}
-              onChangeText={set('body')}
-              placeholder="Description"
-              multiline
-              numberOfLines={5}
-            />
+            <View style={styles.formField}>
+              <TextField
+                value={form.title}
+                onChange={set('title')}
+                a11yLabel="Title"
+                placeholder="Title"
+                maxLength={120}
+              />
+            </View>
+            <View style={styles.formField}>
+              <TextField
+                value={form.body}
+                onChange={set('body')}
+                a11yLabel="Description"
+                placeholder="Description"
+                multiline
+                minLines={5}
+              />
+            </View>
 
             {/* Photos, under the description: the well, then a row of
                 thumbnails that scrolls. The photos already on the listing
@@ -693,26 +697,27 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
                     one left in the form, so the form only asks for it when a
                     price is the choice. */}
                 {form.price_mode === 'amount' && (
-                  <FormInput
-                    style={styles.spaced}
-                    value={form.price}
-                    onChangeText={set('price')}
-                    placeholder="Price ($)"
-                    keyboardType="numeric"
-                  />
+                  <View style={styles.spaced}>
+                    <TextField
+                      value={form.price}
+                      onChange={set('price')}
+                      a11yLabel="Price"
+                      placeholder="Price"
+                      prefix="$"
+                      keyboard="decimal"
+                    />
+                  </View>
                 )}
               </>
             ) : (
               <>
-                <Label colors={colors} first>What you'll pay</Label>
-                <Text style={[styles.hint, { color: colors.grey }]}>
-                  Optional. A number here is what the card shows as "Will pay $400".
-                </Text>
-                <FormInput
+                <TextField
+                  label="What you'll pay"
+                  hint={'Optional. A number here is what the card shows as "Will pay $400".'}
                   value={form.willing_to_pay}
-                  onChangeText={set('willing_to_pay')}
-                  placeholder="$"
-                  keyboardType="numeric"
+                  onChange={set('willing_to_pay')}
+                  prefix="$"
+                  keyboard="decimal"
                 />
               </>
             )}
@@ -752,12 +757,12 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
                   />
                 </View>
                 <View style={styles.pairRow}>
-                  <SmallField label="Year" value={form.year} onChange={set('year')} numeric />
+                  <SmallField label="Year" value={form.year} onChange={set('year')} numeric="numeric" />
                   <SmallField label="Trim" value={form.trim} onChange={set('trim')} />
                 </View>
                 <View style={styles.pairRow}>
                   <SmallField label="Color" value={form.color} onChange={set('color')} />
-                  <SmallField label="Mileage" value={form.mileage} onChange={set('mileage')} numeric />
+                  <SmallField label="Mileage" value={form.mileage} onChange={set('mileage')} numeric="numeric" />
                 </View>
                 <View style={styles.pairRow}>
                   <SmallField label="VIN" value={form.vin} onChange={set('vin')} />
@@ -776,11 +781,11 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
                   <SmallField label="Rarity" value={form.diecast_rarity} onChange={set('diecast_rarity')} />
                 </View>
                 <View style={styles.pairRow}>
-                  <SmallField label="Est. value low" value={form.estimated_value_low} onChange={set('estimated_value_low')} numeric />
-                  <SmallField label="Est. value high" value={form.estimated_value_high} onChange={set('estimated_value_high')} numeric />
+                  <SmallField label="Est. value low" value={form.estimated_value_low} onChange={set('estimated_value_low')} numeric="decimal" />
+                  <SmallField label="Est. value high" value={form.estimated_value_high} onChange={set('estimated_value_high')} numeric="decimal" />
                 </View>
-                <ToggleRow colors={colors} brand={brand} label="Still in the packaging" value={form.in_packaging} onChange={set('in_packaging')} />
-                <ToggleRow colors={colors} brand={brand} label="Limited edition" value={form.is_limited_edition} onChange={set('is_limited_edition')} />
+                <ToggleRow brand={brand} label="Still in the packaging" value={form.in_packaging} onChange={set('in_packaging')} />
+                <ToggleRow brand={brand} label="Limited edition" value={form.is_limited_edition} onChange={set('is_limited_edition')} />
               </>
             )}
           </View>
@@ -792,14 +797,17 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
             {/* Defaulted from your profile, so nobody retypes their zip for
                 every part they list — which is how a marketplace ends up
                 unable to answer "near me". */}
-            <FormInput
-              style={styles.spaced}
-              value={form.zip}
-              onChangeText={set('zip')}
-              placeholder="Zip code"
-              keyboardType="number-pad"
-              maxLength={10}
-            />
+            <View style={styles.spaced}>
+              <TextField
+                value={form.zip}
+                onChange={set('zip')}
+                a11yLabel="Zip code"
+                placeholder="Zip code"
+                keyboard="numeric"
+                autoComplete="postal-code"
+                maxLength={10}
+              />
+            </View>
 
             <View style={styles.spacedMore} />
             {/* Two across, all in view: the choice ends the form, so there's
@@ -885,25 +893,24 @@ function SmallField({ label, value, onChange, numeric }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  numeric?: boolean;
+  numeric?: 'numeric' | 'decimal';
 }) {
   return (
     // The form's field, the label as its placeholder.
     <View style={styles.pairHalf}>
-      <FormInput
+      <TextField
         value={value}
-        onChangeText={onChange}
+        onChange={onChange}
         placeholder={label}
-        accessibilityLabel={label}
-        keyboardType={numeric ? 'numeric' : 'default'}
+        a11yLabel={label}
+        keyboard={numeric ?? 'text'}
         autoCapitalize="none"
       />
     </View>
   );
 }
 
-function ToggleRow({ colors, brand, label, value, onChange }: {
-  colors: ReturnType<typeof useColors>;
+function ToggleRow({ brand, label, value, onChange }: {
   brand: string;
   label: string;
   value: boolean;
@@ -911,13 +918,7 @@ function ToggleRow({ colors, brand, label, value, onChange }: {
 }) {
   return (
     <View style={styles.toggleRow}>
-      <Text style={[styles.toggleLabel, { color: colors.fg }]}>{label}</Text>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ false: colors.segment, true: brand }}
-        thumbColor={COLOR_WHITE}
-      />
+      <Switch label={label} value={value} onChange={onChange} accent={brand} />
     </View>
   );
 }
@@ -985,9 +986,5 @@ const styles = StyleSheet.create({
   pairRow:  { flexDirection: 'row', gap: 10 },
   pairHalf: { flex: 1, marginBottom: 10 },
 
-  toggleRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginTop: 12, gap: 12,
-  },
-  toggleLabel: { flex: 1, fontSize: 14, fontFamily: FONT_INTER.semibold },
+  toggleRow: { marginTop: 12 },
 });

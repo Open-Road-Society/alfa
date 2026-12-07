@@ -1,3 +1,5 @@
+// First, so it's in place before any app module loads.
+import './src/devLogFilter';
 import { registerRootComponent } from 'expo';
 
 import App from './App';

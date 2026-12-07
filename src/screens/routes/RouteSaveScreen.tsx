@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
-  View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Switch, Keyboard,
+  View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Keyboard,
 } from 'react-native';
 import { Image } from '../../components/ui/AppImage';
 import * as ImagePicker from 'expo-image-picker';
@@ -45,7 +45,7 @@ import { isPlottedRoute, type RouteCondition } from '../../types/api';
 import { colors as palette } from '../../constants/colors';
 import type { AppStackParamList } from '../../navigation/types';
 import { COMMON_RADIUS, PILL_RADIUS } from '../../constants/config';
-import FormInput from '../../components/ui/FormInput';
+import { TextField, Switch } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -146,6 +146,8 @@ export default function RouteSaveScreen() {
   const [conditions, setConditions] = useState<RouteCondition[]>([]);
   const [startPlace, setStartPlace] = useState('');
   const [endPlace, setEndPlace] = useState('');
+  /** Return in the start moves on to the end. */
+  const endPlaceRef = useRef<any>(null);
   /** "YYYY-MM-DD", plotted routes only. Empty means unsaid. */
   const [drivenOn, setDrivenOn] = useState('');
   /**
@@ -587,23 +589,22 @@ export default function RouteSaveScreen() {
         )}
 
         <View style={styles.form}>
-          <Field label="Route name">
-            <FormInput
-              value={title}
-              onChangeText={setTitle}
-              placeholder="Skyline Drive, north to south"
-              maxLength={120}
-            />
-          </Field>
+          <TextField
+            label="Route name"
+            value={title}
+            onChange={setTitle}
+            placeholder="Skyline Drive, north to south"
+            maxLength={120}
+          />
 
-          <Field label="Description">
-            <FormInput
-              value={body}
-              onChangeText={setBody}
-              placeholder="What makes this road worth driving?"
-              multiline
-            />
-          </Field>
+          <TextField
+            label="Description"
+            value={body}
+            onChange={setBody}
+            placeholder="What makes this road worth driving?"
+            multiline
+            minLines={4}
+          />
 
           {/* One photo, behind the route's line on its card. */}
           <Field label="Photo">
@@ -633,23 +634,24 @@ export default function RouteSaveScreen() {
           {/* Where it began and ended. Prefilled from the track, editable —
               these are what the route's itinerary is built from, and they read
               better as "Iron Springs" than as a pair of coordinates. */}
-          <Field label="Start">
-            <FormInput
-              value={startPlace}
-              onChangeText={setStartPlace}
-              placeholder="Where the drive began"
-              maxLength={80}
-            />
-          </Field>
+          <TextField
+            label="Start"
+            value={startPlace}
+            onChange={setStartPlace}
+            placeholder="Where the drive began"
+            maxLength={80}
+            returnKey="next"
+            onSubmit={() => endPlaceRef.current?.focus()}
+          />
 
-          <Field label="End">
-            <FormInput
-              value={endPlace}
-              onChangeText={setEndPlace}
-              placeholder="Where it finished"
-              maxLength={80}
-            />
-          </Field>
+          <TextField
+            label="End"
+            value={endPlace}
+            onChange={setEndPlace}
+            placeholder="Where it finished"
+            maxLength={80}
+            inputRef={endPlaceRef}
+          />
 
           {/* Plotted routes only. A day, not a time — plotted from memory,
               nobody knows the minute — and never a duration or a speed, which
@@ -712,13 +714,13 @@ export default function RouteSaveScreen() {
           </View>
 
           <View style={[styles.switchRow, { borderTopColor: colors.border }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.switchLabel, { color: colors.fg }]}>Keep private</Text>
-              <Text style={[styles.helper, { color: colors.grey }]}>
-                Only you will see this route.
-              </Text>
-            </View>
-            <Switch value={isPrivate} onValueChange={setIsPrivate} trackColor={{ true: brand }} />
+            <Switch
+              label="Keep private"
+              description="Only you will see this route."
+              value={isPrivate}
+              onChange={setIsPrivate}
+              accent={brand}
+            />
           </View>
 
           {/* Hidden while private rather than disabled: a private route can't
@@ -829,8 +831,7 @@ const styles = StyleSheet.create({
   pillText:    { fontSize: 15, fontFamily: FONT_INTER.bold },
 
   tagSection:  { paddingTop: 18, borderTopWidth: 1, gap: 4, marginHorizontal: -16, paddingHorizontal: 16 },
-  switchRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 18, borderTopWidth: 1 },
-  switchLabel: { fontSize: 15, fontFamily: FONT_INTER.bold },
+  switchRow:   { paddingTop: 18, borderTopWidth: 1 },
   // The same card the post form puts its "Post To" choice in.
   postToCard:  { borderWidth: 1, borderRadius: COMMON_RADIUS, padding: 14 },
 

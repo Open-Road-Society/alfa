@@ -9,7 +9,7 @@ import SubTabs from '../../ui/SubTabs';
 import RankedBoard, { type BoardMetric, type RankedRow } from '../../games/RankedBoard';
 import GamePicker from './GamePicker';
 import { formatElapsed } from '../../games/game';
-import { useGetCarGameLeaderboardQuery, useGetAuctionGameLeaderboardQuery } from '../../../api/apiService';
+import { useGetCarGameLeaderboardQuery, useGetAuctionGameLeaderboardQuery, useGetHardGameLeaderboardQuery } from '../../../api/apiService';
 import { useAppSelector } from '../../../store/store';
 import { COLOR_WHITE } from '../../../constants/config';
 import type {
@@ -42,7 +42,7 @@ const SPAN: Record<LeaderboardPeriod, string> = { week: 'this week', month: 'thi
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : word.endsWith('s') ? 'es' : 's'}`;
 
-/** The car's rows, by points — accuracy and speed together. */
+/** The car's rows (and the hard car's, the same shape), by points — accuracy and speed together. */
 const carRows = (entries: CarLeaderboardEntry[]): RankedRow[] => entries.map((e) => {
   const points = e.points ?? e.won;
   const accuracy = Math.round(e.accuracy ?? e.win_rate);
@@ -78,12 +78,12 @@ const auctionRows = (entries: AuctionLeaderboardEntry[]): RankedRow[] => entries
 /** What a board ranks by, in words — said for the window it covers. */
 const metricFor = (game: DailyGameKind, period: LeaderboardPeriod): BoardMetric => {
   const span = SPAN[period];
-  if (game === 'car') return { name: 'Points', how: `Each car scores its accuracy, plus up to 20 for a quick solve — summed ${span}.` };
+  if (game === 'car' || game === 'hard') return { name: 'Points', how: `Each car scores its accuracy, plus up to 20 for a quick solve — summed ${span}.` };
   return { name: 'Average score', how: `Each guess scores up to 100 for how close it came to the sale price — averaged ${period === 'all' ? 'over every game' : span}.`, max: 100 };
 };
 
 /** "Nobody has finished a car this week." — for the window. */
-const emptyFor = (game: DailyGameKind, period: LeaderboardPeriod) => (game === 'car'
+const emptyFor = (game: DailyGameKind, period: LeaderboardPeriod) => (game !== 'auction'
   ? { title: 'No one yet', message: `Nobody has finished a car ${period === 'all' ? 'yet' : SPAN[period]}.` }
   : { title: 'No one yet', message: `Nobody has guessed an auction ${period === 'all' ? 'yet' : SPAN[period]}.` });
 
@@ -91,8 +91,12 @@ const emptyFor = (game: DailyGameKind, period: LeaderboardPeriod) => (game === '
 function useBoard(game: DailyGameKind, period: LeaderboardPeriod) {
   const car = useGetCarGameLeaderboardQuery({ sort: CAR_SORT, period }, { skip: game !== 'car' });
   const auction = useGetAuctionGameLeaderboardQuery(period, { skip: game !== 'auction' });
-  const q = game === 'car' ? car : auction;
-  const rows = game === 'car' ? carRows(car.data?.entries ?? []) : auctionRows(auction.data?.entries ?? []);
+  // The hard car ranks as the car does, on its own plays.
+  const hard = useGetHardGameLeaderboardQuery({ sort: CAR_SORT, period }, { skip: game !== 'hard' });
+  const q = game === 'car' ? car : game === 'hard' ? hard : auction;
+  const rows = game === 'car' ? carRows(car.data?.entries ?? [])
+    : game === 'hard' ? carRows(hard.data?.entries ?? [])
+    : auctionRows(auction.data?.entries ?? []);
   return { q, rows, metric: metricFor(game, period), empty: emptyFor(game, period) };
 }
 
@@ -160,7 +164,7 @@ export default function LeaderboardsScreen({ headerPad, onScroll, bottomPad, gam
 
 /** How many rows the Games tab's short board shows — the podium and the next seven. */
 const SHORT_BOARD = 10;
-const GAME_TABS = DAILY_GAMES.map((g) => ({ key: g.value, label: g.value === 'auction' ? 'Guess the Auction' : g.label }));
+const GAME_TABS = DAILY_GAMES.map((g) => ({ key: g.value, label: g.value === 'auction' ? 'Guess the Auction' : g.short ?? g.label }));
 
 /**
  * A leaderboard on the Games tab, under Today's Results: a game at a time

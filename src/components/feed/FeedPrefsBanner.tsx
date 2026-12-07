@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react-native';
+import { View, StyleSheet } from 'react-native';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react-native';
+import { Radio, Checkbox } from 'gandini';
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
@@ -12,9 +13,6 @@ import {
   useFeedPreferences, FEED_SORTS, FEED_CONTENT,
 } from '../../hooks/useFeedPreferences';
 import type { FeedContent, FeedSort } from '../../types/api';
-
-/** Ink on a brand fill. */
-const ON_FILL = '#000000';
 
 /**
  * The home feed's settings, folded into one line above the first card —
@@ -83,56 +81,33 @@ export default function FeedPrefsBanner() {
         onAction={apply}
       >
         <View style={styles.body}>
-          {FEED_SORTS.map((opt) => {
-            const active = draftSort === opt.key;
-            return (
-              <TouchableOpacity
-                key={opt.key}
-                style={styles.row}
-                onPress={() => setDraftSort(opt.key)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-              >
-                <View style={[styles.radio, { borderColor: active ? brand : colors.borderDark }]}>
-                  {active ? <View style={[styles.radioDot, { backgroundColor: brand }]} /> : null}
-                </View>
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowLabel, { color: colors.fg }]}>{opt.label}</Text>
-                  {opt.description ? (
-                    <Text style={[styles.rowHint, { color: colors.grey }]}>{opt.description}</Text>
-                  ) : null}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
+          {FEED_SORTS.map((opt) => (
+            <View key={opt.key} style={styles.row}>
+              <Radio
+                selected={draftSort === opt.key}
+                onSelect={() => setDraftSort(opt.key)}
+                label={opt.label}
+                description={opt.description}
+                accent={brand}
+              />
+            </View>
+          ))}
 
           <FilterDivider />
 
           <FilterLabel>Show</FilterLabel>
           {/* Two columns: short labels, so a single file of them ran long. */}
           <View style={styles.grid}>
-          {FEED_CONTENT.map((opt) => {
-            const checked = draftContent[opt.key];
-            return (
-              <TouchableOpacity
-                key={opt.key}
-                style={[styles.row, styles.gridCell]}
-                onPress={() => setDraftContent((d) => ({ ...d, [opt.key]: !d[opt.key] }))}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked }}
-              >
-                <View
-                  style={[
-                    styles.box,
-                    checked ? { backgroundColor: brand, borderColor: brand } : { borderColor: colors.borderDark },
-                  ]}
-                >
-                  {checked ? <Check size={12} color={ON_FILL} strokeWidth={3.5} /> : null}
-                </View>
-                <Text style={[styles.rowLabel, { color: colors.fg }]}>{opt.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
+          {FEED_CONTENT.map((opt) => (
+            <View key={opt.key} style={[styles.row, styles.gridCell]}>
+              <Checkbox
+                checked={draftContent[opt.key]}
+                onChange={(checked) => setDraftContent((d) => ({ ...d, [opt.key]: checked }))}
+                label={opt.label}
+                accent={brand}
+              />
+            </View>
+          ))}
           </View>
           <FilterDivider last />
         </View>
@@ -152,13 +127,7 @@ const styles = StyleSheet.create({
 
   body: { paddingTop: 14 },
   // 44pt targets, like the filter chips.
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6 },
-  rowText: { flex: 1 },
+  row: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 12, paddingVertical: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   gridCell: { width: '50%' },
-  rowLabel: { fontSize: 15, fontFamily: FONT_INTER.semibold, flexShrink: 1 },
-  rowHint: { fontSize: 12.5, fontFamily: FONT_INTER.regular, marginTop: 2 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: 5 },
-  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

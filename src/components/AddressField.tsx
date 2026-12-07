@@ -1,16 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View, TouchableOpacity, StyleSheet, ActivityIndicator,
-} from 'react-native';
-import { Text, TextInput } from '../theme/Text';
+import { View, StyleSheet } from 'react-native';
+import { TextField, Dropdown } from 'gandini';
+import type { IconName } from 'gandini';
 import { useKeyboardRoom } from '../keyboard/FormScrollView';
-import { MapPin } from 'lucide-react-native';
-import { useColors } from '../theme/useColors';
 import {
   useLazySearchPlacesQuery, useLazyGetPlaceDetailsQuery,
 } from '../api/orsApi';
 import type { PlaceDetail, PlacePrediction } from '../types/ors';
-import { FONT_INTER } from '../theme/fonts';
 
 
 /** About five suggestions' worth, kept clear above the keyboard while typing. */
@@ -62,7 +58,10 @@ export interface AddressFieldProps {
   /** Biases ranking towards where the member is. Never filters. */
   near?: { lat: number; lng: number } | null;
   style?: any;
+  /** No longer used — the field is gandini's TextField, which draws its own box. Kept so callers still type-check. */
   inputStyle?: any;
+  /** An icon at the field's start — a search glyph. */
+  icon?: IconName;
   /**
    * Draw the suggestions over whatever is below the field instead of pushing
    * it down. For a field above a map, where the list otherwise shoves the map
@@ -73,9 +72,8 @@ export interface AddressFieldProps {
 }
 
 export default function AddressField({
-  value, onChangeText, onPlacePicked, placeholder, near, style, inputStyle, floating = false,
+  value, onChangeText, onPlacePicked, placeholder, near, style, icon, floating = false,
 }: AddressFieldProps) {
-  const colors = useColors();
   const askRoom = useKeyboardRoom();
   const [search, { isFetching }] = useLazySearchPlacesQuery();
   const [fetchDetails] = useLazyGetPlaceDetailsQuery();
@@ -152,12 +150,6 @@ export default function AddressField({
   }, [fetchDetails, onChangeText, onPlacePicked]);
 
   const showList = open && predictions.length > 0;
-  // The field's own corners and edge, so the list continues it — the same
-  // join as AutocompleteField: black, flush under the field, squared where
-  // they meet.
-  const fieldLook = (StyleSheet.flatten(inputStyle) ?? {}) as { borderRadius?: number; borderColor?: string };
-  const radius = typeof fieldLook.borderRadius === 'number' ? fieldLook.borderRadius : 10;
-  const edge = fieldLook.borderColor ?? colors.border;
 
   return (
     // Above its later siblings while the list is out, so the list lands on top of them.
@@ -166,9 +158,9 @@ export default function AddressField({
     // put back loses focus — the list would close on the first suggestion.
     // (The same fix as AutocompleteField's.)
     <View style={[style, floating && styles.floatingHost]}>
-      <TextInput
+      <TextField
         value={value}
-        onChangeText={onChangeText}
+        onChange={onChangeText}
         onFocus={() => {
           setOpen(predictions.length > 0);
           // Room for the suggestions under the field — see FormScrollView.
@@ -176,47 +168,21 @@ export default function AddressField({
         }}
         onBlur={() => askRoom(0)}
         placeholder={placeholder}
-        placeholderTextColor={colors.grey}
+        icon={icon}
+        busy={isFetching}
         autoCorrect={false}
-        style={[inputStyle, showList && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }]}
       />
 
       {showList && (
-        <View style={[
-          styles.list,
-          floating && styles.floatingList,
-          {
-            borderColor: edge,
-            borderBottomLeftRadius: radius,
-            borderBottomRightRadius: radius,
-          },
-        ]}>
-          {predictions.map((p) => (
-            <TouchableOpacity
-              key={p.place_id}
-              style={styles.row}
-              onPress={() => pick(p)}
-              activeOpacity={0.7}
-            >
-              <MapPin size={13} color={colors.grey} style={styles.rowIcon} />
-              <View style={styles.rowText}>
-                <Text style={[styles.primary, { color: colors.fg }]} numberOfLines={1}>
-                  {p.primary}
-                </Text>
-                {p.secondary ? (
-                  <Text style={[styles.secondary, { color: colors.grey }]} numberOfLines={1}>
-                    {p.secondary}
-                  </Text>
-                ) : null}
-              </View>
-            </TouchableOpacity>
-          ))}
-
-          {isFetching && (
-            <View style={styles.spinnerRow}>
-              <ActivityIndicator size="small" color={colors.grey} />
-            </View>
-          )}
+        <View style={floating ? styles.floatingList : styles.list}>
+          <Dropdown
+            rows={predictions.map((p) => ({
+              key: p.place_id,
+              item: { id: p.place_id, label: p.primary, icon: 'pin' as const },
+              sub: p.secondary,
+              onPress: () => pick(p),
+            }))}
+          />
         </View>
       )}
     </View>
@@ -224,31 +190,13 @@ export default function AddressField({
 }
 
 const styles = StyleSheet.create({
-  /**
-   * In flow rather than floating.
-   *
-   * An absolutely-positioned dropdown would need the parent to allow overflow,
-   * and both of these fields live inside scroll views where it would be clipped
-   * by the next section. Pushing the content down is uglier in principle and
-   * reliable in practice.
-   */
-  list: {
-    borderWidth: 1, borderTopWidth: 0, overflow: 'hidden', backgroundColor: '#000',
-  },
+  // In flow, under the field.
+  list: { marginTop: 4 },
   // The floating variant: pinned under the field, over whatever follows.
   floatingHost: { zIndex: 50, elevation: 50 },
   floatingList: {
-    position: 'absolute', left: 0, right: 0, top: '100%',
+    position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4,
     shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 16,
     elevation: 12,
   },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 9,
-    paddingHorizontal: 12, paddingVertical: 10,
-  },
-  rowIcon:   { marginTop: 1 },
-  rowText:   { flex: 1 },
-  primary:   { fontSize: 14, fontFamily: FONT_INTER.semibold },
-  secondary: { fontSize: 12, marginTop: 1 },
-  spinnerRow: { paddingVertical: 10, alignItems: 'center' },
 });

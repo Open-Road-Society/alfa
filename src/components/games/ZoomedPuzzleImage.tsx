@@ -3,6 +3,7 @@ import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyl
 import { Image } from 'expo-image';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { imageUrl } from '../../utils/image';
+import { appConfig } from '../../constants/appConfig';
 import { clamp01, GAME_INSET } from './game';
 
 /**
@@ -78,7 +79,12 @@ export default function ZoomedPuzzleImage({
     transformOrigin: [`${originX.value.toFixed(2)}%`, `${originY.value.toFixed(2)}%`, 0],
     transform: [{ scale: s.value }],
   }));
-  const uri = imageUrl(image, 'full') ?? undefined;
+  // The CDN untouched; if it can't return the photo (a very large original
+  // is past its Lambda's response limit), the bucket's own copy, once.
+  const cdnUri = imageUrl(image, 'full') ?? undefined;
+  const [direct, setDirect] = useState(false);
+  useEffect(() => { setDirect(false); }, [cdnUri]);
+  const uri = direct && image && !/^(https?|file):/.test(image) ? `${appConfig().S3_BASE_URL}/${image}` : cdnUri;
 
   return (
     <View
@@ -110,8 +116,12 @@ export default function ZoomedPuzzleImage({
             }
             onReady?.();
           }}
-          // A photo that can't load mustn't hold the clock back for good.
-          onError={() => onReady?.()}
+          // Try the bucket's copy once; a photo that can't load at all
+          // mustn't hold the clock back for good.
+          onError={() => {
+            if (!direct && image && !/^(https?|file):/.test(image)) setDirect(true);
+            else onReady?.();
+          }}
           accessibilityIgnoresInvertColors
         />
       </Animated.View>

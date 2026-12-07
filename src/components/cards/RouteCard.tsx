@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { PostCard, formatDistance, formatDuration, shortTimeAgo } from 'gandini';
 import { useSummary } from '../../providers/SummaryProvider';
 import { userPreview } from '../members/UserSummaryModal';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import { usePeople } from '../social/LikerFaces';
 import PostOptionsButton from '../social/PostOptionsButton';
 import PostReactionsSummaryModal, { type PostReactionsTab } from '../social/PostReactionsSummaryModal';

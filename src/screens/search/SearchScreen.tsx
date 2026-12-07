@@ -2,9 +2,9 @@ import React, { useState, useRef } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, ScrollView,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search as SearchIcon } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image } from '../../components/ui/AppImage';
@@ -21,7 +21,6 @@ import type { User, Post, GarageCar } from '../../types/api';
 import { stripHtml } from '../../utils/text';
 import { ss } from '../../styles/shared';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
 import { FONT_INTER } from '../../constants/fonts'
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -75,7 +74,6 @@ export default function SearchScreen() {
   useScrollTopOnBack(scrollRef);
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
-  const inputSurface = useInputSurface();
   const [query, setQuery] = useState('');
   const debouncedQuery = query.trim();
 
@@ -97,23 +95,19 @@ export default function SearchScreen() {
       <AppHeader spacer />
       <View style={styles.searchContent}>
       {/* Search bar */}
-      <View style={[styles.searchBar, inputSurface]}>
-        <SearchIcon size={16} color={colors.grey} />
-        <TextInput
-          style={[styles.searchInput, { color: colors.fg }]}
+      <View style={styles.searchBar}>
+        <TextField
+          icon="search"
           value={query}
-          onChangeText={setQuery}
+          onChange={setQuery}
+          a11yLabel="Search"
           placeholder="Search members, cars, posts..."
-          placeholderTextColor={colors.placeholder}
+          keyboard="search"
           autoFocus
           autoCapitalize="none"
-          returnKeyType="search"
+          returnKey="search"
+          clearable
         />
-        {query.length > 0 && (
-          <TouchableOpacity onPress={() => setQuery('')}>
-            <Text style={[styles.clearBtn, { color: colors.grey }]}>✕</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {isLoading && debouncedQuery.length >= 2 ? (
@@ -181,12 +175,7 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   searchContent: { flex: 1 },
-  searchBar:   {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    margin: 12, paddingHorizontal: 14, paddingVertical: 10,
-  },
-  searchInput: { ...INPUT_TEXT_STYLE, flex: 1 },
-  clearBtn:    { fontSize: 14, padding: 4 },
+  searchBar:   { margin: 12 },
   hint:        { flex: 1, alignItems: 'center', paddingTop: 60 },
   hintText:    { fontSize: 15 },
   list:        { paddingBottom: 24 },

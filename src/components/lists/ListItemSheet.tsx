@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  TouchableOpacity, StyleSheet, ActivityIndicator,
+  View, TouchableOpacity, StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { Image } from '../ui/AppImage';
 import * as ImagePicker from 'expo-image-picker';
@@ -186,52 +186,57 @@ export default function ListItemSheet({ visible, initial, saving, onSubmit, onCl
           <PhotoPickerField onPress={pickPhoto} title="Add a photo" style={styles.photoField} />
         )}
 
-        <Text style={[styles.label, { color: colors.muted }]}>Title *</Text>
-        <FormInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Marcello Gandini"
-          maxLength={120}
-        />
+        <View style={styles.field}>
+          <TextField
+            label="Title"
+            required
+            value={title}
+            onChange={setTitle}
+            placeholder="Marcello Gandini"
+            maxLength={120}
+          />
+        </View>
 
-        <Text style={[styles.label, { color: colors.muted }]}>Description</Text>
-        <FormInput
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Why it's on the list (optional)"
-          multiline
-        />
+        <View style={styles.field}>
+          <TextField
+            label="Description"
+            value={description}
+            onChange={setDescription}
+            placeholder="Why it's on the list (optional)"
+            multiline
+            minLines={4}
+          />
+        </View>
 
-        <Text style={[styles.label, { color: colors.muted }]}>Link</Text>
-        <FormInput
-          style={linkError ? { borderColor: colors.red } : undefined}
-          value={link}
-          onChangeText={(v) => { setLink(v); if (linkError) setLinkError(null); }}
-          placeholder="https:// (optional)"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          textContentType="URL"
-        />
-        {linkError ? <Text style={[styles.error, { color: colors.red }]}>{linkError}</Text> : null}
+        <View style={styles.field}>
+          <TextField
+            label="Link"
+            value={link}
+            onChange={(v) => { setLink(v); if (linkError) setLinkError(null); }}
+            placeholder="https:// (optional)"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboard="url"
+            autoComplete="url"
+            error={linkError}
+          />
+        </View>
 
         {/* Only once there's a link to label — a label field over an empty
             link is a question about a button that won't exist. */}
         {link.trim() ? (
-          <>
-            <Text style={[styles.label, { color: colors.muted }]}>Button label</Text>
-            <FormInput
+          <View style={styles.field}>
+            <TextField
+              label="Button label"
               value={linkLabel}
-              onChangeText={setLinkLabel}
+              onChange={setLinkLabel}
               placeholder={normalizedLink ? listLinkLabel(normalizedLink) : 'Read more'}
               maxLength={LINK_LABEL_MAX}
-            />
-            <Text style={[styles.hint, { color: colors.grey }]}>
-              {normalizedLink
+              hint={normalizedLink
                 ? `Optional. Left blank, the button says "${listLinkLabel(normalizedLink)}".`
                 : "Optional. Left blank, the button says the site's name."}
-            </Text>
-          </>
+            />
+          </View>
         ) : null}
 
         <TouchableOpacity
@@ -265,12 +270,7 @@ const styles = StyleSheet.create({
   },
   photoField: { marginTop: 0, marginBottom: 6 },
 
-  label: {
-    fontSize: 13, fontFamily: FONT_INTER.semibold, marginTop: 14, marginBottom: 6,
-    textTransform: 'uppercase', letterSpacing: 0.5,
-  },
-  hint:  { fontSize: 12.5, lineHeight: 18, marginTop: 6 },
-  error: { fontSize: 12.5, lineHeight: 18, marginTop: 6, fontFamily: FONT_INTER.semibold },
+  field: { marginTop: 14 },
 
   saveBtn:    { marginTop: 22, paddingVertical: 14, borderRadius: COMMON_RADIUS, alignItems: 'center' },
   saveBtnOff: { opacity: 0.5 },

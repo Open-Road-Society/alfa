@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Switch,
+  View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import FormInput from '../ui/FormInput';
+import { TextField, Switch } from 'gandini';
 import GroupCarsField from './GroupCarsField';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { Image } from '../ui/AppImage';
@@ -239,10 +239,10 @@ export default function NewGroupSheet({
 
         {step === 1 && (
           <>
-            <Label colors={colors} first>Name</Label>
-            <FormInput
+            <TextField
+              label="Name"
               value={title}
-              onChangeText={setTitle}
+              onChange={setTitle}
               placeholder="e.g. Pacific Northwest Air-cooled"
               maxLength={80}
               // Only while empty: coming back from the invite step shouldn't
@@ -250,13 +250,15 @@ export default function NewGroupSheet({
               autoFocus={!title}
             />
 
-            <Label colors={colors}>Tagline</Label>
-            <FormInput
-              value={subtitle}
-              onChangeText={setSubtitle}
-              placeholder="One line about the group"
-              maxLength={120}
-            />
+            <View style={styles.field}>
+              <TextField
+                label="Tagline"
+                value={subtitle}
+                onChange={setSubtitle}
+                placeholder="One line about the group"
+                maxLength={120}
+              />
+            </View>
 
             <Label colors={colors}>Type</Label>
             <View style={styles.chips}>
@@ -316,19 +318,19 @@ export default function NewGroupSheet({
             )}
 
             {type === 'other' && (
-              <>
-                <Label colors={colors}>Category</Label>
+              <View style={styles.field}>
                 {/* The one type with nothing to pick from — "Other" is by
                     definition what the five didn't cover, so the only way to say
                     what it is, is to say it. Written to the same `category` the
                     Car Type chips set, which the server stores as free text. */}
-                <FormInput
+                <TextField
+                  label="Category"
                   value={category}
-                  onChangeText={setCategory}
+                  onChange={setCategory}
                   placeholder="e.g. Autocross, Track days, Photography"
                   maxLength={40}
                 />
-              </>
+              </View>
             )}
 
             {/* Only a regional group is asked where it is. A single-make
@@ -386,13 +388,16 @@ export default function NewGroupSheet({
             </Text>
             <GroupCarsField value={groupCars} onChange={setGroupCars} />
 
-            <Label colors={colors}>About</Label>
-            <FormInput
-              value={body}
-              onChangeText={setBody}
-              placeholder="What the group is for, who it's for, how you run it."
-              multiline
-            />
+            <View style={styles.field}>
+              <TextField
+                label="About"
+                value={body}
+                onChange={setBody}
+                placeholder="What the group is for, who it's for, how you run it."
+                multiline
+                minLines={4}
+              />
+            </View>
 
             <Label colors={colors}>Cover photo</Label>
             {image ? (
@@ -412,17 +417,12 @@ export default function NewGroupSheet({
             )}
 
             <View style={[styles.privateRow, { borderColor: colors.border }]}>
-              <View style={styles.privateText}>
-                <Text style={[styles.privateTitle, { color: colors.fg }]}>Private group</Text>
-                <Text style={[styles.privateHint, { color: colors.grey }]}>
-                  Hidden from the public list — members join by invitation.
-                </Text>
-              </View>
               <Switch
+                label="Private group"
+                description="Hidden from the public list — members join by invitation."
                 value={isPrivate}
-                onValueChange={setIsPrivate}
-                trackColor={{ true: brand, false: colors.border }}
-                thumbColor={COLOR_WHITE}
+                onChange={setIsPrivate}
+                accent={brand}
               />
             </View>
 
@@ -474,9 +474,8 @@ export default function NewGroupSheet({
   );
 }
 
-function Label({ children, colors, first = false }: { children: React.ReactNode; colors: any; first?: boolean }) {
-  // The first sits right under the step caption, which already leaves a gap.
-  return <Text style={[styles.label, first && styles.labelFirst, { color: colors.grey }]}>{children}</Text>;
+function Label({ children, colors }: { children: React.ReactNode; colors: any }) {
+  return <Text style={[styles.label, { color: colors.grey }]}>{children}</Text>;
 }
 
 const styles = StyleSheet.create({
@@ -492,7 +491,8 @@ const styles = StyleSheet.create({
     fontSize: 11, fontFamily: FONT_INTER.bold, textTransform: 'uppercase',
     letterSpacing: 0.5, marginTop: 18, marginBottom: 8,
   },
-  labelFirst: { marginTop: 0 },
+  // A labelled field's gap from what's above — a Label's.
+  field: { marginTop: 18 },
   stepSub: { fontSize: 14, lineHeight: 20, marginBottom: 16 },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -512,13 +512,9 @@ const styles = StyleSheet.create({
   },
 
   privateRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
     marginTop: 22, paddingVertical: 14, paddingHorizontal: 14,
     borderWidth: 1, borderRadius: 12,
   },
-  privateText:  { flex: 1 },
-  privateTitle: { fontSize: 15, fontFamily: FONT_INTER.bold },
-  privateHint:  { fontSize: 12, marginTop: 2, lineHeight: 16 },
 
   submit: {
     marginTop: 24, height: 50, borderRadius: COMMON_RADIUS,

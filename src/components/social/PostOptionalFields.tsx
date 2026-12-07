@@ -3,7 +3,7 @@ import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import MakeModelFields from '../cars/MakeModelFields';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { FORM_CARD_BG, FORM_CARD_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
@@ -60,15 +60,15 @@ export default function PostOptionalFields({
   const field = (
     label: string,
     key: keyof OptionalFieldValues,
-    extra: object = {},
+    extra: Partial<React.ComponentProps<typeof TextField>> = {},
     /** Half the row, beside another — the pairs under make and model. */
     half = false,
   ) => (
     <View style={[styles.field, half && styles.fieldHalf]}>
-      <Text style={[styles.label, { color: colors.fg }]}>{label}</Text>
-      <FormInput
+      <TextField
+        label={label}
         value={values[key]}
-        onChangeText={(v) => onChange({ [key]: v } as Partial<OptionalFieldValues>)}
+        onChange={(v) => onChange({ [key]: v } as Partial<OptionalFieldValues>)}
         {...extra}
       />
     </View>
@@ -99,7 +99,7 @@ export default function PostOptionalFields({
 
       {open && (
         <View style={styles.body}>
-          {field('Year', 'year', { keyboardType: 'numeric' })}
+          {field('Year', 'year', { keyboard: 'numeric' })}
 
           {/* Make first, then its models — see MakeModelFields. */}
           <MakeModelFields
@@ -111,11 +111,11 @@ export default function PostOptionalFields({
           />
 
           {field('Trim', 'trim')}
-          {showPrice && field('Price ($)', 'price', { keyboardType: 'numeric' })}
+          {showPrice && field('Price ($)', 'price', { keyboard: 'numeric' })}
           {/* Two to a row, like make and model above them: short answers
               that don't need the width. */}
           <View style={styles.columns}>
-            {field('Mileage', 'mileage', { keyboardType: 'numeric' }, true)}
+            {field('Mileage', 'mileage', { keyboard: 'numeric' }, true)}
             {field('Condition', 'condition', {}, true)}
           </View>
           <View style={styles.columns}>
@@ -149,7 +149,4 @@ const styles = StyleSheet.create({
   fieldHalf: { flex: 1, minWidth: 0 },
   // Side by side, the shared MakeModelFields' row.
   columns:   { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  // The make and model labels' type (the shared AutocompleteField): bold,
-  // sentence case, in the foreground.
-  label:     { fontSize: 13, fontFamily: FONT_INTER.bold, marginBottom: 6 },
 });

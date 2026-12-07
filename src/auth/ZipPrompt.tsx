@@ -2,14 +2,13 @@ import React, { useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Modal, KeyboardAvoidingView, Platform,
 } from 'react-native';
-import { Text, TextInput } from '../theme/Text';
+import { Text } from '../theme/Text';
+import { TextField } from 'gandini';
 import { BlurView } from 'expo-blur';
 import { useOrsSelector } from '../store/createStore';
 import { useUpdateZipMutation } from '../api/orsApi';
 import Button from '../components/Button';
 import { validateZip, sanitizeZip } from '../utils/zip';
-import { useColors } from '../theme/useColors';
-import { ss } from '../theme/shared';
 import { FONT_INTER } from '../theme/fonts'
 
 /** An account this young, with no zip, is one Google or Apple just made. */
@@ -32,7 +31,6 @@ const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
  */
 export default function ZipPrompt() {
   const userInfo = useOrsSelector((s) => s.auth.userInfo);
-  const c = useColors();
   const [updateZip, { isLoading }] = useUpdateZipMutation();
   const [zip, setZip] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -72,20 +70,18 @@ export default function ZipPrompt() {
             Your zip code is never shown to anyone.
           </Text>
 
-          <Text style={styles.label}>Zip Code</Text>
-          <TextInput
-            style={[ss.input, { borderColor: c.inputBorder, borderWidth: 1.5, color: c.fg, backgroundColor: c.inputBg }]}
+          <TextField
+            label="Zip Code"
             value={zip}
-            onChangeText={(v) => { setZip(sanitizeZip(v)); setError(null); }}
-            keyboardType="number-pad"
-            textContentType="postalCode"
+            onChange={(v) => { setZip(sanitizeZip(v)); setError(null); }}
+            keyboard="numeric"
             autoComplete="postal-code"
             maxLength={5}
-            returnKeyType="done"
-            onSubmitEditing={save}
+            returnKey="done"
+            onSubmit={save}
             autoFocus
+            error={error}
           />
-          {error && <Text style={styles.error}>{error}</Text>}
 
           <View style={styles.gap} />
           <Button
@@ -123,8 +119,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 18, fontFamily: FONT_INTER.bold, color: '#FFFFFF', marginBottom: 8 },
   body: { fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)', marginBottom: 16 },
-  label: { fontSize: 12, fontFamily: FONT_INTER.semibold, marginBottom: 4, color: '#FFFFFF' },
-  error: { fontSize: 11, marginTop: 5, lineHeight: 15, color: '#FFB4A8', fontFamily: FONT_INTER.semibold },
   gap: { height: 16 },
   later: { alignSelf: 'center', marginTop: 12, paddingVertical: 6, paddingHorizontal: 16 },
   laterLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.7)' },

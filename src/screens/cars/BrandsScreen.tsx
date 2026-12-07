@@ -1,18 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import {
-  View, StyleSheet, FlatList, TouchableOpacity, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+  View, StyleSheet, FlatList, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, X } from 'lucide-react-native';
-import { PhotoCard } from 'gandini';
+import { PhotoCard, TextField } from 'gandini';
 import { imageUrl } from '../../utils/image';
 import { appConfig } from '../../constants/appConfig';
 import GarageMatchBadge from '../../components/cars/GarageMatchBadge';
 import { useGetCarBrandSummariesQuery } from '../../api/apiService';
 import Spinner from '../../components/ui/Spinner';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
 import EmptyState from '../../components/ui/EmptyState';
-import { useColors } from '../../hooks/useColors';
 import type { CarsScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
@@ -37,8 +33,6 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
   headerPad?: number;
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
-  const colors = useColors();
-  const inputSurface = useInputSurface();
   const [query, setQuery] = useState('');
   const { data: brands = [], isLoading, refetch } = useGetCarBrandSummariesQuery();
   const refreshControl = useRefreshControl(refetch);
@@ -61,22 +55,17 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
   return (
     <View style={[ss.fill, { paddingTop: headerPad }]}>
       {/* Filter by make */}
-      <View style={[styles.searchBar, inputSurface]}>
-        <Search size={16} color={colors.grey} />
-        <TextInput
-          style={[INPUT_TEXT_STYLE, styles.searchInput, { color: colors.fg }]}
+      <View style={styles.searchBar}>
+        <TextField
+          icon="search"
           value={query}
-          onChangeText={setQuery}
+          onChange={setQuery}
+          a11yLabel="Filter by make"
           placeholder="Filter by make..."
-          placeholderTextColor={colors.placeholder}
-          autoCapitalize="words"
+          keyboard="search"
           autoCorrect={false}
+          clearable
         />
-        {query.length > 0 && (
-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-            <X size={16} color={colors.grey} />
-          </TouchableOpacity>
-        )}
       </View>
 
       <FlatList
@@ -120,11 +109,7 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
 }
 
 const styles = StyleSheet.create({
-  searchBar:   {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    margin: 12, paddingHorizontal: 14, paddingVertical: 10,
-  },
-  searchInput: { flex: 1 },
+  searchBar:   { margin: 12 },
   grid:        { paddingHorizontal: 8, paddingBottom: 120 },
   rowWrap:     { gap: 10, paddingHorizontal: 4 },
   // `minWidth: 0` so a long name wraps inside its column rather than widening

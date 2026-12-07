@@ -58,7 +58,7 @@ function withoutTabRequests(state: any): any {
     routes: kept.map((route: any) => {
       let next = route;
       if (route.name === 'Feed' && route.params && ('tab' in route.params || 'at' in route.params)) {
-        const { tab: _tab, at: _at, spotId: _spotId, ...rest } = route.params;
+        const { tab: _tab, at: _at, spotId: _spotId, findId: _findId, ...rest } = route.params;
         next = { ...route, params: Object.keys(rest).length ? rest : undefined };
       }
       const oneShot = ONE_SHOT_PARAMS[route.name];

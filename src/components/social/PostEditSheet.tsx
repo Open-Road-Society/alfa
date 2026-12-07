@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { userTag, type TagItem as PickerTagItem, type TagKind as PickerTagKind } from './PostTagPicker';
 import PostTypePicker from '../create/PostTypePicker';
 import PostFormSections from '../create/PostFormSections';
-import MentionInput from '../ui/MentionInput';
+import MentionField from '../create/MentionField';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import PostGalleryEditor, { toEditorImages, type EditorImage } from './PostGalleryEditor';
 import { EMPTY_OPTIONAL_FIELDS, type OptionalFieldValues } from './PostOptionalFields';
@@ -348,13 +348,10 @@ export default function PostEditSheet({ post, visible, onClose }: Props) {
 
               {/* The words — one field, as the new-post form has: a post's
                   title is what it says. An @ in it tags that member too. */}
-              <MentionInput
+              <MentionField
                 value={title}
-                onChangeText={(text) => setTitle(text)}
+                onChange={(text) => setTitle(text)}
                 placeholder="What's on your mind?"
-                multiline
-                style={styles.mindInput}
-                cars={false}
                 onMentionUser={(u) => {
                   const tag = userTag(u);
                   setTaggedUsers((prev) => (prev.some((t) => t.id === tag.id) ? prev : [...prev, tag]));
@@ -365,13 +362,10 @@ export default function PostEditSheet({ post, visible, onClose }: Props) {
                   poll's, or an older post that was written with one — so its
                   text isn't stranded where it can't be changed. */}
               {(isPoll || hadBody) && (
-                <MentionInput
+                <MentionField
                   value={body}
-                  onChangeText={(text) => setBody(text)}
+                  onChange={(text) => setBody(text)}
                   placeholder="Description"
-                  multiline
-                  style={styles.mindInput}
-                  cars={false}
                 />
               )}
 
@@ -433,7 +427,6 @@ const styles = StyleSheet.create({
   // Room above and below the type and category rows.
   typePicker:  { marginTop: 12, marginBottom: 12 },
   // The photo well's corners, as the new-post form's field.
-  mindInput:   { borderRadius: COMMON_RADIUS },
 
   selectedTags:   { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   tagChip:        { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: PILL_RADIUS, borderWidth: 1 },

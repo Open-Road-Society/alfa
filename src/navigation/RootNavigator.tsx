@@ -20,7 +20,7 @@ import { EventSheetProvider } from '../providers/EventSheetProvider';
 import { GroupSummaryProvider } from '../providers/GroupSummaryProvider';
 import { SummaryProvider } from '../providers/SummaryProvider';
 import { SearchProvider } from '../providers/SearchProvider';
-import { navigationRef, navigateFromOutside } from './navigationRef';
+import { navigationRef, navigateWhenReady, flushPendingNavigation } from './navigationRef';
 import { APP_BG } from '../constants/config';
 
 /**
@@ -31,6 +31,14 @@ const NAV_THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: APP
 import { readNavState, writeNavState, clearNavState, confirmNavState } from './navPersistence';
 import { startScreenViews, recordScreen } from '../utils/screenViews';
 import { notificationTarget } from '../utils/notificationTarget';
+
+/**
+ * The last push tap already routed. The tap listener and
+ * `getLastNotificationResponseAsync` (for a tap that launched the app) can
+ * both report the same one — and the latter keeps answering with it for the
+ * life of the process — so it's routed once.
+ */
+let handledResponseId: string | null = null;
 
 // ── Deep linking config ───────────────────────────────────────────────────────
 const prefix = Linking.createURL('/');
@@ -171,6 +179,18 @@ function AuthGate() {
     if (!restoring && !isLoggedIn) clearNavState();
   }, [restoring, isLoggedIn]);
 
+  /**
+   * A push tapped before the signed-in app was on screen — a cold start, or
+   * while the session was still being checked — routes now it's there. A few
+   * tries, since the navigators register their state as they mount.
+   */
+  const appShown = !restoring && isLoggedIn && !!userInfo;
+  useEffect(() => {
+    if (!appShown) return;
+    const timers = [0, 300, 1000].map((ms) => setTimeout(() => { flushPendingNavigation(); }, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [appShown]);
+
   // Nothing is known until the stored token has been read back.
   if (restoring) return <Spinner fullScreen />;
 
@@ -277,7 +297,17 @@ export default function RootNavigator() {
       senderUserId: data.sender_id,
       metadata: data,
     });
-    if (target) navigateFromOutside(target.name, target.params);
+    // Held until the signed-in app is up when it isn't yet — a tap that
+    // launched the app arrives before then (AuthGate flushes it).
+    if (target) navigateWhenReady(target.name, target.params);
+  };
+
+  /** Route a tapped push's response once, however it was reported. */
+  const openResponse = (r: Notifications.NotificationResponse) => {
+    const id = r.notification.request.identifier;
+    if (id && id === handledResponseId) return;
+    handledResponseId = id;
+    navigateFor(r.notification.request.content);
   };
 
   useEffect(() => {
@@ -293,8 +323,14 @@ export default function RootNavigator() {
       // Opening from a cold start or the background means the cache is stale by
       // however long the app was away.
       refreshFor(r.notification.request.content);
-      navigateFor(r.notification.request.content);
+      openResponse(r);
     });
+
+    // A tap that launched the app from closed may have come before the
+    // listener above existed — ask for it once.
+    Notifications.getLastNotificationResponseAsync()
+      .then((r) => { if (r) openResponse(r); })
+      .catch(() => {});
 
     return () => {
       notificationListener.current?.remove();

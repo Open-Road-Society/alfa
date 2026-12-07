@@ -1,12 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text } from '../../theme/Text';
-import { Check } from 'lucide-react-native';
+import { View, StyleSheet } from 'react-native';
+import { Checkbox } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { ORS_EVENT_COLOR } from '../../constants/eventTypes';
 import { useAppSelector } from '../../store/store';
-import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_BLACK } from '../../constants/config';
 
 /**
  * The "ORS sponsored event" switch on the event form.
@@ -28,42 +25,18 @@ export default function OrsSponsoredToggle({
   if (userInfo?.accountType !== 'admin') return null;
 
   return (
-    <TouchableOpacity
-      style={[styles.row, { borderColor: colors.inputBorder, backgroundColor: colors.card }]}
-      onPress={() => onChange(!value)}
-      activeOpacity={0.8}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: value }}
-    >
-      <View
-        style={[
-          styles.box,
-          { borderColor: colors.inputBorder },
-          value && { backgroundColor: ORS_EVENT_COLOR, borderColor: ORS_EVENT_COLOR },
-        ]}
-      >
-        {value ? <Check size={13} color={COLOR_BLACK} /> : null}
-      </View>
-      <View style={styles.copy}>
-        <Text style={[styles.title, { color: colors.fg }]}>ORS sponsored event</Text>
-        <Text style={[styles.sub, { color: colors.grey }]}>
-          Adds the ORS Event badge to the card and a banner on the event.
-        </Text>
-      </View>
-    </TouchableOpacity>
+    <View style={[styles.row, { borderColor: colors.inputBorder, backgroundColor: colors.card }]}>
+      <Checkbox
+        checked={value}
+        onChange={onChange}
+        label="ORS sponsored event"
+        description="Adds the ORS Event badge to the card and a banner on the event."
+        accent={ORS_EVENT_COLOR}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    borderWidth: 1, borderRadius: 10, padding: 14, marginTop: 16,
-  },
-  box: {
-    width: 22, height: 22, borderRadius: 6, borderWidth: 1.5,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  copy:  { flex: 1, gap: 2 },
-  title: { fontSize: 14, fontFamily: FONT_INTER.bold },
-  sub:   { fontSize: 12, lineHeight: 16 },
+  row: { borderWidth: 1, borderRadius: 10, padding: 14, marginTop: 16 },
 });

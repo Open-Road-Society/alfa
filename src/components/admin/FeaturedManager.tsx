@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import DraggableFlatList, { ScaleDecorator, type RenderItemParams } from 'react-native-draggable-flatlist';
 import { Image } from '../ui/AppImage';
-import { Search, X, GripVertical, Plus, Check } from 'lucide-react-native';
+import { X, GripVertical, Plus, Check } from 'lucide-react-native';
 import {
   useGetSiteSettingsQuery,
   useSearchUsersQuery,
@@ -53,7 +53,6 @@ const personName = (u: User) => [u.firstName, u.lastName].filter(Boolean).join('
 
 export default function FeaturedManager() {
   const colors = useColors();
-  const surface = useInputSurface();
   const [tab, setTab] = useState<Tab>('members');
 
   const { data: settings, isLoading } = useGetSiteSettingsQuery();
@@ -283,24 +282,16 @@ export default function FeaturedManager() {
           })}
         </View>
 
-        <View style={[styles.search, surface]}>
-          <Search size={15} color={colors.grey} />
-          <TextInput
-            style={[styles.searchInput, INPUT_TEXT_STYLE, { color: colors.fg }]}
-            value={query}
-            onChangeText={setQuery}
-            placeholder={tab === 'members' ? 'Search members to feature…' : 'Search cars to feature…'}
-            placeholderTextColor={colors.placeholder}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
-              <X size={15} color={colors.grey} />
-            </TouchableOpacity>
-          )}
-        </View>
+        <TextField
+          value={query}
+          onChange={setQuery}
+          placeholder={tab === 'members' ? 'Search members to feature…' : 'Search cars to feature…'}
+          icon="search"
+          clearable
+          keyboard="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
 
         <View style={styles.statusRow}>
           <Text style={[styles.hint, { color: colors.grey }]}>
@@ -363,11 +354,6 @@ const styles = StyleSheet.create({
   tabs:       { flexDirection: 'row', borderRadius: 10, padding: 3 },
   tab:        { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 8 },
   tabText:    { fontSize: 14, fontFamily: FONT_INTER.bold },
-  search:     {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 12, height: 42,
-  },
-  searchInput: { flex: 1, padding: 0 },
   statusRow:  { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20, paddingBottom: 6 },
   hint:       { flex: 1, fontSize: 12 },
   status:     { fontSize: 12, fontFamily: FONT_INTER.bold },

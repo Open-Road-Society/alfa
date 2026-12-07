@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Platform, Alert, ActivityIndicator,
 } from 'react-native';
-import { Text, TextInput } from '../theme/Text';
+import { Text } from '../theme/Text';
+import { TextField } from 'gandini';
 import FormScrollView from '../keyboard/FormScrollView';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import * as Location from 'expo-location';
@@ -440,22 +441,17 @@ function Field({ label, value, onChange, placeholder, multiline, optional }: {
   label: string; value: string; onChange: (v: string) => void;
   placeholder?: string; multiline?: boolean; optional?: boolean;
 }) {
-  const colors = useColors();
   return (
-    <FormSection label={label} optional={optional}>
-      <TextInput
+    <View style={styles.section}>
+      <TextField
+        label={optional ? `${label} (optional)` : label}
         value={value}
-        onChangeText={onChange}
+        onChange={onChange}
         placeholder={placeholder}
-        placeholderTextColor={colors.grey}
         multiline={multiline}
-        style={[
-          styles.input,
-          { color: colors.fg, borderColor: colors.border, backgroundColor: colors.card },
-          multiline && styles.inputTall,
-        ]}
+        minLines={multiline ? 4 : undefined}
       />
-    </FormSection>
+    </View>
   );
 }
 
@@ -487,7 +483,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderRadius: 10,
     paddingHorizontal: 12, paddingVertical: 10, fontSize: 14,
   },
-  inputTall: { minHeight: 88, textAlignVertical: 'top' },
 
   meter: { fontSize: 12, marginTop: 18, textAlign: 'center' },
 

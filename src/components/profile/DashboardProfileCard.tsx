@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Check, Pencil, X } from 'lucide-react-native';
 import Avatar from '../ui/Avatar';
@@ -134,19 +135,20 @@ export default function DashboardProfileCard({ user }: { user: User }) {
         <View style={styles.main}>
           {editing === 'username' ? (
             <View style={styles.editRow}>
-              <TextInput
-                style={[styles.input, styles.usernameInput, { color: colors.fg, backgroundColor: colors.inputBg }]}
-                value={draft}
-                // Spaces can never be part of a handle, so they're dropped as typed.
-                onChangeText={(v) => { setDraft(v.replace(/\s+/g, '')); setError(''); }}
-                autoFocus
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="done"
-                onSubmitEditing={save}
-                placeholder="username"
-                placeholderTextColor={colors.placeholder}
-              />
+              <View style={styles.usernameInput}>
+                <TextField
+                  value={draft}
+                  // Spaces can never be part of a handle, so they're dropped as typed.
+                  onChange={(v) => { setDraft(v.replace(/\s+/g, '')); setError(''); }}
+                  autoFocus
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="username"
+                  returnKey="done"
+                  onSubmit={save}
+                  placeholder="username"
+                />
+              </View>
               {confirm}
             </View>
           ) : (
@@ -165,14 +167,13 @@ export default function DashboardProfileCard({ user }: { user: User }) {
 
       {editing === 'bio' ? (
         <View style={styles.bioEdit}>
-          <TextInput
-            style={[styles.input, styles.bioInput, { color: colors.fg, backgroundColor: colors.inputBg }]}
+          <TextField
             value={draft}
-            onChangeText={setDraft}
+            onChange={setDraft}
             autoFocus
             multiline
+            minLines={3}
             placeholder="Tell us about yourself"
-            placeholderTextColor={colors.placeholder}
           />
           {confirm}
         </View>
@@ -207,15 +208,13 @@ const styles = StyleSheet.create({
   tapRow:        { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%' },
   username:      { fontSize: 18, fontFamily: FONT_INTER.bold, flexShrink: 1 },
   editRow:       { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input:         { borderRadius: 10, paddingHorizontal: 10, fontSize: 15 },
-  usernameInput: { flex: 1, height: 38, fontFamily: FONT_INTER.semibold },
+  usernameInput: { flex: 1 },
   error:         { fontSize: 12, marginTop: 4 },
   bioTap:        { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   bio:           { flex: 1, fontSize: 13, lineHeight: 18 },
   // The pencil, in a see-through black circle.
   editBtn:       { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   bioEdit:       { gap: 8 },
-  bioInput:      { minHeight: 76, paddingTop: 10, paddingBottom: 10, lineHeight: 20, textAlignVertical: 'top' },
   confirm:       { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
   confirmBtn:    { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

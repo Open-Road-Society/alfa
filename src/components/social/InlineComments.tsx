@@ -13,7 +13,7 @@ import Avatar from '../ui/Avatar';
 import CommentRow from './CommentRow';
 import { CommentThread, CommentComposer } from 'gandini';
 import type { CommentComposerProps } from 'gandini';
-import { toPerson } from './PostContextRow';
+import { toPerson } from '../../utils/person';
 import { useComposerPhotos } from '../../hooks/useComposerPhotos';
 import UserSummaryModal from '../members/UserSummaryModal';
 import { type SummaryOrigin, useSummaryPanel } from '../ui/SummaryModal';

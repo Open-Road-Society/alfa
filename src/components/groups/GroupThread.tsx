@@ -4,7 +4,7 @@ import { ThreadRow, groupPostKind, shortTimeAgo, type BadgeSpec } from 'gandini'
 import { usePostLike } from '../../hooks/usePostLike';
 import { useSummary } from '../../providers/SummaryProvider';
 import { userPreview } from '../members/UserSummaryModal';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import { usePeople } from '../social/LikerFaces';
 import PostReactionsSummaryModal, { type PostReactionsTab } from '../social/PostReactionsSummaryModal';
 import { useAppSelector } from '../../store/store';
@@ -63,7 +63,7 @@ export default function GroupThread({ kind, item, badge, onPress }: {
         body={item.body ? stripHtml(item.body).trim() : null}
         thumbUri={threadThumb(item)}
         badge={badge}
-        link={kind === 'resource' && !!item.url}
+        link={(kind === 'resource' || kind === 'discussion') && !!item.url}
         author={toPerson(user)}
         time={item.created_at ? shortTimeAgo(item.created_at) : undefined}
         counts={{ likes: like.count, comments: item.comment_count ?? 0 }}

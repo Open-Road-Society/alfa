@@ -1,37 +1,48 @@
 import { Platform } from 'react-native';
 import { format, parseISO } from 'date-fns';
-import { Car, Gavel } from 'lucide-react-native';
+import { Car, CarFront, Gavel } from 'lucide-react-native';
 import type React from 'react';
 import { appConfig } from '../../constants/appConfig';
-import { COLOR_GREEN, COLOR_PRO, SURFACE_BLACK, SURFACE_DARK, COLOR_DARK_GREY } from '../../constants/config';
-import { MAX_ATTEMPTS, type CarAnswer, type DailyGameKind } from '../../types/games';
+import { COLOR_GREEN, COLOR_PRO, COLOR_SHEEN_GOLD, COLOR_SHEEN_ORANGE, SURFACE_BLACK, SURFACE_DARK, COLOR_DARK_GREY } from '../../constants/config';
+import { MAX_ATTEMPTS, type CarAnswer, type DailyGameKind, type HardAnswer, type HardResult } from '../../types/games';
 
 /**
  * The Daily Games' shared helpers and look, ported from Car Spotter's
  * game.ts and games.tsx (trivia left behind with the app).
  */
 
-/** The two games, in the order they're shown everywhere. */
+/** The games, in the order they're shown everywhere. */
 export const DAILY_GAMES: {
   value: DailyGameKind;
   label: string;
+  /** For a tab where three full names don't fit side by side. */
+  short?: string;
   /** A line under the label on the landing's button. */
   blurb: string;
   Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 }[] = [
   { value: 'car', label: 'Guess the Car', blurb: 'Name it from a close-up', Icon: Car },
+  // Next to the car it's the hard version of.
+  { value: 'hard', label: 'Guess the Car Hard', short: 'Car Hard', blurb: 'Make, model, generation and year — 5 guesses', Icon: CarFront },
   { value: 'auction', label: 'Guess the Price', blurb: 'What did it sell for?', Icon: Gavel },
 ];
 
 export const gameLabel = (g: DailyGameKind) => DAILY_GAMES.find((o) => o.value === g)?.label ?? 'Daily Game';
 
-/** The countdown's words, for either game: they reset together. */
+/** The countdown's words, for any game: they reset together. */
 export const nextLabel = (_g: DailyGameKind) => 'Resets in';
 
 /** The game screens' ground and their raised pieces — alfa's three surfaces. */
 export const GAME_BG = SURFACE_DARK;
 export const GAME_CARD = COLOR_DARK_GREY;
 export const GAME_INSET = SURFACE_BLACK;
+
+/**
+ * Guess the Car Hard's own colour, where the games sit side by side: an
+ * ember ground and the sheen orange — hotter than the car's grey.
+ */
+export const HARD_ACCENT = COLOR_SHEEN_ORANGE;
+export const HARD_GROUND = '#2B160B';
 
 /** The game's side margin. */
 export const GAME_GUTTER = 14;
@@ -50,6 +61,16 @@ export const RECORD_LINE = 'rgba(0,0,0,0.2)';
 /** The same two as fills under black text, for the guess chips and the result banner. */
 export const HIT_SOFT = '#8FCB88';
 export const MISS_SOFT = '#FF8A92';
+
+/**
+ * Near but not right — only Guess the Car Hard's year, within a couple of
+ * years of the answer. The games' gold, between the green and the red.
+ */
+export const CLOSE = COLOR_SHEEN_GOLD;
+export const CLOSE_SOFT = '#FAE6A6';
+
+/** A hard-car cell's colour. */
+export const resultColor = (r: HardResult | null | undefined) => (r === 'hit' ? HIT : r === 'close' ? CLOSE : MISS);
 
 /** The server clamps zoom to 1.5–8; clamped again so a bad row can't blow the image up. */
 export const clampZoom = (z: number) => Math.min(8, Math.max(1.5, Number(z) || 3.5));
@@ -125,6 +146,19 @@ export function scatterZoom(zoom: number, attempts: number): number {
 export function answerLabel(a?: CarAnswer | null): string {
   if (!a) return '';
   return [a.year, a.make, a.model].filter(Boolean).join(' ');
+}
+
+/** "1995–1998" or "1997" — the hard car's years, any of which counts. */
+export function yearSpan(min?: number | null, max?: number | null): string {
+  if (min == null) return max != null ? String(max) : '';
+  return max == null || max === min ? String(min) : `${min}–${max}`;
+}
+
+/** "1995–1998 Porsche 911 (993)" — the generation in brackets, as the model lists write it. */
+export function hardAnswerLabel(a?: HardAnswer | null): string {
+  if (!a) return '';
+  const model = a.generation ? `${a.model} (${a.generation})` : a.model;
+  return [yearSpan(a.year_min, a.year_max), a.make, model].filter(Boolean).join(' ');
 }
 
 /** "$210,000" — whole dollars, grouped. */

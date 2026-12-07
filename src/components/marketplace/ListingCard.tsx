@@ -4,7 +4,7 @@ import { ListingCard as GListingCard, WANT_AD_BADGE, shortTimeAgo } from 'gandin
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import { firstGalleryUrl } from '../../utils/image';
 import CommentsSheet from '../social/CommentsSheet';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import { useSummary } from '../../providers/SummaryProvider';
 import { userPreview } from '../members/UserSummaryModal';
 import {

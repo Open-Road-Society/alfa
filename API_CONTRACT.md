@@ -132,6 +132,38 @@ Admin (protect + adminOnly):
 - `POST /api/carspot/admin/delete` `{ internal_id }` → soft delete; refuses (400) for an entry that is today's or already played.
 - `POST /api/carspot/admin/reorder` `{ order: [internal_id...] }` → rewrites `position` for unplayed entries.
 
+### 3.1 Guess the Car Hard (`/api/carspot/hard`, game key `hard`)
+
+The third daily game, beside Guess the Car (`car`) and Guess the Auction Price (`auction`). Server: `horacio/controllers/carSpotHardController.js`, rules in `horacio/helpers/carSpotHard.js`. Its own puzzles and plays (`CarSpotHardEntry`, `CarSpotHardPlay`), numbering, streaks and board — never the retired `difficulty` "hard". Signed-in only (no guest mode).
+
+**Rules.** Each guess names a **make**, a **model**, a **generation** (only when the guessed model has 2+ generations in `GET /api/cars/generations?make=&model=`; otherwise none — offer and send each one's `label`, its name with any year taken out, e.g. `"1972 Vantage"` → `"Vantage (1)"`; the catalog `name` is accepted too, and `locked.generation` / `answer.generation` come back as the label) and a **year**. Five guesses (`max_attempts`). Each field is judged on its own:
+- make, model, generation → `"hit" | "miss"`. A model only hits with the right make; a generation only with the right model. A car with no generation is a hit when none is named.
+- year → `"hit"` (inside the puzzle's `year_min`–`year_max`), `"close"` (within `close_years` = 2 of it, either side), `"miss"`. When not a hit, `year_dir` is `"up"` (the range is later) or `"down"` (earlier).
+- **Whatever is found stays found** (`solved.*`). Later guesses carry the solved value whatever is sent; clients show `locked.*` in place of those fields. Won when all four are solved.
+- Colours: hit = green (HIT), close = yellow (new CLOSE, `#F7D774`, the games' existing SHEEN_GOLD), miss = red (MISS).
+
+**Shapes**
+- `puzzle`: `{ internal_id, puzzle_number, play_date, image, focus_x, focus_y, zoom, has_hint }`
+- `play`: `{ internal_id, play_date, puzzle_number, status: "playing"|"won"|"lost", attempts, max_attempts, guesses: [{ make, model, generation|null, year, make_result, model_result, generation_result, year_result, year_dir|null, at }], solved: { make, model, generation, year }, locked: { make|null, model|null, generation|null, year|null }, late, mode, time_ms|null, hint_used, score|null (0–100, once finished), feed_shared, answer?, hint? }`
+  - `locked.generation: null` with `solved.generation: true` means the car has no generation — hide the field.
+- `answer` (only once the play is finished): `{ make, model, generation|null, year_min, year_max, photo_credit? }`
+- `stats`: `{ played, won, win_rate, accuracy, current_streak, max_streak, distribution: { "1".."5": n }, average_attempts, hints_used }` (Guess the Car's, minus `modes`/`difficulty`)
+
+**Endpoints** (protect unless noted)
+- `GET /api/carspot/hard/today` → `{ puzzle|null, play|null, credit|null, close_years, next_at }`
+- `POST /api/carspot/hard/guess` `{ make, model, generation?, year, play_date?, mode?, elapsed_ms? }` → `{ play, credit|null }`. Send every field each time (solved ones may be omitted). Model names are the bare names (`GET /api/cars/models?make=` without `generations=1`); `"911 (993)"` is also accepted and split. 400s: missing make/model/year; finished; no guesses left. 409: a racing guess landed first — refetch.
+- `POST /api/carspot/hard/hint` `{ play_date?, mode? }` → `{ play }`
+- `GET /api/carspot/hard/days?page=&limit=` → `{ days: [{ play_date, puzzle_number, puzzle, play|null, answer?, credit? }], total, today }`
+- `GET /api/carspot/hard/days/:date` → that day's object + `{ today, close_years }`
+- `GET /api/carspot/hard/stats` → `stats`
+- `GET /api/carspot/hard/leaderboard?period=week|month|year|all&sort=best|fastest` (optionalAuth) → `{ sort, period, start, week_start, resets_at, entries: [{ user, played, won, win_rate, accuracy, points, hints, avg_ms, best_ms }] }` (same rows as Guess the Car's)
+- Feed: `GET /api/carspot/feed/today` players (and `me`) now also carry `hard: { won, attempts, hint_used, time_ms, score, grid: [["hit"|"close"|"miss", ×4]…] } | null` (cells in make · model · generation · year order). `POST /api/carspot/feed/share` accepts `game: "hard"`.
+
+Admin (protect + adminOnly), the same shapes as Guess the Car's:
+- `GET /api/carspot/admin/hard` → `{ entries, total, today, today_date, stats: { upcoming, played } }`
+- `POST /api/carspot/admin/hard/create` and `/update` — multipart, Guess the Car's photo fields (`gallery` | `image` + `photo_credit` | `source=member` + `garage_car_id` + `image`, `focus_x`, `focus_y`, `zoom`, `hint`) plus `make`, `model`, `generation` (required when the catalog lists 2+ generations for the model; must be one of them; dropped otherwise), `year_min`, `year_max` (one year = a range of one).
+- `POST /api/carspot/admin/hard/delete` `{ internal_id }`, `/reorder` `{ order }`, `/reset-play` `{ play_date? }`
+
 ---
 
 ## 4. ORS Photo (`/api/photo`, app id `photo`)

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CommentRow as GCommentRow } from 'gandini';
-import { toPerson } from './PostContextRow';
+import { toPerson } from '../../utils/person';
 import { usePostLike } from '../../hooks/usePostLike';
 import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Text } from '../../theme/Text';

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Plus, ArrowDownUp } from 'lucide-react-native';
 import SearchPill from '../ui/SearchPill';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import FilterSummaryRow, { FilterChoiceRow, FilterLabel, FilterDivider, COMPACT_FILTER_HEIGHT } from '../ui/FilterSummaryRow';
 import { colors } from '../../constants/colors';
 import { COLOR_BLACK, GUTTER } from '../../constants/config';
@@ -74,9 +74,9 @@ export default function ProVideoFilters({
               />
               <FilterDivider />
               <FilterLabel>Make</FilterLabel>
-              <FormInput
+              <TextField
                 value={draft.make}
-                onChangeText={(make) => setDraft((d) => ({ ...d, make }))}
+                onChange={(make) => setDraft((d) => ({ ...d, make }))}
                 placeholder="Any make — e.g. Porsche"
                 autoCapitalize="words"
                 autoCorrect={false}

@@ -5,24 +5,30 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
-import { DAILY_GAMES, dayLabel } from './game';
+import { DAILY_GAMES, dayLabel, HARD_ACCENT, HARD_GROUND } from './game';
 import { imageUrl } from '../../utils/image';
-import { useGetCarGameTodayQuery, useGetAuctionGameTodayQuery } from '../../api/apiService';
+import { useGetCarGameTodayQuery, useGetAuctionGameTodayQuery, useGetHardGameTodayQuery } from '../../api/apiService';
 import { colors as palette } from '../../constants/colors';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
+import type { DailyGameKind } from '../../types/games';
 
-/** Each tile's picture, in DAILY_GAMES' order — both blurred, so neither gives its answer away. */
 /** How blurred today's photos are on the tiles — enough that neither answer shows through. */
 const TODAY_BLUR = 22;
 
 /** A stacked row's height — and its picture's side. */
 const ROW_H = 96;
 
-const TILES = [
-  { label: 'Guess the Car', blurb: '5 guesses to get the make and model', image: require('../../../assets/games/guess-the-car.jpg'), blur: 14 },
-  { label: 'Guess the Auction', blurb: 'Guess the auction result, ranked by closest', image: require('../../../assets/games/guess-the-auction.jpg'), blur: 14 },
-];
+/**
+ * Each game's tile, by game — drawn in DAILY_GAMES' order. The bundled
+ * picture stands in for today's photo; the hard car shares the car's.
+ */
+const TILES: Record<DailyGameKind, { label: string; blurb: string; image: number; hot?: boolean }> = {
+  car: { label: 'Guess the Car', blurb: '5 guesses to get the make and model', image: require('../../../assets/games/guess-the-car.jpg') },
+  auction: { label: 'Guess the Auction', blurb: 'Guess the auction result, ranked by closest', image: require('../../../assets/games/guess-the-auction.jpg') },
+  // Hot: its own ember colours and a pepper, so it reads as the hard one.
+  hard: { label: '🌶️ Guess the Car Hard', blurb: 'Make, model, generation and year — 5 guesses', image: require('../../../assets/games/guess-the-car.jpg'), hot: true },
+};
 
 /** "Tue, Nov 17" — the day these games are for, or today's date before they've loaded. */
 const todayPill = (date?: string) => (date
@@ -30,7 +36,7 @@ const todayPill = (date?: string) => (date
   : new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
 
 /**
- * Today's two Daily Games as tiles, twice as wide as tall, side by side —
+ * Today's Daily Games as tiles, twice as wide as tall, side by side —
  * PRO › Home's lead and PRO › Games. Over them, `title` (if any) and the
  * day's date as a pill; on a tile, "New" until you've played it. Each opens
  * that game's screen (DailyGameScreen), where its Past Games and Leaderboard
@@ -50,16 +56,18 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
   // The games' own today — shared with their screens and the status hooks.
   const car = useGetCarGameTodayQuery().data;
   const auction = useGetAuctionGameTodayQuery().data;
-  const today = [car, auction];
-  const date = car?.puzzle?.play_date ?? auction?.puzzle?.play_date;
-  // Today's own photos — the car's and the auction's cover — heavily blurred,
-  // so they set the scene without giving either answer away. The bundled
+  const hard = useGetHardGameTodayQuery().data;
+  const today: Record<DailyGameKind, { puzzle: unknown; play: unknown } | undefined> = { car, auction, hard };
+  const date = car?.puzzle?.play_date ?? auction?.puzzle?.play_date ?? hard?.puzzle?.play_date;
+  // Today's own photos — the cars' and the auction's cover — heavily blurred,
+  // so they set the scene without giving any answer away. The bundled
   // pictures stand in until they load, or on a day with no game.
-  const todayPictures = [
-    car?.puzzle?.image ? imageUrl(car.puzzle.image, 'medium') : null,
-    auction?.puzzle?.images?.[0] ? imageUrl(auction.puzzle.images[0], 'medium') : null,
-  ];
-  const pictureOf = (i: number) => (todayPictures[i] ? { uri: todayPictures[i]! } : null);
+  const todayPictures: Record<DailyGameKind, string | null> = {
+    car: car?.puzzle?.image ? imageUrl(car.puzzle.image, 'medium') : null,
+    auction: auction?.puzzle?.images?.[0] ? imageUrl(auction.puzzle.images[0], 'medium') : null,
+    hard: hard?.puzzle?.image ? imageUrl(hard.puzzle.image, 'medium') : null,
+  };
+  const pictureOf = (g: DailyGameKind) => (todayPictures[g] ? { uri: todayPictures[g]! } : null);
 
   return (
     <View style={styles.wrap}>
@@ -78,23 +86,24 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
       )}
 
       <View style={stacked ? styles.stack : styles.grid}>
-        {TILES.map((t, i) => {
+        {DAILY_GAMES.map(({ value: game }) => {
+          const t = TILES[game];
           // Today's game, and you've not made a move in it yet.
-          const isNew = !!today[i]?.puzzle && !today[i]?.play;
+          const isNew = !!today[game]?.puzzle && !today[game]?.play;
           return (
             stacked ? (
               // A row: the picture as a blurred square on the left (flush,
               // its other corners rounded), then the title and line, then the arrow.
               <TouchableOpacity
                 key={t.label}
-                style={styles.row}
-                onPress={() => navigation.navigate('DailyGame', { game: DAILY_GAMES[i].value })}
+                style={[styles.row, t.hot && styles.rowHot]}
+                onPress={() => navigation.navigate('DailyGame', { game })}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel={isNew ? `${t.label}, new` : t.label}
               >
                 <View style={styles.square}>
-                  <Image source={pictureOf(i) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
+                  <Image source={pictureOf(game) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
                   {isNew ? (
                     <View style={[styles.newBadge, styles.newBadgeStacked]}>
                       <Text style={[styles.newText, styles.newTextStacked]}>NEW</Text>
@@ -102,21 +111,21 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
                   ) : null}
                 </View>
                 <View style={styles.stackedWords}>
-                  <Text style={[styles.label, styles.labelStacked]} numberOfLines={1}>{t.label}</Text>
+                  <Text style={[styles.label, styles.labelStacked, t.hot && styles.labelHot]} numberOfLines={1}>{t.label}</Text>
                   <Text style={styles.blurb} numberOfLines={2}>{t.blurb}</Text>
                 </View>
-                <ArrowRight size={22} color={COLOR_WHITE} strokeWidth={2.4} />
+                <ArrowRight size={22} color={t.hot ? HARD_ACCENT : COLOR_WHITE} strokeWidth={2.4} />
               </TouchableOpacity>
             ) : (
             <TouchableOpacity
               key={t.label}
-              style={styles.tile}
-              onPress={() => navigation.navigate('DailyGame', { game: DAILY_GAMES[i].value })}
+              style={[styles.tile, t.hot && styles.tileHot]}
+              onPress={() => navigation.navigate('DailyGame', { game })}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={isNew ? `${t.label}, new` : t.label}
             >
-              <Image source={pictureOf(i) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
+              <Image source={pictureOf(game) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
               {/* Clear at the top, darkening down to the title. */}
               <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
               {isNew ? (
@@ -124,7 +133,7 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
                   <Text style={styles.newText}>NEW</Text>
                 </View>
               ) : null}
-              <Text style={styles.label} numberOfLines={2}>{t.label}</Text>
+              <Text style={[styles.label, t.hot && styles.labelHot]} numberOfLines={2}>{t.label}</Text>
             </TouchableOpacity>
             )
           );
@@ -157,6 +166,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 14, height: ROW_H, paddingRight: 16,
     borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY,
   },
+  // Guess the Car Hard: an ember ground.
+  rowHot: { backgroundColor: HARD_GROUND },
+  tileHot: { borderWidth: 1.5, borderColor: HARD_ACCENT },
+  labelHot: { color: HARD_ACCENT },
   // Flush left (the row's corners round it there); its own right corners match the row's.
   square: {
     width: ROW_H, height: ROW_H, overflow: 'hidden', backgroundColor: COLOR_BLACK,

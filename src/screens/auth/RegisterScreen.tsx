@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Alert, Image, Dimensions,
 } from 'react-native';
@@ -6,7 +6,7 @@ import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
-import { ArrowLeft, Eye, EyeOff, Check } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 // Room for the floating back button (8 offset + 40 button + 16 gap).
@@ -16,7 +16,7 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { registerUser, clearError } from '../../store/authSlice';
 import { useCheckUsernameMutation, useCheckEmailMutation } from '../../api/apiService';
 import Button from '../../components/ui/Button';
-import FormInput from '../../components/ui/FormInput';
+import { TextField, Checkbox } from 'gandini';
 import TermsModal from '../../components/auth/TermsModal';
 import CrossfadeBackground from '../../components/ui/CrossfadeBackground';
 import { SPLASH_IMAGES } from '../../constants/splash';
@@ -24,14 +24,12 @@ import { toUploadableJpeg } from '../../utils/upload';
 import { validateUsername } from '../../utils/username';
 import { validateZip, sanitizeZip } from '../../utils/zip';
 import { colors } from '../../constants/colors';
-import { useColors } from '../../hooks/useColors';
 import type { AuthScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import GoogleSignInButton from '../../components/auth/GoogleSignInButton';
 import AppleSignInButton from '../../components/auth/AppleSignInButton';
 import {
   COMMON_RADIUS,
-  COLOR_ERROR_TEXT_LIGHT,
   COLOR_WHITE,
   COLOR_BORDER,
 } from '../../constants/config';
@@ -42,7 +40,6 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   const { loading, error } = useAppSelector((s) => s.auth);
-  const colors = useColors();
 
   const [step, setStep] = useState<1 | 2>(1);
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
@@ -57,7 +54,8 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
     zip: '',
   });
 
-  const [showPasswords, setShowPasswords] = useState<Partial<Record<keyof typeof form, boolean>>>({});
+  /** Each field, so return moves on to the next one. */
+  const fieldRefs = useRef<Partial<Record<keyof typeof form, any>>>({});
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsVisible, setTermsVisible] = useState(false);
   /** Google's own failures, which never reach the auth slice's `error`. */
@@ -102,9 +100,6 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
       return taken;
     } catch { return false; }
   };
-
-  const toggleShow = (key: keyof typeof form) =>
-    setShowPasswords((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const handleChange = (key: keyof typeof form) => (value: string) =>
     setForm((prev) => ({
@@ -240,18 +235,18 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
   const fields: {
     key: keyof typeof form;
     label: string;
+    required?: boolean;
     secure?: boolean;
-    keyboard?: any;
-    contentType?: any;
-    autoComplete?: any;
+    keyboard?: 'email' | 'numeric';
+    autoComplete?: 'given-name' | 'family-name' | 'username-new' | 'email' | 'new-password' | 'postal-code';
   }[] = [
-    { key: 'firstName',       label: 'First Name *',        contentType: 'givenName',     autoComplete: 'name-given' },
-    { key: 'lastName',        label: 'Last Name *',         contentType: 'familyName',    autoComplete: 'name-family' },
-    { key: 'username',        label: 'Username *',          contentType: 'username',      autoComplete: 'username-new' },
-    { key: 'email',           label: 'Email *',             contentType: 'emailAddress',  autoComplete: 'email',        keyboard: 'email-address' },
-    { key: 'password',        label: 'Password *',          contentType: 'newPassword',   autoComplete: 'new-password', secure: true },
-    { key: 'confirmPassword', label: 'Confirm Password *',  contentType: 'newPassword',   autoComplete: 'new-password', secure: true },
-    { key: 'zip',             label: 'Zip Code',            contentType: 'postalCode',    autoComplete: 'postal-code',  keyboard: 'numeric' },
+    { key: 'firstName',       label: 'First Name',        required: true, autoComplete: 'given-name' },
+    { key: 'lastName',        label: 'Last Name',         required: true, autoComplete: 'family-name' },
+    { key: 'username',        label: 'Username',          required: true, autoComplete: 'username-new' },
+    { key: 'email',           label: 'Email',             required: true, autoComplete: 'email',        keyboard: 'email' },
+    { key: 'password',        label: 'Password',          required: true, autoComplete: 'new-password', secure: true },
+    { key: 'confirmPassword', label: 'Confirm Password',  required: true, autoComplete: 'new-password', secure: true },
+    { key: 'zip',             label: 'Zip Code',          autoComplete: 'postal-code',  keyboard: 'numeric' },
   ];
 
   return (
@@ -317,77 +312,51 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
 
             {step === 1 ? (
               <>
-                {fields.map(({ key, label, secure, keyboard, contentType, autoComplete }) => (
-                  <View key={key} style={styles.field}>
-                    <Text style={styles.label}>{label}</Text>
-                    <View style={secure ? styles.inputWrap : undefined}>
-                      <FormInput
-                        style={secure && styles.inputWithEye}
+                {fields.map(({ key, label, required, secure, keyboard, autoComplete }, i) => {
+                  const last = i === fields.length - 1;
+                  return (
+                    <View key={key} style={styles.field}>
+                      <TextField
+                        label={label}
+                        required={required}
                         value={form[key]}
-                        onChangeText={handleChange(key)}
-                        placeholder=""
-                        secureTextEntry={secure && !showPasswords[key]}
-                        autoCapitalize={key === 'username' || key === 'email' ? 'none' : 'words'}
-                        keyboardType={keyboard ?? 'default'}
+                        onChange={handleChange(key)}
+                        secure={secure}
+                        autoCapitalize={key === 'username' || key === 'email' || secure ? 'none' : 'words'}
+                        keyboard={keyboard}
                         autoCorrect={false}
-                        textContentType={contentType}
                         autoComplete={autoComplete}
+                        maxLength={key === 'zip' ? 5 : undefined}
+                        returnKey={last ? 'done' : 'next'}
+                        inputRef={(el) => { fieldRefs.current[key] = el; }}
+                        onSubmit={last ? handleStep1 : () => fieldRefs.current[fields[i + 1].key]?.focus()}
                         onBlur={
                           key === 'username' ? () => { usernameIsTaken(form.username); }
                           : key === 'email' ? () => { emailIsTaken(form.email); }
                           : undefined
                         }
+                        error={key === 'username' ? usernameError : key === 'email' ? emailError : key === 'zip' ? zipError : null}
+                        hint={key === 'username'
+                          ? 'Letters, numbers, and _ - . — this is your public handle.'
+                          : key === 'zip'
+                            ? 'Five digits. Sets your region and what "near me" shows you — it stays private.'
+                            : null}
                       />
-                      {secure && (
-                        <TouchableOpacity style={styles.eyeBtn} onPress={() => toggleShow(key)} hitSlop={8}>
-                          {showPasswords[key]
-                            ? <Eye size={18} color={colors.grey} />
-                            : <EyeOff size={18} color={colors.grey} />}
-                        </TouchableOpacity>
-                      )}
                     </View>
-                    {key === 'username' && (
-                      usernameError ? (
-                        <Text style={styles.fieldError}>{usernameError}</Text>
-                      ) : (
-                        <Text style={styles.fieldHint}>
-                          Letters, numbers, and _ - . — this is your public handle.
-                        </Text>
-                      )
-                    )}
-                    {key === 'email' && emailError && (
-                      <Text style={styles.fieldError}>{emailError}</Text>
-                    )}
-                    {key === 'zip' && (
-                      zipError ? (
-                        <Text style={styles.fieldError}>{zipError}</Text>
-                      ) : (
-                        <Text style={styles.fieldHint}>
-                          Five digits. Sets your region and what "near me" shows you — it stays private.
-                        </Text>
-                      )
-                    )}
-                  </View>
-                ))}
+                  );
+                })}
 
-                <TouchableOpacity
-                  style={styles.termsRow}
-                  onPress={() => setTermsAccepted(v => !v)}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
-                    {termsAccepted && <Check size={11} color={COLOR_WHITE} />}
-                  </View>
-                  <Text style={styles.termsText}>
-                    By creating an account you're accepting the{' '}
-                    <Text
-                      style={styles.termsLink}
-                      onPress={() => setTermsVisible(true)}
-                    >
-                      terms and conditions
-                    </Text>
-                  </Text>
-                </TouchableOpacity>
+                <View style={styles.termsRow}>
+                  <Checkbox
+                    checked={termsAccepted}
+                    onChange={setTermsAccepted}
+                    label="I accept the terms and conditions"
+                    accent={colors.primaryAlt}
+                  />
+                  <TouchableOpacity onPress={() => setTermsVisible(true)} hitSlop={8} activeOpacity={0.7}>
+                    <Text style={styles.termsLink}>Read the terms and conditions</Text>
+                  </TouchableOpacity>
+                </View>
 
                 <View style={styles.gap} />
 
@@ -486,14 +455,6 @@ const styles = StyleSheet.create({
   errorBox: { backgroundColor: colors.red, borderRadius: 8, padding: 12, marginBottom: 16 },
   errorText: { color: COLOR_WHITE, fontSize: 14, fontFamily: FONT_INTER.semibold },
   field: { marginBottom: 12 },
-  label: { fontSize: 12, fontFamily: FONT_INTER.semibold, marginBottom: 4, color: COLOR_WHITE },
-  // Sits under the username field: the hint while it's fine, the reason when
-  // it isn't. Same slot either way, so the form doesn't jump as you type.
-  fieldHint:  { fontSize: 11, marginTop: 5, lineHeight: 15, color: 'rgba(255,255,255,0.6)' },
-  fieldError: { fontSize: 11, marginTop: 5, lineHeight: 15, color: COLOR_ERROR_TEXT_LIGHT, fontFamily: FONT_INTER.semibold },
-  inputWrap: { position: 'relative' },
-  inputWithEye: { paddingRight: 44 },
-  eyeBtn: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
   gap: { height: 8 },
   photoCircle: {
     alignSelf: 'center',
@@ -531,14 +492,6 @@ const styles = StyleSheet.create({
   removePhotoBtn: { alignSelf: 'center', marginBottom: 8 },
   removePhotoText: { fontSize: 13, color: 'rgba(255,255,255,0.55)' },
 
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 16 },
-  checkbox: {
-    width: 20, height: 20, borderRadius: 5, borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.5)',
-    alignItems: 'center', justifyContent: 'center',
-    marginTop: 1, flexShrink: 0,
-  },
-  checkboxChecked: { backgroundColor: colors.primaryAlt, borderColor: colors.primaryAlt },
-  termsText: { flex: 1, fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 19 },
-  termsLink: { color: COLOR_WHITE, textDecorationLine: 'underline', fontWeight: '600' },
+  termsRow: { gap: 8, marginTop: 16 },
+  termsLink: { fontSize: 13, color: COLOR_WHITE, textDecorationLine: 'underline', fontWeight: '600' },
 });

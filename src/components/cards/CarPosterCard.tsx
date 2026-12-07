@@ -16,7 +16,7 @@ import ActionSheet from '../ui/ActionSheet';
 import CarDeleteOptionsModal from '../cars/CarDeleteOptionsModal';
 import UserByline from '../members/UserByline';
 import { useSummary } from '../../providers/SummaryProvider';
-import { carPreview } from '../cars/CarSummaryModal';
+import { carPreview } from '../../utils/carPreview';
 import TaskProgressPie from '../cars/TaskProgressPie';
 import CarActivitySummaryModal, { type CarActivityTab } from '../cars/CarActivitySummaryModal';
 

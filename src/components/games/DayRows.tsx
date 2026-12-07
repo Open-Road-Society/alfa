@@ -6,11 +6,11 @@ import { Text } from '../../theme/Text';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { imageUrl } from '../../utils/image';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
-import type { AuctionDay, CarDay } from '../../types/games';
+import type { AuctionDay, CarDay, CarPuzzle, HardDay } from '../../types/games';
 import HintBulb from './HintBulb';
-import { GuessGrid } from './GuessRow';
+import { GuessGrid, HardGuessGrid, hardCells } from './GuessRow';
 import {
-  GAME_CARD, GAME_INSET, answerLabel, auctionGrade, dayLabel, formatPrice,
+  GAME_CARD, GAME_INSET, answerLabel, auctionGrade, dayLabel, formatPrice, hardAnswerLabel,
 } from './game';
 
 /**
@@ -51,7 +51,42 @@ const CAR_ROW_RADIUS = 14;
 export function CarDayRow({ day, isToday, onPress }: { day: CarDay; isToday: boolean; onPress: () => void }) {
   const { play } = day;
   const finished = !!play && play.status !== 'playing';
-  const answer = finished ? answerLabel(day.answer ?? play?.answer) : null;
+  return (
+    <PuzzleDayRow
+      day={day}
+      isToday={isToday}
+      onPress={onPress}
+      answer={finished ? answerLabel(day.answer ?? play?.answer) : null}
+      grid={play ? <GuessGrid grid={play.guesses.map((g) => [g.make_correct, g.model_correct] as [boolean, boolean])} /> : null}
+    />
+  );
+}
+
+/** One day of Guess the Car Hard: the car's row, with the four-row grid and the years in the answer. */
+export function HardDayRow({ day, isToday, onPress }: { day: HardDay; isToday: boolean; onPress: () => void }) {
+  const { play } = day;
+  const finished = !!play && play.status !== 'playing';
+  return (
+    <PuzzleDayRow
+      day={day}
+      isToday={isToday}
+      onPress={onPress}
+      answer={finished ? hardAnswerLabel(day.answer ?? play?.answer) : null}
+      grid={play ? <HardGuessGrid grid={play.guesses.map(hardCells)} /> : null}
+    />
+  );
+}
+
+/** The photo-guessing games' day row (CarDayRow, HardDayRow): `answer` once it's over, `grid` how it went. */
+function PuzzleDayRow({ day, isToday, onPress, answer, grid }: {
+  day: { play_date: string; puzzle: CarPuzzle; play: { status: string; late?: boolean; hint_used?: boolean } | null };
+  isToday: boolean;
+  onPress: () => void;
+  answer: string | null;
+  grid: React.ReactNode;
+}) {
+  const { play } = day;
+  const finished = !!play && play.status !== 'playing';
   const image = finished && day.puzzle?.image ? imageUrl(day.puzzle.image, 'thumb') : null;
   const date = isToday ? 'Today' : dayLabel(day.play_date, 'EEE, MMM d');
   return (
@@ -80,7 +115,7 @@ export function CarDayRow({ day, isToday, onPress }: { day: CarDay; isToday: boo
         {finished && play ? (
           <>
             {play.hint_used ? <HintBulb size={14} /> : null}
-            <GuessGrid grid={play.guesses.map((g) => [g.make_correct, g.model_correct] as [boolean, boolean])} />
+            {grid}
           </>
         ) : (
           <View style={styles.playNow}>

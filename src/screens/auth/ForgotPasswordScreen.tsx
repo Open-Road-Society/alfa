@@ -7,7 +7,7 @@ import FormScrollView from '../../keyboard/FormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import Button from '../../components/ui/Button';
-import FormInput from '../../components/ui/FormInput';
+import { TextField } from 'gandini';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { CONFIG } from '../../constants/config';
@@ -55,14 +55,17 @@ export default function ForgotPasswordScreen({ navigation }: AuthScreenProps<'Fo
         </Text>
 
         <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.fg }]}>Email</Text>
-          <FormInput
+          <TextField
+            label="Email"
             value={email}
-            onChangeText={setEmail}
+            onChange={setEmail}
             placeholder="you@example.com"
+            keyboard="email"
             autoCapitalize="none"
-            keyboardType="email-address"
             autoCorrect={false}
+            autoComplete="email"
+            returnKey="send"
+            onSubmit={handleSubmit}
           />
         </View>
 
@@ -86,5 +89,4 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, fontFamily: FONT_INTER.bold, marginBottom: 8 },
   sub: { fontSize: 14, lineHeight: 20, marginBottom: 28 },
   field: { marginBottom: 20 },
-  label: { fontSize: 13, fontFamily: FONT_INTER.semibold, marginBottom: 6 },
 });

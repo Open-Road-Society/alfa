@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { likeStates } from '../../hooks/useLikeState';
-import { FlatList, RefreshControl, ActivityIndicator, View, StyleSheet, Platform } from 'react-native';
+import { FlatList, RefreshControl, ActivityIndicator, View, Text, StyleSheet, Platform } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent, ViewToken } from 'react-native';
 import { GUTTER, FEED_CARD_GUTTER, FEED_CARD_GAP } from '../../constants/config';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -16,6 +16,9 @@ import GroupActivityCard from './GroupActivityCard';
 import GroupActivitySummaryModal from '../groups/GroupActivitySummaryModal';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import RouteCard from '../cards/RouteCard';
+import { GandiniPhotoSpotCard } from '../gandini/photoSpotCards';
+import { orsApi, useGetPhotoSpotsQuery } from '../../api/orsApi';
+import type { PhotoSpot } from '../../types/ors';
 import { useNavigation } from '@react-navigation/native';
 import EmptyState from '../ui/EmptyState';
 import { colors } from '../../constants/colors';
@@ -58,6 +61,14 @@ interface FeedListProps {
 }
 
 const PAGE_SIZE = 12;
+/**
+ * The home feed goes back a month and stops: older posts aren't shown, and
+ * once a whole page comes back older than that, no more pages are fetched.
+ * Keeps a long scroll from growing without end. Other feeds (a profile, a
+ * group, a car) page all the way back.
+ */
+const HOME_FEED_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** In a ranked feed, one garage/route/group row after every this many posts. */
 const RANKED_EXTRA_EVERY = 3;
 /** How far back the garage additions reach — they interleave, so a chunk is plenty. */
@@ -86,7 +97,8 @@ type FeedRow =
   | { kind: 'car'; car: GarageCar; time: number }
   | { kind: 'carActivity'; item: CarActivityItem; time: number }
   | { kind: 'groupActivity'; item: GroupActivityItem; time: number }
-  | { kind: 'route'; route: DrivingRoute; time: number };
+  | { kind: 'route'; route: DrivingRoute; time: number }
+  | { kind: 'spot'; spot: PhotoSpot; time: number };
 
 const timeOf = (iso?: string) => (iso ? new Date(iso).getTime() : 0);
 
@@ -95,6 +107,7 @@ const rowKey = (row: FeedRow) =>
     : row.kind === 'car' ? `car-${row.car.internal_id}`
     : row.kind === 'carActivity' ? `${row.item.kind}-${row.item.internal_id}`
     : row.kind === 'groupActivity' ? `group-${row.item.kind}-${row.item.internal_id}`
+    : row.kind === 'spot' ? `spot-${row.spot.internal_id}`
     : `route-${row.route.internal_id}`;
 
 /**
@@ -128,6 +141,7 @@ const GroupRow = React.memo(function GroupRow({ item, onOpen }: {
 const MemoGarageCarCard = React.memo(GandiniGarageCarCard);
 const MemoCarActivityCard = React.memo(CarActivityCard);
 const MemoRouteCard = React.memo(RouteCard);
+const MemoPhotoSpotCard = React.memo(GandiniPhotoSpotCard);
 
 /**
  * How much of a post has to be on screen to count as being watched.
@@ -184,6 +198,10 @@ export default function FeedList({
    * FeedPrefsBanner). Home feed only: a profile's or a car's list ignores it.
    */
   const home = includeGarageAdditions;
+  /** Posts before this aren't shown in the home feed (HOME_FEED_DAYS). Taken once, so it holds still while you scroll. */
+  const [cutoff] = useState(() => Date.now() - HOME_FEED_DAYS * DAY_MS);
+  /** The home feed has paged back past its month: no more pages. */
+  const [pastCutoff, setPastCutoff] = useState(false);
   const { feedSort, feedContent } = useFeedPreferences();
   const sort = home ? feedSort : 'auto';
   // "All recent" and "Most popular" are about everyone, so the side rows widen
@@ -207,6 +225,15 @@ export default function FeedList({
     { skip: !home || !feedContent.routes },
   );
   const newRoutes = useMemo(() => routeData?.entries ?? [], [routeData]);
+
+  // Photo spots ride it the same way, for the same reason: the newest public
+  // pins, a discovery row — a place to shoot you haven't been, from anyone.
+  const { data: spotData } = useGetPhotoSpotsQuery(
+    // With counts: the cards carry a like and comment rail.
+    { limit: 20, counts: 1 },
+    { skip: !home || !feedContent.spots },
+  );
+  const newSpots = useMemo(() => spotData?.entries ?? [], [spotData]);
 
   // Mods and photos added to cars you follow. Scoped like the garage additions
   // — this is your list of cars, not a discovery feed.
@@ -275,6 +302,11 @@ export default function FeedList({
       const entries = excludeTypes?.length
         ? data.entries.filter((p) => !excludeTypes.includes(p.type ?? ''))
         : data.entries;
+      // A whole page older than the month: the home feed ends here.
+      if (home) {
+        const allOld = entries.length > 0 && entries.every((p) => timeOf(p.created_at) < cutoff);
+        setPastCutoff(page === 0 ? allOld : (prev) => prev || allOld);
+      }
       if (page === 0) {
         setAllPosts(entries);
         setFirstPageIn(true);
@@ -323,6 +355,7 @@ export default function FeedList({
     // skipped one), so the rows that *are* showing are what refresh.
     if (!showPosts) {
       dispatch(apiService.util.invalidateTags(['Cars', 'CarFollow', 'Mods', 'CarGallery', 'Route', 'Group']));
+      dispatch(orsApi.util.invalidateTags(['PhotoSpot']));
       refreshingRef.current = false;
       setRefreshing(false);
       return;
@@ -362,12 +395,14 @@ export default function FeedList({
   }, [signalLoading, refreshing]);
 
   const handleLoadMore = useCallback(() => {
-    if (showPosts && !isFetching && data && allPosts.length < data.total) {
+    if (showPosts && !isFetching && data && allPosts.length < data.total && !pastCutoff) {
       setPage((p) => p + 1);
     }
-  }, [showPosts, isFetching, data, allPosts.length]);
+  }, [showPosts, isFetching, data, allPosts.length, pastCutoff]);
 
-  const hasMorePosts = showPosts && !!data && allPosts.length < data.total;
+  const hasMorePosts = showPosts && !!data && allPosts.length < data.total && !pastCutoff;
+  /** The home feed stopped at its month, rather than running out of posts. */
+  const endedAtCutoff = home && pastCutoff && firstPageIn;
   /** The server ranked this feed (see apiService's `feed`), so its order is kept. */
   const ranked = showPosts && !!data?.ranked;
 
@@ -416,13 +451,17 @@ export default function FeedList({
   const placed = useRef<{ forFirst: string | null; keys: string[] }>({ forFirst: null, keys: [] });
 
   const rows = useMemo<FeedRow[]>(() => {
-    const postRows: FeedRow[] = allPosts.map((post) => ({ kind: 'post', post, time: timeOf(post.created_at) }));
+    // The home feed shows its month only (HOME_FEED_DAYS), side rows included.
+    const recent = (created?: string) => !home || timeOf(created) >= cutoff;
+    const postRows: FeedRow[] = allPosts
+      .filter((post) => recent(post.created_at))
+      .map((post) => ({ kind: 'post', post, time: timeOf(post.created_at) }));
     if (!includeGarageAdditions
-      || (garageCars.length === 0 && newRoutes.length === 0
+      || (garageCars.length === 0 && newRoutes.length === 0 && newSpots.length === 0
           && carActivity.length === 0 && groupActivity.length === 0)) return postRows;
 
     const oldestPost = postRows.length ? Math.min(...postRows.map((r) => r.time)) : 0;
-    const inWindow = (created?: string) => !hasMorePosts || timeOf(created) >= oldestPost;
+    const inWindow = (created?: string) => recent(created) && (!hasMorePosts || timeOf(created) >= oldestPost);
 
     const carRows: FeedRow[] = garageCars
       .filter((car) => inWindow(car.created_at))
@@ -432,6 +471,10 @@ export default function FeedList({
       .filter((route) => inWindow(route.created_at))
       .map((route) => ({ kind: 'route', route, time: timeOf(route.created_at) }));
 
+    const spotRows: FeedRow[] = newSpots
+      .filter((spot) => inWindow(spot.created_at))
+      .map((spot) => ({ kind: 'spot', spot, time: timeOf(spot.created_at) }));
+
     const activityRows: FeedRow[] = carActivity
       .filter((item) => inWindow(item.created_at))
       .map((item) => ({ kind: 'carActivity', item, time: timeOf(item.created_at) }));
@@ -440,7 +483,7 @@ export default function FeedList({
       .filter((item) => inWindow(item.created_at))
       .map((item) => ({ kind: 'groupActivity', item, time: timeOf(item.created_at) }));
 
-    const extras = [...carRows, ...routeRows, ...activityRows, ...groupRows];
+    const extras = [...carRows, ...routeRows, ...spotRows, ...activityRows, ...groupRows];
     if (!ranked) return [...postRows, ...extras].sort((a, b) => b.time - a.time);
 
     // A ranked feed keeps the server's order: sorting it by date would undo
@@ -467,7 +510,7 @@ export default function FeedList({
     placed.current.keys = slotted;
     // Whatever's left goes at the end once there are no more posts to come.
     return hasMorePosts ? out : [...out, ...queue];
-  }, [allPosts, garageCars, newRoutes, carActivity, groupActivity, includeGarageAdditions, hasMorePosts, ranked]);
+  }, [allPosts, garageCars, newRoutes, newSpots, carActivity, groupActivity, includeGarageAdditions, hasMorePosts, ranked, home, cutoff]);
 
   const renderItem = useCallback(({ item: row }: { item: FeedRow }) => (
     row.kind === 'car' ? (
@@ -480,6 +523,8 @@ export default function FeedList({
       <View style={styles.feedCardGutter}>
         <MemoRouteCard route={row.route} />
       </View>
+    ) : row.kind === 'spot' ? (
+      <MemoPhotoSpotCard spot={row.spot} style={styles.feedCardGutter} />
     ) : (
       <PostRow
         post={row.post}
@@ -532,6 +577,11 @@ export default function FeedList({
             <View style={styles.footer}>
               <ActivityIndicator size="small" color={colors.grey} />
             </View>
+          ) : endedAtCutoff ? (
+            // The end of the home feed's month.
+            <View style={styles.footer}>
+              <Text style={styles.endNote}>You’re all caught up — that’s the last month.</Text>
+            </View>
           ) : null
         }
         refreshControl={
@@ -583,6 +633,7 @@ const styles = StyleSheet.create({
   loadingCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
   list:          { paddingTop: 0, paddingBottom: 8, flexGrow: 1 },
   footer:        { padding: 20, alignItems: 'center' },
+  endNote:       { color: colors.grey, fontSize: 13, textAlign: 'center' },
   signalLoader:  { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   gutter:        { paddingHorizontal: GUTTER },
   // The non-post cards' wider inset; posts are full-bleed.

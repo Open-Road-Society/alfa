@@ -269,7 +269,7 @@ export const PANE_BG  = SURFACE_DARK;
  * The create forms' pane — a new post, a garage car: a step lighter than
  * PANE_BG, so a form reads as its own surface over the app.
  */
-export const FORM_PANE_BG = '#1E1E1E';
+export { FORM_PANE_BG } from 'gandini/tokens';
 /** How far a pane's opening runs past its place before settling — Easing.back's overshoot. */
 export const PANE_OPEN_OVERSHOOT = 1.2;
 /** How long a pane takes to open. */
@@ -281,7 +281,7 @@ export const SHEET_RADIUS = 32;
  * location: sunk below the pane it sits on, no edge. Only the text fields
  * inside are edged.
  */
-export const FORM_CARD_BG = SURFACE_BLACK;
+export { FORM_CARD_BG } from 'gandini/tokens';
 /** Its corners — rounder than the fields inside it, so a card reads as holding them. */
 export const FORM_CARD_RADIUS = 18;
 /** The light grey wash behind every pane and summary while it's open — one for all of them. */

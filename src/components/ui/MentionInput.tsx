@@ -2,18 +2,18 @@ import React, { useState, useRef, useCallback, forwardRef, useEffect } from 'rea
 import {
   View, TouchableOpacity, StyleSheet,
 } from 'react-native';
-import { Text, type TextInput } from '../../theme/Text';
+import { Text, TextInput } from '../../theme/Text';
 import { Image } from './AppImage';
 import { Car as CarIcon } from 'lucide-react-native';
 import { useSearchUsersQuery, useGetCarsQuery } from '../../api/apiService';
 import Avatar from './Avatar';
-import FormInput from './FormInput';
 import { attachedList } from './attachedList';
 import { useColors } from '../../hooks/useColors';
 import { buildCarMention, carDisplayName } from '../../utils/mentions';
 import { firstGalleryUrl, imageUrl } from '../../utils/image';
 import type { GarageCar } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts';
+import { FORM_RADIUS, INPUT_TEXT, INPUT_LINE_HEIGHT } from '../../constants/config';
 
 interface MentionInputProps {
   value: string;
@@ -193,18 +193,27 @@ const MentionInput = forwardRef<TextInput, MentionInputProps>(function MentionIn
           })}
         </View>
       )}
-      {/* The app's one field look; a caller's `style` is laid over it. */}
-      <FormInput
+      {/* A bare TextInput in the form-field look, not gandini's TextField:
+          its hosts shape it themselves (the Composer's pill grows into a box
+          as it wraps — `style` and `onContentSizeChange`), which TextField
+          doesn't take. A caller's `style` is laid over the look. */}
+      <TextInput
         ref={ref}
         value={value}
         onChangeText={handleChangeText}
         placeholder={placeholder}
-        placeholderTextColor={placeholderTextColor}
+        placeholderTextColor={placeholderTextColor ?? c.placeholder}
         // No height of our own: a multiline field sizes to its text. Pinning
         // it to the last content size stuck it at one line — the new
         // architecture only reports a content size when the layout changes,
         // and a pinned height means the layout never does.
-        style={[style, open && attachedList.fieldOpenAbove]}
+        style={[
+          styles.field,
+          multiline && styles.multi,
+          { backgroundColor: c.inputBg, borderColor: c.inputBorder, color: c.fg },
+          style,
+          open && attachedList.fieldOpenAbove,
+        ]}
         multiline={multiline}
         maxLength={maxLength}
         onContentSizeChange={onContentSizeChange}
@@ -227,6 +236,13 @@ export default MentionInput;
 
 const styles = StyleSheet.create({
   wrapper:     { position: 'relative' },
+  // The form field's look — what the app's text fields wore before gandini.
+  field: {
+    borderWidth: 1, borderRadius: FORM_RADIUS,
+    paddingHorizontal: 14, paddingVertical: 12,
+    ...INPUT_TEXT,
+  },
+  multi: { lineHeight: INPUT_LINE_HEIGHT, minHeight: 110, textAlignVertical: 'top' },
   dropdown:   {
     position: 'absolute',
     left: 0,

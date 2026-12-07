@@ -2,10 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Keyboard } from 'react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { useSubmitMarketplaceFindMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
-import { colors as palette } from '../../constants/colors';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
@@ -80,20 +79,18 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
             <Text style={[styles.copy, { color: colors.muted }]}>
               On Facebook, tap Share on the listing, then Copy link, and paste it here.
             </Text>
-            <FormInput
-              style={error ? { borderColor: palette.red } : undefined}
+            <TextField
               value={link}
-              onChangeText={(t) => { setLink(t); if (error) setError(null); }}
+              onChange={(t) => { setLink(t); if (error) setError(null); }}
               placeholder="https://www.facebook.com/share/…"
               autoCapitalize="none"
               autoCorrect={false}
-              keyboardType="url"
-              returnKeyType="done"
-              onSubmitEditing={canSend ? send : undefined}
-              editable={!isLoading}
-              accessibilityLabel="Facebook Marketplace link"
+              keyboard="url"
+              returnKey="done"
+              onSubmit={canSend ? send : undefined}
+              disabled={isLoading}
+              error={error}
             />
-            {error ? <Text style={styles.error}>{error}</Text> : null}
             <View style={styles.buttons}>
               <TouchableOpacity style={[styles.button, styles.cancel]} onPress={close} activeOpacity={0.85} accessibilityRole="button">
                 <Text style={[styles.buttonText, { color: COLOR_WHITE }]}>Cancel</Text>
@@ -120,7 +117,6 @@ const styles = StyleSheet.create({
   body:    { padding: 20, paddingTop: 22, gap: 12 },
   title:   { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3, paddingRight: 36 },
   copy:    { fontSize: 14, lineHeight: 20 },
-  error:   { fontSize: 13, color: palette.red, marginTop: -4 },
   buttons: { flexDirection: 'row', gap: 10 },
   button:  { flex: 1, minHeight: 48, borderRadius: COMMON_RADIUS, alignItems: 'center', justifyContent: 'center' },
   cancel:  { backgroundColor: '#2E2E2E' },

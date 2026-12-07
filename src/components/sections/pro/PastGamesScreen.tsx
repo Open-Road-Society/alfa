@@ -3,16 +3,17 @@ import { View, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import EmptyState from '../../ui/EmptyState';
 import Spinner from '../../ui/Spinner';
-import { CarDayRow, AuctionDayRow } from '../../games/DayRows';
+import { CarDayRow, AuctionDayRow, HardDayRow } from '../../games/DayRows';
 import { CarStatsSummary, AuctionStatsSummary } from '../../games/GameStats';
 import GamePicker from './GamePicker';
 import {
   useGetCarGameDaysInfiniteQuery, useGetAuctionGameDaysInfiniteQuery,
   useGetCarGameStatsQuery, useGetAuctionGameStatsQuery,
+  useGetHardGameDaysInfiniteQuery, useGetHardGameStatsQuery,
 } from '../../../api/apiService';
 import { useRefreshControl } from '../../../hooks/useRefreshControl';
 import { GUTTER, COLOR_WHITE } from '../../../constants/config';
-import type { AuctionDay, CarDay, DailyGameKind } from '../../../types/games';
+import type { AuctionDay, CarDay, DailyGameKind, HardDay } from '../../../types/games';
 import type { SectionScreenProps } from '../types';
 
 /**
@@ -34,7 +35,7 @@ function useDays<D extends { play_date: string }>(pages?: { days?: D[] }[]) {
   }, [pages]);
 }
 
-type Row = { kind: 'car'; day: CarDay } | { kind: 'auction'; day: AuctionDay };
+type Row = { kind: 'car'; day: CarDay } | { kind: 'auction'; day: AuctionDay } | { kind: 'hard'; day: HardDay };
 
 /**
  * PRO › Past Games: every day so far of one game, newest first — played,
@@ -55,22 +56,30 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
   const [picked, setGame] = useState<DailyGameKind>('car');
   const game = fixed ?? picked;
   const isCar = game === 'car';
+  const isHard = game === 'hard';
 
   const car = useGetCarGameDaysInfiniteQuery();
   const auction = useGetAuctionGameDaysInfiniteQuery();
+  const hard = useGetHardGameDaysInfiniteQuery();
   const { data: carStats, refetch: refetchCarStats } = useGetCarGameStatsQuery();
   const { data: auctionStats, refetch: refetchAuctionStats } = useGetAuctionGameStatsQuery();
+  const { data: hardStats, refetch: refetchHardStats } = useGetHardGameStatsQuery();
   const carDays = useDays<CarDay>(car.data?.pages);
   const auctionDays = useDays<AuctionDay>(auction.data?.pages);
-  const q = isCar ? car : auction;
+  const hardDays = useDays<HardDay>(hard.data?.pages);
+  const q = isCar ? car : isHard ? hard : auction;
   const today = q.data?.pages?.[0]?.today;
 
   const rows = useMemo<Row[]>(() => (isCar
     ? carDays.map((day) => ({ kind: 'car' as const, day }))
-    : auctionDays.map((day) => ({ kind: 'auction' as const, day }))), [isCar, carDays, auctionDays]);
+    : isHard
+      ? hardDays.map((day) => ({ kind: 'hard' as const, day }))
+      : auctionDays.map((day) => ({ kind: 'auction' as const, day }))), [isCar, isHard, carDays, hardDays, auctionDays]);
 
   const refreshControl = useRefreshControl(
-    () => Promise.all(isCar ? [car.refetch(), refetchCarStats()] : [auction.refetch(), refetchAuctionStats()]),
+    () => Promise.all(isCar ? [car.refetch(), refetchCarStats()]
+      : isHard ? [hard.refetch(), refetchHardStats()]
+      : [auction.refetch(), refetchAuctionStats()]),
     headerPad,
   );
 
@@ -87,7 +96,9 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
       <GamePicker value={game} onChange={setGame} />
       {isCar
         ? (carStats ? <CarStatsSummary stats={carStats} /> : null)
-        : (auctionStats ? <AuctionStatsSummary stats={auctionStats} /> : null)}
+        : isHard
+          ? (hardStats ? <CarStatsSummary stats={hardStats} game="hard" /> : null)
+          : (auctionStats ? <AuctionStatsSummary stats={auctionStats} /> : null)}
     </View>
   );
 
@@ -97,7 +108,9 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
       keyExtractor={(r) => `${r.kind}:${r.day.play_date}`}
       renderItem={({ item }) => (item.kind === 'car'
         ? <CarDayRow day={item.day} isToday={item.day.play_date === today} onPress={() => open(item.day.play_date)} />
-        : <AuctionDayRow day={item.day} isToday={item.day.play_date === today} onPress={() => open(item.day.play_date)} />)}
+        : item.kind === 'hard'
+          ? <HardDayRow day={item.day} isToday={item.day.play_date === today} onPress={() => open(item.day.play_date)} />
+          : <AuctionDayRow day={item.day} isToday={item.day.play_date === today} onPress={() => open(item.day.play_date)} />)}
       ListHeaderComponent={header}
       ListEmptyComponent={q.isLoading ? <Spinner />
         : q.isError ? <EmptyState title="Couldn't load past games" actionLabel="Try again" onAction={q.refetch} />

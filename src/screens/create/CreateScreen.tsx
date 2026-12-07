@@ -1,31 +1,28 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Keyboard, Platform,
+  View, StyleSheet, TouchableOpacity, Alert, Keyboard, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
-import { Image } from '../../components/ui/AppImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { X, ChevronDown, ChevronUp, Check, Play, Video, MessageSquare, BarChart3, Plus } from 'lucide-react-native';
-import SteeringWheel from '../../components/ui/SteeringWheel';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { PostComposer, type ComposerKind } from 'gandini';
 import { useGetUserGroupsQuery, apiService } from '../../api/apiService';
 import { useAppSelector, store } from '../../store/store';
 import { startPostUpload, takePostUploadDraft, type PostUploadJob } from '../../utils/postUpload';
 import ActionSheet from '../../components/ui/ActionSheet';
-import MentionInput from '../../components/ui/MentionInput';
-import PhotoPickerField from '../../components/ui/PhotoPickerField';
+import MentionField from '../../components/create/MentionField';
 import CameraSheet, { type CameraCapture } from '../../components/media/CameraSheet';
 import { userTag, type TagItem as PickerTagItem, type TagKind as PickerTagKind } from '../../components/social/PostTagPicker';
 import { EMPTY_OPTIONAL_FIELDS, type OptionalFieldValues } from '../../components/social/PostOptionalFields';
 import PostTypePicker from '../../components/create/PostTypePicker';
 import PostFormSections from '../../components/create/PostFormSections';
-import MainTabs from '../../components/ui/MainTabs';
 import SharedModal, { PANE_GRABBER_H } from '../../components/ui/SharedModal';
 import StickyFormFooter from '../../components/ui/StickyFormFooter';
 import PollEditor, { emptyPollDraft, pollDraftToInput, type PollDraft } from '../../components/social/PollEditor';
@@ -36,10 +33,10 @@ import { uploadFile, toUploadableJpeg } from '../../utils/upload';
 import { blockProfanity } from '../../utils/profanity';
 import { uploadVideoToMux, compressVideo } from '../../utils/muxUpload';
 import { useColors } from '../../hooks/useColors';
-import { contrastText, useBrandColor, useIsPro } from '../../hooks/useBrandColor';
+import { useIsPro } from '../../hooks/useBrandColor';
 import type { AppStackParamList } from '../../navigation/types';
 import type { PostPlace } from '../../types/api';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_DARK_GREY, COLOR_WHITE, INPUT_LINE_HEIGHT, INPUT_TEXT, COLOR_BLACK, FORM_PANE_BG, SURFACE_BLACK, TAB_IDLE_FG, COLOR_PRO } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, FORM_PANE_BG } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type AppNav = NativeStackNavigationProp<AppStackParamList>;
@@ -137,53 +134,11 @@ const nextMediaKey = () => `m${++_mediaSeq}_${Date.now()}`;
 const MAX_MEDIA = 10;
 
 /**
- * The Pro wheel, in Pro red whatever the tab's state — it marks the listing
- * tab as a Pro thing, so it doesn't fade with the idle labels.
- */
-function ProWheelIcon({ size, strokeWidth }: { size?: number; color?: string; strokeWidth?: number }) {
-  return <SteeringWheel size={size} color={COLOR_PRO} strokeWidth={strokeWidth ?? 2.4} />;
-}
-
-/**
  * The tabs under the header — what the thing being made is. Listing is Pro
  * only: members who aren't Pro see Post and Poll (see `kinds` in the screen).
  */
-type CreateKind = 'post' | 'poll' | 'listing';
-const CREATE_KINDS: { key: CreateKind; label: string; color?: string; Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }> }[] = [
-  { key: 'post',    label: 'Post',    Icon: MessageSquare },
-  { key: 'poll',    label: 'Poll',    Icon: BarChart3 },
-  // Pro only (see `kinds`), and in the Pro red to say so.
-  { key: 'listing', label: 'Listing', Icon: ProWheelIcon, color: COLOR_PRO },
-];
-
-/**
- * One added item, with the handle to remove it.
- *
- * A video shows a still rather than a live player. A row of four autoplaying
- * previews is four decoders running to render four thumbnails, and it competes
- * with the form for the very resources typing needs.
- */
-function MediaThumb({ item, onRemove }: { item: DraftMedia; onRemove: () => void }) {
-  const uri = item.kind === 'image' ? item.uri : item.poster;
-  return (
-    <View style={styles.thumbWrap}>
-      {uri ? (
-        <Image source={{ uri }} style={styles.thumb} contentFit="cover" />
-      ) : (
-        <View style={[styles.thumb, styles.thumbPlaceholder]} />
-      )}
-      {item.kind === 'video' && (
-        <View style={styles.videoPlayBadge}><Play size={14} color={COLOR_WHITE} fill={COLOR_WHITE} /></View>
-      )}
-      {item.kind === 'image' && item.pending && (
-        <View style={styles.thumbBusy}><ActivityIndicator size="small" color={COLOR_WHITE} /></View>
-      )}
-      <TouchableOpacity style={styles.thumbRemove} onPress={onRemove} hitSlop={6}>
-        <X size={11} color={COLOR_WHITE} />
-      </TouchableOpacity>
-    </View>
-  );
-}
+type CreateKind = ComposerKind;
+const CREATE_KINDS: CreateKind[] = ['post', 'poll', 'listing'];
 
 // ── Main screen ───────────────────────────────────────────────────────────────
 
@@ -192,7 +147,6 @@ export default function CreateScreen() {
   const route = useRoute<RouteProp<AppStackParamList, 'Create'>>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const brand = useBrandColor();
 
   // No native header — this draws its own bar below, which sits lower and runs
   // straight into the form in the same card colour. It's switched off where
@@ -223,7 +177,7 @@ export default function CreateScreen() {
    * one with the photos carried across.
    */
   const isPro = useIsPro();
-  const kinds = isPro ? CREATE_KINDS : CREATE_KINDS.filter((k) => k.key !== 'listing');
+  const kinds = isPro ? CREATE_KINDS : CREATE_KINDS.filter((k) => k !== 'listing');
   // A restored listing draft from someone no longer Pro opens as a post.
   const [kind, setKind] = useState<CreateKind>(
     restored?.kind === 'listing' && !isPro ? 'post' : restored?.kind ?? 'post',
@@ -686,188 +640,83 @@ export default function CreateScreen() {
         // Clear of the grabber floating over the top, and of the home indicator at the foot.
         contentContainerStyle={{ paddingTop: PANE_GRABBER_H, paddingBottom: insets.bottom + (Platform.OS === 'android' ? 40 : 24) }}
       >
-        {/* The head — the tabs, a listing's steps — at the top of the form,
-            scrolling away with it. No ground or rule of its own. */}
-        <View style={styles.head}>
-          {/* What this becomes — main tabs, the home screen's. The listing tab
-              opens the marketplace's own form over this one, with the photos;
-              closing it lands back here. */}
-          {/* Styled as the home header's tabs: the same MainTabs, dense, on
-              the black track with the card-grey thumb and grey idle labels
-              (see AppHeader's HeaderTabs). */}
-          <View>
-            <MainTabs
-              tabs={kinds}
-              value={kind}
-              onChange={setKind}
-              inset={12}
-              stretch
-              trackColor={SURFACE_BLACK}
-              // A step lighter than the header's card grey, so the pick stands out here.
-              thumbColor={COLOR_DARK_GREY}
-              idleColor={TAB_IDLE_FG}
-              dense
-              contentContainerStyle={styles.kindRow}
-            />
-          </View>
-          {kind === 'listing' && listingNav ? <View style={styles.pinnedNav}>{listingNav}</View> : null}
-        </View>
-
-        {kind === 'listing' ? (
-          /* The marketplace's own flow, in the pane under its tab, with the
-             photos taken so far. It keeps its steps, its allowance check and
-             its own Post; done, this pane closes. */
-          <ListingCreateSheet
-            inline
-            initialKind="sale"
-            initialGroupId={route.params?.groupId}
-            initialImages={media.filter((m): m is Extract<DraftMedia, { kind: 'image' }> => m.kind === 'image')
-              .map((m) => ({ uri: m.uploadUri ?? m.uri, name: m.name, type: m.type }))}
-            onDismissed={() => appNav.goBack()}
-            onNav={setListingNav}
-          />
-        ) : (<>
-        {/* Type, then the type's categories — one choice in two steps, so
-            the same control twice and no labels: the options say what they
-            are. First on the form, ahead of the photos. */}
-        {kind === 'post' && (
-          <View style={styles.typeBlock}>
-            {/* The shared type and category pills (PostTypePicker) — the
-                Edit Post sheet's too. Your own ones, "+ New" and long-press
-                to rename or delete live in there. */}
+        {/* The form itself is gandini's PostComposer — the same organism
+            murray draws. This screen keeps the draft, the picking, the upload,
+            and the pieces that talk to the API, which it drops in as slots. */}
+        <PostComposer
+          kinds={kinds}
+          kind={kind}
+          onKindChange={setKind}
+          media={media.map((m) => ({
+            key: m.key,
+            kind: m.kind,
+            uri: m.kind === 'image' ? m.uri : m.poster,
+            pending: m.kind === 'image' ? m.pending : false,
+          }))}
+          importing={importing}
+          onAddMedia={pickImage}
+          onRemoveMedia={removeMedia}
+          pro={isPro}
+          onSubmit={handleSubmit}
+          typePicker={
+            // Your own types, "+ New" and long-press to rename or delete live in here.
             <PostTypePicker
               type={postType}
               category={category}
               onChange={(next) => { setPostType(next.type); setCategory(next.category); }}
             />
-          </View>
-        )}
-
-        {/* Photos / video */}
-        <View style={styles.photosSection}>
-          {media.length === 0 && !importing ? (
-            <PhotoPickerField
-              onPress={pickImage}
-              title="Add Media"
-              style={styles.photoField}
+          }
+          poll={<PollEditor draft={poll} onChange={setPoll} fixed />}
+          words={kind === 'poll' ? (
+            <MentionField
+              value={body}
+              onChange={(text, ids) => { setBody(text); setMentionedUserIds(ids); }}
+              placeholder="Description"
+              onMentionUser={tagMentioned}
             />
           ) : (
-            /* With something picked, the well gives way to the row: the
-               previews, then an "add" tile the same size and shape at its
-               end, so adding more is one more thing in the same line. */
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.thumbRow}
-              contentContainerStyle={styles.thumbRowInner}
-              keyboardShouldPersistTaps="handled"
-            >
-              {media.map((item) => (
-                <MediaThumb key={item.key} item={item} onRemove={() => removeMedia(item.key)} />
-              ))}
-              {importing && (
-                <View
-                  style={[styles.thumbWrap, styles.thumb, styles.importingTile, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}
-                  accessibilityLabel="Adding media"
-                >
-                  <ActivityIndicator size="small" color={colors.grey} />
-                </View>
-              )}
-              <TouchableOpacity
-                style={[styles.thumb, styles.addTile, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}
-                onPress={pickImage}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="Add media"
-              >
-                <Plus size={20} color={colors.grey} strokeWidth={2.4} />
-                <Text style={[styles.addTileText, { color: colors.grey }]}>Add Media</Text>
-              </TouchableOpacity>
-            </ScrollView>
+            // A post's title is its words; an @ in it tags someone too.
+            <MentionField
+              value={title}
+              onChange={(text, ids) => { setTitle(text); setMentionedUserIds(ids); }}
+              placeholder="What's on your mind?"
+              onMentionUser={tagMentioned}
+            />
           )}
-        </View>
-
-        {kind === 'post' && (<>
-        {/* The words — one field, as tall as the description used to be. A
-            post's title is what it says; with nothing beneath it, the feed
-            card sets it as a description (see FeedItemCard). An @ in it
-            tags someone, from a list that opens above the field as you type,
-            as the poll's description does. */}
-        <View style={[styles.inputBlock, { paddingBottom: 12 }]}>
-          <MentionInput
-            value={title}
-            onChangeText={(text, ids) => { setTitle(text); setMentionedUserIds(ids); }}
-            placeholder="What's on your mind?"
-            multiline
-            // The photo well's corners (PhotoPickerField: COMMON_RADIUS), so the two read as a pair.
-            style={styles.mindInput}
-            // Members only: a car is tagged in the picker below.
-            cars={false}
-            onMentionUser={tagMentioned}
-          />
-        </View>
-        </>)}
-
-        {/* ── The poll, on its tab: the question and its choices, and no
-            switch — here the poll is the post. ── */}
-        {kind === 'poll' && (
-          <View style={styles.pollBlock}>
-            <PollEditor draft={poll} onChange={setPoll} fixed />
-          </View>
-        )}
-
-        {/* The poll's description. A post has none now — its title above is its words. */}
-        {kind === 'poll' && (
-        <View style={[styles.inputBlock, { paddingBottom: 12 }]}>
-          <MentionInput
-            value={body}
-            onChangeText={(text, ids) => { setBody(text); setMentionedUserIds(ids); }}
-            placeholder="Description"
-            multiline
-            cars={false}
-            onMentionUser={tagMentioned}
-          />
-        </View>
-        )}
-
-        {/* ── Optional Details (a post's; a poll has none), the tags,
-            Location and Post To — the shared lower half (PostFormSections),
-            the same as the Edit Post sheet's. ── */}
-        <PostFormSections
-          optional={optional}
-          onOptionalChange={(patch) => setOptional((prev) => ({ ...prev, ...patch }))}
-          showOptional={kind === 'post'}
-          showPrice={showPrice}
-          users={taggedUsers}
-          cars={taggedCars}
-          events={taggedEvents}
-          onToggleTag={toggleTag}
-          place={place}
-          onPlaceChange={setPlace}
-          isPublic={isPublic}
-          onTogglePublic={() => setIsPublic((v) => !v)}
-          groups={userGroups}
-          selectedGroupIds={selectedGroupIds}
-          onToggleGroup={toggleGroup}
+          details={
+            <PostFormSections
+              optional={optional}
+              onOptionalChange={(patch) => setOptional((prev) => ({ ...prev, ...patch }))}
+              showOptional={kind === 'post'}
+              showPrice={showPrice}
+              users={taggedUsers}
+              cars={taggedCars}
+              events={taggedEvents}
+              onToggleTag={toggleTag}
+              place={place}
+              onPlaceChange={setPlace}
+              isPublic={isPublic}
+              onTogglePublic={() => setIsPublic((v) => !v)}
+              groups={userGroups}
+              selectedGroupIds={selectedGroupIds}
+              onToggleGroup={toggleGroup}
+            />
+          }
+          listingNav={listingNav ? <View style={styles.pinnedNav}>{listingNav}</View> : null}
+          listing={
+            /* The marketplace's own flow, with the photos taken so far. It
+               keeps its steps, its allowance check and its own Post. */
+            <ListingCreateSheet
+              inline
+              initialKind="sale"
+              initialGroupId={route.params?.groupId}
+              initialImages={media.filter((m): m is Extract<DraftMedia, { kind: 'image' }> => m.kind === 'image')
+                .map((m) => ({ uri: m.uploadUri ?? m.uri, name: m.name, type: m.type }))}
+              onDismissed={() => appNav.goBack()}
+              onNav={setListingNav}
+            />
+          }
         />
-
-        {/* ── Post button ──
-            Ends the form, full width, rather than floating over it: posting is
-            the last thing you do here, after the fields above it, and pinned
-            over the scroll it sat on top of whatever was being filled in. */}
-        <TouchableOpacity
-          // The brand colour — Pro gold or blue — with black on it, like every
-          // other brand-filled button.
-          // Never busy: the form closes on the tap, and the upload's progress
-          // is the bar at the top of the home feed (utils/postUpload).
-          style={[styles.submitBtn, { backgroundColor: brand }]}
-          onPress={handleSubmit}
-          accessibilityRole="button"
-          accessibilityLabel={kind === 'poll' ? 'Create poll' : 'Create post'}
-        >
-          <Text style={styles.submitText}>{kind === 'poll' ? 'Create poll' : 'Post'}</Text>
-        </TouchableOpacity>
-        </>)}
       </FormScrollView>
 
 
@@ -913,49 +762,9 @@ export default function CreateScreen() {
 const DONE_FOOTER_H = 76;
 
 const styles = StyleSheet.create({
-  // Scrolls with the form; the grabber floating over it is what stays.
-  head: { paddingTop: 2 },
   scroll:       { flex: 1 },
-
-  // Under the header: the app header's tab row, three across, each taking
-  // a third — its type, its gold, its underline.
-  kindRow:       { paddingBottom: 4 },
-  pollBlock: { paddingTop: 4 },
-  // Under the tabs, on the header's ground, with a rule to the scroller.
+  // The listing flow's Back / progress / Next row, under the tabs.
   pinnedNav: { paddingTop: 2, paddingBottom: 4 },
-  // Tight to the header above — the header's own padding is the gap.
-  // Small captions over the type and category, the group form's.
-  // No top padding: the tab row's own 10 below it is the gap.
-  // Room above and below the type and category rows.
-  typeBlock:    { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
-
-  inputBlock:   { paddingHorizontal: 12, paddingTop: 12 },
-
-  photosSection:{ paddingBottom: 2 },
-  // In line with the fields under it.
-  photoField:   { marginHorizontal: 14, marginTop: 12, marginBottom: 0 },
-  mindInput:    { borderRadius: COMMON_RADIUS },
-  thumbRow:     { paddingHorizontal: 14 },
-  thumbRowInner:{ paddingVertical: 12 },
-  // The add tile: the preview's size and shape, outlined, the word under a plus.
-  addTile:      { borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  addTileText:  { fontSize: 10, fontFamily: FONT_INTER.bold, textAlign: 'center' },
-  thumbWrap:    { marginRight: 8, position: 'relative' },
-  thumb:        { width: 72, height: 72, borderRadius: 8 },
-  thumbPlaceholder: { backgroundColor: COLOR_DARK_GREY },
-  importingTile: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  // Over a photo still being shrunk for upload.
-  thumbBusy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 8 },
-  videoPlayBadge: {
-    position: 'absolute', top: '50%', left: '50%', marginTop: -16, marginLeft: -16,
-    width: 32, height: 32, borderRadius: PILL_RADIUS, backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  thumbRemove:  {
-    position: 'absolute', top: 3, right: 3,
-    backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 9,
-    width: 18, height: 18, alignItems: 'center', justifyContent: 'center',
-  },
 
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14 },
   sectionLabel:  { fontSize: 14, fontFamily: FONT_INTER.bold },
@@ -990,13 +799,4 @@ const styles = StyleSheet.create({
     borderRadius: COMMON_RADIUS, borderWidth: 1,
   },
   doneText:        { fontSize: 15, fontFamily: FONT_INTER.bold },
-  // Full width at the end of the scroll. The old "sized to its word" rule was
-  // about a bar floating over the form; in the flow it's the form's last row.
-  submitBtn:       {
-    marginHorizontal: 12, marginTop: 20,
-    borderRadius: COMMON_RADIUS,
-    paddingVertical: 14, paddingHorizontal: 28,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-  },
-  submitText:      { color: COLOR_BLACK, fontSize: 17, fontFamily: FONT_INTER.extrabold },
 });

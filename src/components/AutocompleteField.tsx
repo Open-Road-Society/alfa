@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, TouchableOpacity, ScrollView, StyleSheet, Keyboard, type StyleProp, type ViewStyle } from 'react-native';
-import { Text, TextInput } from '../theme/Text';
-import { useColors } from '../theme/useColors';
+import { View, ScrollView, StyleSheet, Keyboard, type StyleProp, type ViewStyle } from 'react-native';
+import { TextField, Dropdown } from 'gandini';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardLift, useFormScrolled } from '../keyboard/FormScrollView';
 import { Portal, usePortalHost } from './Portal';
-import { FONT_INTER } from '../theme/fonts';
 
 /**
  * How many rows the list will hold. The list scrolls inside itself (LIST_MAX_H),
@@ -31,8 +29,6 @@ const LIST_MIN_H = 90;
 const LIST_GAP = 0;
 /** How long the list waits, after a finger leaves it, before closing on a blurred field. */
 const LIST_RELEASE_MS = 1200;
-/** The list's ground: black, so it reads as its own surface over the form. */
-const LIST_BG = '#000';
 
 /**
  * A text field that offers what's already known.
@@ -59,6 +55,10 @@ const LIST_BG = '#000';
  * not only while open — a zIndex that changes re-orders the native views, and
  * the TextInput taken out and put back loses focus, which closed the list the
  * moment it opened.
+ *
+ * The field is gandini's TextField and the rows a gandini Dropdown; the
+ * floating, measuring and keyboard work stay here, since the list has to
+ * escape the form's scroll view.
  */
 export default function AutocompleteField({
   label,
@@ -69,7 +69,6 @@ export default function AutocompleteField({
   placeholder,
   autoCapitalize = 'words',
   style,
-  inputStyle,
   onBlur,
   editable = true,
   message,
@@ -84,6 +83,7 @@ export default function AutocompleteField({
   placeholder?: string;
   autoCapitalize?: 'none' | 'words' | 'sentences' | 'characters';
   style?: StyleProp<ViewStyle>;
+  /** No longer used — the field is gandini's TextField, which draws its own box. Kept so callers still type-check. */
   inputStyle?: any;
   /** Called on blur, as it happens — before a tapped suggestion lands. */
   onBlur?: () => void;
@@ -93,7 +93,6 @@ export default function AutocompleteField({
   /** Outlines the field in red and colours `message` to match. */
   invalid?: boolean;
 }) {
-  const colors = useColors();
   const [focused, setFocused] = useState(false);
   /** How tall the list may be — what fits between the field and the top of the form. */
   const [listMax, setListMax] = useState(LIST_MAX_H);
@@ -230,15 +229,6 @@ export default function AutocompleteField({
   };
 
   const open = focused && editable && matches.length > 0;
-  /** Drawn right now — with a host, only once it's been placed. */
-  const showing = open && (!host || !!anchor);
-
-  // The field's own corners and edge, so the list continues it rather than
-  // guessing — a caller's inputStyle sets both.
-  const fieldLook = StyleSheet.flatten(inputStyle ?? styles.input) ?? {};
-  // Capped: a pill field's 999 would round the list into a lozenge.
-  const radius = Math.min(16, typeof fieldLook.borderRadius === 'number' ? fieldLook.borderRadius : 8);
-  const edge = (fieldLook.borderColor as string | undefined) ?? colors.inputBorder;
 
   useFormScrolled(() => { if (open) remeasure(); });
   useEffect(() => {
@@ -256,14 +246,8 @@ export default function AutocompleteField({
       style={[
         styles.list,
         host
-          ? anchor && { left: anchor.left, width: anchor.width, bottom: anchor.bottom, maxHeight: anchor.max }
-          : [styles.listInPlace, { maxHeight: listMax }],
-        {
-          borderColor: edge,
-          backgroundColor: LIST_BG,
-          borderTopLeftRadius: radius,
-          borderTopRightRadius: radius,
-        },
+          ? anchor && { position: 'absolute', left: anchor.left, width: anchor.width, bottom: anchor.bottom, maxHeight: anchor.max }
+          : { maxHeight: listMax },
       ]}
       keyboardShouldPersistTaps="always"
       // Its own scroll: dragging the list never drops the keyboard.
@@ -277,102 +261,55 @@ export default function AutocompleteField({
       onScrollEndDrag={releaseList}
       onMomentumScrollEnd={releaseList}
     >
-      {matches.map((s, i) => (
-        <TouchableOpacity
-          key={s}
-          style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
-          onPress={() => pick(s)}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.rowText, { color: colors.fg }]} numberOfLines={1}>{s}</Text>
-        </TouchableOpacity>
-      ))}
+      <Dropdown rows={matches.map((s) => ({ key: s, item: { id: s, label: s }, onPress: () => pick(s) }))} />
     </ScrollView>
   );
 
   return (
     <View ref={wrapRef} style={[style, styles.raised]}>
-      {label ? <Text style={[styles.label, { color: colors.fg }]}>{label}</Text> : null}
-      {/* The field and its list share a box, so the list can hang off either
-          edge of the field — not of the label or the message. */}
+      {/* The field (and its label and message) in a box the list is pinned to. */}
       <View ref={boxRef} collapsable={false}>
-      <TextInput
-        style={[
-          inputStyle ?? [styles.input, {
-            // `card`, not `inputBg`: the plain text fields these sit among use the
-            // lighter ground, and side by side the darker one read as a disabled
-            // field rather than a different component.
-            color: colors.fg, borderColor: colors.inputBorder, backgroundColor: colors.card,
-          }],
-          invalid && { borderColor: colors.red },
-          !editable && styles.inputOff,
-          // Squared off on top while the list sits on it.
-          showing && styles.inputJoined,
-        ]}
-        value={value}
-        onChangeText={onChangeText}
-        editable={editable}
-        onFocus={() => {
-          hasFocus.current = true;
-          setFocused(true);
-          place();
-        }}
-        // Deferred: a tap on a suggestion blurs the field first, and closing on
-        // blur would unmount the row out from under the finger.
-        onBlur={() => {
-          hasFocus.current = false;
-          stopPlacing();
-          onBlur?.();
-          // Not while a finger is on the list — it closes when that lets go.
-          setTimeout(() => { if (!touchingList.current) setFocused(false); }, 150);
-        }}
-        placeholder={placeholder}
-        placeholderTextColor={colors.grey}
-        autoCapitalize={autoCapitalize}
-        autoCorrect={false}
-      />
-
-      {open && !host && list}
-      {/* Drawn only once it knows where — a frame at the layer's corner first looks like a glitch. */}
-      {open && host && anchor && <Portal>{list}</Portal>}
+        <TextField
+          label={label}
+          value={value}
+          onChange={onChangeText}
+          disabled={!editable}
+          onFocus={() => {
+            hasFocus.current = true;
+            setFocused(true);
+            place();
+          }}
+          // Deferred: a tap on a suggestion blurs the field first, and closing on
+          // blur would unmount the row out from under the finger.
+          onBlur={() => {
+            hasFocus.current = false;
+            stopPlacing();
+            onBlur?.();
+            // Not while a finger is on the list — it closes when that lets go.
+            setTimeout(() => { if (!touchingList.current) setFocused(false); }, 150);
+          }}
+          placeholder={placeholder}
+          // TextField has no 'words'; a name's first letter still goes up.
+          autoCapitalize={autoCapitalize}
+          autoCorrect={false}
+          // In place (no host), the list hangs off the field's top edge.
+          dropdown={open && !host ? list : null}
+          error={invalid ? message ?? null : null}
+          hint={invalid ? null : message ?? null}
+        />
+        {/* Drawn only once it knows where — a frame at the layer's corner first looks like a glitch. */}
+        {open && host && anchor && <Portal>{list}</Portal>}
       </View>
-
-      {/* After the list, not between it and the field: a message that appears
-          on blur would otherwise shove the rows down under a finger that is
-          already on its way to one. */}
-      {message ? (
-        <Text style={[styles.message, { color: invalid ? colors.red : colors.grey }]}>{message}</Text>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Matched to the plain text fields these sit among — they were a smaller
-  // uppercase label over a taller, tighter-cornered box, so Make and Model
-  // read as a different kind of field from every other one on the form.
-  label: { fontSize: 13, fontFamily: FONT_INTER.bold, marginBottom: 6 },
-  input: {
-    borderWidth: 1, borderRadius: 8,
-    paddingHorizontal: 14, paddingVertical: 11,
-    fontSize: 15,
-  },
-  inputOff: { opacity: 0.5 },
-  inputJoined: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  message: { fontSize: 12, fontFamily: FONT_INTER.semibold, marginTop: 6, lineHeight: 16 },
   // Over the fields above it, so the list is too. Both, because iOS stacks by
   // zIndex and Android by elevation. Constant — see the note up top.
   raised: { zIndex: 50, elevation: 50 },
-  // No bottom edge or bottom corners: the field's top border is the seam.
   list: {
-    position: 'absolute',
-    borderWidth: 1, borderBottomWidth: 0,
-    borderBottomLeftRadius: 0, borderBottomRightRadius: 0,
-    overflow: 'hidden',
     zIndex: 50, elevation: 50,
     shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: -4 },
   },
-  listInPlace: { left: 0, right: 0, bottom: '100%', marginBottom: LIST_GAP },
-  row:   { paddingHorizontal: 12, paddingVertical: 11 },
-  rowText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
 });

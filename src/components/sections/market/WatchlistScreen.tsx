@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Switch, ActivityIndicator, Alert as RNAlert,
+  View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert as RNAlert,
   Dimensions,
 } from 'react-native';
 import { Text } from '../../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
 import { Plus, Settings2, Pencil, Trash2, Tag, Megaphone } from 'lucide-react-native';
 import SubTabs from '../../ui/SubTabs';
-import FormInput from '../../ui/FormInput';
+import { TextField, Switch } from 'gandini';
 import {
   useGetAlertsQuery, useGetAlertMetaQuery, useCreateAlertMutation,
   useToggleAlertMutation, useDeleteAlertMutation,
@@ -27,7 +27,7 @@ import type { SummaryOrigin } from '../../ui/SummaryModal';
 import { useColors } from '../../../hooks/useColors';
 import { useBrandColor } from '../../../hooks/useBrandColor';
 import {
-  COMMON_RADIUS, GUTTER, COLOR_BLACK, COLOR_WHITE, APP_BG, FORM_RADIUS,
+  COMMON_RADIUS, GUTTER, COLOR_BLACK, APP_BG, FORM_RADIUS,
 } from '../../../constants/config';
 import { FONT_INTER } from '../../../constants/fonts';
 import type { Alert as AlertRule, AlertEvent, ListingBrowseParams } from '../../../types/api';
@@ -175,18 +175,17 @@ export default function WatchlistScreen({ headerPad, onScroll, bottomPad }: Sect
   const addCard = (
     <View style={[styles.addCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.addRow}>
-        {/* The app's own field (FormInput), as on every form. */}
-        <FormInput
-            style={styles.input}
+        {/* The app's own field (gandini's TextField), as on every form. */}
+        <View style={styles.input}>
+          <TextField
             value={keyword}
-            onChangeText={setKeyword}
-            onSubmitEditing={onAdd}
+            onChange={setKeyword}
+            onSubmit={onAdd}
             placeholder="Watch for… e.g. 911 gearbox"
-            placeholderTextColor={colors.placeholder}
             autoCapitalize="none"
-            returnKeyType="done"
-            accessibilityLabel="Word or phrase to watch for"
+            returnKey="done"
           />
+        </View>
         <TouchableOpacity
           style={[styles.addBtn, { backgroundColor: brand }, !keyword.trim() && styles.addBtnOff]}
           onPress={onAdd}
@@ -324,10 +323,8 @@ function WatchRow({ alert, meta, conditions, onToggle, onManage, onOpen }: {
         </View>
         <Switch
           value={alert.enabled}
-          onValueChange={onToggle}
-          trackColor={{ false: colors.segment, true: brand }}
-          thumbColor={COLOR_WHITE}
-          accessibilityLabel={alert.enabled ? 'Stop watching' : 'Start watching'}
+          onChange={onToggle}
+          accent={brand}
         />
         <TouchableOpacity
           style={[styles.iconBtn, { borderColor: colors.borderDark }]}

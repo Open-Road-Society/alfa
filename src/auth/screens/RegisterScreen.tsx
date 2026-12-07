@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Alert, Image, Dimensions,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
+import { TextField, Checkbox } from 'gandini';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
-import { ChevronLeft, Eye, EyeOff, Check } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 import * as ImagePicker from 'expo-image-picker';
@@ -19,7 +20,6 @@ import { toUploadableJpeg } from '../../utils/upload';
 import { validateUsername } from '../../utils/username';
 import { validateZip, sanitizeZip } from '../../utils/zip';
 import { colors } from '../../theme/colors';
-import { useColors } from '../../theme/useColors';
 import { useAuthBranding, type AuthScreenProps } from '../branding';
 import { ss } from '../../theme/shared';
 import GoogleSignInButton from '../GoogleSignInButton';
@@ -30,7 +30,6 @@ import { FONT_INTER } from '../../theme/fonts'
 export default function RegisterScreen({ navigation }: AuthScreenProps<'Register'>) {
   const dispatch = useOrsDispatch();
   const { loading, error } = useOrsSelector((s) => s.auth);
-  const colors = useColors();
   const branding = useAuthBranding();
 
   const [step, setStep] = useState<1 | 2>(1);
@@ -46,13 +45,12 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
     zip: '',
   });
 
-  const [showPasswords, setShowPasswords] = useState<Partial<Record<keyof typeof form, boolean>>>({});
+  /** Each field, so return moves on to the next one. */
+  const fieldRefs = useRef<Partial<Record<keyof typeof form, any>>>({});
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsVisible, setTermsVisible] = useState(false);
   /** Google's own failures, which never reach the auth slice's `error`. */
   const [googleError, setGoogleError] = useState<string | null>(null);
-  const toggleShow = (key: keyof typeof form) =>
-    setShowPasswords((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const handleChange = (key: keyof typeof form) => (value: string) =>
     setForm((prev) => ({
@@ -171,18 +169,18 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
   const fields: {
     key: keyof typeof form;
     label: string;
+    required?: boolean;
     secure?: boolean;
-    keyboard?: any;
-    contentType?: any;
-    autoComplete?: any;
+    keyboard?: 'email' | 'numeric';
+    autoComplete?: 'given-name' | 'family-name' | 'username-new' | 'email' | 'new-password' | 'postal-code';
   }[] = [
-    { key: 'firstName',       label: 'First Name *',        contentType: 'givenName',     autoComplete: 'name-given' },
-    { key: 'lastName',        label: 'Last Name *',         contentType: 'familyName',    autoComplete: 'name-family' },
-    { key: 'username',        label: 'Username *',          contentType: 'username',      autoComplete: 'username-new' },
-    { key: 'email',           label: 'Email *',             contentType: 'emailAddress',  autoComplete: 'email',        keyboard: 'email-address' },
-    { key: 'password',        label: 'Password *',          contentType: 'newPassword',   autoComplete: 'new-password', secure: true },
-    { key: 'confirmPassword', label: 'Confirm Password *',  contentType: 'newPassword',   autoComplete: 'new-password', secure: true },
-    { key: 'zip',             label: 'Zip Code',            contentType: 'postalCode',    autoComplete: 'postal-code',  keyboard: 'numeric' },
+    { key: 'firstName',       label: 'First Name',        required: true, autoComplete: 'given-name' },
+    { key: 'lastName',        label: 'Last Name',         required: true, autoComplete: 'family-name' },
+    { key: 'username',        label: 'Username',          required: true, autoComplete: 'username-new' },
+    { key: 'email',           label: 'Email',             required: true, autoComplete: 'email',        keyboard: 'email' },
+    { key: 'password',        label: 'Password',          required: true, autoComplete: 'new-password', secure: true },
+    { key: 'confirmPassword', label: 'Confirm Password',  required: true, autoComplete: 'new-password', secure: true },
+    { key: 'zip',             label: 'Zip Code',          autoComplete: 'postal-code',  keyboard: 'numeric' },
   ];
 
   return (
@@ -244,70 +242,46 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
 
               {step === 1 ? (
                 <>
-                  {fields.map(({ key, label, secure, keyboard, contentType, autoComplete }) => (
-                    <View key={key} style={styles.field}>
-                      <Text style={styles.label}>{label}</Text>
-                      <View style={secure ? styles.inputWrap : undefined}>
-                        <TextInput
-                          style={[ss.input, secure && styles.inputWithEye, { borderColor: colors.inputBorder, borderWidth: 1.5, color: colors.fg, backgroundColor: colors.inputBg }]}
+                  {fields.map(({ key, label, required, secure, keyboard, autoComplete }, i) => {
+                    const last = i === fields.length - 1;
+                    return (
+                      <View key={key} style={styles.field}>
+                        <TextField
+                          label={label}
+                          required={required}
                           value={form[key]}
-                          onChangeText={handleChange(key)}
-                          placeholder=""
-                          placeholderTextColor={colors.grey}
-                          secureTextEntry={secure && !showPasswords[key]}
-                          autoCapitalize={key === 'username' || key === 'email' ? 'none' : 'words'}
-                          keyboardType={keyboard ?? 'default'}
+                          onChange={handleChange(key)}
+                          secure={secure}
+                          autoCapitalize={key === 'username' || key === 'email' || secure ? 'none' : 'words'}
+                          keyboard={keyboard}
                           autoCorrect={false}
-                          textContentType={contentType}
                           autoComplete={autoComplete}
+                          maxLength={key === 'zip' ? 5 : undefined}
+                          returnKey={last ? 'done' : 'next'}
+                          inputRef={(el) => { fieldRefs.current[key] = el; }}
+                          onSubmit={last ? handleStep1 : () => fieldRefs.current[fields[i + 1].key]?.focus()}
+                          error={key === 'username' ? usernameError : key === 'zip' ? zipError : null}
+                          hint={key === 'username'
+                            ? 'Letters, numbers, and _ - . — this is your public handle.'
+                            : key === 'zip'
+                              ? 'Five digits. Sets your region and what "near me" shows you — it stays private.'
+                              : null}
                         />
-                        {secure && (
-                          <TouchableOpacity style={styles.eyeBtn} onPress={() => toggleShow(key)} hitSlop={8}>
-                            {showPasswords[key]
-                              ? <Eye size={18} color={colors.grey} />
-                              : <EyeOff size={18} color={colors.grey} />}
-                          </TouchableOpacity>
-                        )}
                       </View>
-                      {key === 'username' && (
-                        usernameError ? (
-                          <Text style={styles.fieldError}>{usernameError}</Text>
-                        ) : (
-                          <Text style={styles.fieldHint}>
-                            Letters, numbers, and _ - . — this is your public handle.
-                          </Text>
-                        )
-                      )}
-                      {key === 'zip' && (
-                        zipError ? (
-                          <Text style={styles.fieldError}>{zipError}</Text>
-                        ) : (
-                          <Text style={styles.fieldHint}>
-                            Five digits. Sets your region and what "near me" shows you — it stays private.
-                          </Text>
-                        )
-                      )}
-                    </View>
-                  ))}
+                    );
+                  })}
 
-                  <TouchableOpacity
-                    style={styles.termsRow}
-                    onPress={() => setTermsAccepted(v => !v)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
-                      {termsAccepted && <Check size={11} color="#FFF" />}
-                    </View>
-                    <Text style={styles.termsText}>
-                      By creating an account you're accepting the{' '}
-                      <Text
-                        style={styles.termsLink}
-                        onPress={() => setTermsVisible(true)}
-                      >
-                        terms and conditions
-                      </Text>
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={styles.termsRow}>
+                    <Checkbox
+                      checked={termsAccepted}
+                      onChange={setTermsAccepted}
+                      label="I accept the terms and conditions"
+                      accent={colors.primaryAlt}
+                    />
+                    <TouchableOpacity onPress={() => setTermsVisible(true)} hitSlop={8} activeOpacity={0.7}>
+                      <Text style={styles.termsLink}>Read the terms and conditions</Text>
+                    </TouchableOpacity>
+                  </View>
 
                   <View style={styles.gap} />
 
@@ -403,14 +377,6 @@ const styles = StyleSheet.create({
   errorBox: { backgroundColor: '#FEE2E2', borderRadius: 8, padding: 12, marginBottom: 16 },
   errorText: { color: colors.red, fontSize: 14, fontFamily: FONT_INTER.medium },
   field: { marginBottom: 12 },
-  label: { fontSize: 12, fontFamily: FONT_INTER.semibold, marginBottom: 4, color: '#FFFFFF' },
-  // Sits under the username field: the hint while it's fine, the reason when
-  // it isn't. Same slot either way, so the form doesn't jump as you type.
-  fieldHint:  { fontSize: 11, marginTop: 5, lineHeight: 15, color: 'rgba(255,255,255,0.6)' },
-  fieldError: { fontSize: 11, marginTop: 5, lineHeight: 15, color: '#FFB4A8', fontFamily: FONT_INTER.semibold },
-  inputWrap: { position: 'relative' },
-  inputWithEye: { paddingRight: 44 },
-  eyeBtn: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
   gap: { height: 8 },
   photoHint: {
     fontSize: 13,
@@ -454,14 +420,6 @@ const styles = StyleSheet.create({
   removePhotoBtn: { alignSelf: 'center', marginBottom: 8 },
   removePhotoText: { fontSize: 13, color: 'rgba(255,255,255,0.55)' },
 
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 16 },
-  checkbox: {
-    width: 20, height: 20, borderRadius: 5, borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.5)',
-    alignItems: 'center', justifyContent: 'center',
-    marginTop: 1, flexShrink: 0,
-  },
-  checkboxChecked: { backgroundColor: colors.primaryAlt, borderColor: colors.primaryAlt },
-  termsText: { flex: 1, fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 19 },
-  termsLink: { color: '#FFFFFF', textDecorationLine: 'underline', fontWeight: '600' },
+  termsRow: { gap: 8, marginTop: 16 },
+  termsLink: { fontSize: 13, color: '#FFFFFF', textDecorationLine: 'underline', fontWeight: '600' },
 });

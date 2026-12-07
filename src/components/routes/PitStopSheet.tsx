@@ -7,7 +7,7 @@ import FormScrollView from '../../keyboard/FormScrollView';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import { ActivityIndicator } from 'react-native';
 import { MapPin } from 'lucide-react-native';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { useGetNearbyPlacesQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
@@ -123,19 +123,19 @@ export default function PitStopSheet({ visible, onClose, onSubmit, at }: PitStop
           ))}
         </View>
 
-        <FormInput
+        <TextField
           value={label}
-          onChangeText={(t) => { setLabel(t); setPlaceId(undefined); }}
+          onChange={(t) => { setLabel(t); setPlaceId(undefined); }}
           placeholder="Name this stop"
           maxLength={80}
           autoFocus
         />
-        <FormInput
-          style={styles.note}
+        <TextField
           value={note}
-          onChangeText={setNote}
+          onChange={setNote}
           placeholder="Anything worth knowing? (optional)"
           multiline
+          minLines={3}
           maxLength={500}
         />
 
@@ -167,7 +167,6 @@ const styles = StyleSheet.create({
   placeName:   { fontSize: 14, fontFamily: FONT_INTER.bold },
   placeMeta:   { fontSize: 11, marginTop: 1 },
 
-  note:  { minHeight: 70 },
 
   actions:    { flexDirection: 'row', gap: 10, marginTop: 6 },
   btn:        { height: 50, borderRadius: COMMON_RADIUS, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },

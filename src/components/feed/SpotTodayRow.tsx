@@ -2,32 +2,21 @@ import React, { useCallback, useState } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
-import { Image } from '../ui/AppImage';
 import { useFocusEffect } from '@react-navigation/native';
-import { Avatar as GAvatar, AVATAR_SIZE } from 'gandini';
-import { toPerson } from '../social/PostContextRow';
+import { DailyPlayCard, dailyChips, type DailyChip } from 'gandini';
+import { toPerson } from '../../utils/person';
 import RowEndSpacer from '../ui/RowEndSpacer';
+import type { SummaryOrigin } from '../ui/SummaryModal';
 import { HEADER_GUTTER } from '../ui/AppHeader';
-import { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
-import { UPCOMING_CARD_WIDTH } from '../cards/UpcomingCard';
-import SpotDaySummaryModal, { SPOT_GAMES } from './SpotDaySummaryModal';
-import { HIT } from './SpotResultBody';
+import SpotDaySummaryModal from './SpotDaySummaryModal';
 import { useColors } from '../../hooks/useColors';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useIsPro } from '../../hooks/useBrandColor';
 import { useAppSelector } from '../../store/store';
 import { openDailyGames } from '../games/openDailyGames';
-import { imageUrl } from '../../utils/image';
-import {
-  COMMON_RADIUS,
-  COLOR_BLACK,
-  COLOR_GRAY_38,
-  COLOR_SHEEN_GOLD,
-  COLOR_WHITE,
-  COLOR_DARK_GREY,
-} from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
-import type { SpotDayGames, SpotFeedToday, SpotGameKind } from '../../types/api';
+import { COLOR_GREEN, COLOR_SHEEN_GOLD } from '../../constants/config';
+import type { SpotFeedToday } from '../../types/api';
 
 type Player = SpotFeedToday['players'][number];
 
@@ -35,86 +24,19 @@ type Player = SpotFeedToday['players'][number];
 const todayLabel = () =>
   new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
-/**
- * Square thumbnail edge, and so the card's height. Shorter than the events
- * carousel's 110: this row is a glance at who's played, at the very top of
- * the feed, and shouldn't push the posts down. 84 still holds the chips, the
- * name and "Played today" inside the text column's padding.
- */
-const THUMB = 84;
 const CARD_GAP = 12;
 
-/** A game's chip colour on a card: how it went, or null for one not played. */
-function chipColor(game: SpotGameKind, day: SpotDayGames): string | null {
-  // Green when close, yellow otherwise — never red: a miss isn't a failing grade.
-  if (game === 'car') return day.car ? (day.car.won ? HIT : COLOR_SHEEN_GOLD) : null;
-  if (!day.auction) return null;
-  return day.auction.bullseye ? HIT : COLOR_SHEEN_GOLD;
-}
-
-/** A chip's words: "in 3" for the car, "+12%" / "−8%" off the price for the auction. */
-function chipText(game: SpotGameKind, day: SpotDayGames): string | null {
-  if (game === 'car') return day.car ? `in ${day.car.attempts}` : null;
-  const off = day.auction?.off_pct;
-  if (off == null) return null;
-  const pct = Math.abs(off);
-  const n = pct < 10 ? pct.toFixed(1).replace(/\.0$/, '') : String(Math.round(pct));
-  return n === '0' ? '0%' : `${off > 0 ? '+' : '−'}${n}%`;
-}
-
 /**
- * One member who played today: their photo as the square, then the games
- * they played as chips — green or red — and their name.
- * The events carousel's card, so the two rows read as the same kind of thing.
+ * A day's chips: gandini's (the car and the auction), then Guess the Car
+ * Hard's, which gandini doesn't know yet — its colours (green for a win,
+ * gold otherwise), on the wheel so it isn't taken for the car's.
  */
-function PlayerCard({ player, onPress, full = false, self = false }: {
-  player: Player;
-  /** Your own card — said so to a screen reader. */
-  self?: boolean;
-  onPress: (origin: SummaryOrigin | null) => void;
-  /** Across the row rather than a carousel card's width — the only one today. */
-  full?: boolean;
-}) {
-  const { user } = player;
-  const chips = (
-    <View style={styles.chips}>
-      {/* Only the games they played — a skipped one has nothing to say. */}
-      {SPOT_GAMES.map(({ key, Icon }) => {
-        const color = chipColor(key, player);
-        if (!color) return null;
-        const text = chipText(key, player);
-        return (
-          <View key={key} style={[styles.chip, text ? styles.chipWide : null, { backgroundColor: color }]}>
-            <Icon size={15} color={COLOR_BLACK} strokeWidth={2.4} />
-            {text ? <Text style={styles.chipText} numberOfLines={1}>{text}</Text> : null}
-          </View>
-        );
-      })}
-    </View>
-  );
-  return (
-    <SummaryTouchable
-      style={[styles.card, full ? styles.cardFull : styles.cardFit]}
-      onPress={onPress}
-      accessibilityLabel={self ? 'You played the Daily Games today' : `${user.username} played the Daily Games today`}
-    >
-      {/* gandini's large avatar, in place of the photo square. */}
-      <View style={styles.thumb}>
-        <GAvatar person={toPerson(user as any)} size="lg" />
-      </View>
-      {/* Stacked in a carousel card, chips over the name. Full width there's
-          room to lay it out flat: the name centred in the card's height, the
-          chips at its right end. */}
-      <View style={[styles.text, full && styles.textFull]}>
-        {!full && chips}
-        <View style={styles.foot}>
-          <Text style={styles.title} numberOfLines={1}>{user.username}</Text>
-          <Text style={styles.meta} numberOfLines={1}>Played today</Text>
-        </View>
-      </View>
-      {full && chips}
-    </SummaryTouchable>
-  );
+function chipsOf(p: Player): DailyChip[] {
+  const chips = dailyChips(p);
+  if (p.hard) {
+    chips.push({ key: 'hard', icon: 'wheel', color: p.hard.won ? COLOR_GREEN : COLOR_SHEEN_GOLD, text: `in ${p.hard.attempts}` });
+  }
+  return chips;
 }
 
 /**
@@ -138,8 +60,8 @@ export default function SpotTodayRow() {
 
   useFocusEffect(useCallback(() => { if (isPro) refetch(); }, [isPro, refetch]));
 
-  // Either of today's games counts as having played.
-  const played = !!(data?.me?.car || data?.me?.auction);
+  // Any of today's games counts as having played.
+  const played = !!(data?.me?.car || data?.me?.auction || data?.me?.hard);
   const cta = !played ? { label: 'Play', onPress: openDailyGames } : null;
 
   // Your card, first, once you've played — the others' day is what they
@@ -151,6 +73,17 @@ export default function SpotTodayRow() {
   const players = mine ? [mine, ...others.filter((p) => p.user.user_id !== mine.user.user_id)] : others;
   const isMine = (p: Player) => p === mine;
   if (!isPro || !players.length) return null;
+
+  // gandini's card: as wide as its chips and name, or across the row alone.
+  const card = (p: Player, full = false) => (
+    <DailyPlayCard
+      full={full}
+      person={toPerson(p.user as any) ?? {}}
+      chips={chipsOf(p)}
+      label={isMine(p) ? 'You played the Daily Games today' : `${p.user.username} played the Daily Games today`}
+      onPress={(origin) => setOpen({ player: p, origin: origin as SummaryOrigin | null, self: isMine(p) })}
+    />
+  );
 
   return (
     <View style={styles.wrap}>
@@ -182,7 +115,7 @@ export default function SpotTodayRow() {
           most of the row empty beside it, and nothing to scroll to. */}
       {players.length === 1 ? (
         <View style={styles.single}>
-          <PlayerCard full self={isMine(players[0])} player={players[0]} onPress={(origin) => setOpen({ player: players[0], origin, self: isMine(players[0]) })} />
+          {card(players[0], true)}
         </View>
       ) : (
         <ScrollView
@@ -190,9 +123,7 @@ export default function SpotTodayRow() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.carousel}
         >
-          {players.map((p) => (
-            <PlayerCard key={p.user.user_id} self={isMine(p)} player={p} onPress={(origin) => setOpen({ player: p, origin, self: isMine(p) })} />
-          ))}
+          {players.map((p) => <View key={p.user.user_id}>{card(p)}</View>)}
           <RowEndSpacer />
         </ScrollView>
       )}
@@ -233,23 +164,4 @@ const styles = StyleSheet.create({
   carousel: { paddingLeft: HEADER_GUTTER, gap: CARD_GAP, alignItems: 'flex-start' },
   // The lone card: the carousel's start gutter, and the same on the right.
   single:   { paddingHorizontal: HEADER_GUTTER },
-  cardFull: { alignSelf: 'stretch' },
-  // As wide as its chips need, never narrower than a carousel card.
-  cardFit: { minWidth: UPCOMING_CARD_WIDTH, maxWidth: UPCOMING_CARD_WIDTH + 80 },
-
-  card: {
-    flexDirection: 'row', alignItems: 'center', gap: 11, paddingRight: 14,
-    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY,
-  },
-  thumb: { height: THUMB, paddingLeft: (THUMB - AVATAR_SIZE.lg) / 2, justifyContent: 'center' },
-  text: { flexGrow: 1, flexShrink: 1, minWidth: 0, height: THUMB, paddingVertical: 10, justifyContent: 'space-between' },
-  textFull: { justifyContent: 'center' },
-  chips: { flexDirection: 'row', gap: 5 },
-  chip: { minWidth: 28, height: 28, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  // With its result: a pill, the icon then the words.
-  chipWide: { gap: 4, paddingLeft: 8, paddingRight: 10 },
-  chipText: { fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK, fontVariant: ['tabular-nums'] },
-  foot: { gap: 1 },
-  title: { fontSize: 13.5, lineHeight: 17, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
-  meta: { fontSize: 12, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.6)' },
 });

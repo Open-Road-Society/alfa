@@ -97,6 +97,8 @@ export const orsApi = createApi({
       q?: string;
       /** Particular spots, comma-separated ids. */
       ids?: string;
+      /** 1: each spot's like and comment counts and the viewer's like — the feed cards' rail. */
+      counts?: 1;
     } & EventLocationParams) | void>({
       query: (params) => ({ url: 'api/photospot', params: params ?? {} }),
       providesTags: ['PhotoSpot'],

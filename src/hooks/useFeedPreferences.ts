@@ -22,12 +22,13 @@ export const FEED_CONTENT: { key: FeedContentKey; label: string }[] = [
   { key: 'mods',      label: 'Mods' },
   { key: 'galleries', label: 'Galleries' },
   { key: 'routes',    label: 'Routes' },
+  { key: 'spots',     label: 'Photo spots' },
   { key: 'groups',    label: 'Group activity' },
 ];
 
 export const DEFAULT_FEED_SORT: FeedSort = 'auto';
 export const DEFAULT_FEED_CONTENT: FeedContent = {
-  posts: true, cars: true, mods: true, galleries: true, routes: true, groups: true,
+  posts: true, cars: true, mods: true, galleries: true, routes: true, spots: true, groups: true,
 };
 
 /** The home feed's closable suggestion rows — gandini's, shared with murray. */

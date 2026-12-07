@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import { DateField } from '../ui/DateTimeField';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { ConditionPicker } from './ConditionChips';
 import { useAddRouteDriverMutation, useRemoveRouteDriverMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
@@ -95,23 +95,25 @@ export default function DriveLogSheet({ visible, onClose, routeId, mine, isCreat
 
         <Text style={[styles.label, { color: colors.fg }]}>How long did it take?</Text>
         <View style={styles.timeRow}>
-          <FormInput
-            style={styles.timeInput}
-            value={hours}
-            onChangeText={(t) => setHours(t.replace(/\D/g, '').slice(0, 2))}
-            keyboardType="number-pad"
-            placeholder="0"
-            accessibilityLabel="Hours"
-          />
+          <View style={styles.timeInput}>
+            <TextField
+              value={hours}
+              onChange={(t) => setHours(t.replace(/\D/g, '').slice(0, 2))}
+              keyboard="numeric"
+              placeholder="0"
+              maxLength={2}
+            />
+          </View>
           <Text style={[styles.unit, { color: colors.grey }]}>hr</Text>
-          <FormInput
-            style={styles.timeInput}
-            value={minutes}
-            onChangeText={(t) => setMinutes(t.replace(/\D/g, '').slice(0, 2))}
-            keyboardType="number-pad"
-            placeholder="0"
-            accessibilityLabel="Minutes"
-          />
+          <View style={styles.timeInput}>
+            <TextField
+              value={minutes}
+              onChange={(t) => setMinutes(t.replace(/\D/g, '').slice(0, 2))}
+              keyboard="numeric"
+              placeholder="0"
+              maxLength={2}
+            />
+          </View>
           <Text style={[styles.unit, { color: colors.grey }]}>min</Text>
         </View>
 
@@ -165,7 +167,7 @@ const styles = StyleSheet.create({
   label:    { fontSize: 14, fontFamily: FONT_INTER.bold, marginTop: 8 },
 
   timeRow:   { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  timeInput: { width: 64, textAlign: 'center' },
+  timeInput: { width: 64 },
   unit:      { fontSize: 14, fontFamily: FONT_INTER.semibold, marginRight: 8 },
 
   actions:    { flexDirection: 'row', gap: 10, marginTop: 14 },

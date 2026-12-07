@@ -4,12 +4,14 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CalendarX, History, Trophy } from 'lucide-react-native';
+import { CalendarX } from 'lucide-react-native';
+import { Button as GButton } from 'gandini';
 import { Text } from '../../theme/Text';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
 import Button from '../../components/ui/Button';
 import CarGame from '../../components/games/CarGame';
+import HardGame from '../../components/games/HardGame';
 import AuctionGame from '../../components/games/AuctionGame';
 import Countdown from '../../components/games/Countdown';
 import GameListPane, { type GameList } from '../../components/games/GameListPane';
@@ -22,10 +24,11 @@ import {
   apiService,
   useGetCarGameTodayQuery, useGetCarGameDayQuery, useGetCarGameStatsQuery,
   useGetAuctionGameTodayQuery, useGetAuctionGameDayQuery, useGetAuctionGameStatsQuery,
+  useGetHardGameTodayQuery, useGetHardGameDayQuery, useGetHardGameStatsQuery,
 } from '../../api/apiService';
 import { useAppDispatch } from '../../store/store';
 import { COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
-import type { DailyGameKind, CarPlay } from '../../types/games';
+import type { DailyGameKind, CarStatus } from '../../types/games';
 import type { FeedStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<FeedStackParamList, 'DailyGame'>;
@@ -34,23 +37,17 @@ type Props = NativeStackScreenProps<FeedStackParamList, 'DailyGame'>;
 function GameLinks({ game }: { game: DailyGameKind }) {
   const [open, setOpen] = useState<GameList | null>(null);
   const links = [
-    { list: 'past' as const, label: 'Past Games', Icon: History },
-    { list: 'boards' as const, label: 'Leaderboard', Icon: Trophy },
+    { list: 'past' as const, label: 'Past Games', icon: 'history' as const },
+    { list: 'boards' as const, label: 'Leaderboard', icon: 'trophy' as const },
   ];
   return (
     <View style={styles.links}>
       <GameListPane game={game} list={open} onClose={() => setOpen(null)} />
-      {links.map(({ list, label, Icon }) => (
-        <TouchableOpacity
-          key={list}
-          style={styles.link}
-          onPress={() => setOpen(list)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-        >
-          <Icon size={15} color={COLOR_BLACK} strokeWidth={2.2} />
-          <Text style={styles.linkText}>{label}</Text>
-        </TouchableOpacity>
+      {/* gandini's outlined buttons, sharing the row over the photo. */}
+      {links.map(({ list, label, icon }) => (
+        <View key={list} style={styles.link}>
+          <GButton label={label} icon={icon} variant="outlined" size="sm" grow onPress={() => setOpen(list)} />
+        </View>
       ))}
     </View>
   );
@@ -64,7 +61,7 @@ function NoGame({ game, nextAt, onRetry }: { game: DailyGameKind; nextAt?: strin
       <CalendarX size={36} color={COLOR_GRAY_160} strokeWidth={1.8} />
       <Text style={styles.noGameTitle}>No game today</Text>
       <Text style={styles.noGameText}>
-        {`There's no ${game === 'car' ? 'car' : 'auction'} lined up for today. Past Games are still there to catch up on.`}
+        {`There's no ${game === 'auction' ? 'auction' : 'car'} lined up for today. Past Games are still there to catch up on.`}
       </Text>
       {nextAt ? <Countdown nextAt={nextAt} label={nextLabel(game)} /> : null}
       <View style={styles.noGameLinks}><GameLinks game={game} /></View>
@@ -97,8 +94,8 @@ function LateNote(_props: { date: string }) {
   );
 }
 
-/** Which row of the distribution a finished car game lands in — lit under the result. */
-const carRow = (play: CarPlay | null) => (!play || play.status === 'playing' ? null
+/** Which row of the distribution a finished car (or hard car) game lands in — lit under the result. */
+const carRow = (play: { status: CarStatus; attempts: number } | null) => (!play || play.status === 'playing' ? null
   : play.status === 'won' ? String(play.attempts) : 'X');
 
 /**
@@ -113,7 +110,7 @@ function useNewDay(game: DailyGameKind, day: string | undefined) {
     const first = last.current === undefined;
     last.current = day;
     if (!first) {
-      const type = game === 'car' ? 'CarGame' as const : 'AuctionGame' as const;
+      const type = ({ car: 'CarGame', hard: 'HardGame', auction: 'AuctionGame' } as const)[game];
       dispatch(apiService.util.invalidateTags([{ type, id: 'DAYS' }, { type, id: 'STATS' }]));
     }
   }, [day, dispatch, game]);
@@ -158,7 +155,7 @@ function CarToday() {
       refreshing={isFetching && !isLoading}
       onRefresh={refetch}
       // Under the photo and the guesses; the countdown goes on the photo once it's over.
-      below={<GameLinks game="car" />}
+      above={<GameLinks game="car" />}
       resetsAt={next_at}
     >
       {stats ? <CarStatsSummary stats={stats} highlight={carRow(play)} /> : null}
@@ -177,6 +174,61 @@ function CarPastDay({ date }: { date: string }) {
   // Any day but today: none of it counts, whenever it was played — say so on all of them.
   return (
     <CarGame
+      key={puzzle.play_date}
+      puzzle={puzzle}
+      play={play}
+      credit={data.credit}
+      onStale={refetch}
+      topPad={headerH}
+      timed={isToday}
+      refreshing={isFetching && !isLoading}
+      onRefresh={refetch}
+      above={isToday ? null : <LateNote date={date} />}
+    />
+  );
+}
+
+function HardToday() {
+  // The car's screen, for Guess the Car Hard.
+  const headerH = useHeaderHeight();
+  const { currentData: data, isLoading, isError, error, refetch, isFetching, fulfilledTimeStamp } = useGetHardGameTodayQuery();
+  const { data: stats } = useGetHardGameStatsQuery();
+  useDayTurnover(data?.next_at, fulfilledTimeStamp, refetch);
+  useNewDay('hard', data?.puzzle?.play_date);
+  useDayTitle('hard', data?.puzzle?.play_date);
+
+  if (isLoading || (!data && isFetching && !isError)) return <Loading />;
+  if (isNoGame(error) || (data && !data.puzzle)) return <NoGame game="hard" nextAt={data?.next_at} onRetry={refetch} />;
+  if (isError || !data?.puzzle) return <Failed onRetry={refetch} />;
+  const { puzzle, play, next_at } = data;
+  return (
+    <HardGame
+      key={puzzle.play_date}
+      puzzle={puzzle}
+      play={play}
+      credit={data.credit}
+      onStale={refetch}
+      topPad={headerH}
+      timed
+      refreshing={isFetching && !isLoading}
+      onRefresh={refetch}
+      above={<GameLinks game="hard" />}
+      resetsAt={next_at}
+    >
+      {stats ? <CarStatsSummary stats={stats} highlight={carRow(play)} game="hard" /> : null}
+    </HardGame>
+  );
+}
+
+function HardPastDay({ date }: { date: string }) {
+  const headerH = useHeaderHeight();
+  const { data, isLoading, isError, refetch, isFetching } = useGetHardGameDayQuery(date);
+  if (isLoading) return <Loading />;
+  if (isError || !data) return <Failed onRetry={refetch} />;
+  const { puzzle, play } = data;
+  const isToday = date === data.today;
+  return (
+    <HardGame
       key={puzzle.play_date}
       puzzle={puzzle}
       play={play}
@@ -215,7 +267,7 @@ function AuctionToday() {
       refreshing={isFetching && !isLoading}
       onRefresh={refetch}
       // The car's layout: the links under the game, the countdown on the photo.
-      below={<GameLinks game="auction" />}
+      above={<GameLinks game="auction" />}
       resetsAt={next_at}
     >
       {stats ? <AuctionStatsSummary stats={stats} /> : null}
@@ -256,7 +308,7 @@ function AuctionPastDay({ date }: { date: string }) {
 export default function DailyGameScreen({ route, navigation }: Props) {
   const { game, date } = route.params;
   // A past day's title is known now; today's is the game's name until its
-  // puzzle says which day (useDayTitle in CarToday / AuctionToday). A layout
+  // puzzle says which day (useDayTitle in CarToday / HardToday / AuctionToday). A layout
   // effect, so it lands before those — a child's effects run before this
   // screen's, and a cached puzzle's dated title mustn't be overwritten.
   useLayoutEffect(() => {
@@ -267,7 +319,9 @@ export default function DailyGameScreen({ route, navigation }: Props) {
     <View style={styles.screen}>
       {game === 'car'
         ? (date ? <CarPastDay date={date} /> : <CarToday />)
-        : (date ? <AuctionPastDay date={date} /> : <AuctionToday />)}
+        : game === 'hard'
+          ? (date ? <HardPastDay date={date} /> : <HardToday />)
+          : (date ? <AuctionPastDay date={date} /> : <AuctionToday />)}
     </View>
   );
 }
@@ -281,13 +335,9 @@ const styles = StyleSheet.create({
   noteText: { color: '#FF9AA1', fontSize: 13, fontWeight: '600', lineHeight: 18, textAlign: 'center' },
   noGame: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: GAME_GUTTER + 24 },
   noGameTitle: { color: COLOR_WHITE, fontSize: 20, fontWeight: '800' },
-  links: { flexDirection: 'row', gap: 8 },
-  link: {
-    // Squared off like the guess table and the result bar, not pills.
-    flex: 1, height: 36, borderRadius: 10, flexDirection: 'row', gap: 6,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_LIGHT_GREY,
-  },
-  linkText: { color: COLOR_BLACK, fontSize: 13.5, fontWeight: '700' },
+  // Over the photo: the game pulls `above` onto the photo by its gap, so this keeps 12 between them.
+  links: { flexDirection: 'row', gap: 8, marginBottom: 28 },
+  link: { flex: 1, flexDirection: 'row' },
   noGameLinks: { alignSelf: 'stretch' },
   noGameText: { color: COLOR_GRAY_160, fontSize: 14, lineHeight: 20, textAlign: 'center' },
 });

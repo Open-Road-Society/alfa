@@ -2,13 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Alert, FlatList, Platform,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { Image } from '../../components/ui/AppImage';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadFile, normalizePickedAssets } from '../../utils/upload';
 import { blockProfanity } from '../../utils/profanity';
-import { X, Plus, Check, Trash2, Search, ChevronUp, PenSquare } from 'lucide-react-native';
+import { X, Plus, Check, Trash2, ChevronUp, PenSquare } from 'lucide-react-native';
 import {
   useCreateCarMutation, useUpdateCarMutation,
   useGetCarQuery,
@@ -23,7 +23,7 @@ import {
 import CustomLabelSheet from '../../components/create/CustomLabelSheet';
 import { useAppSelector } from '../../store/store';
 import Button from '../../components/ui/Button';
-import FormInput, { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
+import { TextField } from 'gandini';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { useIsPro, useBrandColor } from '../../hooks/useBrandColor';
@@ -174,34 +174,27 @@ function Field({
   /** Overrides the field's own width — see the specs grid. */
   style?: any;
 }) {
-  const colors = useColors();
   const spoken = optional ? `${label} (optional)` : label;
   return (
     <View style={[f.wrapper, style]}>
-      {!bare && (
-        <Text style={[f.label, { color: colors.fg }]}>
-          {label} {optional && <Text style={[f.opt, { color: colors.grey }]}>(optional)</Text>}
-        </Text>
-      )}
-      <FormInput
+      {/* Bare, the placeholder carries the label — and gandini speaks the
+          placeholder when there's no label, so it still says what it's for. */}
+      <TextField
+        label={bare ? undefined : spoken}
         value={value}
-        onChangeText={onChange}
-        placeholder={bare ? (placeholder ? `${spoken} — ${placeholder}` : spoken) : placeholder ?? ''}
-        keyboardType={numeric ? 'numeric' : 'default'}
+        onChange={onChange}
+        placeholder={bare ? (placeholder ? `${spoken} — ${placeholder}` : spoken) : placeholder}
+        keyboard={numeric ? 'numeric' : 'text'}
         autoCapitalize="none"
         multiline={multiline}
-        numberOfLines={multiline ? 4 : 1}
+        minLines={multiline ? 4 : undefined}
         maxLength={maxLength}
-        // With no label drawn, the field still has to say what it's for.
-        accessibilityLabel={bare ? spoken : undefined}
       />
     </View>
   );
 }
 const f = StyleSheet.create({
   wrapper: { marginBottom: 16 },
-  label:   { fontSize: 13, fontFamily: FONT_INTER.bold, marginBottom: 6 },
-  opt:     { fontSize: 12 },
 });
 
 // ── Main screen ───────────────────────────────────────────────────────────────
@@ -294,7 +287,6 @@ export function CarCreateSheet({ carId, onDismissed }: {
   onDismissed: () => void;
 }) {
   const colors = useColors();
-  const inputSurface = useInputSurface();
   const isPro = useIsPro();
   const brand = useBrandColor();
   // Already cached by the garage screen, so this is free on the common path in.
@@ -1042,17 +1034,18 @@ export function CarCreateSheet({ carId, onDismissed }: {
                 {userGroups.length ? 'Join more groups' : 'Find groups for this car'}
               </Text>
 
-              <View style={[styles.joinSearch, inputSurface]}>
-                <Search size={15} color={colors.grey} />
-                <TextInput
-                  style={[INPUT_TEXT_STYLE, styles.joinSearchInput, { color: colors.fg }]}
+              <View style={styles.joinSearch}>
+                <TextField
+                  icon="search"
                   value={groupQuery}
-                  onChangeText={setGroupQuery}
-                  placeholder={form.make ? `Search groups` : 'Search groups'}
-                  placeholderTextColor={colors.placeholder}
+                  onChange={setGroupQuery}
+                  a11yLabel="Search groups"
+                  placeholder="Search groups"
+                  keyboard="search"
                   autoCapitalize="none"
                   autoCorrect={false}
-                  returnKeyType="search"
+                  returnKey="search"
+                  clearable
                 />
               </View>
 
@@ -1319,12 +1312,7 @@ const styles = StyleSheet.create({
   photoPickerText: { fontSize: 15, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
   // Clear of the compact 'Add More Photos' bar above them.
   joinHeading: { fontSize: 16, fontFamily: FONT_INTER.bold, marginTop: 26, marginBottom: 12 },
-  joinSearch: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 14, paddingVertical: 10,
-    marginBottom: 14,
-  },
-  joinSearchInput: { flex: 1, padding: 0 },
+  joinSearch: { marginBottom: 14 },
   joinGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   joinCard: {
     width: '48%', marginBottom: 10,

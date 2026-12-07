@@ -1,7 +1,7 @@
 import React from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import CarGridItem from '../../cars/CarGridItem';
-import { carPreview } from '../../cars/CarSummaryModal';
+import { carPreview } from '../../../utils/carPreview';
 import EmptyState from '../../ui/EmptyState';
 import { SkeletonGrid } from '../../ui/Skeleton';
 import { useSummary } from '../../../providers/SummaryProvider';

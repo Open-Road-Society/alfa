@@ -5,11 +5,10 @@ import {
 import { Text } from '../../theme/Text';
 import { MailCheck, UserPlus } from 'lucide-react-native';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { useInviteFriendMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { colors as palette } from '../../constants/colors';
 import { COMMON_RADIUS, COLOR_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -109,22 +108,21 @@ export default function InviteFriendModal({
               the first cars they see.
             </Text>
 
-            <FormInput
-              style={[styles.input, error && { borderColor: palette.red }]}
-              value={email}
-              onChangeText={(text) => { setEmail(text); if (error) setError(null); }}
-              placeholder="friend@example.com"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              autoComplete="email"
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="send"
-              onSubmitEditing={canSend ? send : undefined}
-              editable={!isLoading}
-              accessibilityLabel="Friend's email address"
-            />
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <View style={styles.input}>
+              <TextField
+                value={email}
+                onChange={(text) => { setEmail(text); if (error) setError(null); }}
+                placeholder="friend@example.com"
+                keyboard="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKey="send"
+                onSubmit={canSend ? send : undefined}
+                disabled={isLoading}
+                error={error}
+              />
+            </View>
 
             <TouchableOpacity
               style={[styles.button, { backgroundColor: brand }, !canSend && styles.buttonDisabled]}
@@ -156,7 +154,6 @@ const styles = StyleSheet.create({
   title:    { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3 },
   copy:     { fontSize: 14, lineHeight: 20 },
   input:    { marginTop: 6 },
-  error:    { fontSize: 13, color: palette.red, marginTop: -2 },
   button:   {
     marginTop: 6, borderRadius: COMMON_RADIUS, paddingVertical: 14,
     alignItems: 'center', justifyContent: 'center', minHeight: 50,

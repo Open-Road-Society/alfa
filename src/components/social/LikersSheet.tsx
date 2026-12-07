@@ -13,7 +13,7 @@ import { FONT_INTER } from '../../constants/fonts'
  * row looks its person up; RTK Query shares those lookups with every other
  * place that shows the same people.
  */
-export function LikerRow({ userId, onOpen, last, rule = true, dense = false, trailing }: {
+export function LikerRow({ userId, onOpen, last, rule = true, dense = false, trailing, options }: {
   userId: string;
   onOpen: (userId: string, origin: SummaryOrigin | null) => void;
   /** The list's last row — no rule under it, the panel's edge is enough. */
@@ -24,13 +24,15 @@ export function LikerRow({ userId, onOpen, last, rule = true, dense = false, tra
   dense?: boolean;
   /** At the row's end — see SummaryUserRow. */
   trailing?: React.ReactNode;
+  /** What its ⋯ offers — on your own row, Unlike. */
+  options?: { label: string; Icon?: any; destructive?: boolean; onPress: () => void }[];
 }) {
   const { data: user } = useGetUserByIdQuery(userId, { skip: !userId });
   if (!user) return null;
   // gandini's member row: face, handle, place and counts, the follow control.
   return (
     <View style={[styles.memberRow, last && styles.memberRowLast]}>
-      <MemberRow user={user as any} compact onPress={(o) => onOpen(userId, o ?? null)} end={trailing} />
+      <MemberRow user={user as any} compact dense={dense} onPress={(o) => onOpen(userId, o ?? null)} end={trailing} extraOptions={options} />
     </View>
   );
 }

@@ -4,7 +4,7 @@ import {
   type TextInput,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import FormInput from '../ui/FormInput';
+import { TextField, Checkbox } from 'gandini';
 import { Image } from '../ui/AppImage';
 import * as ImagePicker from 'expo-image-picker';
 import { X, AlertCircle } from 'lucide-react-native';
@@ -24,7 +24,6 @@ import SummaryModal, { useSummaryPanel } from '../ui/SummaryModal';
 import ActionSheet from '../ui/ActionSheet';
 import PhotoPickerField from '../ui/PhotoPickerField';
 import { useColors } from '../../hooks/useColors';
-import { contrastText } from '../../hooks/useBrandColor';
 import { categoryColor, pillTextColor } from '../../utils/categoryColor';
 import { CREATABLE_POST_TYPES, POST_CATEGORIES, type PostType } from '../../constants/postTypes';
 import { uploadFile, normalizePickedAssets } from '../../utils/upload';
@@ -33,7 +32,8 @@ import { groupCarsOf, groupCarLabel } from '../../utils/groupCars';
 import { handleize } from '../../utils/handleize';
 import { carScopeKey } from '../../utils/carScope';
 import { useAppSelector } from '../../store/store';
-import type { CrossModel } from '../../types/api';
+import type { CrossModel, GalleryItem } from '../../types/api';
+import { imageUrl } from '../../utils/image';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_DANGER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -54,13 +54,18 @@ import { FONT_INTER } from '../../constants/fonts'
 
 export type CreateKind = 'posts' | 'discussion' | 'news' | 'resources';
 
-/** An existing discussion post or resource to edit in place of creating one. */
+/**
+ * An existing discussion post or resource to edit in place of creating one —
+ * in this same form, so everything it was made with can be changed: its
+ * photos included (`gallery`: the ones already on it, shown and removable).
+ */
 export interface EditableGroupItem {
   internal_id: string;
   title?: string;
   body?: string;
   url?: string;
   category?: string;
+  gallery?: GalleryItem[];
 }
 
 /** When the title takes focus after opening: once the panel has grown. */
@@ -90,12 +95,14 @@ interface Props {
    * only — the fields are prefilled and Post becomes Save.
    */
   editing?: EditableGroupItem | null;
+  /** After an edit saves: the item as the server now has it. */
+  onSaved?: (entry: any) => void;
   visible: boolean;
   onClose: () => void;
 }
 
 export default function GroupCreateSheet({
-  kind, groupId, scope, groupTitle, categories, initialCategory, editing, visible, onClose,
+  kind, groupId, scope, groupTitle, categories, initialCategory, editing, onSaved, visible, onClose,
 }: Props) {
   // Where a new discussion or resource goes: the group, or the model's page.
   const home = scope ? { make: scope.make, model: scope.model } : { group_id: groupId };
@@ -111,6 +118,9 @@ export default function GroupCreateSheet({
   // hardcode `general` and offer the group's own category list.
   const [postType, setPostType] = useState<PostType>('general');
   const [images, setImages] = useState<{ uri: string; name: string; type: string }[]>([]);
+  // On an edit, the photos already on it that it keeps, in order — removing
+  // one here drops it from what's sent as `existing_gallery`.
+  const [kept, setKept] = useState<GalleryItem[]>([]);
   const [mediaSheet, setMediaSheet] = useState(false);
   // Photos upload one at a time once the post exists — this is the progress.
   const [imageProgress, setImageProgress] = useState<{ current: number; total: number } | null>(null);
@@ -225,6 +235,7 @@ export default function GroupCreateSheet({
       setCategory(editing?.category ?? initialCategory ?? categories[0]?.key ?? 'general');
       setPostType('general');
       setImages([]);
+      setKept((editing?.gallery ?? []).filter((g) => !!g?.filename));
       setImageProgress(null);
       setAlsoPublic(false);
       setError(null);
@@ -235,10 +246,10 @@ export default function GroupCreateSheet({
 
   const showCategory = kind === 'posts' || kind === 'discussion' || kind === 'resources';
   // A news item carries one picture (the server's uploadSingle); the rest a
-  // gallery. Not offered on an edit: the server reads an edit's gallery as
-  // "keep these, add those", and this form doesn't yet list what's kept.
+  // gallery. On an edit the photos already on it count toward the limit and
+  // are listed first — the server reads the edit as "keep these, add those".
   const maxImages = kind === 'news' ? 1 : 8;
-  const showPhotos = !editing;
+  const room = Math.max(0, maxImages - kept.length);
   // A post's categories follow its type; a discussion thread's or a resource's come
   // from the group's own list.
   const categoryOptions = kind === 'posts' ? POST_CATEGORIES[postType] : categories;
@@ -252,20 +263,22 @@ export default function GroupCreateSheet({
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 });
     if (!result.canceled && result.assets[0]) {
       const picked = await normalizePickedAssets(result.assets);
-      setImages((prev) => [...prev, ...picked].slice(0, maxImages));
+      setImages((prev) => [...prev, ...picked].slice(0, room));
     }
-  }, [maxImages]);
+  }, [room]);
 
   const addFromLibrary = useCallback(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'], allowsMultipleSelection: maxImages > 1, selectionLimit: maxImages, quality: 0.85,
+      mediaTypes: ['images'], allowsMultipleSelection: room > 1, selectionLimit: Math.max(1, room), quality: 0.85,
     });
     if (!result.canceled) {
       const picked = await normalizePickedAssets(result.assets);
-      setImages((prev) => [...prev, ...picked].slice(0, maxImages));
+      setImages((prev) => [...prev, ...picked].slice(0, room));
     }
-  }, [maxImages]);
-  const showUrl = kind === 'news' || kind === 'resources';
+  }, [room]);
+  // Every kind but an ordinary post has a link of its own — a discussion's
+  // too, for the page or video it's about.
+  const showUrl = kind !== 'posts';
   const bodyRequired = kind !== 'posts'; // a photo-less post can still be a caption
 
   /**
@@ -287,16 +300,27 @@ export default function GroupCreateSheet({
     if (slowTimer.current) clearTimeout(slowTimer.current);
     slowTimer.current = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     try {
-      if (editing && kind === 'discussion') {
-        await updateDiscussion({
-          internal_id: editing.internal_id, group_id: groupId,
-          title: title.trim(), body: body.trim(), category,
-        }).unwrap();
-      } else if (editing && kind === 'resources') {
-        await updateResource({
-          internal_id: editing.internal_id, group_id: groupId,
-          title: title.trim(), body: body.trim(), url: url.trim(), category,
-        }).unwrap();
+      if (editing && (kind === 'discussion' || kind === 'resources')) {
+        // The same fields as the create, multipart: the photos it keeps (by
+        // filename, in order), any new ones, and the link — sent even when
+        // empty, which is how a link is taken off.
+        const fd = new FormData();
+        fd.append('internal_id', editing.internal_id);
+        fd.append('title', title.trim());
+        fd.append('body', body.trim());
+        if (category) fd.append('category', category);
+        fd.append('url', url.trim());
+        // Only when the item came with its gallery: without one, "keep
+        // nothing" would read as removing every photo it has.
+        if (Array.isArray(editing.gallery)) {
+          fd.append('existing_gallery', JSON.stringify(kept.map((g) => ({ filename: g.filename }))));
+        }
+        images.forEach((img) => fd.append('gallery', uploadFile(img.uri)));
+        const args = { internal_id: editing.internal_id, group_id: groupId, form: fd };
+        const result = kind === 'discussion'
+          ? await updateDiscussion(args).unwrap()
+          : await updateResource(args).unwrap();
+        if (result?.entry) onSaved?.(result.entry);
       } else if (kind === 'posts') {
         const fd = new FormData();
         fd.append('title', title.trim());
@@ -334,7 +358,7 @@ export default function GroupCreateSheet({
         fd.append('title', title.trim());
         fd.append('body', body.trim());
         if (kind !== 'news' && category) fd.append('category', category);
-        if (kind !== 'discussion' && url.trim()) fd.append('url', url.trim());
+        if (url.trim()) fd.append('url', url.trim());
         if (kind === 'news') {
           fd.append('group_id', groupId);
           fd.append('file', uploadFile(images[0].uri));
@@ -347,7 +371,7 @@ export default function GroupCreateSheet({
           else await createResourceForm({ ...home, ...cross, form: fd }).unwrap();
         }
       } else if (kind === 'discussion') {
-        await createDiscussion({ ...home, ...cross, title: title.trim(), body: body.trim(), category }).unwrap();
+        await createDiscussion({ ...home, ...cross, title: title.trim(), body: body.trim(), url: url.trim() || undefined, category }).unwrap();
       } else if (kind === 'news') {
         await createNews({ group_id: groupId, title: title.trim(), body: body.trim(), url: url.trim() || undefined }).unwrap();
       } else {
@@ -374,7 +398,7 @@ export default function GroupCreateSheet({
       : editing ? 'Saving…' : 'Posting…';
 
   // Any edit clears the last failure: it no longer describes this form.
-  useEffect(() => { setError(null); }, [title, body, url, category, images.length]);
+  useEffect(() => { setError(null); }, [title, body, url, category, images.length, kept.length]);
 
   return (
     <SummaryModal
@@ -418,11 +442,11 @@ export default function GroupCreateSheet({
 
         {/* No labels on the text fields: their placeholders say what goes in them. */}
         <InView>{(onFocus) => (
-          <FormInput
-            ref={titleRef}
+          <TextField
+            inputRef={titleRef}
             value={title}
-            onChangeText={setTitle}
-            editable={!busy}
+            onChange={setTitle}
+            disabled={busy}
             placeholder="Title"
             onFocus={onFocus}
           />
@@ -430,32 +454,33 @@ export default function GroupCreateSheet({
 
         <View style={styles.fieldGap} />
         <InView>{(onFocus) => (
-          <FormInput
+          <TextField
             value={body}
-            onChangeText={setBody}
-            editable={!busy}
+            onChange={setBody}
+            disabled={busy}
             placeholder={kind === 'posts' ? "What's on your mind…" : 'Add some detail…'}
             multiline
+            minLines={4}
             onFocus={onFocus}
           />
         )}</InView>
 
         {showUrl && (
-          <>
-            <Text style={[styles.label, { color: c.grey }]}>Link (optional)</Text>
+          <View style={styles.linkField}>
             <InView>{(onFocus) => (
-              <FormInput
+              <TextField
+                label="Link (optional)"
                 value={url}
-                onChangeText={setUrl}
-                editable={!busy}
+                onChange={setUrl}
+                disabled={busy}
                 placeholder="https://…"
                 autoCapitalize="none"
                 autoCorrect={false}
-                keyboardType="url"
+                keyboard="url"
                 onFocus={onFocus}
               />
             )}</InView>
-          </>
+          </View>
         )}
 
         {/* The categories, wrapped rather than in a row that scrolls, so
@@ -485,59 +510,60 @@ export default function GroupCreateSheet({
           </View>
         )}
 
-        {showPhotos && (
-          <>
-            <View style={styles.sectionGap} />
-            <PhotoPickerField
-              onPress={() => { if (busy) return; Keyboard.dismiss(); setMediaSheet(true); }}
-              title={images.length
-                ? (maxImages === 1 ? 'Change Photo' : 'Add More Photos')
-                : (maxImages === 1 ? 'Add a Photo (optional)' : 'Add Photos (optional)')}
-              compact={images.length > 0}
-            />
-            {images.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbRow}>
-                {images.map((img, i) => (
-                  <View key={img.uri} style={styles.thumbWrap}>
-                    <Image source={{ uri: img.uri }} style={styles.thumb} contentFit="cover" />
-                    <TouchableOpacity
-                      style={styles.thumbRemove}
-                      onPress={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
-                      disabled={busy}
-                      accessibilityRole="button"
-                      accessibilityLabel="Remove photo"
-                    >
-                      <X size={11} color={COLOR_WHITE} />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </ScrollView>
-            )}
-          </>
+        <View style={styles.sectionGap} />
+        <PhotoPickerField
+          onPress={() => { if (busy || room === 0) return; Keyboard.dismiss(); setMediaSheet(true); }}
+          title={room === 0
+            ? `${maxImages} photos — remove one to add another`
+            : images.length + kept.length
+              ? (maxImages === 1 ? 'Change Photo' : 'Add More Photos')
+              : (maxImages === 1 ? 'Add a Photo (optional)' : 'Add Photos (optional)')}
+          compact={images.length + kept.length > 0}
+        />
+        {images.length + kept.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbRow}>
+            {/* What's already on it first, in its order, then what's new. */}
+            {kept.map((g) => (
+              <View key={`kept-${g.filename}`} style={styles.thumbWrap}>
+                <Image source={{ uri: imageUrl(g.filename, 'thumb') ?? undefined }} style={styles.thumb} contentFit="cover" />
+                <TouchableOpacity
+                  style={styles.thumbRemove}
+                  onPress={() => setKept((prev) => prev.filter((k) => k.filename !== g.filename))}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
+                >
+                  <X size={11} color={COLOR_WHITE} />
+                </TouchableOpacity>
+              </View>
+            ))}
+            {images.map((img, i) => (
+              <View key={img.uri} style={styles.thumbWrap}>
+                <Image source={{ uri: img.uri }} style={styles.thumb} contentFit="cover" />
+                <TouchableOpacity
+                  style={styles.thumbRemove}
+                  onPress={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
+                >
+                  <X size={11} color={COLOR_WHITE} />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </ScrollView>
         )}
 
         {kind === 'posts' && (
-          <TouchableOpacity
-            style={styles.publicRow}
-            onPress={() => setAlsoPublic((v) => !v)}
-            activeOpacity={0.75}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: alsoPublic }}
-          >
-            <View style={[
-              styles.checkbox,
-              { borderColor: c.borderDark },
-              alsoPublic && { backgroundColor: c.primaryAlt, borderColor: c.primaryAlt },
-            ]}>
-              {alsoPublic && <Text style={[styles.checkMark, { color: contrastText(c.primaryAlt) }]}>✓</Text>}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.publicLabel, { color: c.fg }]}>Also post publicly</Text>
-              <Text style={[styles.publicHint, { color: c.grey }]}>
-                Off by default — this goes to the group either way.
-              </Text>
-            </View>
-          </TouchableOpacity>
+          <View style={styles.publicRow}>
+            <Checkbox
+              checked={alsoPublic}
+              onChange={setAlsoPublic}
+              label="Also post publicly"
+              description="Off by default — this goes to the group either way."
+              accent={c.primaryAlt}
+            />
+          </View>
         )}
 
         {/* The same checkbox as "Also post publicly", one per place it could
@@ -545,32 +571,18 @@ export default function GroupCreateSheet({
         {crossOptions.length > 0 && (
           <>
             <Text style={[styles.label, styles.crossHeading, { color: c.grey }]}>Also post to</Text>
-            {crossOptions.map((o, i) => {
-              const on = crossPicked.has(o.key);
-              return (
-                <TouchableOpacity
-                  key={o.key}
-                  style={[styles.publicRow, i === 0 ? styles.crossFirst : styles.crossNext]}
-                  onPress={() => toggleCross(o.key)}
+            {crossOptions.map((o, i) => (
+              <View key={o.key} style={i === 0 ? styles.crossFirst : styles.crossNext}>
+                <Checkbox
+                  checked={crossPicked.has(o.key)}
+                  onChange={() => toggleCross(o.key)}
+                  label={o.label}
+                  description={o.hint}
                   disabled={busy}
-                  activeOpacity={0.75}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on, disabled: busy }}
-                >
-                  <View style={[
-                    styles.checkbox,
-                    { borderColor: c.borderDark },
-                    on && { backgroundColor: c.primaryAlt, borderColor: c.primaryAlt },
-                  ]}>
-                    {on && <Text style={[styles.checkMark, { color: contrastText(c.primaryAlt) }]}>✓</Text>}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.publicLabel, { color: c.fg }]} numberOfLines={1}>{o.label}</Text>
-                    <Text style={[styles.publicHint, { color: c.grey }]}>{o.hint}</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+                  accent={c.primaryAlt}
+                />
+              </View>
+            ))}
           </>
         )}
 
@@ -661,15 +673,12 @@ const styles = StyleSheet.create({
   // can still be scrolled clear of the panel's bottom edge.
   // Starts below the panel's close button, which sits in its top corner.
   body:        { paddingHorizontal: PANE_GUTTER, paddingTop: 56, paddingBottom: 72 },
+  linkField:   { marginTop: 14 },
   label:       { fontSize: 11, fontFamily: FONT_INTER.extrabold, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 14, marginBottom: 6 },
   chips:       { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip:        { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
   chipText:    { fontSize: 12, fontFamily: FONT_INTER.bold },
-  publicRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 22 },
-  checkbox:    { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  checkMark:   { fontSize: 13, fontFamily: FONT_INTER.black },
-  publicLabel: { fontSize: 15, fontFamily: FONT_INTER.semibold },
-  publicHint:  { fontSize: 12, marginTop: 2 },
+  publicRow:   { marginTop: 22 },
   crossHeading:{ marginTop: 22 },
   crossFirst:  { marginTop: 4 },
   crossNext:   { marginTop: 14 },

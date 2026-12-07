@@ -1,23 +1,9 @@
 import React from 'react';
 import BaseAutocompleteField from '../AutocompleteField';
-import { useColors } from '../../hooks/useColors';
-import { useInputSurface, INPUT_TEXT_STYLE } from './FormInput';
-
-/**
- * The field style the shared autocomplete fields take here: a FormInput's —
- * the shared surface, its type and padding. A caller's `inputStyle` is laid
- * over it (size and margins only); the shared red `invalid` edge still lands
- * on top.
- */
-export function useAutocompleteInputStyle(inputStyle?: any) {
-  const colors = useColors();
-  const surface = useInputSurface();
-  return [surface, INPUT_TEXT_STYLE, { paddingHorizontal: 14, paddingVertical: 12, color: colors.fg }, inputStyle];
-}
 
 // The shared AutocompleteField: its suggestions float over the form, above the
-// field while the keyboard is up. Given the app's one field look.
+// field while the keyboard is up. Its field is gandini's TextField, so it
+// already wears the app's one field look.
 export default function AutocompleteField(props: React.ComponentProps<typeof BaseAutocompleteField>) {
-  const inputStyle = useAutocompleteInputStyle(props.inputStyle);
-  return <BaseAutocompleteField {...props} inputStyle={inputStyle} />;
+  return <BaseAutocompleteField {...props} />;
 }

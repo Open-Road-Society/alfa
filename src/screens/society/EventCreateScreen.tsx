@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Keyboard,
 } from 'react-native';
@@ -21,7 +21,7 @@ import AddressField from '../../components/ui/AddressField';
 import PhotoPickerField from '../../components/ui/PhotoPickerField';
 import type { PlaceDetail } from '../../types/api';
 import { COMMON_RADIUS, PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
-import FormInput from '../../components/ui/FormInput';
+import { TextField } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 type AppNav = NativeStackNavigationProp<AppStackParamList>;
@@ -57,6 +57,8 @@ export default function EventCreateScreen() {
   const colors = useColors();
 
   const [title, setTitle] = useState('');
+  /** The description, which return in the title moves to. */
+  const bodyRef = useRef<any>(null);
   const [body, setBody] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [eventTime, setEventTime] = useState('');
@@ -182,19 +184,25 @@ export default function EventCreateScreen() {
 
         {/* Title and description */}
         <View style={[styles.textSection, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-          <FormInput
+          <TextField
             value={title}
-            onChangeText={setTitle}
+            onChange={setTitle}
+            a11yLabel="Event title"
             placeholder="Event title *"
-            returnKeyType="next"
+            returnKey="next"
+            onSubmit={() => bodyRef.current?.focus()}
           />
-          <FormInput
-            style={styles.bodyField}
-            value={body}
-            onChangeText={setBody}
-            placeholder="Describe the event..."
-            multiline
-          />
+          <View style={styles.bodyField}>
+            <TextField
+              value={body}
+              onChange={setBody}
+              a11yLabel="Description"
+              placeholder="Describe the event..."
+              multiline
+              minLines={4}
+              inputRef={bodyRef}
+            />
+          </View>
         </View>
 
         {/* Date & Time */}

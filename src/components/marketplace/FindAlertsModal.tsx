@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Switch } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { Switch } from 'gandini';
 import { Globe } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
@@ -63,16 +64,12 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
       <View style={styles.body}>
         <Text style={[styles.title, { color: colors.fg }]}>New finds</Text>
 
-        <View style={styles.switchRow}>
-          <Text style={[styles.label, styles.switchText, { color: colors.fg }]}>Be notified of new finds</Text>
-          <Switch
-            value={enabled}
-            onValueChange={setEnabled}
-            trackColor={{ false: colors.segment, true: brand }}
-            thumbColor={COLOR_WHITE}
-            accessibilityLabel="Be notified of new finds"
-          />
-        </View>
+        <Switch
+          label="Be notified of new finds"
+          value={enabled}
+          onChange={setEnabled}
+          accent={brand}
+        />
 
         {enabled ? (
           <>
@@ -116,9 +113,6 @@ const styles = StyleSheet.create({
   // The top padding clears SummaryModal's floating close button.
   body:    { padding: 20, paddingTop: 22, gap: 12 },
   title:   { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3, paddingRight: 36 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  switchText: { flex: 1 },
-  label:   { fontSize: 15, fontFamily: FONT_INTER.semibold },
   // LocationFilterRow pads its own rows by 12; line them up with the body.
   where:   { marginHorizontal: -12 },
   hint:    { fontSize: 12, lineHeight: 17 },

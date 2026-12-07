@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  View, TouchableOpacity, StyleSheet, Switch, Alert,
+  View, TouchableOpacity, StyleSheet, Alert,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
@@ -29,7 +29,7 @@ import type { AppStackParamList } from '../../navigation/types';
 import type { ListItem } from '../../types/api';
 import { ss } from '../../styles/shared';
 import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
-import FormInput from '../../components/ui/FormInput';
+import { TextField, Switch } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 type RouteType = RouteProp<AppStackParamList, 'EditList'>;
@@ -257,23 +257,24 @@ export default function EditListScreen() {
 
         {/* Title */}
         <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.muted }]}>Title *</Text>
-          <FormInput
+          <TextField
+            label="Title"
+            required
             value={title}
-            onChangeText={setTitle}
+            onChange={setTitle}
             placeholder="List title..."
           />
         </View>
 
         {/* Description */}
         <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.muted }]}>Description</Text>
-          <FormInput
+          <TextField
+            label="Description"
             value={description}
-            onChangeText={setDescription}
+            onChange={setDescription}
             placeholder="What's this list about?"
             multiline
-            numberOfLines={4}
+            minLines={4}
           />
         </View>
 
@@ -301,24 +302,22 @@ export default function EditListScreen() {
 
         {/* Category */}
         <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.muted }]}>Category</Text>
-          <FormInput
+          <TextField
+            label="Category"
             value={category}
-            onChangeText={setCategory}
+            onChange={setCategory}
             placeholder="e.g. Design, Wish list, Roads..."
           />
         </View>
 
         {/* Private toggle */}
         <View style={[styles.toggleRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View>
-            <Text style={[styles.toggleLabel, { color: colors.fg }]}>Private</Text>
-            <Text style={[styles.toggleSub, { color: colors.grey }]}>Only visible to you</Text>
-          </View>
           <Switch
+            label="Private"
+            description="Only visible to you"
             value={isPrivate}
-            onValueChange={setIsPrivate}
-            trackColor={{ true: colors.primaryAlt }}
+            onChange={setIsPrivate}
+            accent={colors.primaryAlt}
           />
         </View>
 
@@ -383,13 +382,9 @@ const styles = StyleSheet.create({
   changeOverlayText: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold },
   photoField: { marginTop: 0, marginBottom: 16 },
   field: { marginBottom: 14 },
-  label: { fontSize: 13, fontFamily: FONT_INTER.semibold, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
   toggleRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     padding: 14, borderRadius: 12, borderWidth: 1, marginBottom: 20,
   },
-  toggleLabel: { fontSize: 15, fontFamily: FONT_INTER.semibold },
-  toggleSub: { fontSize: 12, marginTop: 2 },
   submitBtn: {
     paddingVertical: 15, borderRadius: COMMON_RADIUS, alignItems: 'center',
   },

@@ -405,6 +405,27 @@ export function GuessDots({ won, attempts, grid }: { won: boolean; attempts: num
 }
 
 /**
+ * GuessDots for Guess the Car Hard: four rows — make, model, generation,
+ * year — a column per guess, green, yellow (a near year) or red. `grid` is
+ * the feed's rows of results, a row per guess.
+ */
+export function HardGuessDots({ grid }: { grid: ('hit' | 'close' | 'miss')[][] }) {
+  const cols = grid.slice(0, MAX_ATTEMPTS);
+  if (!cols.length) return null;
+  return (
+    <View style={[styles.dots, styles.dotsHard]}>
+      {[0, 1, 2, 3].map((row) => (
+        <View key={row} style={styles.dotRow}>
+          {cols.map((c, i) => (
+            <View key={i} style={[styles.dot, { backgroundColor: c[row] === 'hit' ? HIT : c[row] === 'close' ? COLOR_SHEEN_GOLD : MISS }]} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
  * The feed's spot result folds down to its header row — "@name played Guess
  * the car" — and this opens it. A feed with a few friends playing daily was
  * mostly game grids; folded, each is one line, and the grid is a tap away.
@@ -665,6 +686,8 @@ const styles = StyleSheet.create({
   // Two rows a hair's gap apart, together the avatar's height.
   dots:    { height: 22, justifyContent: 'center', gap: 3 },
   dotRow:  { flexDirection: 'row', gap: 3 },
+  // Four rows of dots, not two: as tall as they need.
+  dotsHard: { height: undefined },
   dot:     { width: 8, height: 8, borderRadius: 2 },
   divider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
 });

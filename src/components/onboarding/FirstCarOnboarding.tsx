@@ -13,7 +13,7 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { finishOnboarding } from '../../store/authSlice';
 import { useCreateCarMutation, useGetCarsQuery } from '../../api/apiService';
 import Button from '../ui/Button';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import MakeModelFields from '../cars/MakeModelFields';
 import GenerationField from '../cars/GenerationField';
 import { toUploadableJpeg, uploadFile } from '../../utils/upload';
@@ -270,14 +270,14 @@ function Field({ label, value, onChange, numeric, multiline, maxLength, style }:
 }) {
   return (
     <View style={[styles.field, style]}>
-      <Text style={styles.label}>{label}</Text>
-      <FormInput
+      <TextField
+        label={label}
         value={value}
-        onChangeText={onChange}
-        keyboardType={numeric ? 'number-pad' : 'default'}
+        onChange={onChange}
+        keyboard={numeric ? 'numeric' : undefined}
         maxLength={maxLength}
         multiline={multiline}
-        numberOfLines={multiline ? 4 : 1}
+        minLines={multiline ? 4 : undefined}
         autoCorrect={false}
       />
     </View>
@@ -306,7 +306,6 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', gap: 10 },
   nameField: { flex: 1 },
   yearField: { width: 76 },
-  label: { fontSize: 12, fontFamily: FONT_INTER.semibold, marginBottom: 4, color: COLOR_WHITE },
 
   // Not a box: the heading and its fields sit on the page like the fields above.
   accordion: { marginTop: 16, marginBottom: 20 },

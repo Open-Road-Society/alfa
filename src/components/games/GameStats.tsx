@@ -7,7 +7,7 @@ import Avatar from '../ui/Avatar';
 import AvatarStack from '../ui/AvatarStack';
 import SummaryModal from '../ui/SummaryModal';
 import { SpotHintBadge } from '../feed/SpotResultBody';
-import { GuessGrid } from './GuessRow';
+import { GuessGrid, HardGuessGrid } from './GuessRow';
 import { HEAT, bandOf } from './Bullseye';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
@@ -70,11 +70,11 @@ function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
   // Navigating while the panel's still fading out freezes iOS — go once it's gone.
   const afterClose = useRef<(() => void) | null>(null);
 
-  // Who's played this game today: the car's guessers, or the auction's.
-  const played = (p: { car: unknown; auction: unknown }) => !!(game === 'car' ? p.car : p.auction);
+  // Who's played this game today: the car's guessers, the hard car's, or the auction's.
+  const played = (p: { car: unknown; auction: unknown; hard?: unknown }) => !!p[game];
   const others = (data?.players ?? []).filter((p) => played(p) && p.user.user_id !== userInfo?.user_id);
   const me = data?.me && played(data.me) && userInfo
-    ? { user: userInfo as any, car: data.me.car, auction: data.me.auction, played_at: null as string | null }
+    ? { user: userInfo as any, car: data.me.car, auction: data.me.auction, hard: data.me.hard ?? null, played_at: null as string | null }
     : null;
   const everyone = me ? [me, ...others] : others;
   if (!everyone.length) return null;
@@ -92,7 +92,7 @@ function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
         activeOpacity={0.8}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={`${everyone.length} played today's ${game === 'car' ? 'car' : 'auction'}. See how they did`}
+        accessibilityLabel={`${everyone.length} played today's ${game === 'car' ? 'car' : game === 'hard' ? 'hard car' : 'auction'}. See how they did`}
       >
         {/* The group page's stack (AvatarStack): bare faces, a white "+N". */}
         <AvatarStack
@@ -129,6 +129,12 @@ function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
                   <GuessGrid grid={p.car.grid} />
                 </View>
               ) : null}
+              {game === 'hard' && p.hard ? (
+                <View style={styles.playerResult}>
+                  {p.hard.hint_used ? <SpotHintBadge /> : null}
+                  <HardGuessGrid grid={p.hard.grid} />
+                </View>
+              ) : null}
               {game === 'auction' && p.auction ? <AuctionOff auction={p.auction} /> : null}
             </TouchableOpacity>
           ))}
@@ -144,11 +150,16 @@ const LIT = COLOR_LIGHT_GREY;
 const ROWS = [...Array.from({ length: MAX_ATTEMPTS }, (_, i) => String(i + 1)), 'X'];
 
 /**
- * The car's. `highlight` is the row today's game landed in ('1'–'5', or 'X'
- * for a loss), lit light grey; the distribution opens with it, folded
- * away otherwise.
+ * The car's — and the hard car's, the same record (`game` says whose players
+ * the Played tile shows). `highlight` is the row today's game landed in
+ * ('1'–'5', or 'X' for a loss), lit light grey; the distribution opens with
+ * it, folded away otherwise.
  */
-export function CarStatsSummary({ stats, highlight }: { stats: CarStats; highlight?: string | null }) {
+export function CarStatsSummary({ stats, highlight, game = 'car' }: {
+  stats: CarStats;
+  highlight?: string | null;
+  game?: 'car' | 'hard';
+}) {
   const dist = stats.distribution ?? {};
   const losses = Math.max(0, (stats.played ?? 0) - (stats.won ?? 0));
   const counts = ROWS.map((k) => (k === 'X' ? losses : Number(dist[k]) || 0));
@@ -163,7 +174,7 @@ export function CarStatsSummary({ stats, highlight }: { stats: CarStats; highlig
     <View style={styles.wrap}>
       <View style={styles.tiles}>
         {/* Twice the room: five faces and the "+N" don't fit a third. */}
-        <Stat value={stats.played ?? 0} label="Played" extra={<TodayPlayers />} wide inline />
+        <Stat value={stats.played ?? 0} label="Played" extra={<TodayPlayers game={game} />} wide inline />
         {/* How well, not just whether: 100 is every car first try (horacio's accuracyOf). */}
         <Stat value={`${Math.round(stats.accuracy ?? stats.win_rate ?? 0)}%`} label="Accuracy" />
         <Stat

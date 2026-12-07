@@ -5,7 +5,7 @@ import {
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useProposeModelDescriptionMutation } from '../../api/apiService';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { COLOR_BLACK, GUTTER, PILL_RADIUS, PANE_BG } from '../../constants/config';
@@ -87,11 +87,11 @@ export default function ModelDescriptionEditor({ visible, onClose, page, current
             <Text style={[styles.hint, { color: colors.grey }]}>
               Straight facts: what it is, who made it, when, and what it's known for. An admin reviews every change.
             </Text>
-            <FormInput
-              style={styles.input}
+            <TextField
               value={text}
-              onChangeText={setText}
+              onChange={setText}
               multiline
+              minLines={10}
               autoFocus
               placeholder={`Describe the ${page.title}…`}
               maxLength={MAX_CHARS}
@@ -120,6 +120,5 @@ const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: GUTTER + 8, paddingTop: 8, gap: 8 },
   page: { fontSize: 22, fontFamily: FONT_INTER.bold },
   hint: { fontSize: 13, lineHeight: 18 },
-  input: { flex: 1, marginTop: 6 },
   counter: { fontSize: 12, alignSelf: 'flex-end', paddingBottom: 8 },
 });

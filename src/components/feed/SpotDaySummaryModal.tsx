@@ -1,13 +1,13 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
-import { Car, ChevronRight, Gavel, Target } from 'lucide-react-native';
+import { Car, CarFront, ChevronRight, Gavel, Target } from 'lucide-react-native';
 import SummaryModal, { useSummaryPanel, type SummaryOrigin } from '../ui/SummaryModal';
 import Avatar from '../ui/Avatar';
 import { useColors } from '../../hooks/useColors';
 import { colors as palette } from '../../constants/colors';
 import { openDailyGames } from '../games/openDailyGames';
-import { GuessDots, HIT, MISS, MAX_ATTEMPTS, SimpleCrown, SpotHintBadge, winnerOf } from './SpotResultBody';
+import { GuessDots, HardGuessDots, HIT, MISS, MAX_ATTEMPTS, SimpleCrown, SpotHintBadge, winnerOf } from './SpotResultBody';
 import {
   COMMON_RADIUS,
   COLOR_GRAY_38,
@@ -17,7 +17,7 @@ import {
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type {
-  SpotDayAuction, SpotDayCar, SpotDayGames, SpotFeedToday, SpotGameKind,
+  SpotDayAuction, SpotDayCar, SpotDayGames, SpotDayHard, SpotFeedToday, SpotGameKind,
 } from '../../types/api';
 
 export const SPOT_GAMES: {
@@ -28,6 +28,7 @@ export const SPOT_GAMES: {
   Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 }[] = [
   { key: 'car', label: 'Guess the Car', noun: 'car', Icon: Car },
+  { key: 'hard', label: 'Guess the Car Hard', noun: 'hard car', Icon: CarFront },
   { key: 'auction', label: 'Guess the Price', noun: 'auction', Icon: Gavel },
 ];
 
@@ -38,6 +39,10 @@ function fillOf(game: SpotGameKind, day: SpotDayGames): number | null {
   if (game === 'car') {
     const c = day.car;
     return c ? (c.won ? (MAX_ATTEMPTS + 1 - c.attempts) / MAX_ATTEMPTS : 0) : null;
+  }
+  if (game === 'hard') {
+    const h = day.hard;
+    return h ? (h.won ? (MAX_ATTEMPTS + 1 - h.attempts) / MAX_ATTEMPTS : 0) : null;
   }
   return day.auction ? Math.min(1, Math.max(0, day.auction.score / 100)) : null;
 }
@@ -56,7 +61,8 @@ function auctionWinner(me: SpotDayAuction, them: SpotDayAuction): 'me' | 'them' 
   return me.score > them.score ? 'me' : 'them';
 }
 
-const carGame = (c: SpotDayCar) => ({ won: c.won, attempts: c.attempts, time_ms: c.time_ms, hint_used: c.hint_used });
+// The hard car is settled the car's way: a win, then fewer guesses, the hint, the time.
+const carGame = (c: SpotDayCar | SpotDayHard) => ({ won: c.won, attempts: c.attempts, time_ms: c.time_ms, hint_used: c.hint_used });
 
 // ── Each game, side by side ──────────────────────────────────────────────────
 
@@ -116,6 +122,20 @@ export function CarResult({ car }: { car: SpotDayCar }) {
   );
 }
 
+/** CarResult for the hard car: its four rows of dots — the year's yellow when it was near. */
+export function HardResult({ hard }: { hard: SpotDayHard }) {
+  const colors = useColors();
+  return (
+    <>
+      {hard.hint_used ? <SpotHintBadge /> : null}
+      <HardGuessDots grid={hard.grid} />
+      <Text style={[styles.figure, { color: hard.won ? colors.fg : MISS }]}>
+        {hard.won ? `${hard.attempts}/${MAX_ATTEMPTS}` : 'Stumped'}
+      </Text>
+    </>
+  );
+}
+
 export function AuctionResult({ auction }: { auction: SpotDayAuction }) {
   const colors = useColors();
   const off = offLabel(auction);
@@ -147,9 +167,11 @@ function GameCard({ game, them, me, theirName, self = false }: {
   // Your own day has no one to beat.
   if (!self && k === 'car' && them.car && me.car) winner = winnerOf(carGame(me.car), carGame(them.car));
   if (!self && k === 'auction' && them.auction && me.auction) winner = auctionWinner(me.auction, them.auction);
+  if (!self && k === 'hard' && them.hard && me.hard) winner = winnerOf(carGame(me.hard), carGame(them.hard));
 
   const result = (day: SpotDayGames) => (
     k === 'car' ? (day.car ? <CarResult car={day.car} /> : null)
+      : k === 'hard' ? (day.hard ? <HardResult hard={day.hard} /> : null)
       : (day.auction ? <AuctionResult auction={day.auction} /> : null)
   );
   const iPlayed = fillOf(k, me) != null;
@@ -199,7 +221,7 @@ export default function SpotDaySummaryModal({ player, me, onClose, origin, self 
   origin?: SummaryOrigin | null;
 }) {
   const colors = useColors();
-  const mine: SpotDayGames = me ?? { car: null, auction: null };
+  const mine: SpotDayGames = me ?? { car: null, auction: null, hard: null };
   const user = player?.user;
   const name = user?.username || 'They';
   const shortName = user?.username

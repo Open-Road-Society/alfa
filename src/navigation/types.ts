@@ -55,6 +55,8 @@ export type FeedStackParamList = {
     spotId?: string;
     /** One of the tab's options to open at once — PRO's 'games', from openDailyGames. */
     sub?: string;
+    /** With `tab: 'pro'`: a marketplace find to show in a panel over PRO — a "New marketplace find" push. */
+    findId?: string;
   } | undefined;
   PostDetail: { postId: string; edit?: boolean };
   UserDetail: { userId: string; username?: string };

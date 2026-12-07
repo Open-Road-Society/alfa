@@ -1,13 +1,14 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, ActivityIndicator, Alert,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
 import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
 import { HomeIndicatorSpacer } from '../../keyboard/useKeyboardPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Search } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -25,7 +26,6 @@ import { useColors } from '../../hooks/useColors';
 import type { AppStackParamList } from '../../navigation/types';
 import type { User } from '../../types/api';
 import { COMMON_RADIUS, PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
-import FormInput, { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
 import { FONT_INTER } from '../../constants/fonts'
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -47,7 +47,8 @@ function UserResult({ user, onSelect }: { user: User; onSelect: () => void }) {
 export default function ComposeMessageScreen({ route }: { route: any }) {
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
-  const inputSurface = useInputSurface();
+  /** The message itself, which return in the subject moves to. */
+  const bodyRef = useRef<any>(null);
   const insets = useSafeAreaInsets();
   const { userInfo } = useAppSelector((s) => s.auth);
   const myId = userInfo?.user_id ?? '';
@@ -178,18 +179,16 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={[styles.searchRow, inputSurface]}>
-              <Search size={15} color={colors.grey} />
-              <TextInput
-                style={[styles.searchInput, { color: colors.fg }]}
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search members..."
-                placeholderTextColor={colors.placeholder}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
+            <TextField
+              icon="search"
+              value={search}
+              onChange={setSearch}
+              a11yLabel="Search members"
+              placeholder="Search members..."
+              keyboard="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
           )}
         </View>
 
@@ -204,12 +203,13 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
 
         {/* Subject */}
         <View style={[styles.field, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-          <Text style={[styles.label, { color: colors.grey }]}>Subject</Text>
-          <FormInput
+          <TextField
+            label="Subject"
             value={subject}
-            onChangeText={setSubject}
+            onChange={setSubject}
             placeholder="Optional subject"
-            returnKeyType="next"
+            returnKey="next"
+            onSubmit={() => bodyRef.current?.focus()}
           />
         </View>
 
@@ -220,15 +220,17 @@ export default function ComposeMessageScreen({ route }: { route: any }) {
             <Text style={[styles.label, { color: colors.grey }]}>Message</Text>
             <ComposerAttach photos={photos} tint={colors.grey} />
           </View>
-          <FormInput
+          <TextField
             value={body}
-            onChangeText={setBody}
+            onChange={setBody}
+            a11yLabel="Message"
             placeholder="Write your message..."
             multiline
+            minLines={4}
             maxLength={2000}
             autoCorrect
-            spellCheck
             autoCapitalize="sentences"
+            inputRef={bodyRef}
           />
           <ComposerPhotoStrip photos={photos} borderColor={colors.border} />
         </View>
@@ -279,8 +281,6 @@ const styles = StyleSheet.create({
   // The label with the attach button across from it.
   bodyHead:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label:         { fontSize: 11, fontFamily: FONT_INTER.bold, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
-  searchRow:     { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
-  searchInput:   { ...INPUT_TEXT_STYLE, flex: 1, padding: 0 },
 
   results:       { borderBottomWidth: 1 },
   userRow:       { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },

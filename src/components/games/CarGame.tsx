@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, Alert, RefreshControl, Dimensions, Linking, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Alert, RefreshControl, Dimensions, Linking, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useNavigation } from '@react-navigation/native';
@@ -7,24 +7,39 @@ import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, Timer } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
-import Button from '../ui/Button';
+import { Button as GButton } from 'gandini';
+import { useIsPro } from '../../hooks/useBrandColor';
 import Avatar from '../ui/Avatar';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { useGuessCarGameMutation, useRevealCarGameHintMutation } from '../../api/apiService';
 import { COLOR_BLACK, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import {
-  MAX_ATTEMPTS, type CarCredit, type CarMode, type CarPhotoCredit, type CarPlay, type CarPuzzle,
+  MAX_ATTEMPTS, type CarCredit, type CarMode, type CarPhotoCredit, type CarPlay, type CarPuzzle, type CarStatus,
 } from '../../types/games';
 import ZoomedPuzzleImage from './ZoomedPuzzleImage';
 import GuessForm, { AttemptBar } from './GuessForm';
 import { GuessTable } from './GuessRow';
-import HintBulb from './HintBulb';
 import Stopwatch, { useStopwatchStart } from './Stopwatch';
 import Countdown from './Countdown';
 import {
   GAME_BG, GAME_CARD, GAME_GUTTER, GAME_INSET, HIT, MISS, RECORD_LINE, RECORD_RADIUS,
   answerLabel, blurForAttempts, formatElapsed, pixelatedImage, scatterFocus, scatterZoom, zoomForAttempts,
 } from './game';
+
+/**
+ * What the shell (GuessGame) reads off a play — the car's and the hard car's
+ * alike. The guesses themselves are the game's own (its table and form).
+ */
+export interface GuessGamePlay {
+  status: CarStatus;
+  attempts: number;
+  mode?: CarMode;
+  hint_used?: boolean;
+  hint?: string | null;
+  time_ms?: number | null;
+  /** Only once it's over — `answer` here is only its presence and the photo's credit; the words come apart. */
+  answer?: { photo_credit?: CarPhotoCredit };
+}
 
 /** The pinned footer's height above the safe area: the button and its padding. */
 const FOOTER_H = 12 + 46 + 4;
@@ -43,7 +58,7 @@ function winLine(attempts: number): string {
  */
 function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
   puzzle: CarPuzzle;
-  play: CarPlay | null;
+  play: GuessGamePlay | null;
   mode: CarMode;
   resetsAt?: string | null;
   onReady?: () => void;
@@ -92,7 +107,7 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
  * a win or red for a miss, with the guess count and time beside it. Squared
  * off like the guess table, so the two read as one record.
  */
-function ResultBar({ play, timeMs }: { play: CarPlay; timeMs?: number | null }) {
+function ResultBar({ play, answer, timeMs }: { play: GuessGamePlay; answer: string; timeMs?: number | null }) {
   if (play.status === 'playing' || !play.answer) return null;
   const won = play.status === 'won';
   const attempts = play.attempts ?? 0;
@@ -102,8 +117,8 @@ function ResultBar({ play, timeMs }: { play: CarPlay; timeMs?: number | null }) 
       <View style={styles.bannerCopy}>
         <Text style={styles.bannerTitle}>
           {won
-            ? [winLine(attempts), answerLabel(play.answer)].filter(Boolean).join(' ')
-            : `The answer was ${answerLabel(play.answer)}`}
+            ? [winLine(attempts), answer].filter(Boolean).join(' ')
+            : `The answer was ${answer}`}
         </Text>
       </View>
       {won ? (
@@ -141,12 +156,11 @@ function PhotoCredit({ credit }: { credit: CarPhotoCredit }) {
  * After the reveal, whose car it was: "This is @jess's 1991 NSX" — a member's
  * garage car. Their face opens their profile; View Car opens the build.
  */
-function MemberCredit({ credit, play }: { credit: CarCredit; play: CarPlay }) {
+function MemberCredit({ credit, car }: { credit: CarCredit; car: string }) {
   const navigation = useNavigation<any>();
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
   const { user } = credit;
-  const car = answerLabel(play.answer);
   return (
     <View style={styles.credit}>
       <TouchableOpacity activeOpacity={0.7}
@@ -198,24 +212,8 @@ function HintButton({ busy, used, onUse }: { busy: boolean; used: boolean; onUse
       { text: 'Show hint', onPress: onUse },
     ],
   );
-  return (
-    <TouchableOpacity activeOpacity={0.7}
-      onPress={confirm}
-      // Once used it stays, spent: the hint's over it now.
-      disabled={busy || used}
-      style={[styles.hintButton, used && styles.hintSpent]}
-      accessibilityRole="button"
-      accessibilityLabel="Hint"
-      accessibilityState={{ disabled: busy || used }}
-    >
-      {busy ? <ActivityIndicator size="small" color={COLOR_WHITE} /> : (
-        <>
-          <HintBulb size={18} />
-          <Text style={styles.hintLabel}>Hint</Text>
-        </>
-      )}
-    </TouchableOpacity>
-  );
+  // gandini's outlined button; once used it stays, spent — the hint's over it now.
+  return <GButton label="Hint" icon="lightbulb" variant="outlined" onPress={confirm} disabled={used} busy={busy} />;
 }
 
 /**
@@ -230,12 +228,55 @@ function HintButton({ busy, used, onUse }: { busy: boolean; used: boolean; onUse
  * pinned to the bottom once it's over.
  */
 export default function CarGame({
-  puzzle, play, credit, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, topPad = 0,
-}: {
-  /** Room at the top for a header floating over the scroll — it scrolls up under it. */
-  topPad?: number;
+  puzzle, play, ...shell
+}: GuessGameFrame & {
   puzzle: CarPuzzle;
   play: CarPlay | null;
+}) {
+  const [guess, { isLoading: guessing }] = useGuessCarGameMutation();
+  const [revealHint, { isLoading: revealing }] = useRevealCarGameHintMutation();
+  const [make, setMake] = useState('');
+  const [model, setModel] = useState('');
+
+  const guesses = play?.guesses ?? [];
+  // The answer never comes mid-game, but a correct half is in the guess that got it.
+  const solvedMake = play?.make_solved ? guesses.find((g) => g.make_correct)?.make ?? null : null;
+  const solvedModel = play?.model_solved ? guesses.find((g) => g.model_correct)?.model ?? null : null;
+  const finalMake = solvedMake ?? make;
+  const finalModel = solvedModel ?? model;
+
+  return (
+    <GuessGame
+      {...shell}
+      puzzle={puzzle}
+      play={play}
+      answer={answerLabel(play?.answer)}
+      table={<GuessTable guesses={guesses} />}
+      form={(
+        <GuessForm
+          solvedMake={solvedMake}
+          solvedModel={solvedModel}
+          make={make}
+          model={model}
+          onMakeChange={setMake}
+          onModelChange={setModel}
+        />
+      )}
+      ready={!!finalMake.trim() && !!finalModel.trim()}
+      guessing={guessing}
+      sendGuess={async (meta) => (await guess({ make: finalMake, model: finalModel, ...meta }).unwrap()).play}
+      // A wrong guess clears the open half for the next try.
+      onGuessed={() => { setMake(''); setModel(''); }}
+      revealHint={(meta) => revealHint(meta).unwrap()}
+      revealing={revealing}
+    />
+  );
+}
+
+/** What the screens hand either car game: where it sits, and what goes round it. */
+export interface GuessGameFrame {
+  /** Room at the top for a header floating over the scroll — it scrolls up under it. */
+  topPad?: number;
   /** Whose car it is — sent once the game is over. */
   credit?: CarCredit | null;
   /** A refused guess: pick up the game's real state. */
@@ -250,11 +291,37 @@ export default function CarGame({
   timed?: boolean;
   children?: React.ReactNode;
   doneFooter?: React.ReactNode;
+}
+
+/**
+ * The guessing games' shell — Guess the Car's (CarGame) and Guess the Car
+ * Hard's (HardGame): the photo, the result and credit once it's over, the
+ * progress and clock, the game's own `table` of guesses and `form` for the
+ * next, and the pinned hint and Guess buttons. The game says when a guess is
+ * `ready` and sends it (`sendGuess`, given the day, the mode and the time);
+ * the shell times it, buzzes, and on a refusal says so and calls `onStale`.
+ */
+export function GuessGame({
+  puzzle, play, answer, credit, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, topPad = 0,
+  table, form, ready, guessing, sendGuess, onGuessed, revealHint, revealing,
+}: GuessGameFrame & {
+  puzzle: CarPuzzle;
+  play: GuessGamePlay | null;
+  /** The answer in words, for the result bar and the credit — empty mid-game. */
+  answer: string;
+  table: React.ReactNode;
+  form: React.ReactNode;
+  ready: boolean;
+  guessing: boolean;
+  /** Sends the guess in the form; resolves to the play after it, or throws (the server's `data.error`). */
+  sendGuess: (meta: { play_date: string; mode: CarMode; elapsed_ms?: number }) => Promise<{ status: CarStatus }>;
+  /** The guess went through: clear the form for the next. */
+  onGuessed: () => void;
+  revealHint: (meta: { play_date: string; mode: CarMode }) => Promise<unknown>;
+  revealing: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const [guess, { isLoading: guessing }] = useGuessCarGameMutation();
-  const [make, setMake] = useState('');
-  const [model, setModel] = useState('');
+  const isPro = useIsPro();
   // Every new game is zoom; one begun in Car Spotter keeps its own way.
   const mode: CarMode = play?.mode ?? 'zoom';
 
@@ -267,10 +334,10 @@ export default function CarGame({
   /** The stopwatch at the guess that ended it, for the banner until the server's time lands. */
   const [endedAt, setEndedAt] = useState<number | null>(null);
 
-  const onGuess = useCallback(async (mk: string, md: string) => {
+  const onGuess = useCallback(async () => {
     try {
       const elapsed = timed && clockStart != null ? Date.now() - clockStart : undefined;
-      const next = (await guess({ make: mk, model: md, play_date: puzzle.play_date, mode, elapsed_ms: elapsed }).unwrap()).play;
+      const next = await sendGuess({ play_date: puzzle.play_date, mode, elapsed_ms: elapsed });
       if (next.status !== 'playing' && elapsed != null) setEndedAt(elapsed);
       if (next.status === 'won') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       else if (next.status === 'lost') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
@@ -282,31 +349,22 @@ export default function CarGame({
       onStale();
       return false;
     }
-  }, [guess, puzzle.play_date, mode, onStale, timed, clockStart]);
+  }, [sendGuess, puzzle.play_date, mode, onStale, timed, clockStart]);
 
-  const [revealHint, { isLoading: revealing }] = useRevealCarGameHintMutation();
   const askForHint = useCallback(async () => {
     try {
-      await revealHint({ play_date: puzzle.play_date, mode }).unwrap();
+      await revealHint({ play_date: puzzle.play_date, mode });
     } catch (err: any) {
       Alert.alert('Error', err?.data?.error || "Couldn't show the hint. Please try again.");
       onStale();
     }
   }, [puzzle.play_date, mode, revealHint, onStale]);
 
-  const guesses = play?.guesses ?? [];
   const finished = (play?.status ?? 'playing') !== 'playing';
   const attempts = play?.attempts ?? 0;
-  // The answer never comes mid-game, but a correct half is in the guess that got it.
-  const solvedMake = play?.make_solved ? guesses.find((g) => g.make_correct)?.make ?? null : null;
-  const solvedModel = play?.model_solved ? guesses.find((g) => g.model_correct)?.model ?? null : null;
-  const finalMake = solvedMake ?? make;
-  const finalModel = solvedModel ?? model;
-  const ready = !!finalMake.trim() && !!finalModel.trim();
   const submit = async () => {
     if (!ready) return;
-    // A wrong guess clears the open half for the next try.
-    if (await onGuess(finalMake, finalModel)) { setMake(''); setModel(''); }
+    if (await onGuess()) onGuessed();
   };
 
   const hasHint = puzzle.has_hint ?? !!puzzle.hint;
@@ -322,7 +380,6 @@ export default function CarGame({
       <FormScrollView
         contentContainerStyle={[
           styles.content,
-          !finished && styles.contentPlaying,
           { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 },
         ]}
         scrollIndicatorInsets={{ top: topPad }}
@@ -331,12 +388,12 @@ export default function CarGame({
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLOR_WHITE} progressViewOffset={topPad} />}
       >
         {/* Right on top of the photo: the content's gap taken back. */}
-        {above ? <View style={{ marginBottom: -(finished ? 16 : 8) }}>{above}</View> : null}
+        {above ? <View style={{ marginBottom: -16 }}>{above}</View> : null}
         <PuzzleCard puzzle={puzzle} play={play} mode={mode} resetsAt={resetsAt} onReady={onPhotoReady} />
 
         {finished && play?.answer?.photo_credit ? <PhotoCredit credit={play.answer.photo_credit} /> : null}
-        {finished && play ? <ResultBar play={play} timeMs={play.time_ms ?? endedAt} /> : null}
-        {finished && play && credit ? <MemberCredit credit={credit} play={play} /> : null}
+        {finished && play ? <ResultBar play={play} answer={answer} timeMs={play.time_ms ?? endedAt} /> : null}
+        {finished && play && credit ? <MemberCredit credit={credit} car={answer} /> : null}
 
         {/* Where you are, then how you got here, then the next guess. */}
         {!finished && (
@@ -346,29 +403,20 @@ export default function CarGame({
           </View>
         )}
 
-        <GuessTable guesses={guesses} />
+        {table}
 
-        {!finished && (
-          <GuessForm
-            solvedMake={solvedMake}
-            solvedModel={solvedModel}
-            make={make}
-            model={model}
-            onMakeChange={setMake}
-            onModelChange={setModel}
-          />
-        )}
+        {!finished && form}
 
         {/* Your game above, the record below: a rule between them, then
             `below` (Past Games, Leaderboard) over the record. Mid-game,
-            `below` follows the form. */}
+            `below` is in the footer, under the Guess button. */}
         {finished && play ? (
           <>
             <View style={styles.rule} />
             {below}
             {children ? <View style={styles.finished}>{children}</View> : null}
           </>
-        ) : below}
+        ) : null}
       </FormScrollView>
 
       {finished && doneFooter ? (
@@ -389,19 +437,23 @@ export default function CarGame({
             onLayout={(e) => setFooterMeasured(e.nativeEvent.layout.height - insets.bottom)}
           >
             {usedHint ? <HintLine hint={usedHint} width={pairWidth} /> : null}
+            {/* The hint at the left, the guess — gandini's, in the member's colour — at the right. */}
             <View style={styles.footerRow} onLayout={(e) => setPairWidth(e.nativeEvent.layout.width)}>
               {hasHint ? <HintButton busy={revealing} used={!!play?.hint_used} onUse={askForHint} /> : null}
               <View style={styles.guessCol}>
-                <Button
+                <GButton
                   label={`Guess ${Math.min(attempts + 1, MAX_ATTEMPTS)} of ${MAX_ATTEMPTS}`}
-                  variant="dark"
-                  size="full"
+                  variant="secondary"
+                  tone={isPro ? 'pro' : undefined}
+                  grow
                   onPress={submit}
                   disabled={!ready}
-                  loading={guessing}
+                  busy={guessing}
                 />
               </View>
             </View>
+            {/* Past Games and Leaderboard, under the Guess button. */}
+            {below}
           </View>
         </KeyboardStickyView>
       )}
@@ -412,13 +464,12 @@ export default function CarGame({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: GAME_BG },
   content: { paddingHorizontal: GAME_GUTTER, gap: 16 },
-  contentPlaying: { gap: 8 },
   footerWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   footer: { paddingHorizontal: GAME_GUTTER, paddingTop: 12, backgroundColor: GAME_BG, gap: 10 },
-  // Edge to edge, out past the gutter, lined top and bottom only.
+  // Inside the gutter, its corners rounded, a hairline along its top.
   frame: {
-    marginHorizontal: -GAME_GUTTER, overflow: 'hidden', borderColor: 'rgba(255,255,255,0.25)',
-    borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden', borderRadius: 20, borderColor: 'rgba(255,255,255,0.25)',
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   // Never less than 30% of the screen, so a wide photo is cropped rather than a strip.
   window: { minHeight: Math.round(Dimensions.get('window').height * 0.3) },
@@ -443,18 +494,13 @@ const styles = StyleSheet.create({
   },
   timeText: { color: COLOR_WHITE, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
   // The hint and the guess side by side, centred; the hint takes the button's height.
-  footerRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10, alignSelf: 'center' },
-  guessCol: { width: 190 },
-  hintButton: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
-    paddingHorizontal: 18, borderRadius: 999, backgroundColor: GAME_CARD, minWidth: 96,
-  },
+  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  // The rest of the row — the full width when there's no hint.
+  guessCol: { flexDirection: 'row', flex: 1 },
   pressed: { opacity: 0.8 },
-  hintSpent: { opacity: 0.4 },
   hintLine: { alignSelf: 'center', alignItems: 'flex-start' },
   hintPill: { backgroundColor: GAME_INSET, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 5 },
   hintLineText: { color: COLOR_LIGHT_GREY, fontSize: 12, lineHeight: 15, fontWeight: '600' },
-  hintLabel: { color: COLOR_WHITE, fontSize: 15, fontWeight: '700' },
   guesses: { gap: 8 },
   // Tucked under the photo, small: a credit, not a caption.
   photoCredit: { color: '#808080', fontSize: 11, lineHeight: 15, marginTop: -8 },

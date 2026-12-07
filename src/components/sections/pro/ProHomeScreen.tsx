@@ -19,7 +19,7 @@ import GroupItemDetailModal from '../../groups/GroupItemDetailModal';
 import Countdown from '../../games/Countdown';
 import { Skeleton, SkeletonCard, SkeletonLine, SkeletonList, SkeletonRow } from '../../ui/Skeleton';
 import DailyGameTiles from '../../games/DailyGameTiles';
-import { useCarStatus, useAuctionStatus, type Status } from './DailyGamesLanding';
+import { useCarStatus, useAuctionStatus, useHardStatus, type Status } from './DailyGamesLanding';
 import {
   useGetProHomeQuery, useGetGroupQuery, useGetGroupPostsFeedInfiniteQuery, useGetGroupDiscussionFeedInfiniteQuery,
 } from '../../../api/apiService';
@@ -87,6 +87,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
 
   const car = useCarStatus();
   const auction = useAuctionStatus();
+  const hard = useHardStatus();
 
   const [detail, setDetail] = useState<GroupDiscussionPost | null>(null);
 
@@ -94,6 +95,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
     home.refetch(),
     car.refetch(),
     auction.refetch(),
+    hard.refetch(),
     // A skipped query can't be refetched — only once there's a group.
     ...(group ? [postsFeed.refetch(), discussionFeed.refetch()] : []),
   ]), headerPad);
@@ -129,7 +131,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
       >
         {notice ? <View style={styles.notice}>{notice}</View> : null}
         {/* 1. Today's Daily Games. */}
-        <DailyGamesCard statuses={[car, auction]} />
+        <DailyGamesCard statuses={[car, auction, hard]} />
 
         {/* Home's first load: grey stand-ins for the rows under the games. */}
         {homeLoading ? <HomeSkeleton /> : null}

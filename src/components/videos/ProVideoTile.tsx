@@ -3,7 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { ProVideoCard } from 'gandini';
 import { muxPoster, formatDuration, formatViewCount, type ProVideo } from '../../types/proVideos';
 import { authorName } from './ProVideoCard';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import { CONFIG } from '../../constants/config';
 
 /** The Pro screen's videos row card: 160 wide, 3:4. */

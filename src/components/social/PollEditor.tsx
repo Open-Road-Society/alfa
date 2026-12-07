@@ -1,12 +1,12 @@
-import React from 'react';
-import { View, TouchableOpacity, Switch, StyleSheet } from 'react-native';
+import React, { useRef } from 'react';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { BarChart3, Plus, X } from 'lucide-react-native';
-import FormInput from '../ui/FormInput';
+import { TextField, Switch } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import type { PollInput, StoredPoll } from '../../types/api';
-import { COMMON_RADIUS, COLOR_GRAY_46, COLOR_WHITE, INPUT_LINE_HEIGHT } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_GRAY_46, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** What the server accepts — see horacio's helpers/polls. */
@@ -14,10 +14,8 @@ export const POLL_MIN_OPTIONS = 2;
 export const POLL_MAX_OPTIONS = 6;
 const MAX_LABEL = 80;
 const MAX_QUESTION = 200;
-/** The fields' vertical padding — FormInput's. */
-const FIELD_PAD_V = 12;
-/** Room at the field's right end for its remove X. */
-const REMOVE_ROOM = 40;
+/** The slot at an option's right for its remove X. */
+const REMOVE_ROOM = 32;
 
 /**
  * One option as the form holds it. `internal_id` is set on an option the
@@ -121,6 +119,8 @@ export default function PollEditor({
 }) {
   const colors = useColors();
   const brand = useBrandColor();
+  // Each option's field, so Return on one moves to the next.
+  const optionRefs = useRef(new Map<string, any>());
 
   const setOption = (key: string, label: string) =>
     onChange({ ...draft, options: draft.options.map((o) => (o.key === key ? { ...o, label } : o)) });
@@ -146,9 +146,8 @@ export default function PollEditor({
         <Text style={[styles.headLabel, { color: colors.fg }]}>Add a poll</Text>
         <Switch
           value={draft.enabled}
-          onValueChange={(enabled) => onChange({ ...draft, enabled })}
-          trackColor={{ true: brand }}
-          accessibilityLabel="Add a poll"
+          onChange={(enabled) => onChange({ ...draft, enabled })}
+          accent={brand}
         />
       </View>
       )}
@@ -158,15 +157,16 @@ export default function PollEditor({
           {/* Two lines tall to start, so a question has room to be one, and
               growing to three. Return finishes it rather than adding a line —
               a question has no paragraphs. */}
-          <FormInput
-            style={styles.question}
+          <TextField
             value={draft.question}
-            onChangeText={(question) => onChange({ ...draft, question })}
+            onChange={(question) => onChange({ ...draft, question })}
             placeholder="Question"
             maxLength={MAX_QUESTION}
             multiline
-            submitBehavior="blurAndSubmit"
-            returnKeyType="next"
+            minLines={2}
+            maxLines={3}
+            returnKey="next"
+            onSubmit={() => { const first = draft.options[0]; if (first) optionRefs.current.get(first.key)?.focus(); }}
           />
 
           {draft.options.map((o, i) => {
@@ -174,20 +174,24 @@ export default function PollEditor({
             // The first two are the poll's floor — always there, so no X.
             const extra = i >= POLL_MIN_OPTIONS;
             const removable = extra && !locked;
+            const next = draft.options[i + 1];
             return (
-              <View key={o.key}>
-                <FormInput
-                  style={extra && styles.optionWithRemove}
-                  value={o.label}
-                  onChangeText={(label) => setOption(o.key, label)}
-                  placeholder={`Option ${i + 1}`}
-                  maxLength={MAX_LABEL}
-                  returnKeyType="next"
-                />
-                {/* Inside the field's right end, so every field is one width
-                    whether it has one or not. Shown dimmed on an option with
-                    votes (the edit sheet), which can't be removed. */}
-                {extra && (
+              <View key={o.key} style={styles.optionRow}>
+                <View style={styles.optionField}>
+                  <TextField
+                    inputRef={(el) => { if (el) optionRefs.current.set(o.key, el); else optionRefs.current.delete(o.key); }}
+                    value={o.label}
+                    onChange={(label) => setOption(o.key, label)}
+                    placeholder={`Option ${i + 1}`}
+                    maxLength={MAX_LABEL}
+                    returnKey={next ? 'next' : 'done'}
+                    onSubmit={next ? () => optionRefs.current.get(next.key)?.focus() : undefined}
+                  />
+                </View>
+                {/* A slot at every field's right end, so every field is one
+                    width whether it has an X or not. Shown dimmed on an option
+                    with votes (the edit sheet), which can't be removed. */}
+                {extra ? (
                   <TouchableOpacity
                     style={[styles.removeBtn, !removable && styles.removeBtnOff]}
                     onPress={() => removeOption(o.key)}
@@ -198,7 +202,7 @@ export default function PollEditor({
                   >
                     <X size={16} color={colors.grey} />
                   </TouchableOpacity>
-                )}
+                ) : <View style={styles.removeBtn} />}
               </View>
             );
           })}
@@ -211,11 +215,11 @@ export default function PollEditor({
           )}
 
           <View style={[styles.settingRow, { borderTopColor: colors.border }]}>
-            <Text style={[styles.settingLabel, { color: colors.fg }]}>Allow changing votes</Text>
             <Switch
+              label="Allow changing votes"
               value={draft.allowChange}
-              onValueChange={(allowChange) => onChange({ ...draft, allowChange })}
-              trackColor={{ true: brand }}
+              onChange={(allowChange) => onChange({ ...draft, allowChange })}
+              accent={brand}
             />
           </View>
         </View>
@@ -242,22 +246,13 @@ const styles = StyleSheet.create({
   // Clear of the tabs above: with the Poll tab's own 4, the 12 the form's
   // fields keep between them.
   bodyBare:  { paddingTop: 8 },
-  // Two lines to start, three at most, then it scrolls.
-  question: {
-    minHeight: INPUT_LINE_HEIGHT * 2 + FIELD_PAD_V * 2,
-    maxHeight: INPUT_LINE_HEIGHT * 3 + FIELD_PAD_V * 2,
-  },
-  optionWithRemove: { paddingRight: REMOVE_ROOM },
-  removeBtn: {
-    position: 'absolute', top: 0, bottom: 0, right: 0, width: REMOVE_ROOM,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  optionRow:   { flexDirection: 'row', alignItems: 'center' },
+  optionField: { flex: 1 },
+  removeBtn: { width: REMOVE_ROOM, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   removeBtnOff: { opacity: 0.3 },
   addBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6 },
   addText: { fontSize: 13, fontFamily: FONT_INTER.bold },
   settingRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingTop: 10, marginTop: 2, borderTopWidth: StyleSheet.hairlineWidth,
   },
-  settingLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold },
 });

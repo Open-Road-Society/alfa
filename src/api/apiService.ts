@@ -19,9 +19,10 @@ import type {
 import type {
   CarToday, CarDay, CarDaysPage, CarPlay, CarCredit, CarStats, CarHistoryPage, CarLeaderboard,
   AuctionToday, AuctionDay, AuctionDaysPage, AuctionPlay, AuctionStats, AuctionLeaderboard, LeaderboardPeriod,
+  HardToday, HardDay, HardDaysPage, HardPlay, HardStats, HardLeaderboard,
 } from '../types/games';
 import type { ProVideo, ProVideoMeta, ProVideoPage, ProVideoListParams, ProVideoFields, ProVideoTaggedParams } from '../types/proVideos';
-import type { MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult, FindAlerts } from '../types/finds';
+import type { MarketplaceFind, MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult, FindAlerts } from '../types/finds';
 import { carScopeKey } from '../utils/carScope';
 
 /** GET api/pro/home — see getProHome. */
@@ -139,6 +140,20 @@ function writeCarPlay(dispatch: (action: any) => any, playDate: string, play: Ca
   }));
 }
 
+/** writeCarPlay, for Guess the Car Hard's caches. */
+function writeHardPlay(dispatch: (action: any) => any, playDate: string, play: HardPlay, credit?: CarCredit | null) {
+  dispatch(apiService.util.updateQueryData('getHardGameToday', undefined, (draft) => {
+    if (draft.puzzle?.play_date === playDate) {
+      draft.play = play;
+      if (credit !== undefined) draft.credit = credit;
+    }
+  }));
+  dispatch(apiService.util.updateQueryData('getHardGameDay', playDate, (draft) => {
+    draft.play = play;
+    if (credit !== undefined) draft.credit = credit;
+  }));
+}
+
 export const apiService = createApi({
   reducerPath: 'apiService',
   baseQuery,
@@ -180,7 +195,7 @@ export const apiService = createApi({
      * The PRO tab's Daily Games, one tag per game, told apart by id: 'TODAY',
      * 'DAYS', 'DAY:<date>', 'STATS', 'BOARD'.
      */
-    'CarGame', 'AuctionGame',
+    'CarGame', 'AuctionGame', 'HardGame',
     /** Pro videos: one per video by id, and 'LIST' for every page of every filter. */
     'ProVideo',
     /** Marketplace finds (PRO › Marketplace › Finds): 'LIST'. */
@@ -519,7 +534,7 @@ export const apiService = createApi({
     }),
     /**
      * The home feed's "played today" row: who you follow on ORS has played
-     * today's car, trivia and auction, how they did, and how you did.
+     * today's car, hard car and auction, how they did, and how you did.
      */
     getSpotFeedToday: builder.query<SpotFeedToday, void>({
       query: () => 'api/carspot/feed/today',
@@ -607,6 +622,83 @@ export const apiService = createApi({
     getCarGameLeaderboard: builder.query<CarLeaderboard, { sort: 'best' | 'fastest'; period: LeaderboardPeriod }>({
       query: ({ sort, period }) => ({ url: 'api/carspot/leaderboard', params: { sort, period } }),
       providesTags: [{ type: 'CarGame', id: 'BOARD' }],
+    }),
+
+    // Guess the Car Hard (`api/carspot/hard`): the car's endpoints, one for
+    // one, with a guess that names a generation and a year too.
+
+    /** Today's hard car, my game of it, and when the next one starts. */
+    getHardGameToday: builder.query<HardToday, void>({
+      query: () => 'api/carspot/hard/today',
+      providesTags: [{ type: 'HardGame', id: 'TODAY' }],
+    }),
+    getHardGameDays: builder.infiniteQuery<HardDaysPage, void, number>({
+      infiniteQueryOptions: {
+        initialPageParam: 0,
+        getNextPageParam: (lastPage, allPages, lastPageParam) => {
+          const loaded = allPages.reduce((n, p) => n + (p.days?.length ?? 0), 0);
+          if (!lastPage.days?.length || loaded >= lastPage.total) return undefined;
+          return lastPageParam + 1;
+        },
+      },
+      query: ({ pageParam }) => ({ url: 'api/carspot/hard/days', params: { page: pageParam, limit: GAME_PAGE_SIZE } }),
+      providesTags: [{ type: 'HardGame', id: 'DAYS' }],
+    }),
+    getHardGameDay: builder.query<HardDay & { today: string; close_years?: number }, string>({
+      query: (date) => `api/carspot/hard/days/${encodeURIComponent(date)}`,
+      providesTags: (_r, _e, date) => [{ type: 'HardGame', id: `DAY:${date}` }],
+    }),
+    /**
+     * One guess — every unfound field, each time. Written straight into the
+     * day's cache, as the car's is; a 409 (a racing guess landed first) is
+     * the screen's to refetch.
+     */
+    guessHardGame: builder.mutation<
+      { play: HardPlay; credit?: CarCredit | null },
+      {
+        make: string; model: string; generation?: string | null; year: number | null;
+        play_date: string; mode?: string; elapsed_ms?: number;
+      }
+    >({
+      query: (body) => ({ url: 'api/carspot/hard/guess', method: 'POST', body }),
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          writeHardPlay(dispatch, arg.play_date, data.play, data.credit ?? null);
+        } catch {
+          // The screen shows the error.
+        }
+      },
+      invalidatesTags: (result) => {
+        if (!result) return [];
+        const tags: ({ type: 'HardGame'; id: string } | 'SpotFeed')[] = [{ type: 'HardGame', id: 'DAYS' }];
+        if (result.play.status !== 'playing') {
+          tags.push({ type: 'HardGame', id: 'STATS' }, { type: 'HardGame', id: 'BOARD' }, 'SpotFeed');
+        }
+        return tags;
+      },
+    }),
+    revealHardGameHint: builder.mutation<{ play: HardPlay }, { play_date: string; mode?: string }>({
+      query: (body) => ({ url: 'api/carspot/hard/hint', method: 'POST', body }),
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          writeHardPlay(dispatch, arg.play_date, data.play);
+        } catch {
+          // The screen shows the error.
+        }
+      },
+      invalidatesTags: (result) => (result ? [{ type: 'HardGame', id: 'DAYS' }] : []),
+    }),
+    /** My hard-car record — the car's shape, from its own endpoint. */
+    getHardGameStats: builder.query<HardStats, void>({
+      query: () => 'api/carspot/hard/stats',
+      providesTags: [{ type: 'HardGame', id: 'STATS' }],
+    }),
+    /** The hard car's board — the car's rows, ranked by points. */
+    getHardGameLeaderboard: builder.query<HardLeaderboard, { sort: 'best' | 'fastest'; period: LeaderboardPeriod }>({
+      query: ({ sort, period }) => ({ url: 'api/carspot/hard/leaderboard', params: { sort, period } }),
+      providesTags: [{ type: 'HardGame', id: 'BOARD' }],
     }),
 
     /** Today's auction and my guess at it. */
@@ -2016,7 +2108,7 @@ export const apiService = createApi({
     }),
 
     /** In a group (`group_id`) or on a car model (`make` + `model`) — one or the other. */
-    createGroupDiscussionPost: builder.mutation<void, { group_id?: string; make?: string; model?: string; title: string; body: string; category?: string } & CrossPosts>({
+    createGroupDiscussionPost: builder.mutation<void, { group_id?: string; make?: string; model?: string; title: string; body: string; url?: string; category?: string } & CrossPosts>({
       query: (body) => ({ url: 'api/groupdiscussion/create', method: 'POST', body }),
       invalidatesTags: (result, error, arg) => crossPostTags('GroupDiscussion', arg),
     }),
@@ -2031,10 +2123,14 @@ export const apiService = createApi({
       invalidatesTags: (result, error, arg) => crossPostTags('GroupDiscussion', arg),
     }),
 
-    // Author or group admin, enforced server-side. `group_id` is only for
-    // invalidation; the gallery is left alone because no `existing_gallery` is sent.
-    updateGroupDiscussionPost: builder.mutation<void, { internal_id: string; group_id: string; title: string; body: string; category?: string }>({
-      query: ({ group_id, ...body }) => ({ url: 'api/groupdiscussion/update', method: 'POST', body }),
+    /**
+     * Author or group admin, enforced server-side. Multipart, from the same
+     * form as the create (GroupCreateSheet): title, body, category, url, the
+     * photos it keeps as `existing_gallery` and any new ones under `gallery`.
+     * `group_id` rides alongside only for the caller's bookkeeping.
+     */
+    updateGroupDiscussionPost: builder.mutation<{ entry?: GroupDiscussionPost }, { internal_id: string; group_id: string; form: FormData }>({
+      query: ({ form }) => ({ url: 'api/groupdiscussion/update', method: 'POST', body: form, timeout: UPLOAD_TIMEOUT_MS }),
       // Every list of them, not just its home's: a cross-posted one is in
       // others too (see crossPostTags), and an edit is rare enough to refetch for.
       invalidatesTags: ['GroupDiscussion'],
@@ -2146,9 +2242,9 @@ export const apiService = createApi({
       providesTags: ['Group'],
     }),
 
-    // Same rules as the discussion pair. An empty `url` clears the link.
-    updateGroupResource: builder.mutation<void, { internal_id: string; group_id: string; title: string; body: string; url?: string; category?: string }>({
-      query: ({ group_id, ...body }) => ({ url: 'api/groupresource/update', method: 'POST', body }),
+    // Same rules as the discussion one. An empty `url` clears the link.
+    updateGroupResource: builder.mutation<{ entry?: GroupResource }, { internal_id: string; group_id: string; form: FormData }>({
+      query: ({ form }) => ({ url: 'api/groupresource/update', method: 'POST', body: form, timeout: UPLOAD_TIMEOUT_MS }),
       // Every list of them, not just its home's: a cross-posted one is in
       // others too (see crossPostTags), and an edit is rare enough to refetch for.
       invalidatesTags: ['GroupResources'],
@@ -3318,6 +3414,12 @@ export const apiService = createApi({
       providesTags: [{ type: 'MarketplaceFind', id: 'LIST' }],
     }),
 
+    /** One find — what a "New marketplace find" push opens (FindDetailModal). */
+    getMarketplaceFind: builder.query<MarketplaceFind, string>({
+      query: (id) => `api/finds/${encodeURIComponent(id)}`,
+      providesTags: (_r, _e, id) => [{ type: 'MarketplaceFind', id }],
+    }),
+
     /** "Submit your marketplace find" — a Facebook share link, from a Pro member. */
     submitMarketplaceFind: builder.mutation<MarketplaceFindSubmitResult, { url: string }>({
       query: (body) => ({ url: 'api/finds/submit', method: 'POST', body }),
@@ -3702,6 +3804,13 @@ export const {
   usePlayAuctionGameMutation,
   useGetAuctionGameStatsQuery,
   useGetAuctionGameLeaderboardQuery,
+  useGetHardGameTodayQuery,
+  useGetHardGameDaysInfiniteQuery,
+  useGetHardGameDayQuery,
+  useGuessHardGameMutation,
+  useRevealHardGameHintMutation,
+  useGetHardGameStatsQuery,
+  useGetHardGameLeaderboardQuery,
   useGetConciergeRowsQuery,
   useGetLiveSponsoredAuctionsQuery,
   useGetPastSponsoredAuctionsQuery,
@@ -3981,6 +4090,7 @@ export const {
   useSearchProMembersQuery,
   // Marketplace finds
   useGetMarketplaceFindsInfiniteQuery,
+  useGetMarketplaceFindQuery,
   useSubmitMarketplaceFindMutation,
   useGetFindAlertsQuery,
   useUpdateFindAlertsMutation,

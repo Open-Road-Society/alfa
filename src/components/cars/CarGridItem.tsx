@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { PhotoCard } from 'gandini';
 import { useGetUserByIdQuery } from '../../api/apiService';
 import { carHeroUrl } from '../../utils/image';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import type { GarageCar } from '../../types/api';
 

@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Modal, FlatList, Pressable, TouchableHighlight, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Search, X } from 'lucide-react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Check, X } from 'lucide-react-native';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
 import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { COLOR_WHITE } from '../../constants/config';
 import ModelLabel from './ModelLabel';
 import { GAME_BG, GAME_CARD, GAME_GUTTER } from './game';
 
@@ -95,23 +96,20 @@ export default function OptionPicker({
           </View>
         </View>
 
-        <View style={[styles.search, { borderColor: colors.inputBorder }]}>
-          <Search size={16} color={colors.grey} />
-          <TextInput
-            style={[styles.searchInput, { color: colors.fg }]}
+        <View style={styles.search}>
+          <TextField
             value={query}
-            onChangeText={setQuery}
+            onChange={setQuery}
             placeholder="Search"
-            placeholderTextColor={colors.grey}
+            icon="search"
+            clearable
             autoFocus
             autoCorrect={false}
-            spellCheck={false}
             autoCapitalize="words"
-            clearButtonMode="while-editing"
-            returnKeyType="done"
+            returnKey="done"
             // Return takes the top of the list, so a name can be typed and
             // entered without leaving the keyboard.
-            onSubmitEditing={() => { if (query.trim() && matches.length > 0) onPick(matches[0]); }}
+            onSubmit={() => { if (query.trim() && matches.length > 0) onPick(matches[0]); }}
           />
         </View>
 
@@ -175,12 +173,7 @@ const styles = StyleSheet.create({
     width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
     backgroundColor: GAME_CARD,
   },
-  search: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    marginHorizontal: GAME_GUTTER, marginBottom: 8, paddingHorizontal: 12,
-    height: 44, borderWidth: 1, borderRadius: COMMON_RADIUS, backgroundColor: GAME_CARD,
-  },
-  searchInput: { flex: 1, height: '100%', paddingVertical: 0, fontSize: 16 },
+  search: { marginHorizontal: GAME_GUTTER, marginBottom: 8 },
   action: { fontSize: 16, fontWeight: '600' },
   list: { flex: 1 },
   // The rows make one rounded card, in from the sheet's edges like the search.

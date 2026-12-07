@@ -1,17 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Animated, Easing, PanResponder } from 'react-native';
+import { View, StyleSheet, Animated, Easing, PanResponder } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text } from '../../theme/Text';
-import { Image } from '../ui/AppImage';
 import { useNavigation } from '@react-navigation/native';
-import { AlertCircle, RotateCcw, Pencil, Trash2 } from 'lucide-react-native';
+import { RotateCcw, Pencil, Trash2 } from 'lucide-react-native';
+import { NoticeBar, RADIUS } from 'gandini';
 import ActionSheet from '../ui/ActionSheet';
 import {
   usePostUploads, retryPostUpload, discardPostUpload, type PostUpload,
 } from '../../utils/postUpload';
-import { COLOR_BLACK, COLOR_RED, COLOR_SUCCESS, COLOR_WHITE } from '../../constants/config';
 import { FAB_BOTTOM, FAB_BOX, FAB_LANE } from '../ui/CreateFab';
-import { FONT_INTER } from '../../constants/fonts';
 
 /** How far down a drag has to go (or how fast) before the bar is put away. */
 const DISMISS_DY = 40;
@@ -103,49 +100,23 @@ export default function PostUploadBanner() {
   );
 }
 
+/** One upload: gandini's NoticeBar — the header's notices are the same card. */
 function UploadBar({ upload, onPress }: { upload: PostUpload; onPress: () => void }) {
   const failed = upload.status === 'failed';
-
-  // Eased toward each new reading rather than jumping to it.
-  const fill = useRef(new Animated.Value(upload.progress)).current;
-  useEffect(() => {
-    Animated.timing(fill, {
-      toValue: upload.progress,
-      duration: 250,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [upload.progress, fill]);
-  const width = fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'], extrapolate: 'clamp' });
-
   return (
-    <TouchableOpacity
-      style={styles.card}
-      onPress={onPress}
-      activeOpacity={failed ? 0.8 : 1}
-      disabled={!failed}
-      accessibilityRole={failed ? 'button' : undefined}
-      accessibilityLabel={failed ? 'Post failed. Tap to retry or edit.' : `${upload.label} ${Math.round(upload.progress * 100)}%`}
-    >
-      <View style={styles.row}>
-        {upload.thumb ? (
-          <Image source={{ uri: upload.thumb }} style={styles.thumb} contentFit="cover" />
-        ) : null}
-        <View style={styles.text}>
-          <Text style={styles.title} numberOfLines={1}>
-            {failed ? "Couldn't post" : upload.label}
-          </Text>
-          {/* While it's going up the bar says how far — no number beside it. */}
-          {failed ? (
-            <Text style={styles.sub} numberOfLines={1}>Tap to try again or edit</Text>
-          ) : null}
-        </View>
-        {failed ? <AlertCircle size={20} color={COLOR_RED} strokeWidth={2.2} /> : null}
-      </View>
-      <View style={styles.track}>
-        <Animated.View style={[styles.bar, { width, backgroundColor: failed ? COLOR_RED : COLOR_SUCCESS }]} />
-      </View>
-    </TouchableOpacity>
+    <View style={styles.card}>
+      <NoticeBar
+        wide
+        thumbUri={upload.thumb || undefined}
+        message={failed ? "Couldn't post" : upload.label}
+        // While it's going up the bar says how far — no number beside it.
+        detail={failed ? 'Tap to try again or edit' : undefined}
+        tone={failed ? 'error' : 'working'}
+        progress={upload.progress}
+        onPress={failed ? onPress : undefined}
+        label={failed ? 'Post failed. Tap to retry or edit.' : undefined}
+      />
+    </View>
   );
 }
 
@@ -158,15 +129,6 @@ const styles = StyleSheet.create({
     minHeight: FAB_BOX, justifyContent: 'center',
     gap: 8, zIndex: 29,
   },
-  card: {
-    borderRadius: 16, backgroundColor: COLOR_BLACK, overflow: 'hidden',
-    boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)',
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
-  thumb: { width: 36, height: 36, borderRadius: 8 },
-  text: { flex: 1, gap: 2 },
-  title: { fontSize: 14, lineHeight: 18, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-  sub: { fontSize: 12, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.65)', fontVariant: ['tabular-nums'] },
-  track: { height: 3, backgroundColor: 'rgba(255,255,255,0.12)' },
-  bar: { height: 3 },
+  // The card's shadow, round gandini's NoticeBar (which clips its own corners).
+  card: { borderRadius: RADIUS.soft, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
 });

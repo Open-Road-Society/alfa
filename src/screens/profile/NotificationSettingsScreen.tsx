@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, Lock } from 'lucide-react-native';
+import { Checkbox } from 'gandini';
 import Spinner from '../../components/ui/Spinner';
 import {
   useGetNotificationTypesQuery,
@@ -34,38 +34,6 @@ import { FONT_INTER } from '../../constants/fonts'
  * The rows come from the server (horacio's helpers/notificationPrefs), so a
  * new notification type shows up here without an app release.
  */
-
-/** One checkbox. */
-function Box({ on, locked, onPress, brand, colors }: {
-  on: boolean;
-  locked?: boolean;
-  onPress: () => void;
-  brand: string;
-  colors: any;
-}) {
-  return (
-    <TouchableOpacity
-      style={[
-        styles.box,
-        on
-          ? { backgroundColor: brand, borderColor: brand }
-          : { borderColor: colors.borderDark },
-        locked && styles.boxLocked,
-      ]}
-      onPress={locked ? undefined : onPress}
-      disabled={locked}
-      hitSlop={8}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: on, disabled: !!locked }}
-    >
-      {locked
-        ? <Lock size={10} color={colors.grey} />
-        : on
-          ? <Check size={12} color={COLOR_BLACK} strokeWidth={3.5} />
-          : null}
-    </TouchableOpacity>
-  );
-}
 
 export default function NotificationSettingsScreen() {
   const colors = useColors();
@@ -217,21 +185,21 @@ export default function NotificationSettingsScreen() {
                       <Text style={[styles.label, { color: colors.fg }]}>{t.label}</Text>
                     </View>
                     <View style={styles.cell}>
-                      <Box
-                        on={settings[t.key]?.push ?? t.push}
+                      <Checkbox
+                        checked={settings[t.key]?.push ?? t.push}
+                        onChange={() => toggle(t.key, 'push')}
                         locked={t.locked}
-                        onPress={() => toggle(t.key, 'push')}
-                        brand={brand}
-                        colors={colors}
+                        accent={brand}
+                        a11yLabel={`${t.label} push`}
                       />
                     </View>
                     <View style={styles.cell}>
-                      <Box
-                        on={settings[t.key]?.email ?? t.email}
+                      <Checkbox
+                        checked={settings[t.key]?.email ?? t.email}
+                        onChange={() => toggle(t.key, 'email')}
                         locked={t.locked}
-                        onPress={() => toggle(t.key, 'email')}
-                        brand={brand}
-                        colors={colors}
+                        accent={brand}
+                        a11yLabel={`${t.label} email`}
                       />
                     </View>
                   </View>
@@ -307,12 +275,6 @@ const styles = StyleSheet.create({
   labelCell: { flex: 1, minWidth: 0, paddingRight: 8 },
   label:     { fontSize: 12.5, fontFamily: FONT_INTER.semibold },
   cell:      { width: CELL_W, alignItems: 'center' },
-
-  box: {
-    width: 20, height: 20, borderRadius: 5, borderWidth: 1.5,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  boxLocked: { opacity: 0.45 },
 
   notice: {
     borderRadius: 12, borderWidth: 1,

@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Alert as RNAlert, Platform, Switch,
+  View, StyleSheet, TouchableOpacity, Alert as RNAlert, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
-import { Check, Mail, Smartphone } from 'lucide-react-native';
+import { Mail, Smartphone } from 'lucide-react-native';
 import SharedModal from '../../components/ui/SharedModal';
-import FormInput from '../../components/ui/FormInput';
+import { TextField, Switch, RadioGroup } from 'gandini';
 import { StepFormNav, StepFormProgress } from '../../components/ui/StepFormHeader';
 import MakeModelFields from '../../components/cars/MakeModelFields';
 import { ProUpsellModal } from '../../components/pro/ProUpsell';
@@ -19,7 +19,7 @@ import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { handleize } from '../../utils/handleize';
-import { PILL_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { PILL_RADIUS } from '../../constants/config';
 import {
   ALERT_EVENTS, ALERT_SECTIONS, alertAllowance, alertCapCopy, alertSentence,
   categoryOptionsFor, filtersFor, groupNameOf, kindOptionsFor,
@@ -365,45 +365,15 @@ export function AlertCreateSheet({ alertId, onDismissed }: {
         {/* ── STEP 1: the event ──────────────────────────────────────────── */}
         {step === 1 && (
           <View>
-            {sections.map((section) => (
-              <View key={section.key}>
-                <Label colors={colors}>{section.label}</Label>
-                <View style={styles.eventList}>
-                  {section.events.map((e) => {
-                    const copy = ALERT_EVENTS[e.key];
-                    const on = event === e.key;
-                    return (
-                      <TouchableOpacity
-                        key={e.key}
-                        style={[
-                          styles.eventTile,
-                          { backgroundColor: colors.inputBg, borderColor: colors.inputBorder },
-                          on && { borderColor: brand, backgroundColor: brand + '1F' },
-                        ]}
-                        onPress={() => pickEvent(e.key, form.event, setForm, meta)}
-                        activeOpacity={0.85}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: on }}
-                      >
-                        <View style={styles.eventText}>
-                          {/* The label alone. A line of explanation under each
-                              of twelve rows is a wall to read before picking
-                              one, and the sentence above says what a choice
-                              means the moment it's made. */}
-                          <Text style={[styles.eventTitle, { color: colors.fg }]}>
-                            {e.label ?? copy.label}
-                          </Text>
-                        </View>
-                        <View style={[
-                          styles.check,
-                          { borderColor: on ? brand : colors.borderDark, backgroundColor: on ? brand : 'transparent' },
-                        ]}>
-                          {on && <Check size={13} color={COLOR_BLACK} strokeWidth={3.5} />}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+            {sections.map((section, i) => (
+              <View key={section.key} style={i > 0 ? styles.field : undefined}>
+                <RadioGroup
+                  label={section.label}
+                  value={event}
+                  onChange={(key) => pickEvent(key, form.event, setForm, meta)}
+                  options={section.events.map((e) => ({ value: e.key, label: e.label ?? ALERT_EVENTS[e.key].label }))}
+                  accent={brand}
+                />
               </View>
             ))}
           </View>
@@ -488,16 +458,17 @@ export function AlertCreateSheet({ alertId, onDismissed }: {
 
             {has('price_max') && (
               <>
-                <Label colors={colors}>
-                  {event === 'want_created' ? 'Only if their budget is at least' : 'Only under'}
-                </Label>
-                <FormInput
-                  value={form.price_max}
-                  onChangeText={(v) => set('price_max')(v.replace(/[^0-9]/g, ''))}
-                  placeholder="No price limit"
-                  keyboardType="number-pad"
-                  maxLength={9}
-                />
+                <View style={styles.field}>
+                  <TextField
+                    label={event === 'want_created' ? 'Only if their budget is at least' : 'Only under'}
+                    value={form.price_max}
+                    onChange={(v) => set('price_max')(v.replace(/[^0-9]/g, ''))}
+                    placeholder="No price limit"
+                    prefix="$"
+                    keyboard="numeric"
+                    maxLength={9}
+                  />
+                </View>
               </>
             )}
 
@@ -558,11 +529,13 @@ export function AlertCreateSheet({ alertId, onDismissed }: {
 
                 {form.locationMode === 'near' && (
                   <View style={styles.spaced}>
-                    <FormInput
+                    <TextField
                       value={form.zip}
-                      onChangeText={(v) => set('zip')(v.replace(/[^0-9-]/g, ''))}
+                      onChange={(v) => set('zip')(v.replace(/[^0-9-]/g, ''))}
+                      a11yLabel="Zip code"
                       placeholder="Zip code"
-                      keyboardType="number-pad"
+                      keyboard="numeric"
+                      autoComplete="postal-code"
                       maxLength={10}
                     />
                     <Text style={[styles.smallLabel, { color: colors.grey, marginTop: 12 }]}>
@@ -582,18 +555,17 @@ export function AlertCreateSheet({ alertId, onDismissed }: {
 
             {has('keyword') && (
               <>
-                <Label colors={colors}>Keyword</Label>
-                <Text style={[styles.hint, { color: colors.grey }]}>
-                  One word or phrase that has to appear in the title or
-                  description — "transaxle", "OEM", "hardtop".
-                </Text>
-                <FormInput
-                  value={form.keyword}
-                  onChangeText={set('keyword')}
-                  placeholder="Anything"
-                  autoCapitalize="none"
-                  maxLength={60}
-                />
+                <View style={styles.field}>
+                  <TextField
+                    label="Keyword"
+                    hint={'One word or phrase that has to appear in the title or description — "transaxle", "OEM", "hardtop".'}
+                    value={form.keyword}
+                    onChange={set('keyword')}
+                    placeholder="Anything"
+                    autoCapitalize="none"
+                    maxLength={60}
+                  />
+                </View>
               </>
             )}
           </View>
@@ -627,13 +599,15 @@ export function AlertCreateSheet({ alertId, onDismissed }: {
               </Text>
             )}
 
-            <Label colors={colors}>Name it</Label>
-            <FormInput
-              value={form.label}
-              onChangeText={set('label')}
-              placeholder="911 parts hunt"
-              maxLength={60}
-            />
+            <View style={styles.field}>
+              <TextField
+                label="Name it"
+                value={form.label}
+                onChange={set('label')}
+                placeholder="911 parts hunt"
+                maxLength={60}
+              />
+            </View>
 
             {/* The one thing the sentence can't say: you only get one of
                 these. Said here rather than at the refusal. */}
@@ -823,15 +797,8 @@ function ChannelRow({ label, Icon, value, onChange, colors, brand }: {
     <View style={[styles.channelRow, { borderColor: colors.borderDark }]}>
       <Icon size={17} color={value ? brand : colors.grey} />
       <View style={styles.channelText}>
-        <Text style={[styles.channelLabel, { color: colors.fg }]}>{label}</Text>
+        <Switch label={label} value={value} onChange={onChange} accent={brand} />
       </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ false: colors.segment, true: brand }}
-        thumbColor={COLOR_WHITE}
-        accessibilityLabel={label}
-      />
     </View>
   );
 }
@@ -854,22 +821,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6, marginTop: 20, marginBottom: 8,
   },
   labelFirst: { marginTop: 0 },
+  /** A gandini field's room above it — what `label`'s margin gave the old one. */
+  field: { marginTop: 20 },
   hint: { fontSize: 12.5, lineHeight: 18, marginBottom: 10, marginTop: -2 },
   smallLabel: { fontSize: 12, fontFamily: FONT_INTER.bold, marginBottom: 6 },
   spaced: { marginTop: 10 },
   warn: { fontSize: 12.5, lineHeight: 18, marginTop: 10, fontFamily: FONT_INTER.semibold },
 
-  eventList: { gap: 8 },
-  eventTile: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 12, borderWidth: 1.5, paddingHorizontal: 13, paddingVertical: 11,
-  },
-  eventText:  { flex: 1, minWidth: 0 },
-  eventTitle: { fontSize: 15, fontFamily: FONT_INTER.bold },
-  check: {
-    width: 20, height: 20, borderRadius: 6, borderWidth: 2,
-    alignItems: 'center', justifyContent: 'center',
-  },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -884,6 +842,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13, paddingVertical: 11, marginBottom: 9,
   },
   channelText:  { flex: 1, minWidth: 0 },
-  channelLabel: { fontSize: 14.5, fontFamily: FONT_INTER.bold },
   channelHint:  { fontSize: 12, lineHeight: 17, marginTop: 1 },
 });

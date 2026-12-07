@@ -1,14 +1,18 @@
 import React, { useRef, useState } from 'react';
 import { View, Animated, StyleSheet, type ScrollView, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Tabs } from 'gandini';
+import { Tabs, TABS_HEIGHT, SIZE, SPACE } from 'gandini';
 import { headerBottom, holdHeader } from './useHeaderScroll';
 import { GUTTER } from '../constants/config';
 
-/** The pinned bar's height — what a section lands under when its tab is tapped. */
-const BAR_H = 52;
-/** How far the pinned bar rides up into the header's foot — its padding, not its buttons. */
-const PIN_TUCK = 8;
+/**
+ * The pinned bar's height — what a section lands under when its tab is tapped.
+ * gandini's Tabs as drawn: a tab and the track's padding round it. (Was 52,
+ * short of the track then, so the centred track spilled above the bar.)
+ */
+const BAR_H = TABS_HEIGHT.md;
+/** The row's room above its tabs, in the page. */
+const ROW_PAD_TOP = 14;
 
 /**
  * A long page's sections as sub tabs — the profile's, a car's.
@@ -36,14 +40,18 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
   /** While a tapped tab's scroll runs, the lit tab stays the tapped one. */
   const jumpingUntil = useRef(0);
 
-  /** Where the pinned bar sits with the header shown — for the scroll maths. */
-  const pinTop = headerPad - PIN_TUCK;
+  /**
+   * Where the pinned bar sits with the header shown — for the scroll maths.
+   * At the header's foot (headerPad already holds the room under its buttons),
+   * not tucked up into it: tucked, the track met the buttons and overlapped them.
+   */
+  const pinTop = headerPad;
   /**
    * And live: under the header's foot as it slides away, stopping at the
    * status bar. As a translate from `pinTop`, not a `top` — the header's offset
    * runs on the native driver, which can move a view but not re-lay it out.
    */
-  const pinShift = Animated.subtract(headerBottom(headerPad, insets.top + PIN_TUCK), headerPad);
+  const pinShift = Animated.subtract(headerBottom(headerPad, insets.top), headerPad);
 
   const measure = (key: K) => (e: LayoutChangeEvent) => {
     const { y, height } = e.nativeEvent.layout;
@@ -66,7 +74,9 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     if (rowY != null) {
-      const next = y > rowY - pinTop;
+      // Hand over when the row's tabs (below its padding) reach the pinned
+      // bar, so the swap doesn't jump.
+      const next = y > rowY + ROW_PAD_TOP - pinTop;
       if (next !== stuck) setStuck(next);
     }
     if (Date.now() < jumpingUntil.current) return;
@@ -108,7 +118,7 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
 }
 
 const styles = StyleSheet.create({
-  row: { paddingTop: 14 },
+  row: { paddingTop: ROW_PAD_TOP },
   rowHidden: { opacity: 0 },
   pinned: {
     position: 'absolute', left: 0, right: 0, zIndex: 15,

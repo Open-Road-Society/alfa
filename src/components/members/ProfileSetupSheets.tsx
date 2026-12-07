@@ -8,7 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, ImageIcon } from 'lucide-react-native';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
 import Avatar from '../ui/Avatar';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import {
   useGetLoggedInUserQuery,
   useUpdateUserSettingImageMutation,
@@ -284,12 +284,12 @@ export function BioSheet({ visible, onClose }: {
         <Text style={[styles.hint, { color: colors.grey }]}>
           A line or two about you and what you drive. It shows at the top of your profile.
         </Text>
-        <FormInput
-          style={styles.textarea}
+        <TextField
           value={bio}
-          onChangeText={setBio}
+          onChange={setBio}
           placeholder="Weekend canyon driver, E30 owner, always up for coffee…"
           multiline
+          minLines={5}
           autoFocus
         />
         <TouchableOpacity
@@ -322,7 +322,6 @@ const styles = StyleSheet.create({
   pickText: { fontSize: 14, fontFamily: FONT_INTER.bold },
 
   hint: { fontSize: 13, lineHeight: 18 },
-  textarea: { minHeight: 120 },
 
   save: {
     paddingVertical: 14, borderRadius: COMMON_RADIUS,

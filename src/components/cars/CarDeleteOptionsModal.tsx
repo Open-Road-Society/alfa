@@ -2,11 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, FlatList,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
-import { Archive, ArrowRightLeft, Trash2, Search, ChevronLeft } from 'lucide-react-native';
+import { Text, type TextInput } from '../../theme/Text';
+import { TextField } from 'gandini';
+import { Archive, ArrowRightLeft, Trash2, ChevronLeft } from 'lucide-react-native';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
 import UserByline from '../members/UserByline';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
 import EmptyState from '../ui/EmptyState';
 import {
   useArchiveCarMutation,
@@ -70,7 +70,6 @@ export default function CarDeleteOptionsModal({
   onDeleted?: () => void;
 }) {
   const colors = useColors();
-  const surface = useInputSurface();
   const brand = useBrandColor();
   /**
    * A co-owner can put the car away — it's theirs too — but giving it away or
@@ -250,21 +249,17 @@ export default function CarDeleteOptionsModal({
             </TouchableOpacity>
           )}
 
-          <View style={[styles.searchBar, surface]}>
-            <Search size={15} color={colors.grey} />
-            <TextInput
-              ref={searchRef}
-              style={[styles.searchInput, INPUT_TEXT_STYLE, { color: colors.fg }]}
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search members by name or @handle"
-              placeholderTextColor={colors.placeholder}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-            {isFetching && <ActivityIndicator size="small" color={colors.grey} />}
-          </View>
+          <TextField
+            inputRef={searchRef}
+            value={search}
+            onChange={setSearch}
+            placeholder="Search members by name or @handle"
+            icon="search"
+            busy={isFetching}
+            keyboard="search"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
 
           <FlatList
             data={results?.entries ?? []}
@@ -312,11 +307,6 @@ const styles = StyleSheet.create({
   transferBody: { flex: 1, padding: PANE_GUTTER, paddingBottom: 24, gap: 12 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { fontSize: 13, fontFamily: FONT_INTER.semibold },
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 12, paddingVertical: 10,
-  },
-  searchInput: { flex: 1, padding: 0 },
   list: { paddingBottom: 32, gap: 8 },
   row: { borderWidth: 1, borderRadius: 12, padding: 10 },
 });

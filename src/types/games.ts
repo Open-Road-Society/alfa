@@ -1,15 +1,16 @@
 /**
  * The PRO tab's Daily Games, ported from the standalone Car Spotter app: the
- * car (name it from a close-up of its photo) and the auction (guess what a
- * finished auction sold for). horacio's `/api/carspot/...` endpoints — see
- * its carSpotController and spotGamesController.
+ * car (name it from a close-up of its photo), the hard car (the same, down to
+ * the generation and the year) and the auction (guess what a finished auction
+ * sold for). horacio's `/api/carspot/...` endpoints — see its
+ * carSpotController, carSpotHardController and spotGamesController.
  *
  * Named apart from types/api's CarSpot* types, which are the feed's narrower
  * reading of the same plays (SpotResultBody).
  */
 
-/** The two daily games. Trivia was retired with Car Spotter. */
-export type DailyGameKind = 'car' | 'auction';
+/** The three daily games. Trivia was retired with Car Spotter. */
+export type DailyGameKind = 'car' | 'auction' | 'hard';
 
 export const MAX_ATTEMPTS = 5;
 
@@ -175,6 +176,98 @@ export interface CarHistoryPage {
   total: number;
   stats: CarStats;
 }
+
+// ── The hard car ─────────────────────────────────────────────────────────────
+// Guess the Car Hard (`/api/carspot/hard`): a make, a model, a generation
+// (only for a model with two or more) and a year a guess, each judged on its
+// own. Its puzzles look like the car's (CarPuzzle); its plays don't.
+
+/** How one field of a guess went. Only the year is ever "close" — within `close_years` of the range. */
+export type HardResult = 'hit' | 'close' | 'miss';
+
+/** The four things a guess names, in the order they're drawn. */
+export const HARD_FIELDS = ['make', 'model', 'generation', 'year'] as const;
+export type HardField = (typeof HARD_FIELDS)[number];
+
+export interface HardGuess {
+  make: string;
+  model: string;
+  /** Null when none was named — a model with one generation, or a car with none. */
+  generation: string | null;
+  year: number | null;
+  make_result: 'hit' | 'miss';
+  model_result: 'hit' | 'miss';
+  generation_result: 'hit' | 'miss';
+  year_result: HardResult;
+  /** Where the answer's years are from this guess: "up" is later. Null on a hit. */
+  year_dir: 'up' | 'down' | null;
+  at?: string;
+}
+
+/** The answer, once the game's over: any year in `year_min`–`year_max` counts. */
+export interface HardAnswer {
+  make: string;
+  model: string;
+  generation: string | null;
+  year_min: number;
+  year_max: number;
+  photo_credit?: CarPhotoCredit;
+}
+
+export interface HardPlay {
+  internal_id: string;
+  play_date: string;
+  puzzle_number: number;
+  status: CarStatus;
+  attempts: number;
+  max_attempts: number;
+  guesses: HardGuess[];
+  /** What's been found — it stays found, whatever later guesses say. */
+  solved: Record<HardField, boolean>;
+  /**
+   * The found values, to show in place of their fields. `generation: null`
+   * with `solved.generation` true is a car with no generation: no field.
+   */
+  locked: { make: string | null; model: string | null; generation: string | null; year: number | null };
+  late?: boolean;
+  mode?: CarMode;
+  time_ms?: number | null;
+  hint_used?: boolean;
+  hint?: string | null;
+  /** 0–100, once finished. */
+  score?: number | null;
+  feed_shared?: boolean;
+  answer?: HardAnswer;
+}
+
+/** GET api/carspot/hard/today. The puzzle is the car's shape. */
+export interface HardToday {
+  puzzle: CarPuzzle | null;
+  play: HardPlay | null;
+  credit?: CarCredit | null;
+  /** How near a wrong year is "close". */
+  close_years?: number;
+  next_at: string;
+}
+
+export interface HardDay {
+  play_date: string;
+  puzzle_number: number;
+  puzzle: CarPuzzle;
+  play: HardPlay | null;
+  answer?: HardAnswer;
+  credit?: CarCredit | null;
+}
+
+export interface HardDaysPage {
+  days: HardDay[];
+  total: number;
+  today: string;
+}
+
+/** The car's record and board rows, for this game's own plays. */
+export type HardStats = CarStats;
+export type HardLeaderboard = CarLeaderboard;
 
 // ── The auction ──────────────────────────────────────────────────────────────
 

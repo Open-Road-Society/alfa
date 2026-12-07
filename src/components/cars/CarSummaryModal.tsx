@@ -18,7 +18,7 @@ import { useAppSelector } from '../../store/store';
 import type { GarageCar } from '../../types/api';
 import { useColors } from '../../hooks/useColors';
 import { usePosterRatio } from '../../hooks/usePosterRatio';
-import { carHeroUrl } from '../../utils/image';
+import type { CarPreview } from '../../utils/carPreview';
 import { stripHtml } from '../../utils/text';
 import { COMMON_RADIUS, COLOR_WHITE, COLOR_DARK_GREY, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
@@ -40,24 +40,7 @@ const OWNER_AVATAR = 40;
  * The panel itself, its animation and its "view more" button are SummaryModal's;
  * this only supplies what a car's summary is.
  */
-/**
- * What a card already knows about a car, for the panel to open with while
- * the rest is fetched. `ratio` is the photo's width over its height, when the
- * card has measured it — the panel then opens at its final size.
- */
-export type CarPreview = { title?: string; subtitle?: string; hero?: string | null; ratio?: number };
-
-/** A preview from any car-shaped record a list holds. */
-export const carPreview = (car: Partial<GarageCar> | null | undefined, ratio?: number): CarPreview | null => {
-  if (!car) return null;
-  const built = [car.year, car.make, car.model].filter(Boolean).join(' ');
-  return {
-    title: car.title || built || undefined,
-    subtitle: car.title ? [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ') : car.trim,
-    hero: carHeroUrl(car),
-    ratio,
-  };
-};
+export { carPreview, type CarPreview } from '../../utils/carPreview';
 
 export default function CarSummaryModal({
   carId,

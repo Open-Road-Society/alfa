@@ -113,6 +113,21 @@ function cameraFor(events: SocietyEvent[]) {
   };
 }
 
+/** Miles in a degree of latitude — near enough for framing a map. */
+const MILES_PER_DEG = 69;
+
+/**
+ * A camera on the member: their position in the middle, zoomed so the near-me
+ * circle (`miles` each way) fills the map — the area the pins come from.
+ */
+function cameraOn(center: { lat: number; lng: number; miles: number }) {
+  const span = (center.miles * 2) / MILES_PER_DEG;
+  return {
+    coordinates: { latitude: center.lat, longitude: center.lng },
+    zoom: Math.max(3, Math.min(11, Math.log2(360 / span) - 1.2)),
+  };
+}
+
 /** Events at the same spot share a pin — keyed by their coordinate, to about a metre. */
 const spotKey = (e: SocietyEvent) =>
   `${(e.location_lat as number).toFixed(5)},${(e.location_lng as number).toFixed(5)}`;
@@ -177,8 +192,10 @@ export function EventsMapSheet({ visible, onClose, events, onOpenEvent, onDismis
  * over its foot. The sheet above wraps it; the home screen's Events › Map
  * shows it as a whole pane, under the floating header.
  */
-export function EventsMapView({ events, onOpenEvent, tools, topInset, bottomInset, style }: {
+export function EventsMapView({ events, center, onOpenEvent, tools, topInset, bottomInset, style }: {
   events: SocietyEvent[];
+  /** Where the member is and how far near me reaches: the map starts there, not on the pins' spread. */
+  center?: { lat: number; lng: number; miles: number } | null;
   onOpenEvent: (event: SocietyEvent) => void;
   /** Laid over the top of the map. */
   tools?: React.ReactNode;
@@ -196,7 +213,11 @@ export function EventsMapView({ events, onOpenEvent, tools, topInset, bottomInse
     [events, selectedSpot],
   );
 
-  const camera = useMemo(() => (events.length ? cameraFor(events) : null), [events]);
+  // On the member when near me knows where they are; otherwise around the pins.
+  const camera = useMemo(
+    () => (center ? cameraOn(center) : events.length ? cameraFor(events) : null),
+    [center?.lat, center?.lng, center?.miles, events], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // One pin per spot, however many events are at it — stacked pins only ever
   // gave up the top one. Coloured for the spot's first event.
   const markers = useMemo(() => {

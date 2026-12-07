@@ -1,18 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView,
-} from 'react-native';
-import { Text } from '../../theme/Text';
+import { View, StyleSheet, ScrollView } from 'react-native';
+import { TextField, Dropdown } from 'gandini';
+import type { IconName } from 'gandini';
 import { useRoomAbove } from '../../keyboard/FormScrollView';
-import { MapPin } from 'lucide-react-native';
-import FormInput from './FormInput';
-import { attachedList } from './attachedList';
-import { useColors } from '../../hooks/useColors';
 import {
   useLazySearchPlacesQuery, useLazyGetPlaceDetailsQuery,
 } from '../../api/apiService';
 import type { PlaceDetail, PlacePrediction } from '../../types/api';
-import { FONT_INTER } from '../../constants/fonts';
 
 /**
  * A text input that suggests addresses as you type.
@@ -63,8 +57,10 @@ export interface AddressFieldProps {
   /** Biases ranking towards where the member is. Never filters. */
   near?: { lat: number; lng: number } | null;
   style?: any;
-  /** Laid over the field's FormInput look — size and margins only. */
+  /** No longer used — the field is gandini's TextField, which draws its own box. Kept so callers still type-check. */
   inputStyle?: any;
+  /** An icon at the field's start — a search glyph. */
+  icon?: IconName;
   /**
    * Open the suggestions above the field, floating over what's there, instead
    * of in flow under it — where, low in a form, the keyboard covers them. In a
@@ -75,9 +71,8 @@ export interface AddressFieldProps {
 }
 
 export default function AddressField({
-  value, onChangeText, onPlacePicked, placeholder, near, style, inputStyle, above = false,
+  value, onChangeText, onPlacePicked, placeholder, near, style, icon, above = false,
 }: AddressFieldProps) {
-  const colors = useColors();
   const room = useRoomAbove(ABOVE_MAX_H);
   const [search, { isFetching }] = useLazySearchPlacesQuery();
   const [fetchDetails] = useLazyGetPlaceDetailsQuery();
@@ -153,54 +148,37 @@ export default function AddressField({
     }
   }, [fetchDetails, onChangeText, onPlacePicked]);
 
-  const rows = predictions.map((p) => (
-    <TouchableOpacity
-      key={p.place_id}
-      style={styles.row}
-      onPress={() => pick(p)}
-      activeOpacity={0.7}
-    >
-      <MapPin size={13} color={colors.grey} style={styles.rowIcon} />
-      <View style={styles.rowText}>
-        <Text style={[styles.primary, { color: colors.fg }]} numberOfLines={1}>
-          {p.primary}
-        </Text>
-        {p.secondary ? (
-          <Text style={[styles.secondary, { color: colors.grey }]} numberOfLines={1}>
-            {p.secondary}
-          </Text>
-        ) : null}
-      </View>
-    </TouchableOpacity>
-  ));
-  const spinner = isFetching ? (
-    <View style={styles.spinnerRow}>
-      <ActivityIndicator size="small" color={colors.grey} />
-    </View>
-  ) : null;
   const showList = open && predictions.length > 0;
+  const list = showList ? (
+    <Dropdown
+      rows={predictions.map((p) => ({
+        key: p.place_id,
+        item: { id: p.place_id, label: p.primary, icon: 'pin' as const },
+        sub: p.secondary,
+        onPress: () => pick(p),
+      }))}
+    />
+  ) : null;
 
   if (above) {
     return (
       // Raised for good, not only while the list shows — a zIndex that changes
       // re-orders the native views and the field loses focus mid-word.
       <View ref={room.ref} collapsable={false} style={[style, styles.aboveHost]}>
-        {showList && (
-          <View style={[attachedList.listAbove, styles.aboveList, { borderColor: colors.inputBorder }]}>
-            <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{ maxHeight: room.maxHeight }}>
-              {rows}
-              {spinner}
-            </ScrollView>
-          </View>
-        )}
-        <FormInput
+        <TextField
           value={value}
-          onChangeText={onChangeText}
+          onChange={onChangeText}
           onFocus={() => { setOpen(predictions.length > 0); room.onFocus(); }}
           onBlur={room.onBlur}
           placeholder={placeholder}
+          icon={icon}
+          busy={isFetching}
           autoCorrect={false}
-          style={[inputStyle, showList && attachedList.fieldOpenAbove]}
+          dropdown={list ? (
+            <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{ maxHeight: room.maxHeight }}>
+              {list}
+            </ScrollView>
+          ) : null}
         />
       </View>
     );
@@ -208,21 +186,17 @@ export default function AddressField({
 
   return (
     <View style={style}>
-      <FormInput
+      <TextField
         value={value}
-        onChangeText={onChangeText}
+        onChange={onChangeText}
         onFocus={() => setOpen(predictions.length > 0)}
         placeholder={placeholder}
+        icon={icon}
+        busy={isFetching}
         autoCorrect={false}
-        style={[inputStyle, showList && attachedList.fieldOpenBelow]}
       />
-
-      {showList && (
-        <View style={[attachedList.listBelow, { borderColor: colors.inputBorder }]}>
-          {rows}
-          {spinner}
-        </View>
-      )}
+      {/* In flow, under the field — see the note on the styles. */}
+      {list ? <View style={styles.below}>{list}</View> : null}
     </View>
   );
 }
@@ -236,19 +210,7 @@ const styles = StyleSheet.create({
    * by the next section. Pushing the content down is uglier in principle and
    * reliable in practice.
    */
+  below: { marginTop: 4 },
   // The `above` variant: hangs off the top of the field, over what's above it.
   aboveHost: { zIndex: 20, elevation: 20 },
-  aboveList: {
-    position: 'absolute', left: 0, right: 0, bottom: '100%',
-    boxShadow: '0px -6px 18px rgba(0, 0, 0, 0.45)',
-  },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 9,
-    paddingHorizontal: 12, paddingVertical: 10,
-  },
-  rowIcon:   { marginTop: 1 },
-  rowText:   { flex: 1 },
-  primary:   { fontSize: 14, fontFamily: FONT_INTER.semibold },
-  secondary: { fontSize: 12, marginTop: 1 },
-  spinnerRow: { paddingVertical: 10, alignItems: 'center' },
 });

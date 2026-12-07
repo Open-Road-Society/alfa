@@ -1,16 +1,12 @@
 import React from 'react';
 import { SectionHeader } from 'gandini';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
-import { PostCard } from 'gandini';
-import { toPerson } from '../social/PostContextRow';
-import { stripHtml } from '../../utils/text';
+import { GandiniPhotoSpotCard } from '../gandini/photoSpotCards';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import type { PhotoSpot } from '../../types/ors';
-import { spotTypeLabel, spotTypeColor } from '../../photography/constants';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
-import { imageUrl } from '../../utils/image';
 import {
   COMMON_RADIUS,
   COLOR_BLACK,
@@ -69,27 +65,14 @@ export default function PhotoSpotShelf({ spots, total, onSpotPress, onViewAll }:
         snapToAlignment="start"
         decelerationRate="fast"
       >
-        {shown.map((spot) => {
-          const type = spotTypeLabel(spot.type);
-          return (
-            // gandini's post card: the spot's photos, its type's badge, the
+        {shown.map((spot) => (
+            // gandini's photo spot card — the feed's, without the "pinned a
+            // photo spot" line: the spot's photos, its type's badge, the
             // title and words, and where it is.
             <View key={spot.internal_id} style={{ width: single ? SINGLE_WIDTH : CARD_WIDTH }}>
-              <PostCard
-                author={spot.user ? toPerson(spot.user as any) : null}
-                title={spot.title || spot.location || 'Photo spot'}
-                body={spot.body ? stripHtml(spot.body) : undefined}
-                media={(spot.gallery ?? []).map((g) => ({ uri: imageUrl(g.filename, 'medium') }))}
-                mediaRatio={MEDIA_RATIO}
-                badges={type ? [{ label: type, bg: spotTypeColor(spot.type), fg: COLOR_BLACK }] : []}
-                place={spot.location ? { name: spot.location } : undefined}
-                hideActions
-                fill
-                onPress={() => onSpotPress(spot)}
-              />
+              <GandiniPhotoSpotCard spot={spot} shelf onPress={() => onSpotPress(spot)} style={{ flexGrow: 1 }} />
             </View>
-          );
-        })}
+        ))}
         <RowEndSpacer />
       </ScrollView>
     </View>

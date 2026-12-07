@@ -3,7 +3,7 @@ import { View, TouchableOpacity, StyleSheet, type StyleProp, type TextStyle, typ
 import { Text } from '../../theme/Text';
 import type { AvatarUser } from '../ui/Avatar';
 import { Avatar as GAvatar, AVATAR_SIZE } from 'gandini';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 
 /** The gandini avatar step closest to a diameter. */
 export function nearestAvatarSize(px: number): keyof typeof AVATAR_SIZE {

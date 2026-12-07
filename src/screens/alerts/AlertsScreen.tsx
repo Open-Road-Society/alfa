@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert as RNAlert,
+  View, StyleSheet, ScrollView, TouchableOpacity, Alert as RNAlert,
 } from 'react-native';
 import { Text } from '../../theme/Text';
+import { Switch } from 'gandini';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BellRing, Plus, Settings2 } from 'lucide-react-native';
 import Spinner from '../../components/ui/Spinner';
@@ -13,7 +14,7 @@ import {
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { ss } from '../../styles/shared';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK } from '../../constants/config';
 import {
   alertAllowance, alertCapCopy, alertSentence, alertSentencePlain,
   groupNameOf, normalizeAlertMeta,
@@ -245,10 +246,9 @@ function AlertRow({ alert, meta, groupName, colors, brand, onToggle, onManage }:
 
         <Switch
           value={alert.enabled}
-          onValueChange={onToggle}
-          trackColor={{ false: colors.segment, true: brand }}
-          thumbColor={COLOR_WHITE}
-          accessibilityLabel={alert.enabled ? 'Turn this alert off' : 'Turn this alert on'}
+          onChange={onToggle}
+          accent={brand}
+          a11yLabel={alert.enabled ? 'Turn this alert off' : 'Turn this alert on'}
         />
       </View>
 

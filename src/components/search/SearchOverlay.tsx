@@ -1,18 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, TouchableOpacity, StyleSheet, Modal, Pressable, FlatList, ActivityIndicator, Keyboard, Platform,
+  View, TouchableOpacity, StyleSheet, Modal, Pressable, FlatList, Keyboard, Platform,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
 import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Search as SearchIcon, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MainTabs from '../ui/MainTabs';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
 import { useSearchQuery } from '../../api/apiService';
-import { useColors } from '../../hooks/useColors';
 import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
 import MemberCard from '../members/MemberCard';
 import CarPosterCard from '../cards/CarPosterCard';
@@ -209,8 +208,6 @@ export default function SearchOverlay({
   visible: boolean;
   onClose: () => void;
 }) {
-  const c = useColors();
-  const surface = useInputSurface();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavProp>();
   const { openGroup } = useGroupSummary();
@@ -339,19 +336,16 @@ export default function SearchOverlay({
         </View>
 
         {/* ── The field ── */}
-        <View style={[styles.field, surface]}>
-          <SearchIcon size={17} color={c.grey} />
-          <TextInput
-            style={[styles.input, { color: c.fg }]}
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          {isFetching && ready ? <ActivityIndicator size="small" color={c.grey} /> : null}
-        </View>
+        <TextField
+          value={query}
+          onChange={setQuery}
+          icon="search"
+          busy={isFetching && ready}
+          keyboard="search"
+          autoFocus
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
 
         {/* ── Filters ──
             Only the types this search actually turned up. A tab that leads to
@@ -449,11 +443,6 @@ const styles = StyleSheet.create({
   topBar:   { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 },
   closeBtn: { padding: 4 },
 
-  field: {
-    flexDirection: 'row', alignItems: 'center', gap: 9,
-    paddingHorizontal: 13, height: 46,
-  },
-  input: { ...INPUT_TEXT_STYLE, flex: 1, padding: 0 },
 
   listFlex: { flex: 1 },
   list: { paddingTop: 12, gap: 12 },

@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import {
   View, StyleSheet, FlatList,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search } from 'lucide-react-native';
 import { useGetGroupMembersQuery } from '../../api/apiService';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
@@ -18,14 +17,12 @@ import UserSummaryModal from '../../components/members/UserSummaryModal';
 import { type SummaryOrigin } from '../../components/ui/SummaryModal';
 import { PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
 import MemberRow from '../../components/members/MemberRow';
-import { Badge } from 'gandini';
+import { Badge, TextField } from 'gandini';
 
 export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMembers'>) {
   const { groupId } = route.params;
   const colors = useColors();
-  const inputSurface = useInputSurface();
   const [query, setQuery] = useState('');
   // Tapping a member summarises them here rather than pushing their profile —
   // see UserSummaryModal. The full page is one button away inside it.
@@ -58,15 +55,16 @@ export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMe
         )}
         ListHeaderComponent={
           <View>
-            <View style={[styles.searchBar, inputSurface]}>
-              <Search size={15} color={colors.grey} />
-              <TextInput
-                style={[styles.searchInput, { color: colors.fg }]}
+            <View style={styles.searchBar}>
+              <TextField
+                icon="search"
                 value={query}
-                onChangeText={setQuery}
+                onChange={setQuery}
+                a11yLabel="Search members by username"
                 placeholder="Search by username..."
-                placeholderTextColor={colors.placeholder}
+                keyboard="search"
                 autoCapitalize="none"
+                clearable
               />
             </View>
             <View style={[styles.listHeader, { backgroundColor: colors.segment, borderBottomColor: colors.border }]}>
@@ -90,11 +88,7 @@ export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMe
 
 const styles = StyleSheet.create({
   list:        { flexGrow: 1, paddingBottom: 24 },
-  searchBar:   {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    margin: 12, paddingHorizontal: 12, paddingVertical: 9,
-  },
-  searchInput: { ...INPUT_TEXT_STYLE, flex: 1 },
+  searchBar:   { margin: 12 },
   listHeader:  { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
   listHeaderText: { fontSize: 12, fontFamily: FONT_INTER.extrabold, textTransform: 'uppercase', letterSpacing: 0.5 },
   username:    { fontSize: 13, marginTop: 1 },

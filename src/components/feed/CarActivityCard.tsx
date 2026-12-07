@@ -9,7 +9,7 @@ import { useLikeState } from '../../hooks/useLikeState';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { useSummary } from '../../providers/SummaryProvider';
 import { userPreview } from '../members/UserSummaryModal';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import { usePeople } from '../social/LikerFaces';
 import PostReactionsSummaryModal, { type PostReactionsTab } from '../social/PostReactionsSummaryModal';
 import CarItemSummaryModal from '../cars/CarItemSummaryModal';

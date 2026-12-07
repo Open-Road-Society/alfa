@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import {
   View, StyleSheet, FlatList, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Linking, Animated, useWindowDimensions,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
 import { RESOURCE_CATEGORIES, DISCUSSION_CATEGORIES } from '../../constants/groupCategories';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from '../../components/ui/AppImage';
@@ -10,7 +10,7 @@ import { WebView } from 'react-native-webview';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ChevronLeft, ChevronDown, ChevronUp, Search, X, Plus } from 'lucide-react-native';
+import { ChevronLeft, ChevronDown, ChevronUp, X, Plus } from 'lucide-react-native';
 import { formatDistanceToNow, format } from 'date-fns';
 import {
   useGetGroupQuery,
@@ -46,7 +46,7 @@ import { postThumb } from '../../utils/postMedia';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import type { AppStackParamList } from '../../navigation/types';
 import { stripHtml } from '../../utils/text';
-import { RouteTrace } from 'gandini';
+import { RouteTrace, TextField } from 'gandini';
 import { formatDistance, curvinessLabel } from '../../utils/routeGeometry';
 import { ss } from '../../styles/shared';
 import { calendarDate } from '../../utils/calendarDate';
@@ -57,7 +57,6 @@ import UserSummaryModal from '../../components/members/UserSummaryModal';
 import GroupInviteModal from '../../components/groups/GroupInviteModal';
 import { SummaryTouchable, type SummaryOrigin } from '../../components/ui/SummaryModal';
 import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, GROUP_GROUND, GROUP_LISTING_CARD, PANE_BG } from '../../constants/config';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
 import { FONT_INTER } from '../../constants/fonts'
 import { isProGroup } from '../../components/groups/GroupCard';
 import { useIsPro } from '../../hooks/useBrandColor';
@@ -156,7 +155,6 @@ export default function GroupSectionScreen() {
   const { groupId, groupTitle, initialTab } = route.params;
   const navigation = useNavigation<AppNav>();
   const c = useColors();
-  const inputSurface = useInputSurface();
   const insets = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const { userInfo } = useAppSelector((s) => s.auth);
@@ -499,20 +497,18 @@ export default function GroupSectionScreen() {
 
       {showSearch && (
         <View style={[styles.searchWrap, { borderTopColor: c.border }]}>
-          <View style={[styles.searchBox, inputSurface]}>
-          <Search size={15} color={c.grey} />
-          <TextInput
-            style={[styles.searchInput, { color: c.fg }]}
+          <TextField
+            icon="search"
             value={search}
-            onChangeText={setSearch}
+            onChange={setSearch}
+            a11yLabel={`Search ${tab}`}
             placeholder={`Search ${tab}…`}
-            placeholderTextColor={c.placeholder}
-            clearButtonMode="while-editing"
+            keyboard="search"
+            clearable
             autoCapitalize="none"
             autoCorrect={false}
-            returnKeyType="search"
+            returnKey="search"
           />
-          </View>
         </View>
       )}
     </View>
@@ -1075,8 +1071,6 @@ const styles = StyleSheet.create({
 
 
   searchWrap:     { paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  searchBox:      { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9 },
-  searchInput:    { ...INPUT_TEXT_STYLE, flex: 1, paddingVertical: 0 },
 
   loader:         { marginVertical: 40 },
 

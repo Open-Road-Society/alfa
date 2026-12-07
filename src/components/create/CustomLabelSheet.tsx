@@ -1,12 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Text } from '../../theme/Text';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import Button from '../ui/Button';
-import { useColors } from '../../hooks/useColors';
-import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_RED } from '../../constants/config';
 
 /**
  * Names a type of your own can't take: the built-in keys and labels, and the
@@ -43,7 +39,6 @@ export default function CustomLabelSheet({ visible, title, placeholder, note, in
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const colors = useColors();
   const [text, setText] = useState(initial);
   useEffect(() => { if (visible) setText(initial); }, [visible, initial]);
 
@@ -58,19 +53,18 @@ export default function CustomLabelSheet({ visible, title, placeholder, note, in
   return (
     <SharedModal visible={visible} onClose={onClose} title={title}>
       <View style={styles.body}>
-        <FormInput
+        <TextField
           value={text}
-          onChangeText={setText}
+          onChange={setText}
           placeholder={placeholder}
           maxLength={CUSTOM_LABEL_MAX}
           autoFocus
           autoCapitalize="words"
-          returnKeyType="done"
-          onSubmitEditing={() => { if (canSave) onSave(label); }}
+          returnKey="done"
+          onSubmit={() => { if (canSave) onSave(label); }}
+          error={error}
+          hint={`${label.length}/${CUSTOM_LABEL_MAX}${note ? ` · ${note}` : ''}`}
         />
-        <Text style={[styles.hint, { color: error ? COLOR_RED : colors.muted }]}>
-          {error ?? `${label.length}/${CUSTOM_LABEL_MAX}${note ? ` · ${note}` : ''}`}
-        </Text>
         <Button label="Save" onPress={() => onSave(label)} disabled={!canSave} size="full" />
         {onDelete ? <Button label="Delete" onPress={onDelete} variant="destructive" size="full" /> : null}
       </View>
@@ -80,5 +74,4 @@ export default function CustomLabelSheet({ visible, title, placeholder, note, in
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: PANE_GUTTER, paddingTop: 4, paddingBottom: 16, gap: 10 },
-  hint: { fontSize: 12, fontFamily: FONT_INTER.medium, marginTop: -2 },
 });

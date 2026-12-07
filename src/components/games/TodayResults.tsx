@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Text } from '../../theme/Text';
 import Avatar from '../ui/Avatar';
 import SubTabs from '../ui/SubTabs';
-import { CarResult, AuctionResult } from '../feed/SpotDaySummaryModal';
+import { CarResult, AuctionResult, HardResult } from '../feed/SpotDaySummaryModal';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
@@ -13,14 +13,14 @@ import { COMMON_RADIUS, COLOR_GRAY_160, COLOR_WHITE, COLOR_DARK_GREY } from '../
 import { FONT_INTER } from '../../constants/fonts';
 import type { DailyGameKind } from '../../types/games';
 
-const TABS = DAILY_GAMES.map((g) => ({ key: g.value, label: g.value === 'auction' ? 'Guess the Auction' : g.label }));
+const TABS = DAILY_GAMES.map((g) => ({ key: g.value, label: g.value === 'auction' ? 'Guess the Auction' : g.short ?? g.label }));
 
 /**
  * Today's results, one game at a time (a tab each): yours first, marked
  * "You" — the server sends it apart from the others (`me`), so on a day
  * you're the only one who's played the list used to say no one had — then
  * the other Pro players', the latest first — what the home feed's Played Today row shows, as
- * a list. Spoiler-free, as the server sends it: the car's guess grid, the
+ * a list. Spoiler-free, as the server sends it: the cars' guess grids, the
  * auction's score and how far off. A tap opens the player's profile.
  */
 export default function TodayResults() {
@@ -30,9 +30,9 @@ export default function TodayResults() {
   // It fills up through the day.
   useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
 
-  const rows = (data?.players ?? []).filter((p) => (game === 'car' ? p.car : p.auction));
+  const rows = (data?.players ?? []).filter((p) => p[game]);
   const userInfo = useAppSelector((s) => s.auth.userInfo);
-  const mine = data?.me && (game === 'car' ? data.me.car : data.me.auction) ? data.me : null;
+  const mine = data?.me?.[game] ? data.me : null;
 
   return (
     <View style={styles.wrap}>
@@ -46,6 +46,7 @@ export default function TodayResults() {
           </View>
           <View style={[styles.result, game === 'auction' && styles.resultAuction]}>
             {game === 'car' && mine.car ? <CarResult car={mine.car} /> : null}
+            {game === 'hard' && mine.hard ? <HardResult hard={mine.hard} /> : null}
             {game === 'auction' && mine.auction ? <AuctionResult auction={mine.auction} /> : null}
           </View>
         </View>
@@ -65,13 +66,14 @@ export default function TodayResults() {
           </View>
           <View style={[styles.result, game === 'auction' && styles.resultAuction]}>
             {game === 'car' && p.car ? <CarResult car={p.car} /> : null}
+            {game === 'hard' && p.hard ? <HardResult hard={p.hard} /> : null}
             {game === 'auction' && p.auction ? <AuctionResult auction={p.auction} /> : null}
           </View>
         </TouchableOpacity>
       ))}
       {!isLoading && !rows.length && !mine ? (
         <Text style={styles.empty}>
-          {`No one’s ${game === 'car' ? 'guessed the car' : 'guessed the auction'} yet today.`}
+          {`No one’s ${game === 'auction' ? 'guessed the auction' : 'guessed the car'} yet today.`}
         </Text>
       ) : null}
     </View>

@@ -18,13 +18,12 @@ import { GUTTER } from '../../constants/config';
 import { collapseMultiDay } from '../../constants/eventTypes';
 import { useColors } from '../../hooks/useColors';
 import { categoryFor, EVENT_CATEGORIES } from '../../constants/eventTypes';
-import { Tabs } from 'gandini';
+import { Tabs, EventCardGhost, GHOST_RATIOS } from 'gandini';
 import { useEventSheet } from '../../providers/EventSheetProvider';
 import type { SocietyEvent } from '../../types/api';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { FONT_INTER } from '../../constants/fonts'
 
-import { SkeletonCard } from '../ui/Skeleton';
 /** How far ahead the Upcoming carousel looks. */
 const UPCOMING_DAYS = 30;
 /** Cards in the carousel, once filtered. */
@@ -177,8 +176,8 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
         <View style={styles.mosaic}>
           {[0, 1].map((col) => (
             <View key={col} style={styles.column}>
-              <SkeletonCard ratio={col ? 0.8 : 1.2} style={{ marginBottom: 0 }} />
-              <SkeletonCard ratio={col ? 1.2 : 0.8} style={{ marginBottom: 0 }} />
+              {/* The cards' shapes in grey, so the list reads as about to fill. */}
+              {GHOST_RATIOS.filter((_, i) => i % 2 === col).map((r, i) => <EventCardGhost key={i} ratio={r} />)}
             </View>
           ))}
         </View>

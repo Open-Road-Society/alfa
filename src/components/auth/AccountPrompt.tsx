@@ -13,7 +13,7 @@ import {
 import { useFeedPreferences } from '../../hooks/useFeedPreferences';
 import { pickProfilePhoto, useSaveProfilePhoto } from '../members/ProfileSetupSheets';
 import Avatar from '../ui/Avatar';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { validateZip, sanitizeZip } from '../../utils/zip';
 import { validateUsername, sanitizeUsername } from '../../utils/username';
 import type { User } from '../../types/api';
@@ -236,17 +236,18 @@ function UsernameSection({ user, done, onDone }: { user: User; done: boolean; on
             {user.tempUsernameFrom === 'google' ? 'Signing in with Google' : 'Logging in with Apple'} generates a temporary username. If you want to change it, you can do that here.
           </Text>
           <View style={styles.inline}>
-            <FormInput
-              style={styles.inlineInput}
-              value={username}
-              onChangeText={(v) => { setUsername(sanitizeUsername(v)); setError(null); }}
-              placeholder={user.username}
-              autoCapitalize="none"
-              autoCorrect={false}
-              textContentType="username"
-              returnKeyType="done"
-              onSubmitEditing={save}
-            />
+            <View style={styles.inlineInput}>
+              <TextField
+                value={username}
+                onChange={(v) => { setUsername(sanitizeUsername(v)); setError(null); }}
+                placeholder={user.username}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="username"
+                returnKey="done"
+                onSubmit={save}
+              />
+            </View>
             <SetButton label="Set" onPress={save} disabled={!canSave} loading={isLoading} />
           </View>
           {(error || problem || taken) ? (
@@ -287,17 +288,17 @@ function ZipSection({ done, onDone }: { done: boolean; onDone: () => void }) {
             Used to find members, events, and marketplace items near you. Never shown to anyone.
           </Text>
           <View style={styles.inline}>
-            <FormInput
-              style={styles.inlineInput}
-              value={zip}
-              onChangeText={(v) => { setZip(sanitizeZip(v)); setError(null); }}
-              keyboardType="number-pad"
-              textContentType="postalCode"
-              autoComplete="postal-code"
-              maxLength={5}
-              returnKeyType="done"
-              onSubmitEditing={save}
-            />
+            <View style={styles.inlineInput}>
+              <TextField
+                value={zip}
+                onChange={(v) => { setZip(sanitizeZip(v)); setError(null); }}
+                keyboard="numeric"
+                autoComplete="postal-code"
+                maxLength={5}
+                returnKey="done"
+                onSubmit={save}
+              />
+            </View>
             <SetButton label="Save" onPress={save} disabled={zip.length !== 5 || isLoading} loading={isLoading} />
           </View>
           {error && <Text style={styles.error}>{error}</Text>}

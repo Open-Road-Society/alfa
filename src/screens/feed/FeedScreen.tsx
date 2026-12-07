@@ -51,6 +51,7 @@ import { GUTTER, COLOR_BLACK } from '../../constants/config';
 import { recordFeedTab } from '../../utils/screenViews';
 import { readHomeTab, writeHomeTab } from '../../navigation/homeTabPersistence';
 import { SECTION_SUBS, type SectionSub } from '../../components/sections';
+import FindDetailModal from '../../components/marketplace/FindDetailModal';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
@@ -435,6 +436,12 @@ export default function FeedScreen() {
    * the map to move.
    */
   const [focusSpotId, setFocusSpotId] = useState<string | null>(null);
+  /**
+   * A marketplace find shown in a panel over PRO — a "New marketplace find"
+   * push asked for it (utils/notificationTarget). Its "View in marketplace"
+   * goes on to PRO › Finds.
+   */
+  const [openFindId, setOpenFindId] = useState<string | null>(null);
   const { data: focusSpot } = useGetPhotoSpotQuery(focusSpotId ?? '', { skip: !focusSpotId });
   const photoFocus = useMemo(
     () => (focusSpot && focusSpotId ? { lat: focusSpot.lat, lng: focusSpot.lng, spotId: focusSpotId } : null),
@@ -517,10 +524,12 @@ export default function FeedScreen() {
     }
     // A photo spot to open on the map — a notification about one.
     if (asked === 'photography' && route.params?.spotId) setFocusSpotId(route.params.spotId);
+    // A marketplace find to show over PRO (or FREE PRO) — a push about one.
+    if (isProTab(asked) && route.params?.findId) setOpenFindId(route.params.findId);
     // Spent. Left in the params it would be saved with the navigation state
     // (see navPersistence) and replayed on the next launch — a reload after
     // the menu's Events would open on Events rather than on the feed.
-    navigation.setParams({ tab: undefined, at: undefined, spotId: undefined, sub: undefined } as never);
+    navigation.setParams({ tab: undefined, at: undefined, spotId: undefined, sub: undefined, findId: undefined } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.at]);
 
@@ -720,6 +729,16 @@ export default function FeedScreen() {
         );
       }))}
       </View>
+      <FindDetailModal
+        findId={openFindId}
+        onClose={() => setOpenFindId(null)}
+        onViewInMarketplace={() => {
+          setOpenFindId(null);
+          // PRO › Finds — where PRO's options show: Pro members, or FREE PRO
+          // while it's open. Anyone else stays on the Pro pitch.
+          if ((tab === 'pro' && isPro) || tab === FREE_PRO_TAB) selectSub('finds');
+        }}
+      />
     </SafeAreaView>
   );
 }

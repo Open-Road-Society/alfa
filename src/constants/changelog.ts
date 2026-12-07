@@ -25,6 +25,98 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '2.0.2': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Home',
+        items: [
+          'Daily Games cards at the top of the feed fit their contents, with a smaller photo and slimmer result badges.',
+          'Photo spots show up in the feed, with a new "Photo spots" switch in your feed settings.',
+          'Tabs glide again: the highlight slides to the tab you pick, and the row scrolls so it sits near the start.',
+          'Events load in a moment again: Upcoming, the calendar and the map, which starts on where you are. Cards show their shape in grey while they load.',
+          'PRO’s tabs have icons: PRO Home, Videos, Games, Finds and Marketplace.',
+          'Swiping through a post’s photos, the card eases smoothly between their shapes instead of jumping.',
+          'The home feed shows the last month of posts and ends there, so scrolling stays quick.',
+          'Photo spots with no photos yet show a map of where they are.',
+          'Like and comment on photo spots right from the feed.',
+          'Tap View on a photo spot, or its map, to open the Photography tab right on it.',
+        ],
+      },
+      {
+        title: 'Daily Games',
+        items: [
+          'New daily game: Guess the Car Hard 🌶️. Name the make, model, generation and year in 5 guesses.',
+          'A year within 2 years of the answer shows yellow, with an arrow pointing earlier or later. Anything you get right stays found.',
+          'Generations are listed without their years, so they can’t give the answer away.',
+          'It has its own leaderboard, stats and past games, and shows in Played Today.',
+          'It sits right after Guess the Car, in its own hot colours.',
+          'The game screen: a rounded photo, more room between the guesses and the fields, and refreshed fields.',
+          'The Guess button runs the width of the screen, with Hint beside it. Past Games and Leaderboard sit above the photo.',
+          'Large puzzle photos now always load.',
+        ],
+      },
+      {
+        title: 'PRO',
+        items: [
+          'Pro videos have a thicker red edge.',
+        ],
+      },
+      {
+        title: 'Posting',
+        items: [
+          'A refreshed new post form, the same in the app and on the web.',
+          'The Post, Poll and Listing tabs match the tabs on the home page.',
+          'Search for people and cars at the top of each section. Who you’ve tagged lately and the cars in your garage sit under it as photos with names, so you can tag them with a tap.',
+          'People and cars you tag show as small pills. Tap one to take it off.',
+          'Places you’ve posted from, and where your post goes (Public and your groups), are pills you tap to pick, in two rows you can scroll across.',
+        ],
+      },
+      {
+        title: 'Profiles',
+        items: [
+          'The tabs on a profile stay clear of the header when they pin to the top.',
+          'Photo spots on a profile use the new card.',
+        ],
+      },
+      {
+        title: 'Groups and model pages',
+        items: [
+          'Editing a discussion or resource post opens the full form, so you can change its photos, category and the rest.',
+          'Discussion and resource posts can have a link.',
+        ],
+      },
+      {
+        title: 'Marketplace',
+        items: [
+          'Get a notification when a new marketplace find is posted. Tap it to see the find, then "View in marketplace" for the rest.',
+          'Turn these off any time in notification settings.',
+        ],
+      },
+      {
+        title: 'Members',
+        items: [
+          'Who liked a post: smaller rows with smaller photos, a little further from the tabs.',
+          'Unlike a post from your own row’s ⋯ menu in its likes.',
+          'Following someone shows a short confirmation at the top of the screen.',
+          'If a follow doesn’t go through, you’re told why.',
+        ],
+      },
+      {
+        title: 'Forms',
+        items: [
+          'Text boxes, checkboxes, switches and choices look and work the same across the app.',
+          'Return moves to the next field when signing in or signing up, and names and passwords fill in from your phone.',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Tapping a notification that opens the app now takes you to it.',
+        ],
+      },
+    ],
+  },
   '2.0': {
     date: 'December 2026',
     groups: [

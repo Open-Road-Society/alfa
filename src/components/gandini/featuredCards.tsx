@@ -2,8 +2,8 @@ import React from 'react';
 import { PhotoCard, SIZE } from 'gandini';
 import { useGetCarsQuery, useGetUserByIdQuery } from '../../api/apiService';
 import { useSummary } from '../../providers/SummaryProvider';
-import { carPreview } from '../cars/CarSummaryModal';
-import { toPerson } from '../social/PostContextRow';
+import { carPreview } from '../../utils/carPreview';
+import { toPerson } from '../../utils/person';
 import { imageUrl } from '../../utils/image';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 

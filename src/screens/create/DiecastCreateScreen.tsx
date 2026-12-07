@@ -10,11 +10,11 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ImagePlus, Check, Sparkles } from 'lucide-react-native';
+import { ImagePlus, Sparkles } from 'lucide-react-native';
 import { useAnalyzeDiecastMutation, useCreateListingMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import PhotoPickerField from '../../components/ui/PhotoPickerField';
-import FormInput from '../../components/ui/FormInput';
+import { TextField, Checkbox } from 'gandini';
 import {
   DIECAST_BRANDS, DIECAST_CONDITIONS, DIECAST_CONDITION_LEVEL, DIECAST_RARITIES,
   DIECAST_BLUE, DIECAST_BLUE_DARK,
@@ -75,18 +75,6 @@ function ChipSelect({
         })}
       </View>
     </View>
-  );
-}
-
-function CheckRow({ label, value, onToggle }: { label: string; value: boolean; onToggle: () => void }) {
-  const colors = useColors();
-  return (
-    <TouchableOpacity style={styles.checkRow} onPress={onToggle} activeOpacity={0.7}>
-      <View style={[styles.checkbox, { borderColor: DIECAST_BLUE }, value && { backgroundColor: DIECAST_BLUE }]}>
-        {value && <Check size={12} color={COLOR_WHITE} />}
-      </View>
-      <Text style={[styles.checkLabel, { color: colors.fg }]}>{label}</Text>
-    </TouchableOpacity>
   );
 }
 
@@ -297,54 +285,43 @@ export default function DiecastCreateScreen() {
         </View>
 
         <View style={styles.fields}>
-          <View style={styles.field}>
-            <Text style={[styles.fieldLabel, { color: colors.grey }]}>Title *</Text>
-            <FormInput value={form.title} onChangeText={(v) => setField('title', v)} placeholder="Listing title" />
-          </View>
+          <TextField label="Title" required value={form.title} onChange={(v) => setField('title', v)} placeholder="Listing title" />
 
-          <View style={styles.field}>
-            <Text style={[styles.fieldLabel, { color: colors.grey }]}>Description</Text>
-            <FormInput
-              value={form.body}
-              onChangeText={(v) => setField('body', v)}
-              placeholder="Describe the item…"
-              multiline
-            />
-          </View>
+          <TextField
+            label="Description"
+            value={form.body}
+            onChange={(v) => setField('body', v)}
+            placeholder="Describe the item…"
+            multiline
+            minLines={4}
+          />
 
-          <View style={styles.field}>
-            <Text style={[styles.fieldLabel, { color: colors.grey }]}>Price ($) *</Text>
-            <FormInput value={form.price} onChangeText={(v) => setField('price', v)} placeholder="0" keyboardType="numeric" />
-          </View>
+          <TextField label="Price" required value={form.price} onChange={(v) => setField('price', v)} placeholder="0" prefix="$" keyboard="decimal" />
 
           <ChipSelect label="Brand" options={DIECAST_BRANDS} value={form.brand} onChange={(v) => setField('brand', v)} />
           <ChipSelect label="Rarity" options={DIECAST_RARITIES} value={form.rarity} onChange={(v) => setField('rarity', v)} />
           <ChipSelect label="Condition" options={DIECAST_CONDITIONS} value={form.condition} onChange={(v) => setField('condition', v)} />
 
           <View style={styles.row}>
-            <View style={[styles.field, styles.rowItem]}>
-              <Text style={[styles.fieldLabel, { color: colors.grey }]}>Make</Text>
-              <FormInput value={form.make} onChangeText={(v) => setField('make', v)} placeholder="Ford" />
+            <View style={styles.rowItem}>
+              <TextField label="Make" value={form.make} onChange={(v) => setField('make', v)} placeholder="Ford" />
             </View>
-            <View style={[styles.field, styles.rowItem]}>
-              <Text style={[styles.fieldLabel, { color: colors.grey }]}>Model</Text>
-              <FormInput value={form.model} onChangeText={(v) => setField('model', v)} placeholder="Mustang" />
+            <View style={styles.rowItem}>
+              <TextField label="Model" value={form.model} onChange={(v) => setField('model', v)} placeholder="Mustang" />
             </View>
           </View>
 
           <View style={styles.row}>
-            <View style={[styles.field, styles.rowItem]}>
-              <Text style={[styles.fieldLabel, { color: colors.grey }]}>Series</Text>
-              <FormInput value={form.series} onChangeText={(v) => setField('series', v)} placeholder="Treasure Hunt" />
+            <View style={styles.rowItem}>
+              <TextField label="Series" value={form.series} onChange={(v) => setField('series', v)} placeholder="Treasure Hunt" />
             </View>
-            <View style={[styles.field, styles.rowItem]}>
-              <Text style={[styles.fieldLabel, { color: colors.grey }]}>Year</Text>
-              <FormInput value={form.year} onChangeText={(v) => setField('year', v)} placeholder="2024" keyboardType="numeric" />
+            <View style={styles.rowItem}>
+              <TextField label="Year" value={form.year} onChange={(v) => setField('year', v)} placeholder="2024" keyboard="numeric" maxLength={4} />
             </View>
           </View>
 
-          <CheckRow label="In original packaging" value={form.in_packaging} onToggle={() => setField('in_packaging', !form.in_packaging)} />
-          <CheckRow label="Limited edition" value={form.is_limited_edition} onToggle={() => setField('is_limited_edition', !form.is_limited_edition)} />
+          <Checkbox label="In original packaging" checked={form.in_packaging} onChange={(v) => setField('in_packaging', v)} accent={DIECAST_BLUE} />
+          <Checkbox label="Limited edition" checked={form.is_limited_edition} onChange={(v) => setField('is_limited_edition', v)} accent={DIECAST_BLUE} />
 
           {result?.aiNotes ? (
             <View style={[styles.notesCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -398,9 +375,6 @@ const styles = StyleSheet.create({
   chip:        { paddingHorizontal: 12, paddingVertical: 7, borderRadius: PILL_RADIUS, borderWidth: 1 },
   chipText:    { fontSize: 13, fontFamily: FONT_INTER.semibold },
 
-  checkRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
-  checkbox:    { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  checkLabel:  { fontSize: 15, fontFamily: FONT_INTER.semibold },
 
   notesCard:   { borderRadius: COMMON_RADIUS, borderWidth: 1, padding: 12, gap: 5 },
   notesLabel:  { fontSize: 11, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.5 },

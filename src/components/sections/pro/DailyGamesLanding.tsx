@@ -8,13 +8,14 @@ import {
 } from '../../games/game';
 import {
   useGetCarGameTodayQuery, useGetCarGameStatsQuery, useGetAuctionGameTodayQuery, useGetAuctionGameStatsQuery,
+  useGetHardGameTodayQuery, useGetHardGameStatsQuery,
 } from '../../../api/apiService';
 import { useRefreshControl } from '../../../hooks/useRefreshControl';
 import { colors } from '../../../constants/colors';
 import {
   GUTTER, COLOR_GRAY_160, COLOR_WHITE,
 } from '../../../constants/config';
-import { MAX_ATTEMPTS } from '../../../types/games';
+import { MAX_ATTEMPTS, type CarStats, type CarStatus } from '../../../types/games';
 
 /** Where today stands in one game, as the button says it. */
 export interface Status {
@@ -31,8 +32,23 @@ export interface Status {
 }
 
 export function useCarStatus(): Status & { refetch: () => Promise<unknown> } {
-  const today = useGetCarGameTodayQuery();
-  const { data: stats, refetch: refetchStats } = useGetCarGameStatsQuery();
+  return useGuessStatus(useGetCarGameTodayQuery(), useGetCarGameStatsQuery());
+}
+
+/** Guess the Car Hard's, read the car's way: the same play states and record. */
+export function useHardStatus(): Status & { refetch: () => Promise<unknown> } {
+  return useGuessStatus(useGetHardGameTodayQuery(), useGetHardGameStatsQuery());
+}
+
+/** The car games' status, from a game's today and stats queries. */
+function useGuessStatus(
+  today: {
+    data?: { puzzle: unknown; play: { status: CarStatus; attempts: number } | null; next_at: string };
+    error?: unknown; isError: boolean; isLoading: boolean; fulfilledTimeStamp?: number; refetch: () => any;
+  },
+  statsQuery: { data?: CarStats; refetch: () => any },
+): Status & { refetch: () => Promise<unknown> } {
+  const { data: stats, refetch: refetchStats } = statsQuery;
   useDayTurnover(today.data?.next_at, today.fulfilledTimeStamp, today.refetch);
   const play = today.data?.play;
   const none = isNoGame(today.error) || (today.data && !today.data.puzzle);
@@ -78,7 +94,7 @@ export function useAuctionStatus(): Status & { refetch: () => Promise<unknown> }
 }
 
 /**
- * PRO › Games › Today (see GamesScreen): the two games as tiles, each opening
+ * PRO › Games › Today (see GamesScreen): the games as tiles, each opening
  * its game full screen (DailyGameScreen), then today's results from the other
  * Pro players, a tab per game.
  */
@@ -92,8 +108,9 @@ export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onS
 }) {
   const car = useCarStatus();
   const auction = useAuctionStatus();
-  const sharedNext = car.nextAt ?? auction.nextAt;
-  const refreshControl = useRefreshControl(() => Promise.all([car.refetch(), auction.refetch()]), headerPad);
+  const hard = useHardStatus();
+  const sharedNext = car.nextAt ?? auction.nextAt ?? hard.nextAt;
+  const refreshControl = useRefreshControl(() => Promise.all([car.refetch(), auction.refetch(), hard.refetch()]), headerPad);
 
   return (
     <ScrollView

@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Alert, Image, Dimensions,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { BlurView } from 'expo-blur';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Eye, EyeOff } from 'lucide-react-native';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 /** alfa's light cream — the links on the blurred card. */
@@ -16,7 +16,6 @@ import { userLogin, clearError } from '../authSlice';
 import Button from '../../components/Button';
 import CrossfadeBackground from '../../components/CrossfadeBackground';
 import { colors } from '../../theme/colors';
-import { useColors } from '../../theme/useColors';
 import { useAuthBranding, type AuthScreenProps } from '../branding';
 import { ss } from '../../theme/shared';
 import GoogleSignInButton from '../GoogleSignInButton';
@@ -28,12 +27,11 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
   const { loading, error, sessionExpired } = useOrsSelector((s) => s.auth);
   /** Google's own failures, which never reach the auth slice's `error`. */
   const [googleError, setGoogleError] = useState<string | null>(null);
-  const colors = useColors();
   const branding = useAuthBranding();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const passwordRef = useRef<any>(null);
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
@@ -92,41 +90,31 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
               )}
 
               <View style={styles.field}>
-                <Text style={styles.label}>Email or Username</Text>
-                <TextInput
-                  style={[ss.input, { borderColor: colors.inputBorder, color: colors.fg, backgroundColor: colors.inputBg }]}
+                <TextField
+                  label="Email or Username"
                   value={email}
-                  onChangeText={setEmail}
-                  placeholder=""
-                  placeholderTextColor={colors.grey}
+                  onChange={setEmail}
                   autoCapitalize="none"
-                  keyboardType="default"
                   autoCorrect={false}
-                  textContentType="username"
                   autoComplete="username"
+                  returnKey="next"
+                  onSubmit={() => passwordRef.current?.focus()}
                 />
               </View>
 
               <View style={styles.field}>
-                <Text style={styles.label}>Password</Text>
-                <View style={styles.inputWrap}>
-                  <TextInput
-                    style={[ss.input, styles.inputWithEye, { borderColor: colors.inputBorder, color: colors.fg, backgroundColor: colors.inputBg }]}
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder=""
-                    placeholderTextColor={colors.grey}
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    textContentType="password"
-                    autoComplete="current-password"
-                  />
-                  <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowPassword(v => !v)} hitSlop={8}>
-                    {showPassword
-                      ? <Eye size={18} color={colors.grey} />
-                      : <EyeOff size={18} color={colors.grey} />}
-                  </TouchableOpacity>
-                </View>
+                <TextField
+                  label="Password"
+                  value={password}
+                  onChange={setPassword}
+                  secure
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="current-password"
+                  returnKey="go"
+                  inputRef={passwordRef}
+                  onSubmit={handleLogin}
+                />
               </View>
 
               <TouchableOpacity
@@ -231,15 +219,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT_INTER.medium,
   },
   field: { marginBottom: 12 },
-  inputWrap: { position: 'relative' },
-  inputWithEye: { paddingRight: 44 },
-  eyeBtn: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
-  label: {
-    fontSize: 12,
-    fontFamily: FONT_INTER.semibold,
-    marginBottom: 4,
-    color: '#FFFFFF',
-  },
   forgotLink: {
     alignSelf: 'flex-end',
     marginBottom: 20,

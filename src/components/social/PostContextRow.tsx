@@ -12,7 +12,8 @@ import {
   useGetPostTagsQuery,
 } from '../../api/apiService';
 import { type SummaryOrigin } from '../ui/SummaryModal';
-import { firstGalleryUrl, carHeroUrl, imageUrl } from '../../utils/image';
+import { firstGalleryUrl, carHeroUrl } from '../../utils/image';
+import { toPerson } from '../../utils/person';
 import type { Post } from '../../types/api';
 import SpotActions from '../photography/SpotActions';
 import { isProGroup } from '../groups/GroupCard';
@@ -26,18 +27,6 @@ import { isProGroup } from '../groups/GroupCard';
 type Kind = TileKind;
 
 
-/** A member, as gandini draws them: username and photo, never a name. */
-export function toPerson(user: any): Person | null {
-  if (!user) return null;
-  const photo = user.gallery?.[0]?.filename ?? user.profilePicture;
-  return {
-    username: user.username,
-    avatarUri: imageUrl(photo, 'thumb'),
-    user_id: user.user_id,
-    avatarColor: user.avatarColor,
-    pro: user.accountType === 'pro' || user.accountType === 'admin',
-  };
-}
 
 type Tile = Omit<ContextTileData, 'key' | 'kind' | 'onPress' | 'href'>;
 type Report = (key: string, tile: Tile | null) => void;

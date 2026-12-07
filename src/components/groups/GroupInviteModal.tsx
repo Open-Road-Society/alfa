@@ -1,19 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MemberRow } from 'gandini';
+import { MemberRow, TextField } from 'gandini';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import {
-  View, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, FlatList,
+  View, StyleSheet, ActivityIndicator, Alert, FlatList,
 } from 'react-native';
-import { TextInput } from '../../theme/Text';
-import { Search, X } from 'lucide-react-native';
 import {
   useGetUsersQuery,
   useGetGroupMembersQuery,
   useInviteGroupMemberMutation,
 } from '../../api/apiService';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
 import EmptyState from '../ui/EmptyState';
 import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
@@ -70,7 +67,6 @@ export default function GroupInviteModal({
   onClose: () => void;
 }) {
   const c = useColors();
-  const surface = useInputSurface();
   const { userInfo } = useAppSelector((s) => s.auth);
 
   const [query, setQuery] = useState('');
@@ -199,24 +195,16 @@ export default function GroupInviteModal({
     >
       {/* Outside the list, so it stays put while the names scroll under it. */}
       <View style={styles.searchWrap}>
-        <View style={[styles.searchBar, surface]}>
-          <Search size={16} color={c.grey} />
-          <TextInput
-            style={[styles.searchInput, INPUT_TEXT_STYLE, { color: c.fg }]}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search users…"
-            placeholderTextColor={c.placeholder}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-              <X size={16} color={c.grey} />
-            </TouchableOpacity>
-          )}
-        </View>
+        <TextField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search users…"
+          icon="search"
+          clearable
+          keyboard="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
       </View>
 
       <FlatList
@@ -250,11 +238,6 @@ const styles = StyleSheet.create({
   // The pane's own gutter is the only side room — each row runs the full width.
   memberRow: { alignSelf: 'stretch', paddingBottom: 8 },
   searchWrap: { paddingHorizontal: PANE_GUTTER, paddingTop: 12, paddingBottom: 4 },
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 9,
-    paddingHorizontal: 12, paddingVertical: 11,
-  },
-  searchInput: { flex: 1, padding: 0 },
 
   list:        { flex: 1 },
   listContent: { paddingHorizontal: PANE_GUTTER, paddingBottom: 32 },

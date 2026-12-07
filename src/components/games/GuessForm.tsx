@@ -1,15 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
-import { ChevronDown } from 'lucide-react-native';
+import { View, StyleSheet } from 'react-native';
+import { SelectField } from 'gandini';
 import { Text } from '../../theme/Text';
-import { useColors } from '../../hooks/useColors';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { useGetCarMakeOptionsQuery, useGetCarModelOptionsQuery } from '../../api/apiService';
 import { COLOR_BLACK } from '../../constants/config';
 import { MAX_ATTEMPTS } from '../../types/games';
 import OptionPicker from './OptionPicker';
 import ModelLabel from './ModelLabel';
-import { GAME_CARD, GAME_INSET, GUESS_ROW_H, HIT_SOFT } from './game';
+import { GAME_INSET, HIT_SOFT } from './game';
 
 /**
  * Which guess this is, as a bar filling toward the last — the brand colour
@@ -31,7 +30,7 @@ export function AttemptBar({ attempt }: { attempt: number }) {
  * "200SX (S13)" and "200SX (S14)" are just "200SX". The server counts the
  * model right against any of its generations.
  */
-function collapseGenerations(models: string[]): string[] {
+export function collapseGenerations(models: string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const m of models) {
@@ -44,8 +43,8 @@ function collapseGenerations(models: string[]): string[] {
   return out;
 }
 
-/** A half already got right: shown, green, and not for changing. */
-function LockedField({ value }: { value: string }) {
+/** A half already got right: shown, green, and not for changing. Guess the Car Hard's found fields too. */
+export function LockedField({ value }: { value: string }) {
   return (
     <View style={styles.locked}>
       <ModelLabel value={value} style={styles.lockedText} />
@@ -53,29 +52,17 @@ function LockedField({ value }: { value: string }) {
   );
 }
 
-/** A half still open: shaped like a text field, but a button onto the picker. */
-function PickField({ value, placeholder, onPress, disabled = false }: {
+/**
+ * A half still open: gandini's SelectField — a field's box with the choice
+ * and a chevron — opening the searchable picker.
+ */
+export function PickField({ value, placeholder, onPress, disabled = false }: {
   value: string;
   placeholder: string;
   onPress: () => void;
   disabled?: boolean;
 }) {
-  const colors = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={[styles.field, { borderColor: colors.inputBorder }, disabled && styles.fieldOff]}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      accessibilityLabel={value ? `${placeholder}: ${value}` : `Choose a ${placeholder.toLowerCase()}`}
-    >
-      {value
-        ? <ModelLabel value={value} style={[styles.fieldText, { color: colors.fg }]} />
-        : <Text style={[styles.fieldText, { color: colors.grey }]} numberOfLines={1}>{placeholder}</Text>}
-      <ChevronDown size={16} color={colors.grey} />
-    </Pressable>
-  );
+  return <SelectField value={value || null} placeholder={placeholder} onPress={onPress} disabled={disabled} a11yLabel={placeholder} />;
 }
 
 /**
@@ -151,12 +138,6 @@ export default function GuessForm({
 }
 
 const styles = StyleSheet.create({
-  field: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: GAME_CARD,
-    height: GUESS_ROW_H, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14,
-  },
-  fieldText: { flex: 1, fontSize: 15 },
-  fieldOff: { opacity: 0.5 },
   track: {
     height: 28, borderRadius: 14, backgroundColor: GAME_INSET, overflow: 'hidden',
     justifyContent: 'center', paddingHorizontal: 16,
@@ -164,11 +145,12 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 14 },
   trackText: { fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
   // Make and model side by side.
-  fields: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  fields: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   column: { flex: 1, minWidth: 0 },
+  // Shaped like gandini's field beside it (12 corners, its height), in green.
   locked: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    height: GUESS_ROW_H, backgroundColor: HIT_SOFT, borderRadius: 999, paddingHorizontal: 14,
+    minHeight: 44, backgroundColor: HIT_SOFT, borderRadius: 12, paddingHorizontal: 14,
   },
   lockedText: { flex: 1, color: COLOR_BLACK, fontSize: 15, fontWeight: '600' },
 });

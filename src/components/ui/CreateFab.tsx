@@ -64,7 +64,7 @@ export default function CreateFab() {
       <BlurView
         intensity={30}
         tint="dark"
-        experimentalBlurMethod="dimezisBlurView"
+        blurMethod="dimezisBlurView"
         style={StyleSheet.absoluteFill}
       />
       <View style={[StyleSheet.absoluteFill, styles.ringTint]} />

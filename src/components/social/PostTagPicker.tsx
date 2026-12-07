@@ -1,24 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
+import { TextField, Dropdown } from 'gandini';
+import type { IconName } from 'gandini';
 import { useRoomAbove } from '../../keyboard/FormScrollView';
 import { useGetPhotoSpotsQuery } from '../../api/orsApi';
 import { Image } from '../ui/AppImage';
 import Avatar, { type AvatarUser } from '../ui/Avatar';
-import { Search, X, Plus, User as UserIcon, Car as CarIcon, Flag, Users as UsersIcon, MapPin } from 'lucide-react-native';
+import { Search, X, User as UserIcon, Car as CarIcon, Flag, Users as UsersIcon, MapPin } from 'lucide-react-native';
 import { SpotPicker } from '../../photography';
 import {
   useSearchQuery, useGetPreviouslyTaggedPhotoSpotsQuery, useGetPreviouslyTaggedUsersQuery,
 } from '../../api/apiService';
 import GarageCarStrip from './GarageCarStrip';
 import TagCardStrip, { type TagCard } from './TagCardStrip';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
-import { attachedList } from '../ui/attachedList';
+import { toPerson } from '../../utils/person';
 import { firstGalleryUrl, imageUrl, carHeroUrl } from '../../utils/image';
 import { useColors } from '../../hooks/useColors';
 import { useAppSelector } from '../../store/store';
 import { contrastText, useBrandColor } from '../../hooks/useBrandColor';
-import { PILL_RADIUS, COLOR_WHITE, COLOR_BLACK } from '../../constants/config';
+import { PILL_RADIUS, COLOR_WHITE, COLOR_BLACK, FORM_RADIUS, INPUT_TEXT } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { avatarColorFor, initialsFor } from '../../utils/avatarColor';
 
@@ -45,6 +46,9 @@ export const userTag = (u: any): TagItem => ({
   image: u.gallery?.[0]?.filename ?? u.profilePicture ?? null,
   avatarUser: u,
 });
+
+/** A kind's glyph, on a suggestion with no picture. */
+const KIND_ICON: Record<TagKind, IconName> = { user: 'user', car: 'car', event: 'calendar', group: 'users', spot: 'pin' };
 
 /** The most a row's suggestions take before they scroll — about five rows. */
 const SUGGEST_MAX_H = 220;
@@ -142,8 +146,6 @@ export function TagChip({ tag: t, accent, onPress, Icon }: {
  * tagged lately (captioned "Recently tagged" on the spots card).
  */
 function TagRow({ title, placeholder, Icon, accent, query, onQuery, selected, suggestions, onToggle, above }: RowProps) {
-  const colors = useColors();
-  const surface = useInputSurface();
   const selectedIds = new Set(selected.map((t) => t.id));
   const typing = query.trim().length >= 2;
   const list = suggestions.filter((i) => !selectedIds.has(i.id)).slice(0, 8);
@@ -175,62 +177,40 @@ function TagRow({ title, placeholder, Icon, accent, query, onQuery, selected, su
           never push the form around. Content that moved as you typed also
           had the form re-scrolling under the field on every keystroke. */}
       <View ref={room.ref} collapsable={false} style={styles.searchWrap}>
-        {suggesting && (
-          <View style={[attachedList.listAbove, styles.suggestBox, { borderColor: colors.inputBorder }]}>
-            {query.trim().length === 1 ? (
-              <Text style={[styles.hint, { color: colors.grey }]}>Keep typing…</Text>
-            ) : list.length > 0 ? (
+        <TextField
+          value={query}
+          onChange={onQuery}
+          onFocus={room.onFocus}
+          onBlur={room.onBlur}
+          placeholder={placeholder}
+          icon="search"
+          clearable
+          keyboard="search"
+          autoCorrect={false}
+          autoCapitalize="none"
+          dropdown={!suggesting ? null
+            : query.trim().length === 1 ? <Dropdown message="Keep typing…" />
+            : list.length > 0 ? (
               <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{ maxHeight: room.maxHeight }}>
-                {list.map((s, i) => (
-                  <TouchableOpacity
-                    key={s.id}
-                    style={[styles.suggestRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
-                    onPress={() => { onToggle(s); onQuery(''); }}
-                    activeOpacity={0.7}
-                  >
-                    {/* A picture of the thing, so two "911"s or two Matts
-                        can be told apart before one's tagged. A member's is
-                        their avatar; a car's or an event's the first photo,
-                        or the kind's glyph when it has none. */}
-                    {s.kind === 'user' ? (
-                      <Avatar user={s.avatarUser ?? { username: s.label.replace(/^@/, '') }} size={30} />
-                    ) : s.image ? (
-                      <Image source={{ uri: s.image }} style={[styles.suggestThumb, { backgroundColor: colors.segment }]} contentFit="cover" transition={100} />
-                    ) : (
-                      <View style={[styles.suggestThumb, styles.suggestThumbEmpty, { backgroundColor: colors.segment }]}>
-                        <Icon size={14} color={colors.grey} />
-                      </View>
-                    )}
-                    <Text style={[styles.suggestText, { color: colors.fg }]} numberOfLines={1}>{s.label}</Text>
-                    <Plus size={16} color={accent} />
-                  </TouchableOpacity>
-                ))}
+                {/* A picture of the thing, so two "911"s or two Matts can be
+                    told apart before one's tagged. A member's is their
+                    avatar; a car's or an event's the first photo, or the
+                    kind's glyph when it has none. */}
+                <Dropdown
+                  accent={accent}
+                  rows={list.map((t) => ({
+                    key: t.id,
+                    item: t.kind === 'user'
+                      ? { id: t.id, label: t.label, person: toPerson(t.avatarUser ?? { username: t.label.replace(/^@/, '') }) }
+                      : { id: t.id, label: t.label, photoUri: t.image ?? null, icon: KIND_ICON[t.kind] },
+                    add: true,
+                    onPress: () => { onToggle(t); onQuery(''); },
+                  }))}
+                />
               </ScrollView>
-            ) : (
-              <Text style={[styles.hint, { color: colors.grey }]}>No matches</Text>
-            )}
-          </View>
-        )}
-        <View style={[styles.inputBox, surface, suggesting && attachedList.fieldOpenAbove]}>
-          <Search size={15} color={colors.grey} />
-          <TextInput
-            style={[styles.input, { color: colors.fg }]}
-            value={query}
-            onChangeText={onQuery}
-            onFocus={room.onFocus}
-            onBlur={room.onBlur}
-            placeholder={placeholder}
-            placeholderTextColor={colors.placeholder}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => onQuery('')} hitSlop={6}>
-              <X size={15} color={colors.grey} />
-            </TouchableOpacity>
-          )}
-        </View>
+            )
+            : <Dropdown message="No matches" />}
+        />
       </View>
     </TagCardFrame>
   );
@@ -273,7 +253,6 @@ function SpotTagRow({ selected, onToggle, onCreate }: {
   onCreate?: (name: string) => void;
 }) {
   const colors = useColors();
-  const surface = useInputSurface();
   const accent = useBrandColor();
   const onAccent = contrastText(accent);
   const { data: previous } = useGetPreviouslyTaggedPhotoSpotsQuery();
@@ -345,7 +324,7 @@ function SpotTagRow({ selected, onToggle, onCreate }: {
         }}
         onCreateNew={(name) => onCreate?.(name)}
         // The same box and search glyph as the other tag searches.
-        boxStyle={[styles.inputBox, surface]}
+        boxStyle={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}
         leading={<Search size={15} color={colors.grey} />}
         inputStyle={[styles.input, { color: colors.fg }]}
       />
@@ -480,25 +459,14 @@ const styles = StyleSheet.create({
   chipText:     { color: COLOR_WHITE, fontSize: 12, fontFamily: FONT_INTER.bold, maxWidth: 150 },
 
   // Outlined like the form's other fields.
-  inputBox:     { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
-  input:        { ...INPUT_TEXT_STYLE, flex: 1, padding: 0 },
+  // The spot picker's search box (SpotPicker draws it) — the form-field look.
+  inputBox:     { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderRadius: FORM_RADIUS },
+  input:        { ...INPUT_TEXT, flex: 1, padding: 0 },
 
   // Raised for good, not only while the list shows — a zIndex that changes
   // re-orders the native views and the field loses focus mid-word.
   searchWrap:   { zIndex: 20, elevation: 20 },
-  // Hangs off the top of the field, over whatever's above it.
-  // Sits on the field's top edge — the rest of the look is attachedList.listAbove.
-  suggestBox:   {
-    position: 'absolute', left: 0, right: 0, bottom: '100%',
-    boxShadow: '0px -6px 18px rgba(0, 0, 0, 0.45)',
-  },
   suggestHeader:{ fontSize: 11, fontFamily: FONT_INTER.bold, textTransform: 'uppercase', letterSpacing: 0.4, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
-  suggestRow:   { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 9 },
-  suggestText:  { flex: 1, fontSize: 14, fontFamily: FONT_INTER.semibold },
-  // Rounded square for a car or an event; the member's avatar is a circle.
-  suggestThumb: { width: 34, height: 34, borderRadius: 8 },
-  suggestThumbEmpty: { alignItems: 'center', justifyContent: 'center' },
 
-  hint:         { fontSize: 13, paddingVertical: 10, paddingHorizontal: 12 },
   tileInitials: { fontSize: 24, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, letterSpacing: 0.5 },
 });

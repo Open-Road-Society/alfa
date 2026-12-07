@@ -62,7 +62,7 @@ export interface MarketplaceFindSubmitResult {
 
 /**
  * "Be notified of new finds" (GET/PUT api/finds/alerts). `enabled` is the
- * `pro_finds_new` push row in notification settings; `area` is a
+ * `marketplace_finds` push row in notification settings; `area` is a
  * LocationChoice ('all', 'near:250', 'state:WA', a region key), measured
  * from the profile zip for near me — `has_location` says whether there is one.
  */

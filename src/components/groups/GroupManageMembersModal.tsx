@@ -1,19 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, FlatList, Alert } from 'react-native';
+import { View, StyleSheet, FlatList, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search, X, ShieldCheck, ShieldOff, UserMinus } from 'lucide-react-native';
-import { TextInput } from '../../theme/Text';
+import { ShieldCheck, ShieldOff, UserMinus } from 'lucide-react-native';
+import { TextField } from 'gandini';
 import {
   useGetGroupMembersQuery,
   useRemoveGroupMemberMutation,
   useUpdateGroupMemberTypeMutation,
 } from '../../api/apiService';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
 import EmptyState from '../ui/EmptyState';
 import MemberRow from '../members/MemberRow';
 import { useAppSelector } from '../../store/store';
-import { useColors } from '../../hooks/useColors';
 
 /**
  * Manage a group's members — admins only, from the group's ⋯. Built like
@@ -30,8 +28,6 @@ export default function GroupManageMembersModal({ groupId, visible, onClose }: {
   visible: boolean;
   onClose: () => void;
 }) {
-  const c = useColors();
-  const surface = useInputSurface();
   const insets = useSafeAreaInsets();
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   const [query, setQuery] = useState('');
@@ -104,24 +100,16 @@ export default function GroupManageMembersModal({ groupId, visible, onClose }: {
     <SharedModal visible={visible} onClose={onClose} title="Manage members" fullHeight edgeToEdge>
       {/* Outside the list, so it stays put while the names scroll under it. */}
       <View style={styles.searchWrap}>
-        <View style={[styles.searchBar, surface]}>
-          <Search size={16} color={c.grey} />
-          <TextInput
-            style={[styles.searchInput, INPUT_TEXT_STYLE, { color: c.fg }]}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search members…"
-            placeholderTextColor={c.placeholder}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-              <X size={16} color={c.grey} />
-            </TouchableOpacity>
-          )}
-        </View>
+        <TextField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search members…"
+          icon="search"
+          clearable
+          keyboard="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
       </View>
 
       <FlatList
@@ -155,8 +143,6 @@ export default function GroupManageMembersModal({ groupId, visible, onClose }: {
 
 const styles = StyleSheet.create({
   searchWrap: { paddingHorizontal: PANE_GUTTER, paddingTop: 12, paddingBottom: 4 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, paddingVertical: 11 },
-  searchInput: { flex: 1, padding: 0 },
   list: { flex: 1 },
   // The app's member row carries its own side margin; the pane's gutter is trimmed to match.
   listContent: { paddingTop: 8 },

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
 import Sheet from '../Sheet';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import Button from '../ui/Button';
 import MakeModelFields from '../MakeModelFields';
 import { FilterChoiceRow, FilterLabel } from '../ui/FilterSummaryRow';
@@ -166,7 +166,7 @@ export default function ProVideoDetailsSheet({ visible, onClose, picked, video, 
         ) : null}
 
         <FilterLabel>Title</FilterLabel>
-        <FormInput value={title} onChangeText={setTitle} placeholder="What's it called?" maxLength={120} returnKeyType="next" />
+        <TextField value={title} onChange={setTitle} placeholder="What's it called?" maxLength={120} returnKey="done" />
 
         {meta?.categories?.length ? (
           <FilterChoiceRow<string>
@@ -182,12 +182,12 @@ export default function ProVideoDetailsSheet({ visible, onClose, picked, video, 
           <>
             <FilterLabel>The car (optional)</FilterLabel>
             <MakeModelFields make={make} model={model} onMakeChange={setMake} onModelChange={setModel} hideMissingLink />
-            <FormInput value={year} onChangeText={(t) => setYear(t.replace(/\D/g, '').slice(0, 4))} placeholder="Year" keyboardType="number-pad" maxLength={4} />
+            <TextField value={year} onChange={(t) => setYear(t.replace(/\D/g, '').slice(0, 4))} placeholder="Year" keyboard="numeric" maxLength={4} />
           </>
         ) : null}
 
         <FilterLabel>Description (optional)</FilterLabel>
-        <FormInput value={description} onChangeText={setDescription} placeholder="Tell people about it" multiline maxLength={5000} />
+        <TextField value={description} onChange={setDescription} placeholder="Tell people about it" multiline minLines={4} maxLength={5000} />
 
         {/* Who and what's in it. It shows on their pages, and they're told once it's up. */}
         <FilterLabel>Tag Drivers, Cars & Events</FilterLabel>

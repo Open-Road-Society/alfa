@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Alert, Image, Dimensions,
 } from 'react-native';
@@ -6,18 +6,16 @@ import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { BlurView } from 'expo-blur';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Eye, EyeOff } from 'lucide-react-native';
+import { TextField } from 'gandini';
 import { COLOR_ERROR_BG, COLOR_WHITE } from '../../constants/config';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 import { useAppDispatch, useAppSelector } from '../../store/store';
 import { userLogin, clearError, type LoginRejection } from '../../store/authSlice';
 import Button from '../../components/ui/Button';
-import FormInput from '../../components/ui/FormInput';
 import CrossfadeBackground from '../../components/ui/CrossfadeBackground';
 import { SPLASH_IMAGES } from '../../constants/splash';
 import { colors } from '../../constants/colors';
-import { useColors } from '../../hooks/useColors';
 import type { AuthScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import GoogleSignInButton from '../../components/auth/GoogleSignInButton';
@@ -29,11 +27,10 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
   const { loading, error, sessionExpired } = useAppSelector((s) => s.auth);
   /** Google's own failures, which never reach the auth slice's `error`. */
   const [googleError, setGoogleError] = useState<string | null>(null);
-  const colors = useColors();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const passwordRef = useRef<any>(null);
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
@@ -101,38 +98,31 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
             )}
 
             <View style={styles.field}>
-              <Text style={styles.label}>Email or Username</Text>
-              <FormInput
+              <TextField
+                label="Email or Username"
                 value={email}
-                onChangeText={setEmail}
-                placeholder=""
+                onChange={setEmail}
                 autoCapitalize="none"
-                keyboardType="default"
                 autoCorrect={false}
-                textContentType="username"
                 autoComplete="username"
+                returnKey="next"
+                onSubmit={() => passwordRef.current?.focus()}
               />
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Password</Text>
-              <View style={styles.inputWrap}>
-                <FormInput
-                  style={styles.inputWithEye}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder=""
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  textContentType="password"
-                  autoComplete="current-password"
-                />
-                <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowPassword(v => !v)} hitSlop={8}>
-                  {showPassword
-                    ? <Eye size={18} color={colors.grey} />
-                    : <EyeOff size={18} color={colors.grey} />}
-                </TouchableOpacity>
-              </View>
+              <TextField
+                label="Password"
+                value={password}
+                onChange={setPassword}
+                secure
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="current-password"
+                returnKey="go"
+                inputRef={passwordRef}
+                onSubmit={handleLogin}
+              />
             </View>
 
             <TouchableOpacity
@@ -239,15 +229,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT_INTER.medium,
   },
   field: { marginBottom: 12 },
-  inputWrap: { position: 'relative' },
-  inputWithEye: { paddingRight: 44 },
-  eyeBtn: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
-  label: {
-    fontSize: 12,
-    fontFamily: FONT_INTER.semibold,
-    marginBottom: 4,
-    color: COLOR_WHITE,
-  },
   forgotLink: {
     alignSelf: 'flex-end',
     marginBottom: 20,

@@ -1,12 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { MapPin, Search } from 'lucide-react-native';
+import { MapPin } from 'lucide-react-native';
 import AddressField from '../ui/AddressField';
 import { ChoiceCardRow, type ChoiceCardItem } from './PostToSelector';
 import { TagCardFrame, ROW_PAD } from './PostTagPicker';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { useGetRecentPostPlacesQuery } from '../../api/apiService';
-import { useColors } from '../../hooks/useColors';
 import { useAppSelector } from '../../store/store';
 import type { PlaceDetail, PostPlace } from '../../types/api';
 
@@ -58,7 +57,6 @@ export default function PostLocationField({ value, onChange, framed = true }: {
    */
   framed?: boolean;
 }) {
-  const colors = useColors();
   const brand = useBrandColor();
   const signedIn = useAppSelector((s) => !!s.auth.userInfo?.user_id);
   // Signed-in only on the server; asking without a session is a 401 for nothing.
@@ -107,27 +105,20 @@ export default function PostLocationField({ value, onChange, framed = true }: {
 
       {/* The search, until a place is picked — one place per post. The same
           box and search glyph as the tag searches above it, and like theirs,
-          its suggestions open above the field, clear of the keyboard. The
-          glyph is pinned to the bottom, over the input's left padding, so the
-          list opening above doesn't carry it along. */}
+          its suggestions open above the field, clear of the keyboard. */}
       {!value && (
-        <View>
-          <AddressField
-            value={query}
-            onChangeText={onQuery}
-            onPlacePicked={(detail) => {
-              const found = postPlaceFrom(detail, latest.current);
-              if (found) pick(found);
-            }}
-            placeholder="Search for a place…"
-            inputStyle={styles.input}
-            // Low on the form, so under the field is where the keyboard is.
-            above
-          />
-          <View style={styles.searchIcon} pointerEvents="none">
-            <Search size={15} color={colors.grey} />
-          </View>
-        </View>
+        <AddressField
+          value={query}
+          onChangeText={onQuery}
+          onPlacePicked={(detail) => {
+            const found = postPlaceFrom(detail, latest.current);
+            if (found) pick(found);
+          }}
+          placeholder="Search for a place…"
+          icon="search"
+          // Low on the form, so under the field is where the keyboard is.
+          above
+        />
       )}
     </>
   );
@@ -137,19 +128,8 @@ export default function PostLocationField({ value, onChange, framed = true }: {
   ) : body;
 }
 
-/** The search box's height — the glyph is centred against it. */
-const INPUT_H = 42;
-
 const styles = StyleSheet.create({
   recents: { marginBottom: 12 },
   // Nothing under the row once a place is picked.
   recentsPicked: { marginBottom: 0 },
-
-  // AddressField's FormInput at PostTagPicker's inputBox height, with room on
-  // the left for the glyph laid over it.
-  input: { height: INPUT_H, paddingLeft: 35, paddingRight: 12, paddingVertical: 0 },
-  searchIcon: {
-    position: 'absolute', left: 12, bottom: 0, height: INPUT_H, zIndex: 21, elevation: 21,
-    justifyContent: 'center',
-  },
 });

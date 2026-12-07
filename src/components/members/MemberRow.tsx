@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 import { MessageCircle, UserMinus } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
-import { MemberRow as Row } from 'gandini';
+import { MemberRow as Row, notify } from 'gandini';
 import ActionSheet from '../ui/ActionSheet';
 import type { SummaryOrigin } from '../ui/SummaryModal';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import {
   useGetCarsQuery, useGetPostsQuery, useGetFollowStatusQuery, useFollowUserMutation, useUnfollowUserMutation,
 } from '../../api/apiService';
@@ -19,8 +19,9 @@ import type { User } from '../../types/api';
  * A member in a list — gandini's MemberRow, which murray's members page
  * draws too. Here: the counts and follow state, and what each tap does.
  * The round follow button follows; the ⋯ beside it offers Message, and Unfollow once followed.
+ * A follow that goes through says so in the header (gandini's notify); one that fails says that.
  */
-export default function MemberRow({ user, onPress, isFollowing: known, showStats = true, compact = false, small = false, admin = false, end, extraOptions, style }: {
+export default function MemberRow({ user, onPress, isFollowing: known, showStats = true, compact = false, small = false, dense = false, admin = false, end, extraOptions, style }: {
   user: User;
   onPress: (origin?: SummaryOrigin | null) => void;
   isFollowing?: boolean;
@@ -29,6 +30,8 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
   compact?: boolean;
   /** A smaller face — two rows side by side. */
   small?: boolean;
+  /** Tighter, with a smaller face — a long list in a panel (who liked something). */
+  dense?: boolean;
   /** In place of the row's own side margins — a grid cell. */
   style?: StyleProp<ViewStyle>;
   /** A group admin — the Admin pill. */
@@ -56,9 +59,15 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
     setPending(next);
     try {
       await (next ? follow(user.username) : unfollow(user.username)).unwrap();
+      // The round button goes as soon as it's tapped; this says it worked.
+      if (next) notify(`Following @${user.username}`);
     } catch (err: any) {
       setPending(null);
-      Alert.alert(next ? "Couldn't follow" : "Couldn't unfollow", err?.data?.message ?? err?.message ?? 'Please try again.');
+      notify({
+        tone: 'error',
+        message: next ? `Couldn't follow @${user.username}` : `Couldn't unfollow @${user.username}`,
+        detail: err?.data?.message ?? err?.message ?? 'Please try again.',
+      });
     }
   };
 
@@ -70,6 +79,9 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
         compact={compact}
         admin={admin}
         small={small}
+        dense={dense}
+        // Your own row has no follow control; its ⋯ carries what you can do to it (Unlike).
+        onMenu={isMe && extraOptions?.length ? () => setMenu(true) : undefined}
         counts={showStats ? { cars: carsData?.total ?? 0, posts: postsData?.total ?? 0 } : undefined}
         follow={isMe || !user.username ? undefined : {
           following: isFollowing,
@@ -86,8 +98,10 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
         onClose={() => setMenu(false)}
         title={`@${user.username}`}
         options={[
-          { label: 'Message', Icon: MessageCircle, onPress: () => (navigation as any).navigate('ComposeMessage', { userId: user.user_id, username: user.username }) },
-          ...(isFollowing ? [{ label: 'Unfollow', Icon: UserMinus, destructive: true, onPress: () => set(false) }] : []),
+          ...(isMe ? [] : [
+            { label: 'Message', Icon: MessageCircle, onPress: () => (navigation as any).navigate('ComposeMessage', { userId: user.user_id, username: user.username }) },
+            ...(isFollowing ? [{ label: 'Unfollow', Icon: UserMinus, destructive: true, onPress: () => set(false) }] : []),
+          ]),
           ...(extraOptions ?? []),
         ]}
       />

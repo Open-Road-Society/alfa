@@ -2,10 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Keyboard, Platform } from 'react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from './SummaryModal';
-import FormInput from './FormInput';
+import { TextField } from 'gandini';
 import { useSendFeedbackMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
-import { colors as palette } from '../../constants/colors';
 import { APP_VERSION } from '../../utils/appVersion';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
@@ -67,19 +66,18 @@ export default function FeedbackModal({ visible, origin, onClose }: {
         ) : (
           <>
             <Text style={[styles.title, { color: colors.fg }]}>Bugs & feature requests</Text>
-            <FormInput
+            <TextField
               multiline
-              style={[styles.input, error && { borderColor: palette.red }]}
+              minLines={5}
+              maxLines={10}
               value={message}
-              onChangeText={(t) => { setMessage(t); if (error) setError(null); }}
+              onChange={(t) => { setMessage(t); if (error) setError(null); }}
               placeholder="What went wrong, or what would you like to see?"
-              textAlignVertical="top"
-              editable={!isLoading}
+              disabled={isLoading}
               maxLength={5000}
               autoFocus
-              accessibilityLabel="Bug report or feature request"
+              error={error}
             />
-            {error ? <Text style={styles.error}>{error}</Text> : null}
             <View style={styles.buttons}>
               <TouchableOpacity
                 style={[styles.button, styles.cancel]}
@@ -113,8 +111,6 @@ const styles = StyleSheet.create({
   body:    { padding: 20, paddingTop: 22, gap: 12 },
   title:   { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3, paddingRight: 36 },
   copy:    { fontSize: 14, lineHeight: 20 },
-  input:   { minHeight: 140, maxHeight: 260 },
-  error:   { fontSize: 13, color: palette.red, marginTop: -4 },
   buttons: { flexDirection: 'row', gap: 10 },
   button:  {
     flex: 1, minHeight: 48, borderRadius: COMMON_RADIUS,

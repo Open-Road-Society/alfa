@@ -7,7 +7,7 @@ import PollVotersSheet from './PollVotersSheet';
 import { type SummaryOrigin } from '../ui/SummaryModal';
 import { useVotePollMutation, useUnvotePollMutation } from '../../api/apiService';
 import type { Post, PollOptionSummary } from '../../types/api';
-import { toPerson } from './PostContextRow';
+import { toPerson } from '../../utils/person';
 
 /**
  * A post's poll, for gandini: the options boiled down to what's drawn, the

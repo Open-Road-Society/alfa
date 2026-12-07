@@ -163,7 +163,7 @@ export interface FeedPreferences {
 export type FeedSort = 'auto' | 'recent' | 'popular' | 'following';
 
 /** The kinds of row the home feed mixes — one switch each. */
-export type FeedContentKey = 'posts' | 'cars' | 'mods' | 'galleries' | 'routes' | 'groups';
+export type FeedContentKey = 'posts' | 'cars' | 'mods' | 'galleries' | 'routes' | 'spots' | 'groups';
 export type FeedContent = Record<FeedContentKey, boolean>;
 
 export interface EmailSettings {
@@ -566,7 +566,7 @@ export interface CarSpotDay {
 }
 
 /** The Daily Games, as the home feed's "played today" row names them. Trivia was retired. */
-export type SpotGameKind = 'car' | 'auction';
+export type SpotGameKind = 'car' | 'auction' | 'hard';
 
 /** A finished car game, spoiler-free: how it went, not what the car was. */
 export interface SpotDayCar {
@@ -586,10 +586,23 @@ export interface SpotDayCar {
  */
 export interface SpotDayAuction { score: number; off_pct: number | null; bullseye: boolean }
 
+/** A finished Guess the Car Hard game, spoiler-free. */
+export interface SpotDayHard {
+  won: boolean;
+  attempts: number;
+  hint_used: boolean;
+  time_ms: number | null;
+  score: number | null;
+  /** One row per guess: make · model · generation · year, each hit, close (the year only) or miss. */
+  grid: ('hit' | 'close' | 'miss')[][];
+}
+
 /** One member's Car Spotter day: each game null when it wasn't played. */
 export interface SpotDayGames {
   car: SpotDayCar | null;
   auction: SpotDayAuction | null;
+  /** Left out by a server from before the game. */
+  hard?: SpotDayHard | null;
 }
 
 /** GET api/carspot/feed/today — today's games from every Pro member who's played (Pro only), and yours. `trivia` comes back null and is ignored. */
@@ -1246,6 +1259,8 @@ export interface GroupDiscussionPost {
   gallery?: GalleryItem[];
   type?: string;
   category?: string;
+  /** Its optional link — http(s), checked by the server. */
+  url?: string;
   upvotes?: number;
   downvotes?: number;
   /**
@@ -2293,6 +2308,8 @@ export interface CarGeneration {
   end?: number | null;
   /** "<make> <name>" reads on its own — "Porsche 993", "BMW E30". */
   standalone?: boolean;
+  /** The name without any year — what Guess the Car Hard's players pick ("1972 Vantage" → "Vantage (1)"). */
+  label?: string;
 }
 
 /** A member's paid membership, as horacio's `publicSubscription` reports it. */

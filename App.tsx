@@ -18,6 +18,7 @@ import { FONT_FILES } from './src/constants/fonts';
 import { store } from './src/store/store';
 import RootNavigator from './src/navigation/RootNavigator';
 import OfflineOverlay from './src/components/ui/OfflineOverlay';
+import HeaderNoticeHost from './src/components/ui/HeaderNoticeHost';
 import AppErrorBoundary from './src/components/ui/AppErrorBoundary';
 import { AppPushView } from './src/components/ui/SlidePanel';
 import { configureImageMemory } from './src/components/ui/AppImage';
@@ -72,6 +73,8 @@ export default function App() {
           </AppErrorBoundary>
           </PortalHost>
           </AppPushView>
+          {/* gandini's header notices ("Following @…"), over whatever screen is up. */}
+          <HeaderNoticeHost />
           </ProPurchaseProvider>
           {/* Last child, so it covers the navigator rather than being covered
               by it — an outage has to be answerable from whatever screen the

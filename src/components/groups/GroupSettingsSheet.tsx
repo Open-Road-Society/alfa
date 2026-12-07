@@ -3,7 +3,7 @@ import {
   View, StyleSheet, TouchableOpacity, Alert, ActivityIndicator,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import GroupCarsField from './GroupCarsField';
 import { groupCarsOf } from '../../utils/groupCars';
 import type { GroupCar } from '../../types/api';
@@ -322,19 +322,21 @@ export function GroupSettingsBody({
 
             {isAdmin ? (
               <View style={styles.editBlock}>
-                <Text style={[styles.fieldLabel, { color: c.grey }]}>Name</Text>
-                <FormInput
+                <TextField
+                  label="Name"
                   value={title}
-                  onChangeText={setTitle}
+                  onChange={setTitle}
                   placeholder="Group name"
                 />
 
-                <Text style={[styles.fieldLabel, { color: c.grey, marginTop: 14 }]}>Tagline</Text>
-                <FormInput
-                  value={subtitle}
-                  onChangeText={setSubtitle}
-                  placeholder="A short line under the name"
-                />
+                <View style={styles.nextField}>
+                  <TextField
+                    label="Tagline"
+                    value={subtitle}
+                    onChange={setSubtitle}
+                    placeholder="A short line under the name"
+                  />
+                </View>
 
                 {/* The cars it's about — each puts it on that make's page, and
                     the model's too when there is one. All optional. */}
@@ -474,14 +476,15 @@ export function GroupSettingsBody({
                 <Text style={[styles.dangerBody, { color: c.grey, marginTop: 12 }]}>
                   Type <Text style={{ color: c.fg, fontWeight: '700' }}>{group?.title}</Text> to confirm.
                 </Text>
-                <FormInput
-                  style={{ marginTop: 8 }}
-                  value={deleteConfirm}
-                  onChangeText={setDeleteConfirm}
-                  placeholder={group?.title}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
+                <View style={styles.confirmField}>
+                  <TextField
+                    value={deleteConfirm}
+                    onChange={setDeleteConfirm}
+                    placeholder={group?.title}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
 
                 <TouchableOpacity
                   style={[
@@ -504,6 +507,8 @@ export function GroupSettingsBody({
 }
 
 const styles = StyleSheet.create({
+  nextField: { marginTop: 14 },
+  confirmField: { marginTop: 8 },
   scroll:      { paddingBottom: 40 },
   section:     { borderBottomWidth: StyleSheet.hairlineWidth },
   sectionTitle:{ paddingHorizontal: PANE_GUTTER, paddingVertical: 8, fontSize: 12, fontFamily: FONT_INTER.extrabold, textTransform: 'uppercase', letterSpacing: 0.5 },

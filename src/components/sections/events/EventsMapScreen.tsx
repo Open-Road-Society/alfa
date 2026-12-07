@@ -46,6 +46,10 @@ export default function EventsMapScreen({ headerPad, bottomPad }: SectionScreenP
     <View style={ss.fill}>
       <EventsMapView
         events={mapped}
+        // Near me from the phone's position: start on the member, the near-me circle filling the map.
+        center={location.params.near_lat != null && location.params.near_lng != null
+          ? { lat: Number(location.params.near_lat), lng: Number(location.params.near_lng), miles: location.radius }
+          : null}
         // No sheet to close first here: straight to the event.
         onOpenEvent={(e) => openEventSheet({ eventId: e.internal_id, occurrenceDate: e.occurrence_date })}
         topInset={headerPad + 6}

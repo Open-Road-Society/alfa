@@ -31,8 +31,8 @@ import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, COLOR_COUNT_BADGE, APP_
 import { colors, withAlpha } from '../../constants/colors';
 import { useCountBadge } from '../../hooks/useCountBadge';
 import HomeMessageBanner, { useHomeMessageInset, collapseLift } from '../homeMessages/HomeMessageBanner';
-import { Tabs, Button, Avatar as GAvatar, SPACE, SIZE, AVATAR_SIZE } from 'gandini';
-import { toPerson } from '../social/PostContextRow';
+import { Tabs, TABS_HEIGHT, Button, Avatar as GAvatar, SPACE, SIZE, AVATAR_SIZE } from 'gandini';
+import { toPerson } from '../../utils/person';
 import type { TabItem, IconName } from 'gandini';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -141,9 +141,11 @@ export function useHeaderPad({ tabs = false, subTabs = false, proSubTabs = false
 }
 
 /** gandini's Tabs: the tab and the track's padding round it. */
-const TAB_TRACK_H = SIZE.lg + SPACE.xs * 2;
+const TAB_TRACK_H = TABS_HEIGHT.md;
 
 /** The home sections' icons on their tabs, by key. */
+/** PRO's options' icons, by key — murray's ProSubTabs uses the same ones. The landing (PRO Home) is FeedScreen's LANDING. */
+const PRO_TAB_ICONS: Record<string, IconName> = { __landing: 'home', videos: 'video', games: 'gamepad', finds: 'binoculars', routes: 'route', market: 'bag' };
 const TAB_ICONS: Record<string, IconName> = { feed: 'home', events: 'calendar', groups: 'users', cars: 'car', members: 'user', photography: 'camera', spotting: 'eye' };
 
 /** The header's tabs as gandini's: an icon by key, Home icon-only, PRO (coloured) as gandini's Pro tab. */
@@ -338,7 +340,7 @@ function SubTabsRow({ tabs, value, onChange, action }: {
  * PRO's options, under the main tabs: the main row's own contained track at
  * the same gutters, the tabs scrolling inside it once they run past it. The
  * picked one on a Pro-red thumb, lettered black, sliding to it; the rest in
- * the Pro red, so the row reads as PRO's. Labels only.
+ * the Pro red, so the row reads as PRO's. Each with its icon (PRO_TAB_ICONS).
  */
 function ProTabsRow({ tabs, value, onChange }: {
   tabs: HeaderTab[];
@@ -348,7 +350,7 @@ function ProTabsRow({ tabs, value, onChange }: {
   return (
     <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.proSubRow, styles.subRowInner]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Tabs tone="pro" size="sm" items={tabs.map(({ key, label }) => ({ key, label }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
+        <Tabs tone="pro" size="sm" items={tabs.map(({ key, label }) => ({ key, label, icon: PRO_TAB_ICONS[key] }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
       </View>
     </Reanimated.View>
   );

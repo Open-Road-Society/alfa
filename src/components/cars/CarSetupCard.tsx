@@ -8,7 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { X } from 'lucide-react-native';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
 import PhotoPickerField from '../ui/PhotoPickerField';
-import FormInput from '../ui/FormInput';
+import { TextField } from 'gandini';
 import { useUpdateCarMutation, useCreateModMutation } from '../../api/apiService';
 import { uploadFile } from '../../utils/upload';
 import { useColors } from '../../hooks/useColors';
@@ -205,7 +205,6 @@ function PhotoPanel({ car, visible, origin, onClose }: PanelProps) {
 }
 
 function SpecsPanel({ car, visible, origin, onClose }: PanelProps) {
-  const colors = useColors();
   const [updateCar, { isLoading }] = useUpdateCarMutation();
   const [values, setValues] = useState<Record<string, string>>({});
   useEffect(() => { if (visible) setValues({}); }, [visible]);
@@ -234,16 +233,15 @@ function SpecsPanel({ car, visible, origin, onClose }: PanelProps) {
         <PanelHead title="Add the specs" hint="Whatever you know — anything left blank can be added later from Edit Car." />
         <View style={styles.fields}>
           {SPEC_FIELDS.map((f) => (
-            <View key={String(f.key)} style={styles.field}>
-              <Text style={[styles.label, { color: colors.grey }]}>{f.label}</Text>
-              <FormInput
-                value={values[f.key as string] ?? ''}
-                onChangeText={(v) => setValues((prev) => ({ ...prev, [f.key as string]: v }))}
-                keyboardType={f.keyboard ?? 'default'}
-                autoCapitalize="words"
-                autoCorrect={false}
-              />
-            </View>
+            <TextField
+              key={String(f.key)}
+              label={f.label}
+              value={values[f.key as string] ?? ''}
+              onChange={(v) => setValues((prev) => ({ ...prev, [f.key as string]: v }))}
+              keyboard={f.keyboard}
+              autoCapitalize="words"
+              autoCorrect={false}
+            />
           ))}
         </View>
         <SaveButton label="Save specs" onPress={save} busy={isLoading} disabled={!filled} />
@@ -253,7 +251,6 @@ function SpecsPanel({ car, visible, origin, onClose }: PanelProps) {
 }
 
 function ModPanel({ car, visible, origin, onClose }: PanelProps) {
-  const colors = useColors();
   const [createMod, { isLoading }] = useCreateModMutation();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -280,25 +277,20 @@ function ModPanel({ car, visible, origin, onClose }: PanelProps) {
     <SummaryModal visible={visible} origin={origin} onClose={onClose}>
       <View style={styles.panelBody}>
         <PanelHead title="Add a mod" hint="The first thing you've changed on it. A photo is optional." />
-        <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.grey }]}>What did you do?</Text>
-          <FormInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Coilovers, a new exhaust…"
-            placeholderTextColor={colors.greyDark}
-          />
-        </View>
-        <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.grey }]}>Notes</Text>
-          <FormInput
-            value={body}
-            onChangeText={setBody}
-            multiline
-            placeholder="Parts, cost, how it drives now"
-            placeholderTextColor={colors.greyDark}
-          />
-        </View>
+        <TextField
+          label="What did you do?"
+          value={title}
+          onChange={setTitle}
+          placeholder="Coilovers, a new exhaust…"
+        />
+        <TextField
+          label="Notes"
+          value={body}
+          onChange={setBody}
+          multiline
+          minLines={4}
+          placeholder="Parts, cost, how it drives now"
+        />
         <PhotoPickerField onPress={pick} compact title={picked.length ? 'Add more' : 'Add a photo'} />
         <PickedStrip picked={picked} onRemove={remove} />
         <SaveButton label="Add mod" onPress={save} busy={isLoading} disabled={!title.trim()} />
@@ -341,8 +333,6 @@ const styles = StyleSheet.create({
   panelTitle: { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3 },
   panelHint: { fontSize: 13, lineHeight: 18 },
   fields: { gap: 10 },
-  field: { gap: 4 },
-  label: { fontSize: 12, fontFamily: FONT_INTER.semibold },
   strip: { gap: 8 },
   thumb: { width: 72, height: 72, borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY },
   thumbX: {

@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { View, TouchableOpacity, ScrollView, StyleSheet, Dimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Check, ChevronDown, ChevronUp, Globe, Users } from 'lucide-react-native';
+import { Checkbox } from 'gandini';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
-import { COMMON_RADIUS, SURFACE_BLACK, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, SURFACE_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 export interface PostToGroup { internal_id: string; title?: string }
@@ -151,26 +152,9 @@ function ChoiceChecklist({ items }: { items: ChoiceCardItem[] }) {
     <View>
       <View style={styles.checkGrid}>
         {shown.map(({ key, label, active, onPress }) => (
-          <TouchableOpacity
-            key={key}
-            style={styles.checkItem}
-            onPress={onPress}
-            activeOpacity={0.7}
-            hitSlop={{ top: 4, bottom: 4 }}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: active }}
-            accessibilityLabel={label}
-          >
-            <View style={[
-              styles.checkBox,
-              active ? styles.checkBoxOn : { borderColor: colors.inputBorder },
-            ]}>
-              {active && <Check size={13} color={COLOR_BLACK} strokeWidth={3.5} />}
-            </View>
-            <Text style={[styles.checkLabel, { color: active ? COLOR_WHITE : colors.muted }]} numberOfLines={1}>
-              {label}
-            </Text>
-          </TouchableOpacity>
+          <View key={key} style={styles.checkItem}>
+            <Checkbox checked={active} onChange={() => onPress()} label={label} />
+          </View>
         ))}
       </View>
       {overflow && (
@@ -256,13 +240,7 @@ const styles = StyleSheet.create({
 
   // The checklist: each item as wide as its name, wrapping onto the next line.
   checkGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, columnGap: 20 },
-  checkItem: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '100%' },
-  checkBox: {
-    width: 22, height: 22, borderRadius: 6, borderWidth: 1.5,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  checkBoxOn: { backgroundColor: COLOR_WHITE, borderColor: COLOR_WHITE },
-  checkLabel: { flexShrink: 1, fontSize: 14, fontFamily: FONT_INTER.semibold },
+  checkItem: { maxWidth: '100%' },
   moreRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 14, paddingVertical: 2 },
   moreText: { fontSize: 13, fontFamily: FONT_INTER.semibold },
 });

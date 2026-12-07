@@ -1,6 +1,21 @@
 import { Platform } from 'react-native';
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+/**
+ * How the Daily Game's see-through header softens what scrolls under it.
+ * iOS 26 does it itself (scroll edge effects, on by default); a blur on top of
+ * that doubles up, and react-native-screens warns about the pair. Before 26
+ * there's no edge effect, so the blur does it — with the edge effects marked
+ * off, which they are there anyway, so the warning has nothing to flag.
+ */
+const IOS_26 = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
+const GAME_HEADER_SOFTENING = IOS_26
+  ? {}
+  : {
+      headerBlurEffect: 'systemChromeMaterialDark' as const,
+      scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } as const,
+    };
 import type { FeedStackParamList } from './types';
 import FeedScreen from '../screens/feed/FeedScreen';
 import PostDetailScreen from '../screens/feed/PostDetailScreen';
@@ -74,10 +89,12 @@ export default function FeedStackNavigator() {
         component={DailyGameScreen}
         options={{
           title: 'Daily Game',
-          // Transparent, so the game scrolls up under it (blurred on iOS);
-          // DailyGameScreen pads its content down by the header's height.
+          // Transparent, so the game scrolls up under it; DailyGameScreen
+          // pads its content down by the header's height. Softened on iOS:
+          // by the system's own scroll edge effect from iOS 26, by a blur
+          // before it — never both (see GAME_HEADER_SOFTENING).
           headerTransparent: true,
-          headerBlurEffect: 'systemChromeMaterialDark',
+          ...GAME_HEADER_SOFTENING,
           headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : APP_BG },
           headerShadowVisible: false,
           headerBackButtonDisplayMode: 'minimal',

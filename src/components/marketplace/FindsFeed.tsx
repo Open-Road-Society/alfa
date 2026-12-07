@@ -9,7 +9,7 @@ import { useColors } from '../../hooks/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation, useGetLoggedInUserQuery } from '../../api/apiService';
 import { ListingCard, Tap, MenuDots, shortTimeAgo } from 'gandini';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import { imageUrl } from '../../utils/image';
 import MasonryGrid from '../ui/MasonryGrid';
 import { GUTTER, SURFACE_DARK } from '../../constants/config';

@@ -2,15 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, ActivityIndicator, Alert,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
-import { Search, X, Check, UserPlus } from 'lucide-react-native';
+import { Text } from '../../theme/Text';
+import { TextField } from 'gandini';
+import { Check, UserPlus } from 'lucide-react-native';
 import {
   useSearchQuery,
   useGetGroupMembersQuery,
   useInviteGroupMemberMutation,
 } from '../../api/apiService';
 import UserByline from '../members/UserByline';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../ui/FormInput';
 import EmptyState from '../ui/EmptyState';
 import { useColors } from '../../hooks/useColors';
 import type { User } from '../../types/api';
@@ -49,7 +49,6 @@ export default function GroupInviteSearch({
   compact?: boolean;
 }) {
   const c = useColors();
-  const surface = useInputSurface();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   /** Who's been invited in this sitting, so their row can say so. */
@@ -109,25 +108,17 @@ export default function GroupInviteSearch({
 
   return (
     <View style={compact ? styles.bodyCompact : styles.body}>
-      <View style={[styles.searchBar, surface]}>
-        <Search size={16} color={c.grey} />
-        <TextInput
-          style={[styles.searchInput, INPUT_TEXT_STYLE, { color: c.fg }]}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search members by username…"
-          placeholderTextColor={c.placeholder}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoFocus={autoFocus}
-          returnKeyType="search"
-        />
-        {query.length > 0 && (
-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-            <X size={16} color={c.grey} />
-          </TouchableOpacity>
-        )}
-      </View>
+      <TextField
+        value={query}
+        onChange={setQuery}
+        placeholder="Search members by username…"
+        icon="search"
+        clearable
+        keyboard="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoFocus={autoFocus}
+      />
 
       {debounced.length < MIN_QUERY ? (
         <Text style={[styles.hint, { color: c.grey }]}>
@@ -194,11 +185,6 @@ export default function GroupInviteSearch({
 const styles = StyleSheet.create({
   body:        { padding: 16, paddingBottom: 40 },
   bodyCompact: { paddingTop: 4 },
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 9,
-    paddingHorizontal: 12, paddingVertical: 11,
-  },
-  searchInput: { flex: 1, padding: 0 },
   hint:   { fontSize: 13, marginTop: 16, textAlign: 'center' },
   loader: { marginTop: 24 },
 

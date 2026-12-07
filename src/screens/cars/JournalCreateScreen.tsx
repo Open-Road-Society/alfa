@@ -9,7 +9,7 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import * as ImagePicker from 'expo-image-picker';
 import { X, Plus } from 'lucide-react-native';
 import { Image } from '../../components/ui/AppImage';
-import FormInput from '../../components/ui/FormInput';
+import { TextField } from 'gandini';
 import PhotoPickerField from '../../components/ui/PhotoPickerField';
 import StickyFormFooter from '../../components/ui/StickyFormFooter';
 import SharedModal, { PANE_GRABBER_H } from '../../components/ui/SharedModal';
@@ -223,23 +223,23 @@ export default function JournalCreateScreen({ navigation, route }: AppScreenProp
 
         {/* The title, then the words — placeholders as their labels. */}
         <View style={styles.inputBlock}>
-          <FormInput
+          <TextField
             value={title}
-            onChangeText={setTitle}
+            onChange={setTitle}
+            a11yLabel="Title"
             placeholder="Title"
             autoCapitalize="sentences"
-            accessibilityLabel="Title"
           />
         </View>
         <View style={styles.inputBlock}>
-          <FormInput
+          <TextField
             value={body}
-            onChangeText={setBody}
+            onChange={setBody}
+            a11yLabel="Story"
             placeholder="The story — a memory, a bit of history, a note"
             multiline
-            numberOfLines={6}
+            minLines={6}
             autoCapitalize="sentences"
-            accessibilityLabel="Story"
           />
         </View>
 

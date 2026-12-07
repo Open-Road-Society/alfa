@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Keyboard,
 } from 'react-native';
@@ -58,6 +58,12 @@ function youtubeId(url?: string): string | null {
   return m ? m[1] : null;
 }
 
+/** "example.com" from a whole link — what the link button says. */
+function hostOf(url?: string): string | null {
+  const m = url?.match(/^https?:\/\/([^/?#:]+)/i);
+  return m ? m[1].replace(/^www\./i, '') : null;
+}
+
 interface Props {
   item: any | null;
   kind: Kind | null;
@@ -96,6 +102,13 @@ export default function GroupItemDetailModal({
   const [mentionedIds, setMentionedIds] = useState<string[]>([]);
   const [replyingTo, setReplyingTo] = useState<{ commentId: string; username: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  /**
+   * The item as its last edit here saved it. Some callers hold the item they
+   * opened rather than reading it back from the refreshed list, so without
+   * this the pane would show what it said before the edit until reopened.
+   */
+  const [saved, setSaved] = useState<any>(null);
+  useEffect(() => { setSaved(null); }, [item?.internal_id]);
 
   const entryType = kind ? ENTRY_TYPE[kind] : '';
   const id = item?.internal_id ?? '';
@@ -132,7 +145,7 @@ export default function GroupItemDetailModal({
     return <SharedModal visible={visible} onClose={onClose} title="" >{null as any}</SharedModal>;
   }
 
-  const d = item;
+  const d = saved?.internal_id === item.internal_id ? { ...item, ...saved } : item;
   /**
    * What this item's list is cached under: its group — or, for a post on a
    * car model's page, that model (see utils/carScope). Mutations refresh it.
@@ -146,7 +159,8 @@ export default function GroupItemDetailModal({
     ? postMediaList({ gallery, video_id: d.video_id })
     : legacyImage ? [{ kind: 'image', key: 'image', url: legacyImage }] : [];
   const kindLabel = kind === 'news' ? 'News' : kind === 'resource' ? 'Resource' : 'Discussion';
-  const ytId = kind === 'resource' ? youtubeId(d.url) : null;
+  // A link to a YouTube video plays here; any other link is a button below.
+  const ytId = kind === 'resource' || kind === 'discussion' ? youtubeId(d.url) : null;
 
   // Authors manage their own discussion posts and resources. The server also
   // lets group admins in, but only the author is offered the controls here.
@@ -243,9 +257,9 @@ export default function GroupItemDetailModal({
           {d.body ? <Text style={styles.text}>{stripHtml(d.body)}</Text> : null}
 
 
-          {/* Resource link */}
-          {kind === 'resource' && d.url && !ytId ? (
-            <SharedButton label="Open Link" Icon={ExternalLink} onPress={() => Linking.openURL(d.url)} full style={{ marginTop: 16 }} />
+          {/* Its link — a resource's or a discussion's. */}
+          {(kind === 'resource' || kind === 'discussion') && d.url && !ytId ? (
+            <SharedButton label={hostOf(d.url) ?? 'Open Link'} Icon={ExternalLink} onPress={() => Linking.openURL(d.url).catch(() => {})} full style={{ marginTop: 16 }} />
           ) : null}
 
           {/* Comments, ruled off from what they're about. */}
@@ -353,7 +367,9 @@ export default function GroupItemDetailModal({
             body: /<[a-z][^>]*>/i.test(d.body ?? '') ? stripHtml(d.body) : d.body,
             url: d.url,
             category: d.category,
+            gallery: d.gallery,
           }}
+          onSaved={(entry) => setSaved(entry)}
           visible={editOpen}
           onClose={() => setEditOpen(false)}
         />

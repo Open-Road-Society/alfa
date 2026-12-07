@@ -5,7 +5,7 @@ import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import Reanimated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { Check, Trash2, ChevronDown, ChevronUp, Archive, Link2, Settings, Plus } from 'lucide-react-native';
+import { Trash2, ChevronDown, ChevronUp, Archive, Link2, Settings, Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import {
   useGetCarTasksQuery,
@@ -16,7 +16,7 @@ import {
   useDeleteCarTaskMutation,
   useUpdateCarTaskPositionsMutation,
 } from '../../api/apiService';
-import FormInput from '../ui/FormInput';
+import { TextField, Checkbox } from 'gandini';
 import EmptyState from '../ui/EmptyState';
 import Spinner from '../ui/Spinner';
 import ActionSheet from '../ui/ActionSheet';
@@ -228,16 +228,16 @@ function TaskDialog({
         {/* Editing says so; a new task needs no heading over its own title. */}
         {isEdit && <Text style={[dialog.heading, { color: colors.fg }]}>Edit Task</Text>}
 
-        <FormInput
-          ref={titleRef}
+        <TextField
+          inputRef={titleRef}
           value={title}
-          onChangeText={setTitle}
+          onChange={setTitle}
           placeholder="e.g. Replace brake pads"
           // Only for a new task: editing one starts with the cursor jumping
           // into a field that's already filled in.
           autoFocus={!isEdit}
-          returnKeyType="done"
-          onSubmitEditing={submit}
+          returnKey="done"
+          onSubmit={submit}
         />
 
         {/* Optional, so pills rather than tabs: none lit to start, and a
@@ -267,20 +267,21 @@ function TaskDialog({
           <SubTabs options={categoryTabs} value={category} onChange={setCategory} inset={0} />
         </View>
 
-        <FormInput
-          style={dialog.textarea}
+        {/* Three lines to start — shorter than a paragraph field's usual, the panel is compact. */}
+        <TextField
           value={body}
-          onChangeText={setBody}
+          onChange={setBody}
           placeholder="Description (optional)"
           multiline
+          minLines={3}
         />
-        <FormInput
+        <TextField
           value={link}
-          onChangeText={setLink}
+          onChange={setLink}
           placeholder="Link (optional)"
           autoCapitalize="none"
           autoCorrect={false}
-          keyboardType="url"
+          keyboard="url"
         />
 
         {/* Cancel and Save at opposite ends — backing out and committing
@@ -323,8 +324,6 @@ const dialog = StyleSheet.create({
   anotherText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   card:       { padding: 16, paddingTop: 18, gap: 12 },
   heading:    { fontSize: 17, fontFamily: FONT_INTER.bold },
-  // Shorter than a FormInput paragraph's default — the panel is compact.
-  textarea:   { minHeight: 80 },
   tabs:       { marginHorizontal: -2 },
   pills:      { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pill:       { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
@@ -430,16 +429,7 @@ function TaskRow({
     <View style={taskRow.titleRow}>
       {/* The box — the only way to complete a task. */}
       <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-        <TouchableOpacity
-          style={[taskRow.check, task.completed && taskRow.checkDone]}
-          onPress={handleToggle}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: !!task.completed }}
-          accessibilityLabel={task.title}
-        >
-          {task.completed && <Check size={14} color={COLOR_WHITE} strokeWidth={3} />}
-        </TouchableOpacity>
+        <Checkbox checked={!!task.completed} onChange={handleToggle} a11yLabel={task.title} />
       </Animated.View>
       <Text
         style={[taskRow.title, { color: COLOR_WHITE }, task.completed && { textDecorationLine: 'line-through', color: colors.grey }]}
@@ -555,14 +545,6 @@ const taskRow = StyleSheet.create({
   rowDone: { opacity: 0.55 },
   swipeCog: { width: 64, alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  check: {
-    // A rounded square, dimmed white while empty — present without competing
-    // with the title. Ticked, it fills black and keeps the same edge.
-    width: 24, height: 24, borderRadius: 6, borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.42)',
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  checkDone: { backgroundColor: COLOR_BLACK },
   // Shrinks rather than fills, so the link icon sits against the end of the
   // title; the spacer after it takes the pill out to the row's end.
   title:    { flexShrink: 1, fontSize: 14, fontFamily: FONT_INTER.regular },

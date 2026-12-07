@@ -5,7 +5,7 @@ import { useGetCarsQuery, useGetUserGarageQuery, useGetFollowedCarsQuery, useGet
 import { useAppSelector } from '../../store/store';
 import { carHeroUrl } from '../../utils/image';
 import { useSummary } from '../../providers/SummaryProvider';
-import { carPreview } from '../cars/CarSummaryModal';
+import { carPreview } from '../../utils/carPreview';
 import { GUTTER } from '../../constants/config';
 import type { GarageCar } from '../../types/api';
 

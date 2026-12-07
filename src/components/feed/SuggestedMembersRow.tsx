@@ -5,7 +5,7 @@ import { useGetUsersQuery, useGetUserFollowingQuery, useGetUserByIdQuery, useGet
 import { useAppSelector } from '../../store/store';
 import { useSummary } from '../../providers/SummaryProvider';
 import { userPreview } from '../members/UserSummaryModal';
-import { toPerson } from '../social/PostContextRow';
+import { toPerson } from '../../utils/person';
 import { GUTTER } from '../../constants/config';
 
 /**

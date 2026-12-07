@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
@@ -18,9 +18,9 @@ import { useColors } from '../../hooks/useColors';
 import { colors } from '../../constants/colors';
 import type { AppScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
-import { COMMON_RADIUS, COLOR_DANGER, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
-import FormInput from '../../components/ui/FormInput';
+import { TextField } from 'gandini';
 
 type Props = AppScreenProps<'StoryDetails'>;
 
@@ -32,6 +32,8 @@ export default function StoryDetailsScreen({ route }: Props) {
   const [createPost, { isLoading }] = useCreatePostMutation();
 
   const [title, setTitle] = useState('');
+  /** The caption, which return in the title moves to. */
+  const captionRef = useRef<any>(null);
   const [body, setBody] = useState('');
 
   const handleSubmit = async () => {
@@ -93,27 +95,28 @@ export default function StoryDetailsScreen({ route }: Props) {
           <View style={[styles.form, { backgroundColor: colors.card }]}>
             {/* Title */}
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.muted }]}>
-                Title <Text style={styles.required}>*</Text>
-              </Text>
-              <FormInput
+              <TextField
+                label="Title"
+                required
                 value={title}
-                onChangeText={setTitle}
+                onChange={setTitle}
                 placeholder="Give your story a title…"
                 maxLength={120}
-                returnKeyType="next"
+                returnKey="next"
+                onSubmit={() => captionRef.current?.focus()}
               />
             </View>
 
             {/* Caption */}
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.muted }]}>Caption (optional)</Text>
-              <FormInput
+              <TextField
+                label="Caption (optional)"
                 value={body}
-                onChangeText={setBody}
+                onChange={setBody}
                 placeholder="Add a caption…"
                 multiline
-                numberOfLines={4}
+                minLines={4}
+                inputRef={captionRef}
               />
             </View>
           </View>
@@ -154,8 +157,6 @@ const styles = StyleSheet.create({
 
   form:             { marginTop: 16, marginHorizontal: 16, borderRadius: 12, padding: 16, gap: 16 },
   field:            { gap: 6 },
-  label:            { fontSize: 13, fontFamily: FONT_INTER.medium },
-  required:         { color: COLOR_DANGER },
 
   footer:           {
     paddingHorizontal: 16, paddingVertical: 12,

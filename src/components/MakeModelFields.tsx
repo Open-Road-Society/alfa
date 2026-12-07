@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
-import { Text, TextInput } from '../theme/Text';
+import { Text } from '../theme/Text';
+import { TextField } from 'gandini';
 import AutocompleteField from './AutocompleteField';
 import Sheet from './Sheet';
 import { useColors } from '../theme/useColors';
@@ -362,18 +363,13 @@ function CarRequestModal({ visible, onClose }: { visible: boolean; onClose: () =
             <Text style={[styles.askHint, { color: colors.grey }]}>
               Tell us the make and model we're missing and we'll get it in.
             </Text>
-            <TextInput
-              style={[styles.askInput, {
-                color: colors.fg,
-                backgroundColor: colors.card,
-                borderColor: colors.inputBorder,
-              }]}
+            <TextField
               value={message}
-              onChangeText={setMessage}
+              onChange={setMessage}
               multiline
+              minLines={5}
               autoFocus
               maxLength={1000}
-              textAlignVertical="top"
             />
             <TouchableOpacity
               style={[styles.askSend, { backgroundColor: brand }, !message.trim() && styles.askSendOff]}
@@ -399,10 +395,6 @@ const styles = StyleSheet.create({
   askBody: { padding: 16, paddingBottom: 32, gap: 12 },
   askHint: { fontSize: 13, lineHeight: 18 },
   askThanks: { fontSize: 15, fontFamily: FONT_INTER.bold, lineHeight: 21 },
-  askInput: {
-    minHeight: 120, borderWidth: 1, borderRadius: 8,
-    paddingHorizontal: 14, paddingVertical: 11, fontSize: 15,
-  },
   askSend: {
     paddingVertical: 14, borderRadius: COMMON_RADIUS,
     alignItems: 'center', justifyContent: 'center',

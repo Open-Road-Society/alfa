@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { toPerson } from '../../components/social/PostContextRow';
-import { StatCard, PhotoCard, ActionRail, Avatar as GAvatar, Tabs, CarHeader, RoundButton, Button as GButton } from 'gandini';
+import { toPerson } from '../../utils/person';
+import { StatCard, PhotoCard, ActionRail, Avatar as GAvatar, Tabs, CarHeader, RoundButton, Button as GButton, TextField } from 'gandini';
 import { usePostLike } from '../../hooks/usePostLike';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, Pressable, Dimensions, FlatList, Modal, StatusBar, SafeAreaView as RNSafeAreaView, ActivityIndicator, Alert, Animated, Platform, Share,
@@ -13,7 +13,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker';
 import { X, Camera, Images, Settings, Link2, CheckSquare, MoreHorizontal, MoreVertical, Plus, FileText, UsersRound, ChevronDown, ChevronUp, ChevronRight, Users, Warehouse, Car, MessageSquarePlus, Wrench, PenSquare, ArrowRightLeft, Trash2, BookOpen, Share as ShareIcon } from 'lucide-react-native';
 import ReportButton from '../../components/ui/ReportButton';
-import FormInput from '../../components/ui/FormInput';
 import CarBookmarkButton from '../../components/cars/CarBookmarkButton';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
@@ -1996,14 +1995,16 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         title="Edit Mod"
       >
         <FormScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-          <Text style={[styles.gallerySheetLabel, { color: colors.fg }]}>Title *</Text>
-          <FormInput
-            style={{ marginBottom: 20 }}
-            value={editModTitle}
-            onChangeText={setEditModTitle}
-            placeholder="Mod title"
-            autoCapitalize="sentences"
-          />
+          <View style={styles.sheetField}>
+            <TextField
+              label="Title"
+              required
+              value={editModTitle}
+              onChange={setEditModTitle}
+              placeholder="Mod title"
+              autoCapitalize="sentences"
+            />
+          </View>
           <Text style={[styles.gallerySheetLabel, { color: colors.fg }]}>Type</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
             {MOD_TYPES.map((t) => (
@@ -2016,18 +2017,17 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={[styles.gallerySheetLabel, { color: colors.fg }]}>
-            Description <Text style={[styles.gallerySheetLabel, { color: colors.grey, fontWeight: '400' }]}>(optional)</Text>
-          </Text>
-          <FormInput
-            style={{ marginBottom: 20 }}
-            value={editModBody}
-            onChangeText={setEditModBody}
-            placeholder="Describe this mod..."
-            multiline
-            numberOfLines={4}
-            autoCapitalize="sentences"
-          />
+          <View style={styles.sheetField}>
+            <TextField
+              label="Description (optional)"
+              value={editModBody}
+              onChange={setEditModBody}
+              placeholder="Describe this mod..."
+              multiline
+              minLines={4}
+              autoCapitalize="sentences"
+            />
+          </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <TouchableOpacity
               style={[styles.sheetCreateBtn, { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }]}
@@ -2122,14 +2122,16 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
       {/* ── Gallery create sheet ── */}
       <BottomSheet visible={activeSheet === 'gallery'} onClose={() => { setActiveSheet(null); setGalleryTitle(''); setGalleryImages([]); }} title="New Gallery">
         <FormScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-          <Text style={[styles.gallerySheetLabel, { color: colors.fg }]}>Title *</Text>
-          <FormInput
-            style={{ marginBottom: 20 }}
-            value={galleryTitle}
-            onChangeText={setGalleryTitle}
-            placeholder="e.g. Build Photos"
-            autoCapitalize="sentences"
-          />
+          <View style={styles.sheetField}>
+            <TextField
+              label="Title"
+              required
+              value={galleryTitle}
+              onChange={setGalleryTitle}
+              placeholder="e.g. Build Photos"
+              autoCapitalize="words"
+            />
+          </View>
           <Text style={[styles.gallerySheetLabel, { color: colors.fg }]}>Photos</Text>
           {/* Nothing added yet: the full photo well. Once there are photos the
               grid's + tile is enough. */}
@@ -2180,14 +2182,16 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         title="Edit Gallery"
       >
         <FormScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-          <Text style={[styles.gallerySheetLabel, { color: colors.fg }]}>Title *</Text>
-          <FormInput
-            style={{ marginBottom: 20 }}
-            value={editAlbumTitle}
-            onChangeText={setEditAlbumTitle}
-            placeholder="Gallery title"
-            autoCapitalize="sentences"
-          />
+          <View style={styles.sheetField}>
+            <TextField
+              label="Title"
+              required
+              value={editAlbumTitle}
+              onChange={setEditAlbumTitle}
+              placeholder="Gallery title"
+              autoCapitalize="words"
+            />
+          </View>
           <Text style={[styles.gallerySheetLabel, { color: colors.fg }]}>Photos</Text>
           {/* Every photo removed and none added: the full photo well again. */}
           {editAlbumKept.length === 0 && editAlbumNewImages.length === 0 ? (
@@ -2567,6 +2571,7 @@ const styles = StyleSheet.create({
   addGalleryText: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontFamily: FONT_INTER.semibold },
 
   gallerySheetLabel:  { fontSize: 13, fontFamily: FONT_INTER.bold, marginBottom: 6 },
+  sheetField:         { marginBottom: 20 },
   galleryImageGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   galleryThumbWrap:   { position: 'relative' },
   galleryThumb:       { width: 72, height: 72, borderRadius: 8 },

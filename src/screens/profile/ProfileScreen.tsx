@@ -2,14 +2,14 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View, StyleSheet, FlatList, TouchableOpacity, ScrollView, Alert, Modal, Animated, Easing, Pressable, Dimensions, ActivityIndicator, PanResponder,
 } from 'react-native';
-import { Text, TextInput } from '../../theme/Text';
+import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
-import { Settings, Warehouse, Plus, MoreVertical, X, Search, Camera } from 'lucide-react-native';
+import { Settings, Warehouse, Plus, MoreVertical, X, Camera } from 'lucide-react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel } from 'gandini';
-import { toPerson } from '../../components/social/PostContextRow';
+import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField } from 'gandini';
+import { toPerson } from '../../utils/person';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   useGetLoggedInUserQuery,
@@ -35,7 +35,7 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { addBlockedUser, removeBlockedUser } from '../../store/moderationSlice';
 import ImageLightbox from '../../components/ui/ImageLightbox';
 import UserByline from '../../components/members/UserByline';
-import AppHeader, { APP_HEADER_HEIGHT } from '../../components/ui/AppHeader';
+import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
 import { useSectionTabs } from '../../hooks/useSectionTabs';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import GarageCarCard from '../../components/cars/GarageCarCard';
@@ -100,7 +100,6 @@ import { ss } from '../../styles/shared';
 import RowEndSpacer from '../../components/ui/RowEndSpacer';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import GroupAttribution from '../../components/groups/GroupAttribution';
-import { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput';
 import { FONT_INTER } from '../../constants/fonts'
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -216,7 +215,6 @@ export default function ProfileScreen() {
 
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
-  const inputSurface = useInputSurface();
   const { userInfo } = useAppSelector((s) => s.auth);
   // The *viewer's* standing. It decides one thing on this page — whether "New
   // list" opens the form or the Pro pitch — and nothing about what they may see.
@@ -493,7 +491,8 @@ export default function ProfileScreen() {
   // ── Section sub tabs — see useSectionTabs ──────────────────────────────
   // Above the loading return: a hook called after it ran on the loaded render
   // only, and React threw "Rendered more hooks than during the previous render".
-  const sectionTabs = useSectionTabs({ sections: PAGE_SECTIONS, scrollRef, headerPad: insets.top + APP_HEADER_HEIGHT });
+  const headerPad = useHeaderPad();
+  const sectionTabs = useSectionTabs({ sections: PAGE_SECTIONS, scrollRef, headerPad });
 
   // The page's shape in grey while the person loads — the banner, the photo,
   // the name, the pills, a card — rather than a spinner in a void.
@@ -1048,15 +1047,16 @@ export default function ProfileScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
-              <View style={[styles.userSearchBar, inputSurface]}>
-                <Search size={15} color={colors.grey} />
-                <TextInput
-                  style={[styles.userSearchInput, { color: colors.fg }]}
+              <View style={styles.userSearchBar}>
+                <TextField
+                  icon="search"
                   value={userSearch}
-                  onChangeText={setUserSearch}
+                  onChange={setUserSearch}
+                  a11yLabel="Search by username"
                   placeholder="Search by username..."
-                  placeholderTextColor={colors.placeholder}
+                  keyboard="search"
                   autoCapitalize="none"
+                  clearable
                 />
               </View>
             }
@@ -1499,12 +1499,8 @@ const styles = StyleSheet.create({
   sheetTitle:    { fontSize: 17, fontFamily: FONT_INTER.bold },
   listFooter:    { paddingVertical: 18 },
   modalList:     { paddingBottom: 32 },
-  userSearchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    // Straight under the header — its own padding is the gap.
-    marginHorizontal: 12, marginBottom: 12, paddingHorizontal: 12, paddingVertical: 9,
-  },
-  userSearchInput: { ...INPUT_TEXT_STYLE, flex: 1 },
+  // Straight under the header — its own padding is the gap.
+  userSearchBar: { marginHorizontal: 12, marginBottom: 12 },
 
   pollRow:  { marginHorizontal: 12 },
 

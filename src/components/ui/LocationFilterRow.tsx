@@ -108,7 +108,6 @@ export default function LocationFilterRow({
           value={typed}
           onChangeText={onType}
           onSelect={onType}
-          inputStyle={[styles.stateInput, { borderColor: colors.border, color: colors.fg }]}
           suggestions={offered}
           placeholder={states && !states.length ? 'Nothing coming up in any state' : 'Search a state'}
           editable={!states || states.length > 0}
@@ -151,10 +150,6 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 14, fontFamily: FONT_INTER.bold },
 
   // No eyebrow above any more, so the first row takes its place.
-  stateInput: {
-    borderWidth: 1, borderRadius: PILL_RADIUS, backgroundColor: 'transparent',
-    paddingHorizontal: 16, paddingVertical: 10, fontSize: 14, fontFamily: FONT_INTER.semibold,
-  },
   // A full point rather than a hairline, so it reads as a rule on the dark panel.
 
   note: { fontSize: 12, lineHeight: 17, marginTop: 8 },

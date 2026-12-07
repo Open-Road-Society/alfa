@@ -11,7 +11,7 @@ import { uploadFile } from '../../utils/upload';
 import { X, Plus, Car as CarIcon } from 'lucide-react-native';
 import { useCreateModMutation, useGetCarQuery } from '../../api/apiService';
 import SharedButton from '../../components/ui/SharedButton';
-import FormInput from '../../components/ui/FormInput';
+import { TextField } from 'gandini';
 import SubTabs from '../../components/ui/SubTabs';
 import { useColors } from '../../hooks/useColors';
 import { MOD_TYPES } from '../../constants/carTypes';
@@ -147,25 +147,25 @@ export default function ModCreateScreen({ navigation, route }: AppScreenProps<'M
       >
         {/* Title — the placeholder is its label. */}
         <View style={styles.fieldWrap}>
-          <FormInput
+          <TextField
             value={title}
-            onChangeText={setTitle}
+            onChange={setTitle}
+            a11yLabel="Title"
             placeholder="Example: Coilovers"
             autoCapitalize="sentences"
-            accessibilityLabel="Title"
           />
         </View>
 
         {/* Description — likewise, the placeholder says what it is. */}
         <View style={styles.fieldWrap}>
-          <FormInput
+          <TextField
             value={body}
-            onChangeText={setBody}
+            onChange={setBody}
+            a11yLabel="Description"
             placeholder="Description"
             multiline
-            numberOfLines={4}
+            minLines={4}
             autoCapitalize="sentences"
-            accessibilityLabel="Description"
           />
         </View>
 
