@@ -9,6 +9,7 @@ import { useBrandColor } from '../../hooks/useBrandColor';
 import { useAppSelector } from '../../store/store';
 import type { GameUserLite as SpotUserLite } from '../../types/games';
 import { GAME_CARD, GAME_GUTTER as GUTTER } from './game';
+import { useGameSide } from './useGameSide';
 
 /** Members I've blocked, left off the boards. */
 function useBlockedIds(): Set<string> {
@@ -223,6 +224,8 @@ export default function RankedBoard({
 }) {
   // Anyone I've blocked is left off; everyone under them moves up a place.
   const blocked = useBlockedIds();
+  // A tablet: the content down the middle 60% (useGameSide).
+  const side = useGameSide();
   const unblocked = blocked.size ? ranked.filter((r) => !blocked.has(r.user.user_id)) : ranked;
   const rows = limit ? unblocked.slice(0, limit) : unblocked;
   // The rows arrive ranked, so whoever can't stand on the podium is already below it.
@@ -263,7 +266,7 @@ export default function RankedBoard({
       ListHeaderComponent={header}
       ListEmptyComponent={rows.length ? null : <EmptyState title={empty.title} message={empty.message} />}
       ItemSeparatorComponent={() => <View style={styles.sep} />}
-      contentContainerStyle={[styles.list, { paddingTop: topPad + 4, paddingBottom: bottom + 24 }]}
+      contentContainerStyle={[styles.list, { paddingTop: topPad + 4, paddingBottom: bottom + 24 }, side && !inline ? { paddingHorizontal: GUTTER + side } : null]}
       onScroll={onScroll}
       scrollEventThrottle={16}
       style={stale ? styles.stale : undefined}

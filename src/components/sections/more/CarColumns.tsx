@@ -7,8 +7,14 @@ import { SkeletonGrid } from '../../ui/Skeleton';
 import { useSummary } from '../../../providers/SummaryProvider';
 import { useColors } from '../../../hooks/useColors';
 import { GUTTER, MAIN_SCREEN_TOP_GAP } from '../../../constants/config';
+import { Lanes } from '../../ui/Lanes';
+import { useGridColumns } from '../../../hooks/useGridColumns';
+
 import type { GarageCar } from '../../../types/api';
 import type { SectionScreenProps } from '../types';
+
+/** Between a tablet's columns — the home feed's. */
+const TABLET_GAP = 16;
 
 /**
  * A short list of cars as a sub-screen: the Cars landing's mosaic — two
@@ -26,6 +32,15 @@ export default function CarColumns({ cars, isLoading, emptyTitle, onRefresh, hea
 }) {
   const colors = useColors();
   const { openCar } = useSummary();
+  // One column on a phone; a tablet's 3 upright, 4 on its side, inside the screen's gutter.
+  const cols = useGridColumns(1);
+  const cards = cars.map((item) => (
+    <CarGridItem
+      key={item.internal_id}
+      item={item}
+      onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
+    />
+  ));
   return (
     <ScrollView
       contentContainerStyle={[styles.list, { paddingTop: headerPad + MAIN_SCREEN_TOP_GAP, paddingBottom: bottomPad }]}
@@ -38,15 +53,11 @@ export default function CarColumns({ cars, isLoading, emptyTitle, onRefresh, hea
         // Alternating rather than balanced by height — a card's shape is only
         // known once its photo loads (see CarsView).
         // One column, as the Cars tab: a card the screen's width, at its photo's shape.
-        <View style={styles.mosaic}>
-          {cars.map((item) => (
-            <CarGridItem
-              key={item.internal_id}
-              item={item}
-              onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
-            />
-          ))}
-        </View>
+        cols > 1 ? (
+          <Lanes count={cols} gap={TABLET_GAP} rowGap={0} style={{ paddingHorizontal: GUTTER }}>{cards}</Lanes>
+        ) : (
+          <View style={styles.mosaic}>{cards}</View>
+        )
       ) : isLoading ? (
         <SkeletonGrid count={6} ratio={0.8} style={{ paddingHorizontal: GUTTER, paddingTop: 8 }} />
       ) : (

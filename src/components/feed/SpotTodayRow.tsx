@@ -3,7 +3,7 @@ import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { DailyPlayCard, dailyChips, type DailyChip } from 'gandini';
+import { DailyPlayCard, dailyChips, useLayout, type DailyChip } from 'gandini';
 import { toPerson } from '../../utils/person';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import type { SummaryOrigin } from '../ui/SummaryModal';
@@ -52,6 +52,7 @@ function chipsOf(p: Player): DailyChip[] {
  * since it fills up through the day.
  */
 export default function SpotTodayRow() {
+  const { isPhone } = useLayout();
   const colors = useColors();
   const isPro = useIsPro();
   const { data, refetch } = useGetSpotFeedTodayQuery(undefined, { skip: !isPro });
@@ -89,7 +90,8 @@ export default function SpotTodayRow() {
     <View style={styles.wrap}>
       {/* The game's name, with the day it's for in a badge beside it — these
           cards are today's only and gone at midnight. */}
-      <View style={styles.sectionHead}>
+      {/* A tablet: the date and Play straight after the heading, not off at the row's far end. */}
+      <View style={[styles.sectionHead, !isPhone && styles.sectionHeadInline]}>
         <Text style={[styles.sectionTitle, { color: colors.fg }]} numberOfLines={1}>Daily Games</Text>
         <View style={styles.headEnd}>
           <View style={[styles.dateBadge, { borderColor: colors.border }]}>
@@ -147,6 +149,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
     paddingHorizontal: HEADER_GUTTER, paddingBottom: 10,
   },
+  sectionHeadInline: { justifyContent: 'flex-start', gap: 12 },
   sectionTitle: { flexShrink: 1, fontSize: 16, fontFamily: FONT_INTER.bold },
   // A set height, not padding around the text: the date and the button
   // beside it share this, and padding left them a hair apart.

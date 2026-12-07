@@ -1,11 +1,11 @@
-import React, { useCallback, useState , useRef} from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import React, { useCallback, useEffect, useState , useRef} from 'react';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Image as RNImage } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { Car as CarIcon, Plus, Check } from 'lucide-react-native';
-import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
+import SummaryModal, { summaryWideWidths, type SummaryOrigin } from '../ui/SummaryModal';
 import { Skeleton, SkeletonLine, FadeIn } from '../ui/Skeleton';
 import {
   useGetCarWithUserQuery,
@@ -24,11 +24,39 @@ import { COMMON_RADIUS, COLOR_WHITE, COLOR_DARK_GREY, GUTTER } from '../../const
 import { FONT_INTER } from '../../constants/fonts'
 import CarActivitySummaryModal, { type CarActivityTab } from './CarActivitySummaryModal';
 import { GandiniGarageCarCard } from '../gandini/feedCards';
-import { Button } from 'gandini';
+import { Button, BadgeRow, carBadges, useLayout } from 'gandini';
+import { carHeroUrl } from '../../utils/image';
 import MemberRow from '../members/MemberRow';
 
 /** The skeleton's owner photo, while the car loads. */
 const OWNER_AVATAR = 40;
+
+/** Tablet, portrait photo — the tallest the photo column asks to be: the car card's own portrait shape (2:3). */
+const WIDE_TALLEST = 2 / 3;
+
+/**
+ * The hero's width over height, for choosing the tablet layout — only asked
+ * for on a tablet (`uri` null on a phone, so a phone never fetches it).
+ *
+ * The card's measured shape comes with the preview when it has one; under 1
+ * it's portrait and that settles it. Over 1 it may only be the card's
+ * landscape default (it starts there before its photo loads), so the photo's
+ * own size is fetched — from the image cache, usually, the card having just
+ * drawn it. Unknown reads as landscape: the single column, as on a phone.
+ */
+function useHeroAspect(uri: string | null, known?: number): number | undefined {
+  const knownTall = known != null && known < 1;
+  const [seen, setSeen] = useState<{ uri: string; aspect: number } | null>(null);
+  useEffect(() => {
+    if (!uri || knownTall) return;
+    let live = true;
+    RNImage.getSize(uri, (w, h) => { if (live && w && h) setSeen({ uri, aspect: w / h }); }, () => {});
+    return () => { live = false; };
+  }, [uri, knownTall]);
+  if (!uri) return undefined;
+  if (knownTall) return known;
+  return seen?.uri === uri ? seen.aspect : undefined;
+}
 
 /**
  * Enough of a car to decide whether you want the whole page.
@@ -60,6 +88,7 @@ export default function CarSummaryModal({
   const nav = useNavigation<any>();
   const { ratio: heroRatio, onLoad: onHeroLoad } = usePosterRatio(preview?.ratio);
   const { userInfo } = useAppSelector((s) => s.auth);
+  const { isPhone, width: windowW, column } = useLayout();
 
   // The id goes null the moment the close begins, but the panel is still
   // fading for 180ms: keep the last one so the content doesn't flip to a
@@ -121,6 +150,15 @@ export default function CarSummaryModal({
 
   const description = car?.body ? stripHtml(car.body).trim() : '';
 
+  // Tablet only: a portrait photo goes down the left of a wider panel, and
+  // everything else — the buttons too — into a column beside it. A wide or
+  // square photo keeps the one column, as does every phone.
+  const heroUri = (car ? carHeroUrl(car) : null) ?? preview?.hero ?? null;
+  const heroAspect = useHeroAspect(isPhone ? null : heroUri, preview?.ratio);
+  const wide = !isPhone && !!heroUri && heroAspect != null && heroAspect < 1;
+  const { width: wideW, lead: photoW } = summaryWideWidths(windowW, column);
+  const photoH = Math.round(photoW / Math.max(heroAspect ?? 1, WIDE_TALLEST));
+
   // A type the owner named themselves wears Other's colour.
 
   // Same list the car page shows, minus the ones already in the title above it.
@@ -155,8 +193,97 @@ export default function CarSummaryModal({
       stacked={car ? (
         <CarActivitySummaryModal car={car} tab={activity?.tab ?? null} origin={activity?.origin} onClose={() => setActivity(null)} />
       ) : null}
+      width={wide ? wideW : undefined}
+      leading={wide ? {
+        width: photoW,
+        height: photoH,
+        // Fills the column, whatever height the text beside it makes the
+        // panel; the photo is the way to the car, as the card's is.
+        node: (
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={0.9}
+            onPress={car ? viewCar : undefined}
+            disabled={!car}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${title || preview?.title || 'the car'}`}
+          >
+            <Image source={{ uri: heroUri! }} style={[StyleSheet.absoluteFill, styles.wideHero]} contentFit="cover" contentPosition="center" transition={0} />
+          </TouchableOpacity>
+        ),
+      } : undefined}
     >
-      {isLoading || !car ? (
+      {wide ? (
+        isLoading || !car ? (
+          <View style={styles.scroll}>
+            <View style={styles.wideHead}>
+              {preview?.title ? <Text style={[styles.wideTitle, { color: colors.fg }]} numberOfLines={3}>{preview.title}</Text> : <SkeletonLine width="60%" height={22} />}
+              {preview?.subtitle ? <Text style={[styles.wideSub, { color: colors.grey }]} numberOfLines={2}>{preview.subtitle}</Text> : null}
+            </View>
+            <View style={styles.owners}>
+              <View style={styles.ownerRow}>
+                <Skeleton width={OWNER_AVATAR} height={OWNER_AVATAR} radius={OWNER_AVATAR / 2} />
+                <View style={{ gap: 6 }}>
+                  <SkeletonLine width={110} height={14} />
+                  <SkeletonLine width={50} height={10} />
+                </View>
+              </View>
+            </View>
+            <View style={styles.placeholderLines}>
+              <SkeletonLine width="92%" />
+              <SkeletonLine width="78%" />
+              <SkeletonLine width="50%" />
+            </View>
+          </View>
+        ) : (
+          <FadeIn style={styles.scroll}>
+            {/* What the card's plate says over the photo, here beside it. */}
+            <View style={styles.wideHead}>
+              <Text style={[styles.wideTitle, { color: colors.fg }]} numberOfLines={3}>{title}</Text>
+              {subtitle ? <Text style={[styles.wideSub, { color: colors.grey }]} numberOfLines={2}>{subtitle}</Text> : null}
+              <BadgeRow badges={carBadges(car.type, car.category)} margin={{ t: 'xs' }} />
+            </View>
+
+            {/* The card's counts without the card — the photo is the left column. */}
+            <GandiniGarageCarCard
+              car={car}
+              stats="only"
+              onActivity={(tab, origin) => setActivity({ tab, origin })}
+              style={styles.wideStats}
+            />
+
+            {coowner && car.user ? (
+              <View style={styles.ownersGrid}>
+                <MemberRow user={car.user as any} compact small style={styles.ownerCell} onPress={() => openUser(car.user as any)} />
+                <MemberRow user={coowner as any} compact small style={styles.ownerCell} onPress={() => openUser(coowner as any)} />
+              </View>
+            ) : car.user ? <MemberRow user={car.user as any} compact onPress={() => openUser(car.user as any)} />
+              : coowner ? <MemberRow user={coowner as any} compact onPress={() => openUser(coowner as any)} /> : null}
+
+            {/* Wrapped rather than a sideways strip: the photo makes the
+                panel tall, so there's height to spare here and not width. */}
+            {specs.length > 0 && (
+              <View style={[styles.specs, styles.specsWrap]}>
+                {specs.map((spec) => (
+                  <View key={spec.label} style={[styles.spec, { backgroundColor: colors.segment }]}>
+                    <Text style={[styles.specLabel, { color: colors.grey }]}>{spec.label}</Text>
+                    <Text style={[styles.specValue, { color: colors.fg }]} numberOfLines={1}>
+                      {spec.value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* More of it than the phone's two lines — the same spare height. */}
+            {description ? (
+              <Text style={[styles.body, { color: colors.muted }]} numberOfLines={8}>
+                {description}
+              </Text>
+            ) : null}
+          </FadeIn>
+        )
+      ) : isLoading || !car ? (
         // The card's own photo and name, with grey stand-ins where the rest
         // will go — the panel opens showing the car, at the size it will be,
         // and the fetch fills in underneath. It was a spinner in a 260pt box
@@ -294,6 +421,14 @@ const styles = StyleSheet.create({
   specValue: { fontSize: 14, fontFamily: FONT_INTER.semibold, marginTop: 2 },
 
   body: { fontSize: 13, lineHeight: 19, paddingHorizontal: 16, paddingTop: 16 },
+
+  // The tablet two-column layout.
+  wideHero: { backgroundColor: COLOR_DARK_GREY },
+  wideHead: { paddingHorizontal: 16, paddingTop: 20, gap: 4 },
+  wideTitle: { fontSize: 22, fontFamily: FONT_INTER.bold, letterSpacing: -0.3 },
+  wideSub: { fontSize: 13, fontFamily: FONT_INTER.semibold },
+  wideStats: { alignItems: 'flex-start', paddingHorizontal: 10, paddingTop: 10, paddingBottom: 6 },
+  specsWrap: { flexWrap: 'wrap' },
 });
 
 /**

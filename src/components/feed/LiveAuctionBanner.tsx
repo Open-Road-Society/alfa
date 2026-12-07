@@ -147,7 +147,7 @@ export function AuctionCountdown({ endsAt, now, style }: {
 }
 
 function BannerCard({ auction, now }: { auction: SponsoredAuction; now: number }) {
-  const cover = imageUrl(auction.images?.[0]);
+  const cover = imageUrl(auction.images?.[0], 'medium');
   const left = new Date(auction.ends_at).getTime() - now;
   return (
     <TouchableOpacity

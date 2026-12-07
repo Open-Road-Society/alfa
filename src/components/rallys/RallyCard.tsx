@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import { format } from 'date-fns';
 import EventImage from '../society/EventImage';
@@ -27,7 +27,12 @@ export const rallyHero = (rally: Rally) =>
  * and a fixed frame cut the tops off them. The bounds are the event cards' —
  * see `clampCardRatio` — so a rally and an event photo are the same shape.
  */
-export default function RallyCard({ rally, onPress }: { rally: Rally; onPress: () => void }) {
+export default function RallyCard({ rally, onPress, style }: {
+  rally: Rally;
+  onPress: () => void;
+  /** The card's own box — a grid's cell sets its margins here. */
+  style?: StyleProp<ViewStyle>;
+}) {
   const colors = useColors();
   const hero = rallyHero(rally);
   // 16/9 until the photo reports its shape, and for rallies without one.
@@ -39,7 +44,7 @@ export default function RallyCard({ rally, onPress }: { rally: Rally; onPress: (
   const region = regionLabel(rally.region);
 
   return (
-    <TouchableOpacity style={[styles.card, { backgroundColor: colors.card }]} onPress={onPress} activeOpacity={0.9}>
+    <TouchableOpacity style={[styles.card, { backgroundColor: colors.card }, style]} onPress={onPress} activeOpacity={0.9}>
       <View style={[styles.cardImage, { aspectRatio: ratio }]}>
         <EventImage uri={hero} style={StyleSheet.absoluteFill} onAspectRatio={onAspectRatio} />
       </View>

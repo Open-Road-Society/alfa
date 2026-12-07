@@ -35,7 +35,7 @@ export default function ListingCard({ listing, onPress, conditions, natural, fil
 }) {
   const [comments, setComments] = useState(false);
   const { openUser } = useSummary();
-  const hero = firstGalleryUrl(listing.gallery);
+  const hero = firstGalleryUrl(listing.gallery, 'medium');
   const isWant = listing.kind === 'want';
   const carLine = [listing.year, listing.make, listing.model].filter(Boolean).join(' ');
   const fits = matchLabel(listing) ? ([listing.make, listing.model].filter(Boolean).join(' ') || 'garage') : undefined;

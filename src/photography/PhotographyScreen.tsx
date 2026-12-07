@@ -10,11 +10,12 @@ import * as Location from 'expo-location';
 import { Map as MapIcon, List as ListIcon, MapPin, X, ImagePlus, Plus, Minus, Camera } from 'lucide-react-native';
 import { EmptyState } from '../components/Spinner';
 import AddressField from '../components/AddressField';
-import FilterSummaryRow, { FilterChoiceRow, FilterDivider, type FilterPill } from '../filters/FilterSummaryRow';
+import FilterSummaryRow, { COMPACT_FILTER_HEIGHT, FilterChoiceRow, FilterDivider, type FilterPill } from '../filters/FilterSummaryRow';
 import LocationFilterRow, { NO_ZIP_NOTE, locationPill } from '../components/ui/LocationFilterRow';
 import { useLocationFilter, useNearFallback, isNear, type LocationChoice } from '../hooks/useLocationFilter';
 import NoResultsNear from '../components/ui/NoResultsNear';
-import { useColors, useBrandColor, useBrandTextColor } from '../theme/useColors';
+import { useHeaderTabsBox } from '../components/ui/headerTabsBox';
+import { useColors, useBrandColor } from '../theme/useColors';
 import { useGetPhotoSpotsQuery, useLazyGetPhotoSpotsQuery } from '../api/orsApi';
 import type { PhotoSpot } from '../types/ors';
 import PhotoSpotSummaryModal, { type PhotoSpotSummaryModalProps } from './PhotoSpotSummaryModal';
@@ -84,7 +85,7 @@ const SETTLE_MS = 400;
  */
 const LIST_LIMIT = 100;
 
-type ViewMode = 'map' | 'list';
+type ViewMode = 'map' | 'list' | 'mine';
 
 /** What the filter panel asks: where, and what kind of place. */
 interface SpotFilters {
@@ -141,6 +142,13 @@ export interface PhotographyScreenProps {
    * whose own header already says where you are (alfa's home tab).
    */
   intro?: string;
+  /**
+   * A third view beside Map and List: the member's own spots, which the host
+   * draws (alfa's My Spots). No third option without it.
+   */
+  renderMine?: (bottomInset: number) => React.ReactNode;
+  /** The +/- zoom buttons. On by default; off where pinching is enough (alfa). */
+  zoomControls?: boolean;
   /** Anything the host wants above the heading (its own header). */
   header?: React.ReactNode;
   /** Pad for the status bar. Off when the host's header already does. */
@@ -163,11 +171,11 @@ export interface PhotographyScreenProps {
 
 export default function PhotographyScreen({
   onDropPin, onEditSpot, bottomInset = 0, zoomPosition, title = 'Photography', intro, gutter = 16, header, safeTop = true, focus,
-  renderSpotContext, renderUserSummary, noZipNote = NO_ZIP_NOTE,
+  renderSpotContext, renderUserSummary, noZipNote = NO_ZIP_NOTE, renderMine, zoomControls = true,
 }: PhotographyScreenProps) {
+  const modes: ViewMode[] = renderMine ? ['map', 'list', 'mine'] : ['map', 'list'];
   const colors = useColors();
   const brand = useBrandColor();
-  const brandText = useBrandTextColor();
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [bounds, setBounds] = useState<MapBounds | null>(null);
@@ -589,6 +597,9 @@ export default function PhotographyScreen({
       onApply={applyFilters}
       pills={pills}
       compact={compact}
+      // A round pill the search field's height, beside it — not the squarer
+      // two-line button.
+      compactVariant="pill"
       style={compact ? styles.mapShadow : styles.filterRow}
     >
       {(draft, setDraft) => (
@@ -621,11 +632,16 @@ export default function PhotographyScreen({
    * map) with the applied filter beside it. Floating over the top of the map,
    * or in the flow above the list; the same row either way.
    */
+  // A tablet on its side, with the header's tabs in its button row: the
+  // search and the view toggle line up under the tabs, at their width.
+  const tabsBox = useHeaderTabsBox();
+  const column = tabsBox ? { marginLeft: tabsBox.x, width: tabsBox.width } : { marginHorizontal: gutter };
+
   const renderTools = (overMap: boolean) => (
     <View
       style={overMap
-        ? [styles.mapTools, { left: gutter, right: gutter }]
-        : [styles.listTools, { marginHorizontal: gutter }]}
+        ? [styles.mapTools, column]
+        : [styles.listTools, column]}
       pointerEvents="box-none"
     >
     <View style={styles.toolsRow} pointerEvents="box-none">
@@ -637,7 +653,8 @@ export default function PhotographyScreen({
         onPlacePicked={goToAddress}
         floating
         style={styles.mapSearch}
-        inputStyle={[styles.searchInput, { color: colors.fg, borderColor: colors.borderStrong, backgroundColor: colors.card }]}
+        // The placeholder centred; what you type reads from the left.
+        inputStyle={[styles.searchInput, { color: colors.fg, borderColor: colors.borderStrong, backgroundColor: colors.card }, !address && styles.searchCentred]}
       />
       {renderFilters(true)}
     </View>
@@ -717,60 +734,10 @@ export default function PhotographyScreen({
       style={[styles.fill, { backgroundColor: colors.cream }]}
       {...(safeTop ? { edges: ['top'] as const } : {})}
     >
-      {header}
-
-      {/* The title, and beside it the switch between the map and the same
-          pins as a list. No count line under the title: it said how many
-          pins were in the viewport, which changed with every pan and told
-          you nothing you couldn't see. */}
-      <View style={[styles.head, { paddingHorizontal: gutter }]}>
-        {intro
-          ? <Text style={[styles.intro, { color: colors.grey }]}>{intro}</Text>
-          : <Text style={[styles.title, { color: colors.fg }]}>{title}</Text>}
-        <View style={[styles.toggle, { backgroundColor: colors.segment }]} accessibilityRole="tablist">
-          {(['map', 'list'] as ViewMode[]).map((m) => {
-            const active = mode === m;
-            const Icon = m === 'map' ? MapIcon : ListIcon;
-            return (
-              <TouchableOpacity
-                key={m}
-                style={[styles.toggleBtn, active && { backgroundColor: brand }]}
-                onPress={() => setMode(m)}
-                activeOpacity={0.8}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={m === 'map' ? 'Map view' : 'List view'}
-              >
-                <Icon size={14} color={active ? brandText : colors.grey} strokeWidth={2.4} />
-                <Text style={[styles.toggleText, { color: active ? brandText : colors.grey }]}>
-                  {m === 'map' ? 'Map' : 'List'}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Above the list, the same search-and-filter row that floats over
-          the map — so switching views doesn't move the controls around. */}
-      {mode === 'list' && renderTools(false)}
-      {/* On the screen, not in the panel — it explains what's below. */}
-      {location.fellBack && (
-        <Text style={[styles.note, { color: colors.grey, paddingHorizontal: gutter }]}>{noZipNote}</Text>
-      )}
-
-
-      {mode === 'list' ? (
-        <FlatList
-          data={listSpots}
-          keyExtractor={(spot) => spot.internal_id}
-          renderItem={({ item }) => <PhotoSpotRow spot={item} onPress={openRow} />}
-          ListHeaderComponent={location.others ? <NoResultsNear radius={location.radius} style={{ marginTop: 8 }} /> : null}
-          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
-          ListEmptyComponent={listLoading ? null : <EmptyState title="No spots pinned yet" />}
-        />
-      ) : (
-        <View style={styles.mapWrap} onLayout={onLayout}>
+      {/* The map fills the whole screen, under the header and the toggle —
+          they float over its top; the search and filter sit just below them. */}
+      {mode === 'map' ? (
+        <View style={StyleSheet.absoluteFill} onLayout={onLayout}>
           <GestureDetector gesture={holdToPin}>
             <View style={StyleSheet.absoluteFill}>
               {Platform.OS === 'ios'
@@ -793,41 +760,98 @@ export default function PhotographyScreen({
             </View>
           </GestureDetector>
 
-          {/* Over the top of the map rather than stacked above it: the search
-              (type an address to pin a spot there — the alternative to holding
-              the map) and the filter button share one floating row, so the map
-              gets the height they used to take. The search's suggestions drop
-              down over the map. */}
-          {renderTools(true)}
 
           {/* Zoom, bottom left, for anyone who'd rather tap than pinch. */}
-          <View style={[styles.zoom, styles.mapShadow, zoomPosition ?? { bottom: bottomInset + 16, left: 12 }]}>
-            <TouchableOpacity
-              style={styles.zoomBtn}
-              onPress={() => zoomBy(1)}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Zoom in"
-            >
-              <Plus size={18} color="#FFFFFF" strokeWidth={2.6} />
-            </TouchableOpacity>
-            <View style={styles.zoomRule} />
-            <TouchableOpacity
-              style={styles.zoomBtn}
-              onPress={() => zoomBy(-1)}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Zoom out"
-            >
-              <Minus size={18} color="#FFFFFF" strokeWidth={2.6} />
-            </TouchableOpacity>
-          </View>
+          {zoomControls ? (
+            <View style={[styles.zoom, styles.mapShadow, zoomPosition ?? { bottom: bottomInset + 16, left: 12 }]}>
+              <TouchableOpacity
+                style={styles.zoomBtn}
+                onPress={() => zoomBy(1)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Zoom in"
+              >
+                <Plus size={18} color="#FFFFFF" strokeWidth={2.6} />
+              </TouchableOpacity>
+              <View style={styles.zoomRule} />
+              <TouchableOpacity
+                style={styles.zoomBtn}
+                onPress={() => zoomBy(-1)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Zoom out"
+              >
+                <Minus size={18} color="#FFFFFF" strokeWidth={2.6} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           {/* No button. Holding the map is the way to drop a pin — the one
               gesture says both "here" and "make one", where a button could
               only say the second and then ask where. */}
         </View>
-      )}
+      ) : null}
+
+      <View
+        style={mode === 'map' ? styles.overMap : undefined}
+        pointerEvents="box-none"
+      >
+        {header}
+
+        {/* First under the header: the search (type an address to pin a spot
+            there — the alternative to holding the map) and the filter, one
+            row, floating over the map's top or above the list. Its
+            suggestions drop down over the toggle below. */}
+        {mode !== 'mine' && renderTools(mode === 'map')}
+
+        {/* The title, and beside it the switch between the map and the same
+            pins as a list. No count line under the title: it said how many
+            pins were in the viewport, which changed with every pan and told
+            you nothing you couldn't see. */}
+        <View style={[styles.head, tabsBox ? { paddingHorizontal: 0, ...column } : { paddingHorizontal: gutter }]} pointerEvents="box-none">
+          {intro
+            ? <Text style={[styles.intro, { color: colors.grey }]}>{intro}</Text>
+            : title ? <Text style={[styles.title, { color: colors.fg }]}>{title}</Text> : null}
+          <View style={styles.toggle} accessibilityRole="tablist">
+            {modes.map((m) => {
+              const active = mode === m;
+              const Icon = m === 'map' ? MapIcon : m === 'list' ? ListIcon : MapPin;
+              return (
+                <TouchableOpacity
+                  key={m}
+                  style={[styles.toggleBtn, active && styles.toggleOn]}
+                  onPress={() => setMode(m)}
+                  activeOpacity={0.8}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={m === 'map' ? 'Map view' : m === 'list' ? 'List view' : 'My spots'}
+                >
+                  <Icon size={14} color={active ? TOGGLE_ON_INK : colors.grey} strokeWidth={2.4} />
+                  <Text style={[styles.toggleText, { color: active ? TOGGLE_ON_INK : colors.grey }]}>
+                    {m === 'map' ? 'Map' : m === 'list' ? 'List' : 'My Spots'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* On the screen, not in the panel — it explains what's below. */}
+        {location.fellBack && (
+          <Text style={[styles.note, { color: colors.grey, paddingHorizontal: gutter }]}>{noZipNote}</Text>
+        )}
+      </View>
+
+      {mode === 'list' ? (
+        <FlatList
+          data={listSpots}
+          keyExtractor={(spot) => spot.internal_id}
+          renderItem={({ item }) => <PhotoSpotRow spot={item} onPress={openRow} />}
+          ListHeaderComponent={location.others ? <NoResultsNear radius={location.radius} style={{ marginTop: 8 }} /> : null}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+          ListEmptyComponent={listLoading ? null : <EmptyState title="No spots pinned yet" />}
+        />
+      ) : mode === 'mine' ? renderMine?.(bottomInset) : null}
 
       <DropPinSheet point={dropAt} onClose={() => setDropAt(null)} onChoose={dropPin} />
 
@@ -842,12 +866,17 @@ export default function PhotographyScreen({
   );
 }
 
+/** The picked view in the Map / List / My Spots toggle: light grey, black words. */
+const TOGGLE_ON = '#D4D4D4';
+const TOGGLE_ON_INK = '#000000';
+
 const styles = StyleSheet.create({
   typeGap: { paddingTop: 14 },
   fill: { flex: 1 },
   head: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10,
+    // Snug under the header's tabs, and the search just under it.
+    paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6,
   },
   title: { fontSize: 22, fontFamily: FONT_INTER.bold, flexShrink: 1 },
   intro: { fontSize: 13, lineHeight: 18, flexShrink: 1 },
@@ -876,36 +905,47 @@ const styles = StyleSheet.create({
   // Above the list: the same row, in the flow — raised so the search's
   // suggestions draw over the rows below it.
   listTools: {
-    marginHorizontal: 12, marginBottom: 10,
-    zIndex: 10,
+    marginHorizontal: 12, marginTop: 4,
+    zIndex: 30, elevation: 30,
   },
   // The floating row on the map: search taking the width, the filter button
   // beside it. Raised so the search's suggestions draw over the map. Each
   // control is its own surface with a soft shadow, so it reads over any
   // map tile.
-  mapTools: {
-    position: 'absolute', top: 10, left: 12, right: 12,
-    zIndex: 10,
-  },
+  // Over the map now in the floating block's flow, under the header: above
+  // the toggle, so its suggestions drop down over it.
+  mapTools: { marginTop: 4, zIndex: 30, elevation: 30 },
   // The filter button as a pill, with the search's shadow.
   mapShadow: { borderRadius: 22, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
-  mapSearch: { flex: 1, borderRadius: 22, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
+  mapSearch: { flex: 1, borderRadius: COMPACT_FILTER_HEIGHT / 2, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
   // A pill, like the filter beside it.
   searchInput: {
-    height: 44, borderWidth: 1, borderRadius: 22,
+    // The near-me pill's height and roundness beside it (COMPACT_FILTER_HEIGHT).
+    height: COMPACT_FILTER_HEIGHT, borderWidth: 1, borderRadius: COMPACT_FILTER_HEIGHT / 2,
     paddingHorizontal: 16, fontSize: 14,
   },
+  searchCentred: { textAlign: 'center' },
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: 16, marginTop: -4, marginBottom: 10 },
 
   // Two segments in a pill; the live one is filled in the brand colour.
-  toggle:     { flexDirection: 'row', padding: 3, borderRadius: 999, flexShrink: 0 },
+  // A black track the search field's height and roundness, with the picked
+  // option lit light grey.
+  toggle: {
+    // Over to the right, whether or not a heading shares the row.
+    marginLeft: 'auto',
+    flexDirection: 'row', alignItems: 'stretch', padding: 3, flexShrink: 0,
+    height: COMPACT_FILTER_HEIGHT, borderRadius: COMPACT_FILTER_HEIGHT / 2,
+    backgroundColor: '#000000',
+  },
   toggleBtn:  {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+    paddingHorizontal: 12, borderRadius: COMPACT_FILTER_HEIGHT / 2 - 3,
   },
+  toggleOn: { backgroundColor: TOGGLE_ON },
   toggleText: { fontSize: 12.5, fontFamily: FONT_INTER.bold },
 
-  mapWrap: { flex: 1, overflow: 'hidden' },
+  // The header and toggle, floating over the full-screen map.
+  overMap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20 },
 
   // Placed inline — it depends on the host's bottom inset. Dark
   // glass with the header buttons' white stroke, so it reads over any tile.

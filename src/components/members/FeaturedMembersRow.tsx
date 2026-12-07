@@ -8,10 +8,13 @@ import { GUTTER } from '../../constants/config';
 import { type SummaryOrigin } from '../ui/SummaryModal';
 import { FeaturedMemberCard } from '../gandini/featuredCards';
 import { useCardWidth } from '../../hooks/useCardWidth';
+import { useLayout } from 'gandini';
 
 const CARD_GAP = 10;
 /** The row's inset — the app's gutter, as the heading and tools above and below it. */
 const ROW_PAD = GUTTER;
+/** A tablet's cap — about what a large phone draws, rather than 60% of an iPad. */
+const TABLET_MAX = 260;
 
 interface Props {
   /** `origin` is the card's rect, so a summary can grow out of it. */
@@ -19,7 +22,9 @@ interface Props {
 }
 
 export default function FeaturedMembersRow({ onMemberPress }: Props) {
-  const cardWidth = useCardWidth(0.6);
+  const { isPhone } = useLayout();
+  // Uncapped on a phone, as before.
+  const cardWidth = useCardWidth(0.6, isPhone ? Infinity : TABLET_MAX);
   const { data } = useGetSiteSettingsQuery();
   // A fresh order on every visit, for the same reason as the featured cars
   // row — see FeaturedCarsRow and useShuffled.

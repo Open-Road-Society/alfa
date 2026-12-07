@@ -169,16 +169,22 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
   const [rendered, setRendered] = useState(false);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  // On a tablet the sheet keeps to the content column, centred, rather than spanning the window.
+  // On a tablet, either way up, the pane is a centred modal: a card in the
+  // middle of the screen, rounded all round, that fades and lifts in rather
+  // than sliding up from the foot — a sheet the width of an iPad's column,
+  // pinned to its bottom edge, read as a phone screen stretched.
   const { isPhone, column } = useLayout();
-  const sheetWidth = isPhone ? undefined : { width: column, alignSelf: 'center' as const };
+  const modal = !isPhone;
+  const sheetWidth = modal ? { width: Math.min(column, MODAL_MAX_W), alignSelf: 'center' as const } : undefined;
+  /** How far the pane starts below its place: off the screen for a sheet, a short lift for a modal. */
+  const startY = modal ? MODAL_LIFT : 600;
 
 
   useEffect(() => {
     if (visible) {
       mountedRef.current = true;
       setRendered(true);
-      slideY.setValue(600);
+      slideY.setValue(startY);
       overlayOpacity.setValue(0);
       Animated.parallel([
         // A plain ease-out — no overshoot.
@@ -190,7 +196,7 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
         // Plain ease-out, and the whole way off: it used to stop 600 down —
         // short of the bottom for a tall pane, which then vanished mid-slide —
         // on the default ease-in-out.
-        Animated.timing(slideY, { toValue: windowHeight, duration: 240, easing: Easing.bezier(0, 0, 0.58, 1), useNativeDriver: true }),
+        Animated.timing(slideY, { toValue: modal ? MODAL_LIFT : windowHeight, duration: modal ? 180 : 240, easing: Easing.bezier(0, 0, 0.58, 1), useNativeDriver: true }),
         Animated.timing(overlayOpacity, { toValue: 0, duration: 200, useNativeDriver: true }),
       ]).start(() => {
         mountedRef.current = false;
@@ -254,17 +260,19 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
             give it a FormScrollView body. `box-none` lets a tap on the empty
             part through to the backdrop. */}
         <KeyboardAvoidingView
-          style={[styles.stack, { paddingTop: insets.top + 8 }]}
+          style={[styles.stack, { paddingTop: insets.top + 8 }, modal && [styles.stackModal, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }]]}
           pointerEvents="box-none"
           enabled={!keyboardInert}
         >
         {/* The sheet's own colour under its foot, shown only while the opening
             overshoots — so the screen doesn't show through below a sheet that
             has risen a little past its place. */}
+        {modal ? null : (
         <Animated.View
           pointerEvents="none"
-          style={[styles.overshootFill, bgStyle, !isPhone && { left: undefined, right: undefined, width: column, alignSelf: 'center' }, { opacity: slideY.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }) }]}
+          style={[styles.overshootFill, bgStyle, { opacity: slideY.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }) }]}
         />
+        )}
         <Animated.View
           style={[
             styles.sheet,
@@ -278,6 +286,8 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
               // was pushed up out of the screen instead of giving up room.
               ? [styles.sheetRatio, { flexBasis: Math.round(heightRatio * windowHeight) }]
               : fullHeight ? styles.sheetFull : fitContent ? styles.sheetFit : styles.sheetSized,
+            // A modal is rounded all round, and fades in with the scrim as it lifts.
+            modal && [styles.sheetModal, { opacity: overlayOpacity }],
             { transform: [{ translateY: slideY }] },
           ]}
         >
@@ -310,7 +320,8 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
               style={[styles.grabberHit, bgStyle, (hideHeader || overlay) && styles.grabberClear]}
               hitSlop={6}
             >
-              <View style={styles.grabber} />
+              {/* A modal keeps the strip (content is laid out under it) but not the bar: it isn't a sheet to drag. */}
+              <View style={[styles.grabber, modal && styles.grabberHidden]} />
             </Pressable>
             {hideHeader ? null : (
             <View style={[styles.header, bgStyle, overlay && styles.headerClear]}>
@@ -347,7 +358,7 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
               with it up, the keyboard covers that strip. A spacer that
               collapses as the keyboard rises, not a padding switched on its
               events: that switch made the sheet's foot hop on Android. */}
-          {edgeToEdge ? null : <HomeIndicatorSpacer height={Math.max(insets.bottom, 12)} />}
+          {edgeToEdge ? null : modal ? <View style={{ height: 12 }} /> : <HomeIndicatorSpacer height={Math.max(insets.bottom, 12)} />}
         </Animated.View>
         </KeyboardAvoidingView>
       </View>
@@ -356,9 +367,18 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
   );
 }
 
+/** A tablet's modal pane: never wider than this, however wide the column. */
+const MODAL_MAX_W = 640;
+/** How far a tablet's modal lifts as it opens. */
+const MODAL_LIFT = 24;
+
 const styles = StyleSheet.create({
   fill:  { flex: 1 },
   stack: { flex: 1, justifyContent: 'flex-end' },
+  // A tablet: the pane in the middle, clear of both edges.
+  stackModal: { justifyContent: 'center' },
+  sheetModal: { borderRadius: SHEET_RADIUS },
+  grabberHidden: { opacity: 0 },
   overshootFill: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 80, backgroundColor: SHEET_BG },
   sheet: {
     backgroundColor: SHEET_BG,

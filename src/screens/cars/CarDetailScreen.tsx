@@ -8,7 +8,6 @@ import {
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { Image } from '../../components/ui/AppImage';
-import { BlurView } from 'expo-blur';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { X, Camera, Images, Settings, Link2, CheckSquare, MoreHorizontal, MoreVertical, Plus, FileText, UsersRound, ChevronDown, ChevronUp, ChevronRight, Users, Warehouse, Car, MessageSquarePlus, Wrench, PenSquare, ArrowRightLeft, Trash2, BookOpen, Share as ShareIcon } from 'lucide-react-native';
@@ -16,6 +15,7 @@ import ReportButton from '../../components/ui/ReportButton';
 import CarBookmarkButton from '../../components/cars/CarBookmarkButton';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
+import { useHomeTabs } from '../../navigation/homeTabs';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import ScreenHeading from '../../components/ui/ScreenHeading';
 import { useSectionTabs } from '../../hooks/useSectionTabs';
@@ -110,6 +110,7 @@ import {
   COLOR_WHITE,
   SURFACE_BLACK,
   SURFACE_DARK,
+  GUTTER,
 } from '../../constants/config';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
 import { FONT_INTER } from '../../constants/fonts'
@@ -190,19 +191,19 @@ const CAR_TILES: {
 
 // ── Album card ───────────────────────────────────────────────────────────────
 
-function AlbumCard({ album, onPress, onManage, height }: { album: CarGalleryAlbum; onPress: () => void; onManage?: () => void; /** Half the strip, less the gap — see CarGalleryStrip's stripH. */ height?: number }) {
+function AlbumCard({ album, onPress, onManage, height, width = ALBUM_COL_WIDTH }: { album: CarGalleryAlbum; onPress: () => void; onManage?: () => void; /** Half the strip, less the gap — see CarGalleryStrip's stripH. */ height?: number; width?: number }) {
   const { galleryHeight } = useHeroSize();
   const h = height ?? (galleryHeight - 10) / 2;
   const thumb = album.gallery?.[0] ? imageUrl(album.gallery[0].filename, 'small') : null;
   // gandini's PhotoCard at the strip's cell shape; the owner's ⋯ over its corner.
   return (
-    <View style={{ width: ALBUM_COL_WIDTH }}>
+    <View style={{ width }}>
       <PhotoCard
         photoUri={thumb}
         title={album.title ?? 'Album'}
         badge={{ label: String(album.gallery?.length ?? 0), icon: 'images' }}
         emptyIcon="images"
-        ratio={ALBUM_COL_WIDTH / h}
+        ratio={width / h}
         onPress={onPress}
       />
       {onManage && (
@@ -236,7 +237,7 @@ function ChangeHeroButton({ onPress, busy }: { onPress: () => void; busy?: boole
   );
 }
 
-function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onOpenAlbum, onChangeHero, heroBusy }: { carId: string; heroFilename?: string; onAddGallery?: () => void; onManageAlbum?: (album: CarGalleryAlbum) => void; onOpenAlbum: (album: CarGalleryAlbum) => void; onChangeHero?: () => void; heroBusy?: boolean; }) {
+function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onOpenAlbum, onChangeHero, heroBusy, column }: { carId: string; heroFilename?: string; onAddGallery?: () => void; onManageAlbum?: (album: CarGalleryAlbum) => void; onOpenAlbum: (album: CarGalleryAlbum) => void; onChangeHero?: () => void; heroBusy?: boolean; /** A tablet's left column, this wide: the photo at the top of it and the galleries under it, not a sideways strip. */ column?: number; }) {
   const [lightbox, setLightbox] = useState<{ images: GalleryItem[]; index: number; title?: string } | null>(null);
   const { width: screenWidth, heroWidth, galleryHeight } = useHeroSize();
   /**
@@ -279,6 +280,36 @@ function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onO
    * no reason to impose a shape on it at all: it's the top of the screen, not
    * an item in a row.
    */
+  if (column) {
+    // A tablet: the photo across the column at its own shape (within 4:5 to 16:9).
+    return (
+      <View style={{ gap: 10 }}>
+        <TouchableOpacity
+          style={[styles.heroSlide, { width: column, aspectRatio: Math.min(16 / 9, Math.max(STRIP_TALLEST, heroRatio)) }]}
+          activeOpacity={0.95}
+          onPress={() => effectiveHero && setLightbox({ images: [{ filename: effectiveHero }], index: 0 })}
+          disabled={!heroUrl}
+        >
+          <Image
+            source={heroUrl ? { uri: heroUrl } : require('../../../assets/car-placeholder.jpg')}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            onLoad={(e) => {
+              const w = e.source?.width;
+              const h = e.source?.height;
+              if (heroUrl && w && h) setHeroRatio(w / h);
+            }}
+          />
+          {onChangeHero && <ChangeHeroButton onPress={onChangeHero} busy={heroBusy} />}
+        </TouchableOpacity>
+        {/* The galleries aren't repeated here: they're the right column's Galleries. */}
+        {lightbox && (
+          <Lightbox images={lightbox.images} initialIndex={lightbox.index} title={lightbox.title} onClose={() => setLightbox(null)} />
+        )}
+      </View>
+    );
+  }
+
   if (albums.length === 0 && heroUrl) {
     return (
       <>
@@ -551,6 +582,19 @@ const modStyles = StyleSheet.create({
 
 // ── Main screen ──────────────────────────────────────────────────────────────
 
+/**
+ * A tablet on its side: the car in a left column this wide (the profile's
+ * split), its sections in the rest — a share of the window, held between these.
+ */
+const SPLIT_LEFT_MIN = 360;
+const SPLIT_LEFT_MAX = 420;
+const SPLIT_LEFT_SHARE = 0.36;
+/** The split page's side gutter, and the room between its two columns. */
+const SPLIT_EDGE = 24;
+const SPLIT_GAP = 36;
+/** Room above the car's column, under the header — the profile's. */
+const SPLIT_LEFT_TOP = 20;
+
 export default function CarDetailScreen({ route }: { route: { params: { carId: string; action?: CarDetailAction; journalId?: string } } }) {
   const { carId, action, journalId } = route.params;
   const appNav = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
@@ -558,7 +602,10 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const { userInfo } = useAppSelector((s) => s.auth);
   const colors = useColors();
   const isPro = useIsPro();
-  const headerPad = useHeaderPad();
+  // A tablet's header carries the home page's tabs, none lit — a tap goes home to that section.
+  const headerTablet = !useLayout().isPhone;
+  const homeTabs = useHomeTabs();
+  const headerPad = useHeaderPad({ tabs: headerTablet });
   const onHeaderScroll = useHeaderScroll(headerPad);
   const insets = useSafeAreaInsets();
   // Clear the floating tab bar (matches MainTabNavigator's height). Computed
@@ -567,6 +614,18 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const tabBarClearance = 88 + insets.bottom;
   const scrollRef = useRef<ScrollView>(null);
   const sectionTabs = useSectionTabs({ sections: CAR_SECTIONS, scrollRef: scrollRef as any, headerPad });
+  // The profile's layout (ProfileScreen): a tablet on its side splits the
+  // page in two — the car itself (photos, name, owners, description) in a
+  // column on the left that stands still, its sections scrolling past on the
+  // right. Upright, the car's column takes 30% of the width; a phone keeps
+  // the one column.
+  const { isPhone: phoneLayout, landscape: wideLayout, width: layoutW } = useLayout();
+  const split = !phoneLayout;
+  const splitLeft = wideLayout
+    ? Math.round(Math.min(SPLIT_LEFT_MAX, Math.max(SPLIT_LEFT_MIN, layoutW * SPLIT_LEFT_SHARE)))
+    : Math.round(layoutW * 0.3);
+  /** A tablet's journal, records, mods and galleries: a grid, two across upright, three on its side. */
+  const gridCols = phoneLayout ? undefined : wideLayout ? 3 : 2;
   // The header's back button lands here at the top — see useScrollTopOnBack.
   useScrollTopOnBack(scrollRef);
   // A caller can ask for a sheet on arrival — "Add Gallery" from the car's card
@@ -1626,23 +1685,55 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     }
   };
 
-  return (
-    <SafeAreaView style={ss.fill} edges={[]}>
-      <AppHeader />
-      {/* A FormScrollView for the comment field at the foot of the page:
-          focused, it's scrolled up to sit on the keyboard. */}
-      <FormScrollView
-        refreshControl={refreshControl}
-        ref={scrollRef as any}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: headerPad, paddingBottom: tabBarClearance + 16 }}
-        onScroll={(e) => { onHeaderScroll(e); sectionTabs.onScroll(e); }}
-        scrollEventThrottle={16}
-      >
+  // The car's specs as two sideways rows of stat cards: under the identity on
+  // a phone, beneath the description in a tablet's left column.
+  const specsEl = (
+    <>
+        {/* ── Specs ──
+            On the page rather than behind a tile. Specs are what someone came
+            to read about a car; a tap and a full-screen sheet to reach ten
+            short facts was a lot of ceremony for the shortest list here.
+            `specRows` chunks them three at a time — it was already being built
+            as pairs and never used. */}
+        {/* Two rows that scroll sideways, each tile most of the screen wide, so
+            a long spec reads in full and the next column peeks in. */}
+        {/* An upright tablet's narrow left column: the cards wrap onto as many
+            lines as they need, each its own width, flush with the column. */}
+        {specs.length > 0 && split && !wideLayout ? (
+          <View style={styles.specsWrap}>
+            {specs.map((spec) => <StatCard key={spec.label} label={spec.label} value={spec.value!} />)}
+          </View>
+        ) : specs.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            // Its content's height, never more: a ScrollView grows by default,
+            // and took the page's spare height while the sections below loaded.
+            style={styles.specsScroll}
+            contentContainerStyle={styles.specsTable}
+          >
+            {/* Two rows, each card as wide as its own words — the rows needn't line up. */}
+            <View style={styles.specsRows}>
+              {specRowsNatural.map((row) => (
+                <View key={row.map((sp) => sp.label).join('-')} style={styles.specsRow}>
+                  {/* Each card its own width, up to gandini's cap (SIZE.stat). */}
+                  {row.map((spec) => <StatCard key={spec.label} label={spec.label} value={spec.value!} />)}
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        )}
+    </>
+  );
 
+  // The car itself: its photos, name, owners and description — the page's
+  // head on a phone, the fixed left column on a tablet on its side.
+  const identity = (
+    <>
         {/* ── Gallery strip ── */}
-        <View style={styles.galleryWrap}>
+        <View style={split ? { width: splitLeft } : styles.galleryWrap}>
           <CarGalleryStrip
+            column={split ? splitLeft : undefined}
             carId={carId}
             heroFilename={heroFilename}
             onAddGallery={isOwnerOrCoOwner ? () => setActiveSheet('gallery') : undefined}
@@ -1655,7 +1746,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 
         {/* gandini's CarHeader: the name and the car's controls, what kind of
             car it is, then who owns it opposite how it's been received. */}
-        <View style={[styles.titleSection]}>
+        <View style={[styles.titleSection, split && styles.titleSectionSplit]}>
           <CarHeader
             title={car.title || [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ')}
             subtitle={car.title ? [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ') || undefined : undefined}
@@ -1757,35 +1848,33 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           ) : null}
 
         </View>
+        {split ? specsEl : null}
+    </>
+  );
 
-        {/* ── Specs ──
-            On the page rather than behind a tile. Specs are what someone came
-            to read about a car; a tap and a full-screen sheet to reach ten
-            short facts was a lot of ceremony for the shortest list here.
-            `specRows` chunks them three at a time — it was already being built
-            as pairs and never used. */}
-        {/* Two rows that scroll sideways, each tile most of the screen wide, so
-            a long spec reads in full and the next column peeks in. */}
-        {specs.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            // Its content's height, never more: a ScrollView grows by default,
-            // and took the page's spare height while the sections below loaded.
-            style={styles.specsScroll}
-            contentContainerStyle={styles.specsTable}
-          >
-            {/* Two rows, each card as wide as its own words — the rows needn't line up. */}
-            <View style={styles.specsRows}>
-              {specRowsNatural.map((row) => (
-                <View key={row.map((sp) => sp.label).join('-')} style={styles.specsRow}>
-                  {/* Each card its own width, up to gandini's cap (SIZE.stat). */}
-                  {row.map((spec) => <StatCard key={spec.label} label={spec.label} value={spec.value!} />)}
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        )}
+  return (
+    <SafeAreaView style={ss.fill} edges={[]}>
+      {headerTablet ? <AppHeader tabs={homeTabs.tabs} onTabPress={homeTabs.onTabPress} /> : <AppHeader />}
+      {/* A FormScrollView for the comment field at the foot of the page:
+          focused, it's scrolled up to sit on the keyboard. */}
+      <FormScrollView
+        refreshControl={refreshControl}
+        ref={scrollRef as any}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          { paddingTop: headerPad, paddingBottom: tabBarClearance + 16 },
+          // A tablet: the photo and galleries pinned in a column on the left,
+          // everything else down the right. The sections stay the scroll's own
+          // children (their places are measured off it for the section tabs).
+          split && { paddingLeft: SPLIT_EDGE + splitLeft + SPLIT_GAP, paddingRight: SPLIT_EDGE },
+        ]}
+        onScroll={(e) => { onHeaderScroll(e); sectionTabs.onScroll(e); }}
+        scrollEventThrottle={16}
+      >
+
+        {split ? sectionTabs.row : identity}
+
+        {split ? null : specsEl}
 
         {/* ── Records, mods and galleries ── */}
         {/* The latest few of each as a shelf, the rest behind "View all" —
@@ -1793,13 +1882,14 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
             each, straight to that one form. */}
         {/* The sections below, as sub tabs that pin under the header — the
             profile's pattern (useSectionTabs). */}
-        {sectionTabs.row}
+        {split ? null : sectionTabs.row}
         {/* The car's journal — its owner's notes, history and memories —
             ahead of the records: the story of the car before the log of it. */}
         <View onLayout={sectionTabs.measure('journal')}>
         <CarShelf
           title="Journal"
           splitPair
+          columns={gridCols}
           total={journalData?.total}
           cards={shelfJournal.map(journalShelfCard)}
           onViewAll={() => setPane('journal')}
@@ -1838,12 +1928,25 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
               {records.length === 0
                 ? (recordsPaging ? <PaneLoading /> : null)
                 : (
-                  // One column, each card the full width.
+                  // One column, each card the full width — a tablet's grid,
+                  // its columns top-aligned so a card keeps its own height.
+                  gridCols ? (
+                    <View style={styles.recordsCols}>
+                      {Array.from({ length: gridCols }, (_, col) => (
+                        <View key={col} style={styles.recordsCol}>
+                          {records.filter((_, i) => i % gridCols === col).map((item) => (
+                            <FeedItemCard key={item.internal_id} post={item} noInset onPress={() => setRecordSummary(item)} />
+                          ))}
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
                   <View style={styles.recordsGrid}>
                     {records.map((item) => (
                       <FeedItemCard key={item.internal_id} post={item} noInset onPress={() => setRecordSummary(item)} />
                     ))}
                   </View>
+                  )
                 )}
               {records.length > 0 && records.length < recordsTotal && (
                 <View style={styles.recordsMore}>
@@ -1858,6 +1961,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         <CarShelf
           title="Mods"
           splitPair
+          columns={gridCols}
           total={modsData?.total}
           cards={shelfMods.map(modShelfCard)}
           onViewAll={() => setPane('mods')}
@@ -1869,6 +1973,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         <CarShelf
           title="Galleries"
           splitPair
+          columns={gridCols}
           total={albumsData?.total}
           cards={shelfAlbums.map(albumShelfCard)}
           onViewAll={() => setPane('galleries')}
@@ -1990,8 +2095,23 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 
 
       </FormScrollView>
-      {/* The sub tabs, pinned under the header once the row scrolls up to it. */}
-      {sectionTabs.pinned}
+      {split ? (
+        // The car, fixed in place under the header, level with the sub tabs
+        // on the right — the profile's left column. Scrolls on its own only
+        // if it's taller than the screen.
+        <View style={{ position: 'absolute', top: headerPad + SPLIT_LEFT_TOP, bottom: 0, left: SPLIT_EDGE, width: splitLeft }}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabBarClearance + 24 }}>
+            {identity}
+          </ScrollView>
+        </View>
+      ) : null}
+      {/* The sub tabs, pinned under the header once the row scrolls up to it —
+          over the right column only when the page is split (the profile's). */}
+      {split ? (
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: SPLIT_EDGE + splitLeft + SPLIT_GAP, right: SPLIT_EDGE, zIndex: 15 }} pointerEvents="box-none">
+          {sectionTabs.pinned}
+        </View>
+      ) : sectionTabs.pinned}
 
       {/* ── Mod edit sheet ── */}
       <BottomSheet
@@ -2505,6 +2625,8 @@ const styles = StyleSheet.create({
   paneGrid: { paddingHorizontal: 12, paddingTop: 12 },
   recordPills: { paddingLeft: 16, paddingBottom: 12 },
   recordsGrid: { paddingHorizontal: 16, gap: 12 },
+  recordsCols: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, gap: 12 },
+  recordsCol:  { flex: 1, minWidth: 0, gap: 12 },
   recordsMore: { alignItems: 'center', marginTop: 20 },
   showMore: { alignItems: 'center', marginTop: 14 },
 
@@ -2550,6 +2672,7 @@ const styles = StyleSheet.create({
   },
   addGalleryOverlayText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontFamily: FONT_INTER.bold },
   albumCol:       { gap: 10 },
+  albumGrid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   albumOverlay:   {
     position: 'absolute', bottom: 0, left: 0, right: 0, padding: 8,
     backgroundColor: 'rgba(0,0,0,0.55)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -2584,6 +2707,8 @@ const styles = StyleSheet.create({
 
 
   // The page's 12 at the sides, as the heading, specs and shelves have.
+  // In a tablet's left column: flush with the photo above it.
+  titleSectionSplit: { paddingHorizontal: 0 },
   titleSection: {
     paddingHorizontal: 12,
     // Tight to the gallery above it — the owner row belongs to the photo, not
@@ -2697,6 +2822,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, marginTop: 4,
   },
   specsScroll: { flexGrow: 0, flexShrink: 0 },
+  specsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   specsRows: { gap: 8 },
   specsRow: { flexDirection: 'row', gap: 8 },
   // `minWidth: 0` so a long value truncates inside its own box.

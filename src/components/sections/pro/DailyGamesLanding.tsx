@@ -16,6 +16,7 @@ import {
   GUTTER, COLOR_GRAY_160, COLOR_WHITE,
 } from '../../../constants/config';
 import { MAX_ATTEMPTS, type CarStats, type CarStatus } from '../../../types/games';
+import { useGameSide } from '../../games/useGameSide';
 
 /** Where today stands in one game, as the button says it. */
 export interface Status {
@@ -109,13 +110,15 @@ export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onS
   const car = useCarStatus();
   const auction = useAuctionStatus();
   const hard = useHardStatus();
+  // A tablet: the content down the middle 60% (useGameSide).
+  const side = useGameSide();
   const sharedNext = car.nextAt ?? auction.nextAt ?? hard.nextAt;
   const refreshControl = useRefreshControl(() => Promise.all([car.refetch(), auction.refetch(), hard.refetch()]), headerPad);
 
   return (
     <ScrollView
       ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingTop: headerPad + 2, paddingBottom: bottomPad }]}
+      contentContainerStyle={[styles.content, { paddingTop: headerPad + 2, paddingBottom: bottomPad }, side ? { paddingHorizontal: GUTTER + 8 + side } : null]}
       showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}

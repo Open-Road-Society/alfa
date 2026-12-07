@@ -45,9 +45,16 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
   const navigation = useNavigation();
   const myId = useAppSelector((s: any) => s.auth.userInfo?.user_id);
   const isMe = !!myId && user.user_id === myId;
-  const { data: carsData } = useGetCarsQuery({ user_id: user.user_id, limit: 1 }, { skip: !user.user_id || !showStats || compact });
-  const { data: postsData } = useGetPostsQuery({ user_id: user.user_id, limit: 1 }, { skip: !user.user_id || !showStats || compact });
-  const { data: status } = useGetFollowStatusQuery(user.username!, { skip: known !== undefined || !user.username || isMe });
+  const { data: carsData, isLoading: carsLoading } = useGetCarsQuery({ user_id: user.user_id, limit: 1 }, { skip: !user.user_id || !showStats || compact });
+  const { data: postsData, isLoading: postsLoading } = useGetPostsQuery({ user_id: user.user_id, limit: 1 }, { skip: !user.user_id || !showStats || compact });
+  const { data: status, isLoading: statusLoading } = useGetFollowStatusQuery(user.username!, { skip: known !== undefined || !user.username || isMe });
+  /**
+   * Held back until its follow state and counts are in: drawn straight away,
+   * every row showed the round follow button and no counts, then switched a
+   * beat later. Kept in place, invisible, rather than left out, so the list
+   * doesn't reflow as rows arrive. A lookup that fails ends the wait too.
+   */
+  const ready = !statusLoading && !carsLoading && !postsLoading;
   const [follow, { isLoading: following }] = useFollowUserMutation();
   const [unfollow, { isLoading: unfollowing }] = useUnfollowUserMutation();
   const [pending, setPending] = useState<boolean | null>(null);
@@ -72,7 +79,12 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
   };
 
   return (
-    <View style={style ?? { marginHorizontal: GUTTER, marginBottom: 8 }}>
+    <View
+      style={[style ?? { marginHorizontal: GUTTER, marginBottom: 8 }, !ready && { opacity: 0 }]}
+      pointerEvents={ready ? 'auto' : 'none'}
+      accessibilityElementsHidden={!ready}
+      importantForAccessibility={ready ? 'auto' : 'no-hide-descendants'}
+    >
       <Row
         person={toPerson(user)!}
         place={user.cityState}

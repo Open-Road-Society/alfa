@@ -8,7 +8,6 @@ import { Text } from '../theme/Text';
 import { PortalHost } from './Portal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
-import { BlurView } from 'expo-blur';
 import { useColors, useBrandColor } from '../theme/useColors';
 import { useKeyboardOverlap } from '../hooks/useKeyboardOverlap';
 import { COMMON_RADIUS } from '../theme/radius';
@@ -145,6 +144,24 @@ export const SUMMARY_WIDTH_RATIO = 0.95;
  */
 export function summaryPanelWidth(windowWidth: number, column: number): number {
   return Math.min(windowWidth * SUMMARY_WIDTH_RATIO, column);
+}
+
+/** The two-column panel's cap — wider and the text column's lines run long. */
+const WIDE_MAX = 900;
+/** Kept clear each side of the two-column panel. */
+const WIDE_MARGIN = 24;
+/** The leading (photo) column's share of the two-column panel. */
+const WIDE_LEAD_SHARE = 0.45;
+
+/**
+ * A two-column panel's widths (`width` and `leading` below), for a tablet
+ * summary that puts a portrait photo beside its text: about two of the usual
+ * panel, inside the window's margins and the cap, and the photo column's
+ * share of it. Shared by the summaries that do it, so they match.
+ */
+export function summaryWideWidths(windowWidth: number, column: number): { width: number; lead: number } {
+  const width = Math.min(summaryPanelWidth(windowWidth, column) * 2, windowWidth - WIDE_MARGIN * 2, WIDE_MAX);
+  return { width, lead: Math.round(width * WIDE_LEAD_SHARE) };
 }
 /** The close button's edge, and so how far above the panel it sits. */
 const CLOSE_SIZE = 44;
@@ -295,6 +312,8 @@ export default function SummaryModal({
   topLeftRadius,
   topRightRadius,
   bottomRadius,
+  width,
+  leading,
   scrimColor,
   blurIntensity,
   closeColor,
@@ -369,6 +388,20 @@ export default function SummaryModal({
    * follow the pill's ends rather than squaring off under them.
    */
   bottomRadius?: number;
+  /**
+   * The panel's width, in place of summaryPanelWidth — for a summary laid out
+   * wider than the rest (the car's two-column tablet layout). Left out, every
+   * summary is the width it always was.
+   */
+  width?: number;
+  /**
+   * A column down the panel's left — a portrait photo, beside everything
+   * else. The header, the scroller and the bottom buttons move into the
+   * column to its right. `height` is what it wants to be: the panel is at
+   * least that tall (screen allowing), and the node is stretched to the
+   * panel's full height. Left out, the panel is the one column it always was.
+   */
+  leading?: { node: React.ReactNode; width: number; height: number };
   children: React.ReactNode;
 }) {
   const parentPanel = useSummaryPanel();
@@ -440,7 +473,7 @@ export default function SummaryModal({
   const scrollOffset = useRef(0);
 
   const { column } = useLayout();
-  const panelW = summaryPanelWidth(screenW, column);
+  const panelW = width ?? summaryPanelWidth(screenW, column);
   const panelX = (screenW - panelW) / 2;
   /**
    * Short enough that the close button, which sits above the panel, always
@@ -479,7 +512,9 @@ export default function SummaryModal({
   const [headerH, setHeaderH] = useState(0);
   // The pinned footer's height is already in scrollH — the scroller is padded
   // by it, since the footer lies over its foot (see setFooter).
-  const measured = scrollH == null ? null : scrollH + headerH + footerH + PANEL_BORDER * 2;
+  // Beside a leading column, the taller of the two sides.
+  const measured = scrollH == null ? null
+    : Math.max(scrollH + headerH + footerH, leading?.height ?? 0) + PANEL_BORDER * 2;
   // The caller's floor, or the panel's own — whichever is more — and never
   // past what the screen can hold.
   const minH = Math.min(maxH, Math.max(maxH * minHeightRatio, MIN_PANEL_H));
@@ -822,6 +857,59 @@ export default function SummaryModal({
 
   const runAction = useCallback(() => closeThen(onAction), [closeThen, onAction]);
 
+  /** The header, the scroller and the bottom buttons — the whole panel, or its right column beside `leading`. */
+  const mainColumn = (
+    <>
+      {header ? (
+        <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>{header}</View>
+      ) : null}
+      {/* The scroller belongs to the panel rather than to each summary: it's
+          the only thing that knows how tall the content wants to be, and
+          every summary needs the same "grow to fit, then scroll". */}
+      <ScrollView
+        ref={scrollRef}
+        // Beside a leading column it fills the height, so the buttons sit
+        // at the foot rather than straight under shorter content.
+        style={leading ? styles.bodyFill : styles.body}
+        showsVerticalScrollIndicator={false}
+        onScroll={(e) => { scrollOffset.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={32}
+        // A button under an open keyboard should take the first tap, not
+        // spend it on dismissing the keyboard.
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={(_w, h) => { setScrollH(h); holdEnd(); }}
+        // The panel shrinking for the keyboard — see holdEndUntil.
+        onLayout={holdEnd}
+        // Room at the foot for the pinned footer lying over it.
+        contentContainerStyle={pinned ? { paddingBottom: pinnedH } : undefined}
+      >
+        {children}
+      </ScrollView>
+
+      {pinned ? (
+        <View
+          style={[styles.pinned, { bottom: footerH }]}
+          onLayout={(e) => setPinnedH(e.nativeEvent.layout.height)}
+        >
+          {pinned}
+        </View>
+      ) : null}
+
+      {onAction && (
+        <View
+          style={[styles.footer, { borderTopColor: colors.border }]}
+          onLayout={(e) => setFooterH(e.nativeEvent.layout.height)}
+        >
+          <View style={styles.actionRow}>
+          {/* gandini's primary button — the same one murray's summaries use. */}
+          <Button label={actionLabel} icon={actionIcon} grow onPress={runAction} />
+          {actionAside}
+          </View>
+        </View>
+      )}
+    </>
+  );
+
   if (!rendered) return null;
 
   return (
@@ -844,9 +932,6 @@ export default function SummaryModal({
           (`blurIntensity`). The blur rides the same fade as the scrim, as the
           header's notifications panel has it. */}
       <Animated.View style={[StyleSheet.absoluteFill, fadeStyles.reveal]} pointerEvents="none">
-        {blurIntensity != null && Platform.OS === 'ios' ? (
-          <BlurView tint="dark" intensity={blurIntensity} style={StyleSheet.absoluteFill} />
-        ) : null}
         <View style={[StyleSheet.absoluteFill, styles.scrimOpaque, scrimColor ? { backgroundColor: scrimColor } : null]} />
       </Animated.View>
 
@@ -907,51 +992,14 @@ export default function SummaryModal({
         pointerEvents={expanded ? 'auto' : 'none'}
       >
         <Animated.View style={fadeStyles.content}>
-          {header ? (
-            <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>{header}</View>
-          ) : null}
-          {/* The scroller belongs to the panel rather than to each summary: it's
-              the only thing that knows how tall the content wants to be, and
-              every summary needs the same "grow to fit, then scroll". */}
-          <ScrollView
-            ref={scrollRef}
-            style={styles.body}
-            showsVerticalScrollIndicator={false}
-            onScroll={(e) => { scrollOffset.current = e.nativeEvent.contentOffset.y; }}
-            scrollEventThrottle={32}
-            // A button under an open keyboard should take the first tap, not
-            // spend it on dismissing the keyboard.
-            keyboardShouldPersistTaps="handled"
-            onContentSizeChange={(_w, h) => { setScrollH(h); holdEnd(); }}
-            // The panel shrinking for the keyboard — see holdEndUntil.
-            onLayout={holdEnd}
-            // Room at the foot for the pinned footer lying over it.
-            contentContainerStyle={pinned ? { paddingBottom: pinnedH } : undefined}
-          >
-            {children}
-          </ScrollView>
-
-          {pinned ? (
-            <View
-              style={[styles.pinned, { bottom: footerH }]}
-              onLayout={(e) => setPinnedH(e.nativeEvent.layout.height)}
-            >
-              {pinned}
+          {leading ? (
+            // Two columns: the leading node at its width, full height; the
+            // usual header / scroller / buttons in what's left beside it.
+            <View style={styles.split}>
+              <View style={[styles.leading, { width: leading.width }]}>{leading.node}</View>
+              <View style={styles.splitMain}>{mainColumn}</View>
             </View>
-          ) : null}
-
-          {onAction && (
-            <View
-              style={[styles.footer, { borderTopColor: colors.border }]}
-              onLayout={(e) => setFooterH(e.nativeEvent.layout.height)}
-            >
-              <View style={styles.actionRow}>
-              {/* gandini's primary button — the same one murray's summaries use. */}
-              <Button label={actionLabel} icon={actionIcon} grow onPress={runAction} />
-              {actionAside}
-              </View>
-            </View>
-          )}
+          ) : mainColumn}
         </Animated.View>
       </Animated.View>
 
@@ -1036,6 +1084,11 @@ const styles = StyleSheet.create({
   // Takes what the footer leaves. Once the content is taller than the cap, this
   // is the bounded box it scrolls inside.
   body: { flexShrink: 1 },
+  bodyFill: { flexShrink: 1, flexGrow: 1 },
+  // The two-column layout (`leading`): side by side, each the panel's height.
+  split: { flex: 1, flexDirection: 'row' },
+  leading: { overflow: 'hidden' },
+  splitMain: { flex: 1, minWidth: 0 },
   // Over the scroller's foot, the content passing under it.
   pinned: { position: 'absolute', left: 0, right: 0 },
 

@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
-import { SectionHeader } from 'gandini';
+import { View, StyleSheet } from 'react-native';
+import { SectionHeader, useLayout } from 'gandini';
 import ProVideoOverlay from './ProVideoOverlay';
 import ProVideoTile from './ProVideoTile';
 import { ProUpsellModal } from '../pro/ProUpsell';
 import { useGetTaggedProVideosQuery } from '../../api/apiService';
 import type { ProVideo } from '../../types/proVideos';
 
-/** Cards to a row, and the room between them. */
-const COLUMNS = 2;
+/** The room between cards. */
 const GAP = 10;
 /** The profile's side padding. */
 const INSET = 16;
@@ -22,19 +21,23 @@ const INSET = 16;
  * blurs the poster) and a tap opens the Pro pitch.
  */
 export default function ProfileProVideos({ userId }: { userId: string }) {
-  const { width } = useWindowDimensions();
+  // Two to a row — on a tablet on its side three, as the profile's Activity.
+  const { isPhone, landscape } = useLayout();
+  const columns = !isPhone && landscape ? 3 : 2;
+  // The grid's own width: in a tablet's split it's the right column, not the window.
+  const [gridW, setGridW] = useState(0);
   const { data } = useGetTaggedProVideosQuery({ user_id: userId, limit: 24 }, { refetchOnMountOrArgChange: 120 });
   const videos = data?.entries ?? [];
   const [watching, setWatching] = useState<ProVideo | null>(null);
   const [pitch, setPitch] = useState(false);
   if (!videos.length) return null;
 
-  const tileW = Math.floor((width - INSET * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
+  const tileW = Math.floor((gridW - INSET * 2 - GAP * (columns - 1)) / columns);
   return (
     <View style={styles.wrap}>
       <SectionHeader title="Pro videos" count={data?.total ?? videos.length} pad={{ x: 'lg', b: 'sm' }} />
-      <View style={styles.grid}>
-        {videos.map((v) => (
+      <View style={styles.grid} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
+        {gridW > 0 && videos.map((v) => (
           <ProVideoTile
             key={v.internal_id}
             video={v}

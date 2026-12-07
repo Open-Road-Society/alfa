@@ -8,6 +8,8 @@ import type { SummaryOrigin } from '../ui/SummaryModal';
 import { useGetCarsQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import type { GarageCar } from '../../types/api';
+import { useGridColumns } from '../../hooks/useGridColumns';
+import { GUTTER } from '../../constants/config';
 
 /** How near the bottom, in points, the next page is asked for. */
 const LOAD_MORE_PX = 600;
@@ -50,6 +52,8 @@ export default function CarMosaic({ make, model, generation, header, footer, emp
 }) {
   const colors = useColors();
   const { isPhone } = useLayout();
+  // Two columns on a phone; a tablet's 3 upright, 4 on its side, 16 apart inside the screen's gutter.
+  const cols = useGridColumns(2);
   const [page, setPage] = useState(0);
   const [cars, setCars] = useState<GarageCar[]>([]);
   const [summary, setSummary] = useState<{ carId: string; origin: SummaryOrigin | null } | null>(null);
@@ -114,10 +118,10 @@ export default function CarMosaic({ make, model, generation, header, footer, emp
             ? <ActivityIndicator size="large" color={colors.primaryAlt} style={{ marginTop: 40 }} />
             : <EmptyState title={emptyTitle} message="Be the first to add one." />
         ) : (
-          <View style={[styles.mosaic, { paddingHorizontal: gutter }]}>
-            {[0, 1].map((col) => (
+          <View style={[styles.mosaic, isPhone ? { paddingHorizontal: gutter } : { paddingHorizontal: Math.max(gutter, GUTTER), gap: 16 }]}>
+            {Array.from({ length: cols }, (_, col) => (
               <View key={col} style={styles.column}>
-                {cars.filter((_, i) => i % 2 === col).map((item) => (
+                {cars.filter((_, i) => i % cols === col).map((item) => (
                   <CarGridItem
                     key={item.internal_id}
                     item={item}

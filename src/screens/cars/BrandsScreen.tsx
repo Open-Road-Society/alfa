@@ -2,7 +2,9 @@ import React, { useState, useMemo } from 'react';
 import {
   View, StyleSheet, FlatList, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PhotoCard, TextField } from 'gandini';
+import { PhotoCard, TextField, useLayout } from 'gandini';
+import { useUnderTabsStyle } from '../../components/ui/headerTabsBox';
+import { GUTTER } from '../../constants/config';
 import { imageUrl } from '../../utils/image';
 import { appConfig } from '../../constants/appConfig';
 import GarageMatchBadge from '../../components/cars/GarageMatchBadge';
@@ -34,6 +36,12 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
   const [query, setQuery] = useState('');
+  // Two across on a phone; a tablet three upright, four on its side, at the
+  // app's (tablet-wide) gutter.
+  const { isPhone, landscape } = useLayout();
+  const cols = isPhone ? 2 : landscape ? 4 : 3;
+  // The search under the header's tabs, their width, on a tablet on its side.
+  const underTabs = useUnderTabsStyle();
   const { data: brands = [], isLoading, refetch } = useGetCarBrandSummariesQuery();
   const refreshControl = useRefreshControl(refetch);
   const { ownsMake } = useGarageMatch();
@@ -55,7 +63,7 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
   return (
     <View style={[ss.fill, { paddingTop: headerPad }]}>
       {/* Filter by make */}
-      <View style={styles.searchBar}>
+      <View style={[styles.searchBar, !isPhone && { marginHorizontal: GUTTER }, underTabs && { marginHorizontal: 0, marginLeft: underTabs.marginLeft, width: underTabs.width }]}>
         <TextField
           icon="search"
           value={query}
@@ -70,14 +78,16 @@ export function BrandsView({ onPickBrand, headerPad = 0, onScroll }: {
 
       <FlatList
         refreshControl={refreshControl}
-        // An odd count gets a blank slot at the end, so the last tile keeps
-        // its column's width instead of stretching across both.
-        data={filtered.length % 2 ? [...filtered, null] : filtered}
-        keyExtractor={(b) => b?.make_handle ?? 'spacer'}
-        numColumns={2}
-        columnWrapperStyle={styles.rowWrap}
+        // A short last row is filled with blank slots, so its tiles keep
+        // their column's width instead of stretching across the row.
+        data={[...filtered, ...Array<null>((cols - (filtered.length % cols)) % cols).fill(null)] as (typeof filtered[number] | null)[]}
+        keyExtractor={(b, i) => b?.make_handle ?? `spacer-${i}`}
+        // A new column count is a new list (FlatList can't change it in place).
+        key={cols}
+        numColumns={cols}
+        columnWrapperStyle={[styles.rowWrap, !isPhone && { paddingHorizontal: 0, gap: 12 }]}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.grid}
+        contentContainerStyle={[styles.grid, !isPhone && { paddingHorizontal: GUTTER }]}
         ListEmptyComponent={<EmptyState title="No brands found" />}
         renderItem={({ item: b }) => !b ? <View style={styles.tile} /> : (
           // A few of the make's own cars, stacked like the header's garage

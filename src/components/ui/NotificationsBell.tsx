@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { HEADER_TABLET, headerIcon } from './headerMetrics';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Bell, Mail, ChevronRight } from 'lucide-react-native';
@@ -14,7 +15,7 @@ import { FONT_INTER } from '../../constants/fonts';
 import { useCountBadge } from '../../hooks/useCountBadge';
 
 /** Matches the other header buttons, so the row stays even. */
-const BTN = 42;
+const BTN = HEADER_TABLET ? 50 : 42;
 /** Past this the badge stops counting and starts saying "lots". */
 const BADGE_MAX = 10;
 
@@ -118,7 +119,7 @@ export default function NotificationsBell() {
         accessibilityRole="button"
         accessibilityLabel={`Notifications, ${count} unread`}
       >
-        <Bell size={24} color={COLOR_WHITE} strokeWidth={2.2} />
+        <Bell size={headerIcon(24)} color={COLOR_WHITE} strokeWidth={2.2} />
         {count > 0 && (
           <View style={[styles.badge, { backgroundColor: badge.bg }]}>
             <Text style={[styles.badgeText, { color: badge.fg }]}>

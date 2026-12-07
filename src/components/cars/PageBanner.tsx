@@ -7,16 +7,33 @@ import { Car } from 'lucide-react-native';
 import { useColors } from '../../hooks/useColors';
 import { COLOR_DARK_GREY } from '../../constants/config';
 
-/** The banner photo's height — behind the status bar and the header's buttons too. */
-function usePageBannerHeight(tall?: boolean) {
-  return Math.round(useLayout().width * (tall ? 1.15 : 0.85));
+/**
+ * The banner's height as a share of the screen's width: a model's page (and a
+ * group's, which matches it), and the taller make page.
+ */
+export const PAGE_BANNER_RATIO = 0.85;
+const PAGE_BANNER_RATIO_TALL = 1.15;
+
+/** The most of the window's height a banner takes — on a tablet, width alone would run it off the screen. */
+const PAGE_BANNER_MAX_SHARE = 0.6;
+
+/**
+ * The banner photo's height — behind the status bar and the header's buttons
+ * too: a share of the width, but never more than 60% of the window's height.
+ */
+export function usePageBannerHeight(tall?: boolean) {
+  const { width, height } = useLayout();
+  return Math.round(Math.min(width * (tall ? PAGE_BANNER_RATIO_TALL : PAGE_BANNER_RATIO), height * PAGE_BANNER_MAX_SHARE));
 }
+
 /**
  * How far a page's content is pulled up over the banner — the title and what
- * follows it sit on the photo, not under it. Give the content
- * `marginTop: -PAGE_BANNER_OVERLAP`.
+ * follows it sit on the photo, not under it: half the banner, and at least
+ * 200. Give the content `marginTop: -overlap`.
  */
-export const PAGE_BANNER_OVERLAP = 180;
+export function usePageBannerOverlap(tall?: boolean) {
+  return Math.max(200, Math.round(usePageBannerHeight(tall) * 0.5));
+}
 
 /**
  * The top of a make's or a model's page: one photo from a member's car of it,

@@ -27,6 +27,7 @@ import { MembersView } from '../society/MembersScreen';
 import { Home, Calendar, Users, Camera, Car, User, Eye } from 'lucide-react-native';
 import { SpottingView } from '../spotting/SpottingView';
 import { PhotographyScreen } from '../../photography';
+import MySpotsScreen from '../../components/sections/more/MySpotsScreen';
 import { useGetPhotoSpotQuery } from '../../api/orsApi';
 import SpotActions from '../../components/photography/SpotActions';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -41,6 +42,7 @@ import SteeringWheel from '../../components/ui/SteeringWheel';
 import ProPage from '../../components/pro/ProPage';
 import ProHomeScreen from '../../components/sections/pro/ProHomeScreen';
 import { freeProOpen, FREE_PRO_TAB } from '../../components/games/openDailyGames';
+import { FEED_TABS } from '../../navigation/homeTabs';
 import { Text } from '../../theme/Text';
 import { FONT_INTER } from '../../constants/fonts';
 import { resumeProVideoUploads } from '../../utils/proVideoUpload';
@@ -60,7 +62,8 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
  * for Pro members (Home, Videos, Games, Marketplace) — see `subTabs`.
  */
 // Groups and Members open straight onto their lists, with no row of options.
-const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'members', 'spotting']);
+// Photography too: its Map / List / My Spots toggle is on the page.
+const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'members', 'spotting', 'photography']);
 /** The sub-tab key for a section's own landing pane. */
 const LANDING = '__landing';
 /** What each section's landing is called in its row of options. */
@@ -76,35 +79,7 @@ const SECTION_LANDING_LABEL: Record<Exclude<FeedTab, 'feed'>, string> = {
   spotting: 'Spotted',
 };
 
-/**
- * The header's tab row. Marketplace isn't in it any more, but its section
- * still is: the menu's Marketplace tile opens it here (tab 'market'), with
- * its Listings / Want Ads / My Listings / Watchlist options, and the row
- * shows no tab lit while it's open.
- */
-const FEED_TABS: HeaderTab[] = [
-  { key: 'feed',        label: 'Feed',        Icon: Home, iconOnly: true },
-  // In the Pro red for everyone, with the wheel. Its pane is the Pro pitch
-  // (ProPane), or, for a Pro member, Home with its options row (ProHomeScreen).
-  { key: 'pro',         label: 'PRO',         Icon: SteeringWheel, color: colors.pro },
-  // PRO for everyone, through December (freeProOpen) — shown only to members
-  // without Pro, and gone in 2027. The Daily Games live under PRO › Games.
-  { key: FREE_PRO_TAB,  label: 'Free PRO',    Icon: TreeEmoji, color: colors.pro },
-  { key: 'cars',        label: 'Cars',        Icon: Car },
-  { key: 'members',     label: 'Members',     Icon: User },
-  { key: 'events',      label: 'Events',      Icon: Calendar },
-  { key: 'groups',      label: 'Groups',      Icon: Users },
-  { key: 'photography', label: 'Photography', Icon: Camera },
-  // Every post typed Spotted, last in the row — see SpottingView.
-  { key: 'spotting',    label: 'Car Spotting', Icon: Eye },
-];
 type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting';
-/** FREE PRO's icon: a Christmas tree, sized to sit where the other tabs' icons do. */
-function TreeEmoji({ size = 16 }: { size?: number }) {
-  // Bigger than the line icons' box: an emoji draws small for its size.
-  return <Text style={{ fontSize: size + 4, lineHeight: size + 6, marginVertical: -4 }} accessible={false}>🎄</Text>;
-}
-
 /** Whether a tab is PRO's — PRO itself, or December's FREE PRO. */
 const isProTab = (t: string) => t === 'pro' || t === FREE_PRO_TAB;
 
@@ -491,12 +466,15 @@ export default function FeedScreen() {
   // The market's switch and search pin under the header, following it as it hides.
   // The tab row stays when the header hides, so the bar stops under it.
   const marketStickyTop = useMemo(() => headerBottom(sectionPad, insets.top, TABS_STUCK_RISE), [sectionPad, insets.top]);
-  const photoHeader = useMemo(() => <View style={{ height: sectionPad }} />, [sectionPad]);
+  // No options row (NO_SUB_TABS): the toggle sits just under the tabs.
+  const photoHeader = useMemo(() => <View style={{ height: headerPad }} />, [headerPad]);
   const photoZoom = useMemo(() => ({ bottom: insets.bottom + FAB_BOTTOM, left: FAB_RIGHT }), [insets.bottom]);
   const onDropPin = useCallback((point: { lat: number; lng: number; name?: string; address?: string }) => (navigation as any).navigate('PhotoSpotCreate', {
     lat: point.lat, lng: point.lng, name: point.name, address: point.address,
   }), [navigation]);
   const renderSpotActions = useCallback((spotId: string) => <SpotActions spotId={spotId} />, []);
+  // My Spots, as the map's third view (it used to be its own sub-tab).
+  const renderMySpots = useCallback((bottom: number) => <MySpotsScreen headerPad={0} bottomPad={bottom} onScroll={() => {}} active />, []);
   const onEditSpot = useCallback((spotId: string) => (navigation as any).navigate('PhotoSpotCreate', { spotId }), [navigation]);
   const eventsScrollRef = useRef<ScrollView>(null);
   const proScrollRef = useRef<ScrollView>(null);
@@ -570,6 +548,8 @@ export default function FeedScreen() {
         // instead of redrawing the row — drawn as a contained track.
         subTabs={subTabs}
         proSubTabs={isProTab(tab)}
+        // The photography map runs up behind the header — no dark ground over it.
+        clearGround={tab === 'photography'}
         activeSubTab={sub ?? LANDING}
         onSubTabPress={onSubTab}
         // Events' Add New, after its options rather than on the page.
@@ -685,9 +665,12 @@ export default function FeedScreen() {
           <MemoPhotography
             header={photoHeader}
             safeTop={false}
-            // The header's tab already says "Photography" — a line on what
-            // the map is for, instead of the heading repeating it.
-            intro="Find where other members take their photos, or add your own"
+            // The header's tab already says "Photography": no heading or
+            // line under it, just the Map / List / My Spots toggle.
+            title=""
+            renderMine={renderMySpots}
+            // Pinch zooms; no +/- over the map.
+            zoomControls={false}
             gutter={GUTTER}
             bottomInset={tabBarHeight}
             // Down at the bottom, mirroring the corner buttons on the right —

@@ -28,7 +28,7 @@ import { usePlaceLine } from '../social/PostPlaceLine';
 import { sourceChip } from '../social/SourceAppChip';
 import { usePeople } from '../social/LikerFaces';
 import { type SummaryOrigin } from '../ui/SummaryModal';
-import { FEED_CARD_GUTTER } from '../../constants/config';
+import { useFeedCardInset } from '../feed/feedInset';
 import type { Post } from '../../types/api';
 
 /**
@@ -61,6 +61,7 @@ export default function FeedItemCard({
   post, isLiked, onPress, onCommentPress, omitGroupId, bare = false, background, fullText = false,
   hideComments = false, onEdit, onDeleted, noInset = false,
 }: FeedItemCardProps) {
+  const inset = useFeedCardInset();
   const nav = useNavigation<any>();
   const { openUser } = useSummary();
   const accent = useBrandColor();
@@ -130,7 +131,7 @@ export default function FeedItemCard({
   );
 
   return (
-    <View style={record && !bare && !noInset ? { marginHorizontal: FEED_CARD_GUTTER } : undefined}>
+    <View style={record && !bare && !noInset ? { marginHorizontal: inset } : undefined}>
       <PostCard
         author={toPerson(user)}
         time={shortTimeAgo(post.created_at)}

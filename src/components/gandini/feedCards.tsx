@@ -33,7 +33,7 @@ import { usePeople } from '../social/LikerFaces';
 import CarActivitySummaryModal, { type CarActivityTab } from '../cars/CarActivitySummaryModal';
 import ReportButton from '../ui/ReportButton';
 import type { SummaryOrigin } from '../ui/SummaryModal';
-import { FEED_CARD_GUTTER } from '../../constants/config';
+import { useFeedCardInset } from '../feed/feedInset';
 import PinchZoom from '../media/PinchZoom';
 
 /**
@@ -56,14 +56,19 @@ export function GandiniGarageCarCard({ car, hideByline, stats = 'card', onPress,
   car: GarageCar;
   /** A car in a garage: no "@someone added…" line. */
   hideByline?: boolean;
-  /** The stats: down the photo (the feed), none (a garage list), or in a row under the card (a summary). */
-  stats?: 'card' | 'none' | 'below';
+  /**
+   * The stats: down the photo (the feed), none (a garage list), in a row under
+   * the card (a summary), or the row alone with no card (the summary's tablet
+   * two-column layout, where the photo is drawn in a column of its own).
+   */
+  stats?: 'card' | 'none' | 'below' | 'only';
   /** Where a tap goes; left out, the car's summary grows from it. */
   onPress?: () => void;
   /** Inside a panel already: hand the counts' taps to it, to stack its own activity panel. */
   onActivity?: (tab: CarActivityTab, origin: SummaryOrigin | null) => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const inset = useFeedCardInset();
   const { openCar, openUser } = useSummary();
   const accent = useBrandColor();
   const isLoggedIn = useAppSelector((s) => s.auth.isLoggedIn);
@@ -137,8 +142,24 @@ export function GandiniGarageCarCard({ car, hideByline, stats = 'card', onPress,
     menu: isOwn ? null : <ReportButton contentType="garagecar" contentId={carId} size={18} />,
   };
 
+  if (stats === 'only') {
+    return (
+      <View style={style}>
+        <ActionRail actions={carCardActions(cardProps)} />
+        {likers.extras}
+        {onActivity ? null : <CarActivitySummaryModal
+          car={car}
+          only={FEED_ACTIVITY_TABS}
+          tab={activity?.tab ?? null}
+          origin={activity?.origin}
+          onClose={() => setActivity(null)}
+        />}
+      </View>
+    );
+  }
+
   return (
-    <View style={style ?? { marginHorizontal: FEED_CARD_GUTTER }}>
+    <View style={style ?? { marginHorizontal: inset }}>
       <CarFeedCard {...cardProps} hideActions={stats !== 'card'} />
       {stats === 'below' ? (
         <View style={{ alignItems: 'flex-end', paddingTop: SPACE.sm, paddingHorizontal: SPACE.xs }}>

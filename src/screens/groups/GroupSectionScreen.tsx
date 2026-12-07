@@ -56,10 +56,11 @@ import CarSummaryModal from '../../components/cars/CarSummaryModal';
 import UserSummaryModal from '../../components/members/UserSummaryModal';
 import GroupInviteModal from '../../components/groups/GroupInviteModal';
 import { SummaryTouchable, type SummaryOrigin } from '../../components/ui/SummaryModal';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, GROUP_GROUND, GROUP_LISTING_CARD, PANE_BG } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, GROUP_GROUND, GROUP_LISTING_CARD, PANE_BG, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { isProGroup } from '../../components/groups/GroupCard';
 import { useIsPro } from '../../hooks/useBrandColor';
+import { useGridColumns } from '../../hooks/useGridColumns';
 
 type AppNav = NativeStackNavigationProp<AppStackParamList>;
 type ActiveTab = 'posts' | 'discussion' | 'news' | 'members' | 'cars' | 'events' | 'routes' | 'market' | 'resources';
@@ -135,6 +136,11 @@ const HEADER_TITLES_H = 61;
  * stays visible — otherwise the row reads as if it starts at the active tab.
  */
 const TAB_PEEK = 26;
+/** Between a tablet's columns — the home feed's. */
+const TABLET_GAP = 16;
+/** `items` in runs of `n`, a run to a list row. */
+const chunk = <T,>(items: T[], n: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / n) }, (_, i) => items.slice(i * n, (i + 1) * n));
 const catList = (tab: string) => CATEGORY_LISTS[tab] ?? [];
 const catLabel = (tab: string, key?: string) =>
   catList(tab).find((cat) => cat.key === (key ?? 'general'))?.label ?? key;
@@ -158,6 +164,14 @@ export default function GroupSectionScreen() {
   const insets = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const { userInfo } = useAppSelector((s) => s.auth);
+  /**
+   * A tablet lays every tab out as a grid — 3 across upright, 4 on its side —
+   * a list row to each run of cards, so the list still virtualises. A phone
+   * keeps its one-per-row list, and its cars two to a row.
+   */
+  const cols = useGridColumns(1);
+  const carCols = useGridColumns(2);
+  const tablet = cols > 1;
 
   const [tab, setTab] = useState<ActiveTab>((initialTab as ActiveTab) ?? 'posts');
   /**
@@ -515,11 +529,31 @@ export default function GroupSectionScreen() {
   );
 
   // ── Render items ─────────────────────────────────────────────────────────────
-  const renderItem = useCallback(({ item }: { item: any }) => {
+  // `cell`: drawn as one card of a tablet's grid row rather than a full-width row.
+  const renderRow = (item: any, cell = false): React.ReactElement | null => {
     if (item._t === 'tabbar') return tabBar;
+    // A tablet's run of cards: each in an equal-width cell, the short last
+    // run padded with empty ones so its cards stay the width of the rest.
+    // In a category's card the run sits on the card's ground, as a phone's
+    // rows do, and the last run rounds off its bottom.
+    if (item.row) return (
+      <View style={[
+        styles.gridRow,
+        item.grouped && [styles.groupedGridRow, { backgroundColor: c.secondary }],
+        item.grouped && item.isLast && styles.groupedRowLast,
+      ]}>
+        {(item.row as any[]).map((d, i) => (
+          <View key={d.internal_id ?? d.user_id ?? i} style={styles.gridCell}>
+            {renderRow({ _tab: item._tab, data: d }, true)}
+          </View>
+        ))}
+        {Array.from({ length: cols - item.row.length }, (_, i) => <View key={`fill-${i}`} style={styles.gridCell} />)}
+      </View>
+    );
     if (item._t === 'catHeader') return (
       <View style={[
         styles.catHeader,
+        tablet && styles.catHeaderTablet,
         { backgroundColor: c.secondary },
         // Collapsed, no rows follow to close the card off.
         item.collapsed && styles.catHeaderClosed,
@@ -580,7 +614,8 @@ export default function GroupSectionScreen() {
       return (
         // The same row a car's Records pane uses. The author rides in the meta
         // line, since who posted matters more here than on your own car.
-        <View style={{ backgroundColor: c.card }}>
+        // In a grid cell, a card of its own: the row's rule becomes its outline.
+        <View style={[{ backgroundColor: c.card }, cell && [styles.cellCard, { borderColor: c.borderDark, borderBottomColor: c.borderDark }]]}>
           <RecordRow
             title={d.title ?? (d.body ? stripHtml(d.body) : null)}
             imageUri={hero.url}
@@ -588,6 +623,7 @@ export default function GroupSectionScreen() {
             meta={[user?.username ? `@${user.username}` : null, timeAgo].filter(Boolean).join(' · ')}
             avatarUser={user ?? null}
             category={d.category}
+            border={cell ? 'transparent' : undefined}
             onPress={() => (navigation as any).navigate('PostDetailModal', { postId: d.internal_id })}
           />
         </View>
@@ -601,6 +637,16 @@ export default function GroupSectionScreen() {
     if (item._tab === 'discussion' || item._tab === 'news' || item._tab === 'resources') {
       const kind = item._tab === 'resources' ? 'resource' : item._tab;
       const grouped = item._tab !== 'news';
+      // ThreadRow is a card already; in a grid cell the row around it (and
+      // the category card's ground) is the grid row's job.
+      if (cell) return (
+        <GroupThread
+          kind={kind}
+          item={d}
+          badge={grouped || !d.category ? null : { label: catLabel('news', d.category) ?? d.category, bg: COLOR_BLACK, fg: COLOR_WHITE }}
+          onPress={() => setDetailItem({ _kind: kind, data: d })}
+        />
+      );
       return (
         <View
           style={[
@@ -623,7 +669,7 @@ export default function GroupSectionScreen() {
       const stats = d.stats;
       return (
         <TouchableOpacity
-          style={[ss.listRow, { backgroundColor: c.card, borderBottomColor: c.border }]}
+          style={[ss.listRow, { backgroundColor: c.card, borderBottomColor: c.border }, cell && [styles.cellCard, { borderColor: c.borderDark, borderBottomColor: c.borderDark }]]}
           onPress={() => (navigation as any).navigate('RouteDetailModal', { routeId: d.internal_id })}
           activeOpacity={0.8}
         >
@@ -646,7 +692,7 @@ export default function GroupSectionScreen() {
       const hero = d.hero_image ? imageUrl(d.hero_image) : firstGalleryUrl(d.gallery);
       return (
         <TouchableOpacity
-          style={[ss.listRow, { backgroundColor: c.card, borderBottomColor: c.border }]}
+          style={[ss.listRow, { backgroundColor: c.card, borderBottomColor: c.border }, cell && [styles.cellCard, { borderColor: c.borderDark, borderBottomColor: c.borderDark }]]}
           onPress={() => (navigation as any).navigate('RallyDetailModal', { rallyId: d.internal_id })}
           activeOpacity={0.8}
         >
@@ -667,7 +713,7 @@ export default function GroupSectionScreen() {
       const eventDay = calendarDate(d.event_date);
       const date = eventDay ? format(eventDay, 'MMM d, yyyy') : null;
       return (
-        <TouchableOpacity style={[ss.listRow, { backgroundColor: c.card, borderBottomColor: c.border }]} onPress={() => (navigation as any).navigate('EventDetailModal', { eventId: d.internal_id })} activeOpacity={0.8}>
+        <TouchableOpacity style={[ss.listRow, { backgroundColor: c.card, borderBottomColor: c.border }, cell && [styles.cellCard, { borderColor: c.borderDark, borderBottomColor: c.borderDark }]]} onPress={() => (navigation as any).navigate('EventDetailModal', { eventId: d.internal_id })} activeOpacity={0.8}>
           {hero ? <Image source={{ uri: hero }} style={styles.rowThumb} contentFit="cover" /> : <View style={[styles.rowThumb, { backgroundColor: c.segment }]} />}
           <View style={{ flex: 1 }}>
             <Text style={[styles.rowTitle, { color: c.fg }]} numberOfLines={2}>{d.title}</Text>
@@ -678,10 +724,11 @@ export default function GroupSectionScreen() {
     }
 
     // Cars come through paired — a grid rather than a list, because a car is
-    // mostly its photo and a 72px thumbnail is not a photo.
+    // mostly its photo and a 72px thumbnail is not a photo. A tablet's runs
+    // are its column count, on the tablet grid's gap and edges.
     if (item._tab === 'cars') {
       return (
-        <View style={styles.carGridRow}>
+        <View style={[styles.carGridRow, tablet && styles.carGridRowTablet]}>
           {(item.pair as any[]).map((car) => {
             const hero = carHeroUrl(car);
             return (
@@ -706,8 +753,8 @@ export default function GroupSectionScreen() {
               </SummaryTouchable>
             );
           })}
-          {/* Keeps a lone last car half-width instead of letting it stretch. */}
-          {item.pair.length === 1 && <View style={styles.carGridSpacer} />}
+          {/* Keeps a short last run at the others' width instead of letting it stretch. */}
+          {Array.from({ length: carCols - item.pair.length }, (_, i) => <View key={`fill-${i}`} style={styles.carGridSpacer} />)}
         </View>
       );
     }
@@ -729,7 +776,7 @@ export default function GroupSectionScreen() {
               <Text style={styles.adminText}>Admin</Text>
             </View>
           ) : null}
-          style={[styles.itemCard, { backgroundColor: c.card, borderColor: c.borderDark }]}
+          style={[styles.itemCard, cell && styles.itemCardCell, { backgroundColor: c.card, borderColor: c.borderDark }]}
           onPress={(origin) => setUserSummary({ userId: d.user_id, origin })}
         >
           {!isMe && d.user?.username ? <FollowButton username={d.user.username} /> : null}
@@ -738,8 +785,11 @@ export default function GroupSectionScreen() {
     }
 
     return null;
-    // `userInfo` matters now that member rows hide the follow button for you.
-  }, [tab, c, navigation, groupId, isMember, showCarModal, userInfo?.user_id]);
+  };
+  // `userInfo` matters now that member rows hide the follow button for you.
+  // The column counts, because a turn of a tablet re-deals the rows.
+  const renderItem = useCallback(({ item }: { item: any }) => renderRow(item),
+    [tab, c, navigation, groupId, isMember, showCarModal, userInfo?.user_id, cols, carCols]);
 
   // ── Build flat list data ─────────────────────────────────────────────────────
   const isFetchingTab = (
@@ -810,17 +860,21 @@ export default function GroupSectionScreen() {
           const collapsed = !!collapsedCats[cat];
           rows.push({ _t: 'catHeader', tab, category: cat, count: items.length, collapsed });
           if (collapsed) return;
+          // A tablet: the category's items in runs across its card.
+          if (tablet) {
+            const runs = chunk(items, cols);
+            runs.forEach((run, i) => rows.push({ _tab: tab, row: run, grouped: true, isLast: i === runs.length - 1 }));
+            return;
+          }
           items.forEach((item, i) => rows.push({ _tab: tab, data: item, isLast: i === items.length - 1 }));
         });
         return rows;
       })()
     : tab === 'cars'
-      ? processedItems.reduce((rows: any[], car, i) => {
-          if (i % 2 === 0) rows.push({ _tab: 'cars', pair: [car] });
-          else rows[rows.length - 1].pair.push(car);
-          return rows;
-        }, [])
-      : processedItems.map((item) => ({ _tab: tab, data: item }));
+      ? chunk(processedItems, carCols).map((pair) => ({ _tab: 'cars', pair }))
+      : tablet
+        ? chunk(processedItems, cols).map((row) => ({ _tab: tab, row }))
+        : processedItems.map((item) => ({ _tab: tab, data: item }));
 
   /**
    * The open detail, read back off the list rather than the row that was tapped.
@@ -851,6 +905,7 @@ export default function GroupSectionScreen() {
     if (item._tab === 'loading') return '__loading';
     if (item._tab === 'empty') return '__empty';
     if (item.pair) return `pair-${item.pair[0]?.internal_id ?? i}`;
+    if (item.row) return `row-${item.row[0]?.internal_id ?? item.row[0]?.user_id ?? i}`;
     return item.data?.internal_id ?? item.data?.user_id ?? String(i);
   };
 
@@ -1050,6 +1105,8 @@ const styles = StyleSheet.create({
     marginTop: 16, marginHorizontal: GROUP_INSET,
     borderTopLeftRadius: GROUP_RADIUS, borderTopRightRadius: GROUP_RADIUS,
   },
+  // A tablet's category card spans the grid, so it sits on the screen's gutter.
+  catHeaderTablet:{ marginHorizontal: GUTTER },
   catHeaderClosed:{ borderBottomLeftRadius: GROUP_RADIUS, borderBottomRightRadius: GROUP_RADIUS },
   catHeaderText:  { fontSize: 15, fontFamily: FONT_INTER.semibold, letterSpacing: 0.1 },
   catCount:       {
@@ -1068,6 +1125,19 @@ const styles = StyleSheet.create({
   groupedThread:  { marginHorizontal: GROUP_INSET, paddingHorizontal: 8, paddingBottom: 8 },
   newsThread:     { marginHorizontal: 12, marginTop: 12 },
   groupedRowLast: { borderBottomLeftRadius: GROUP_RADIUS, borderBottomRightRadius: GROUP_RADIUS },
+
+  // A tablet's grid: a run of equal cells across the screen's gutter.
+  gridRow:        { flexDirection: 'row', gap: TABLET_GAP, paddingHorizontal: GUTTER, marginTop: TABLET_GAP },
+  gridCell:       { flex: 1, minWidth: 0 },
+  // A run inside a category's card: on its ground, the card's edges rather
+  // than the screen's, and no space above — the header or the run before closes it.
+  groupedGridRow: { marginTop: 0, marginHorizontal: GUTTER, paddingHorizontal: TABLET_GAP, paddingBottom: TABLET_GAP },
+  // A full-width list row as one card of the grid: outlined and rounded, and
+  // as tall as the tallest in its run.
+  cellCard:       {
+    flexGrow: 1, overflow: 'hidden', borderRadius: COMMON_RADIUS,
+    borderWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
 
 
   searchWrap:     { paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
@@ -1094,6 +1164,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 12,
     borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth,
   },
+  // In a grid cell the run carries the spacing; the card fills its cell.
+  itemCardCell: { marginHorizontal: 0, marginTop: 0, flexGrow: 1 },
 
   // Two to a row: a car is mostly its photo, so it gets one.
   carGridRow:    { flexDirection: 'row', gap: 10, marginHorizontal: 12, marginTop: 10 },
@@ -1101,6 +1173,7 @@ const styles = StyleSheet.create({
   carGridImage:  { width: '100%', aspectRatio: 4 / 3 },
   carGridInfo:   { padding: 10, gap: 2 },
   carGridSpacer: { flex: 1 },
+  carGridRowTablet: { gap: TABLET_GAP, marginHorizontal: GUTTER, marginTop: TABLET_GAP },
 
 
 

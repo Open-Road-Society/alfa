@@ -18,10 +18,12 @@ import { GUTTER } from '../../constants/config';
 import { collapseMultiDay } from '../../constants/eventTypes';
 import { useColors } from '../../hooks/useColors';
 import { categoryFor, EVENT_CATEGORIES } from '../../constants/eventTypes';
-import { Tabs, EventCardGhost, GHOST_RATIOS } from 'gandini';
+import { Tabs, EventCardGhost, GHOST_RATIOS, useLayout } from 'gandini';
+import { useUnderTabsStyle } from '../ui/headerTabsBox';
 import { useEventSheet } from '../../providers/EventSheetProvider';
 import type { SocietyEvent } from '../../types/api';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
+import { useGridColumns } from '../../hooks/useGridColumns';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** How far ahead the Upcoming carousel looks. */
@@ -47,6 +49,12 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
   /** For a host that needs to move the scroll itself — the home screen's jump to the top. */
   scrollRef?: React.RefObject<ScrollView | null>;
 }) {
+  // The search and filter: under the header's tabs, their width, on a tablet
+  // on its side; across the page otherwise.
+  const underTabs = useUnderTabsStyle();
+  // A tablet's page has more room at its edges than a phone's.
+  const { isPhone } = useLayout();
+  const edge = isPhone ? null : { paddingHorizontal: TABLET_GUTTER };
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const ownRef = useRef<ScrollView>(null);
   const scrollRef = givenRef ?? ownRef;
@@ -54,6 +62,10 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
   const colors = useColors();
   const nav = useNavigation();
   const insets = useSafeAreaInsets();
+  // Two on a phone; a tablet's width takes the feed's 3 or 4, further apart.
+  const cols = useGridColumns(2);
+  const lanes = Array.from({ length: cols }, (_, i) => i);
+  const laneGap = cols > 2 ? { gap: 16 } : null;
 
   const { openEventSheet } = useEventSheet();
   const [category, setCategory] = useState<string | null>(null);
@@ -123,7 +135,7 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
     >
       {/* Search by name on the left, the filter on the right. They narrow the
           upcoming events below. */}
-      <View style={styles.toolsRow}>
+      <View style={[styles.toolsRow, edge, underTabs]}>
         <SearchPill
           style={styles.toolsSearch}
           value={query}
@@ -149,7 +161,7 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
       {location.others && <NoResultsNear radius={location.radius} heading={null} style={styles.nearEmpty} />}
 
       {/* Upcoming events — the next 30 days, from today forward */}
-      <View style={styles.sectionHead}>
+      <View style={[styles.sectionHead, edge]}>
         <Text style={[styles.sectionTitle, { color: colors.fg }]}>
           {location.others ? 'Other upcoming events' : 'Upcoming Events'}
         </Text>
@@ -159,7 +171,7 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
       </View>
       {/* The type, as gandini's filter buttons: All, then each kind on in the window. */}
       {presentCategories.size > 1 ? (
-        <View style={styles.typeTabs}>
+        <View style={[styles.typeTabs, edge]}>
           <Tabs
             variant="filter"
             items={[
@@ -173,11 +185,11 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
       ) : null}
 
       {isLoading ? (
-        <View style={styles.mosaic}>
-          {[0, 1].map((col) => (
+        <View style={[styles.mosaic, laneGap, edge]}>
+          {lanes.map((col) => (
             <View key={col} style={styles.column}>
               {/* The cards' shapes in grey, so the list reads as about to fill. */}
-              {GHOST_RATIOS.filter((_, i) => i % 2 === col).map((r, i) => <EventCardGhost key={i} ratio={r} />)}
+              {GHOST_RATIOS.filter((_, i) => i % cols === col).map((r, i) => <EventCardGhost key={i} ratio={r} />)}
             </View>
           ))}
         </View>
@@ -186,10 +198,10 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
       ) : (
         // The cars mosaic's columns: alternating left and right, each card
         // its photo's shape (a card's height is only known once it loads).
-        <View style={[styles.mosaic, isFetching && { opacity: 0.5 }]}>
-          {[0, 1].map((col) => (
+        <View style={[styles.mosaic, laneGap, edge, isFetching && { opacity: 0.5 }]}>
+          {lanes.map((col) => (
             <View key={col} style={styles.column}>
-              {upcoming.filter((_, i) => i % 2 === col).map((event, i) => (
+              {upcoming.filter((_, i) => i % cols === col).map((event, i) => (
                 <EventGridCard
                   key={`${event.internal_id}-${event.day}-${col}-${i}`}
                   event={event}
@@ -208,6 +220,9 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef }: {
     </>
   );
 }
+
+/** A tablet's page edge: the grid's own gap between cards, so the outer columns aren't tighter than the inner. */
+const TABLET_GUTTER = 16;
 
 const styles = StyleSheet.create({
 

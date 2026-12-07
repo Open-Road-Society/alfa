@@ -25,6 +25,13 @@ import {
 } from '../../constants/config';
 import { PHOTO_SPOT_LIMIT_BASIC, PHOTO_SPOT_LIMIT_PRO } from '../../photography';
 import { FONT_INTER } from '../../constants/fonts';
+import { useLayout } from 'gandini';
+import { Lanes } from '../ui/Lanes';
+
+/** The page's width on a phone — on a tablet, each of its two columns'. */
+const PAGE_W = 520;
+/** Tablet: between the two columns. */
+const LANE_GAP = 40;
 
 /** What Pro adds that a basic membership doesn't have at all. */
 const PRO_FEATURES = [
@@ -62,6 +69,7 @@ const PRO_LIMITS: { label: string; basic: number | string; pro: number | string 
  */
 export default function ProPage() {
   const { isPro, onTheList, purchase, handleNotify, isLoading, error } = useProSignup();
+  const { isPhone } = useLayout();
 
   /**
    * The way in, at the top of the page: the button, the store's terms and
@@ -128,25 +136,8 @@ export default function ProPage() {
       )
   );
 
-  return (
-    <View style={styles.page}>
-      {action()}
-      <View style={[styles.titleRow, !isPro && styles.titleRowAfterAction]}>
-        <SteeringWheel size={28} color={colors.pro} strokeWidth={2.3} />
-        <Text style={styles.title}>Open Road Society</Text>
-        {/* PRO as a pill: black on the Pro red. */}
-        <View style={styles.titlePill}>
-          <Text style={styles.titlePillText}>PRO</Text>
-        </View>
-      </View>
-
-      {isPro ? (
-        <View style={styles.youre}>
-          <Check size={16} color={colors.pro} strokeWidth={3} />
-          <Text style={styles.youreText}>You're PRO. Thanks for supporting the society.</Text>
-        </View>
-      ) : null}
-
+  const features = (
+    <>
       <Text style={styles.sectionHead}>What you get</Text>
       <View style={styles.bullets}>
         {PRO_FEATURES.map((line) => (
@@ -156,7 +147,11 @@ export default function ProPage() {
           </View>
         ))}
       </View>
+    </>
+  );
 
+  const limits = (
+    <>
       <Text style={styles.sectionHead}>Create more content</Text>
       <View style={styles.limits}>
         <View style={[styles.limitRow, styles.limitHeadRow]}>
@@ -173,6 +168,43 @@ export default function ProPage() {
           </View>
         ))}
       </View>
+    </>
+  );
+
+  return (
+    <View style={[styles.page, !isPhone && styles.pageWide]}>
+      {/* Tablet: the way in and the title stay a column wide, over the left one. */}
+      <View style={!isPhone && styles.head}>
+        {action()}
+        <View style={[styles.titleRow, !isPro && styles.titleRowAfterAction]}>
+          <SteeringWheel size={28} color={colors.pro} strokeWidth={2.3} />
+          <Text style={styles.title}>Open Road Society</Text>
+          {/* PRO as a pill: black on the Pro red. */}
+          <View style={styles.titlePill}>
+            <Text style={styles.titlePillText}>PRO</Text>
+          </View>
+        </View>
+
+        {isPro ? (
+          <View style={styles.youre}>
+            <Check size={16} color={colors.pro} strokeWidth={3} />
+            <Text style={styles.youreText}>You're PRO. Thanks for supporting the society.</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {isPhone ? (
+        <>
+          {features}
+          {limits}
+        </>
+      ) : (
+        // Tablet: what Pro adds beside what it gives more of.
+        <Lanes count={2} gap={LANE_GAP}>
+          <View>{features}</View>
+          <View>{limits}</View>
+        </Lanes>
+      )}
 
     </View>
   );
@@ -181,7 +213,10 @@ export default function ProPage() {
 const MUTED = 'rgba(255,255,255,0.62)';
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 520, alignSelf: 'center' },
+  page: { width: '100%', maxWidth: PAGE_W, alignSelf: 'center' },
+  // Tablet: room for two columns of the phone's width.
+  pageWide: { maxWidth: PAGE_W * 2 + LANE_GAP },
+  head: { width: '100%', maxWidth: PAGE_W },
 
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   titleRowAfterAction: { marginTop: 24 },

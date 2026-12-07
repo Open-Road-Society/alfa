@@ -4,7 +4,6 @@ import {
   View, StyleSheet, Alert, Keyboard, Platform, TouchableOpacity,
 } from 'react-native';
 import { X } from 'lucide-react-native';
-import { BlurView } from 'expo-blur';
 import { Text } from '../../theme/Text';
 import { useCreateCommentMutation, useSearchUsersQuery } from '../../api/apiService';
 import { useCommentThread } from '../../hooks/useCommentThread';
@@ -49,13 +48,8 @@ interface InlineCommentsProps {
   pinComposer?: boolean;
 }
 
-/** The pinned composer's blur strength (iOS). */
-const PINNED_BLUR = 30;
-/**
- * Its tint over the blur: black at half. Android has no blur under it, so a
- * heavier tint there keeps the words passing beneath from showing through.
- */
-const PINNED_TINT = Platform.OS === 'ios' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.85)';
+/** Its shade: dark enough that the words passing beneath don't show through. No blur — it cost frames on tablets. */
+const PINNED_TINT = 'rgba(0,0,0,0.85)';
 
 /** Long enough for the keyboard, and the panel's move for it, to be done. */
 const KEYBOARD_SETTLE_MS = 400;
@@ -240,9 +234,8 @@ export default function InlineComments({
   useLayoutEffect(() => {
     if (pinned) panel!.setFooter(
       // Over the thread's foot, which scrolls on under it to the panel's edge:
-      // a blur of what's passing beneath, darkened to black at half.
+      // a dark shade over what's passing beneath.
       <View style={styles.pinnedComposer}>
-        {Platform.OS === 'ios' ? <BlurView tint="dark" intensity={PINNED_BLUR} style={StyleSheet.absoluteFill} /> : null}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: PINNED_TINT }]} />
         {composerEl}
       </View>,

@@ -35,6 +35,7 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { addBlockedUser, removeBlockedUser } from '../../store/moderationSlice';
 import ImageLightbox from '../../components/ui/ImageLightbox';
 import UserByline from '../../components/members/UserByline';
+import { useHomeTabs } from '../../navigation/homeTabs';
 import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
 import { useSectionTabs } from '../../hooks/useSectionTabs';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
@@ -199,7 +200,29 @@ const BIO_LINES = 3;
 const BIO_MORE_ROOM = 8;
 
 const GARAGE_GUTTER = 12;
-/** Activity's posts: three at first, three more per "Load more". */
+
+/**
+ * A tablet on its side: the person (cover, name, bio) in a left column this
+ * wide, their things in the rest. A share of the window, held between these.
+ */
+const SPLIT_LEFT_MIN = 360;
+const SPLIT_LEFT_MAX = 420;
+const SPLIT_LEFT_SHARE = 0.36;
+/** The split page's side gutter, and the room between its two columns. */
+const SPLIT_EDGE = 24;
+const SPLIT_GAP = 36;
+/** Room above the member's column, under the header. */
+const SPLIT_LEFT_TOP = 20;
+/**
+ * The split page's sections, garage first — the order they stand in the right
+ * column. useSectionTabs lights the last section scrolled past in list order,
+ * so the list has to match the page.
+ */
+const SPLIT_SECTIONS = [
+  PAGE_SECTIONS.find((sec) => sec.key === 'garage')!,
+  ...PAGE_SECTIONS.filter((sec) => sec.key !== 'garage'),
+];
+/** Activity's posts on a phone: three at first, three more per "Load more" (a tablet's grid: two rows at a time). */
 const ACTIVITY_STEP = 3;
 
 
@@ -210,8 +233,19 @@ export default function ProfileScreen() {
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const scrollRef = useRef<ScrollView>(null);
   useScrollTopOnBack(scrollRef);
-  const { width: windowWidth, height: windowHeight } = useLayout();
+  const { width: windowWidth, height: windowHeight, isPhone, landscape } = useLayout();
+  // A tablet splits the page in two, either way up — upright, the member's
+  // column takes 30% of the width; a phone keeps the single column as it was.
+  const split = !isPhone;
+  const splitLeft = landscape
+    ? Math.round(Math.min(SPLIT_LEFT_MAX, Math.max(SPLIT_LEFT_MIN, windowWidth * SPLIT_LEFT_SHARE)))
+    : Math.round(windowWidth * 0.3);
+  /** How wide the cover, name and bio run: the window, or the split's left column. */
+  const headWidth = split ? splitLeft : windowWidth;
   const garageCardWidth = useCardWidth(0.9) - GARAGE_GUTTER;
+  // In the split's right column a car is about 60% of the column, the next
+  // peeking in — big enough to read as the car, the same shape as ever.
+  const splitGarageCardWidth = Math.round((windowWidth - splitLeft - SPLIT_EDGE * 2 - SPLIT_GAP - GARAGE_GUTTER) * 0.62);
   // The Activity shelf's cards: 80% of the screen, so the next one peeks in.
   const activityCardWidth = useCardWidth(0.8);
 
@@ -222,7 +256,9 @@ export default function ProfileScreen() {
   // list" opens the form or the Pro pitch — and nothing about what they may see.
   const isPro = userInfo?.accountType === 'pro' || userInfo?.accountType === 'admin';
   const [activeSection, setActiveSection] = useState<Tab | null>(paramInitialTab ?? null);
-  const [activityShown, setActivityShown] = useState(ACTIVITY_STEP);
+  // How many "pages" of Activity are out: a page is three posts on a phone,
+  // two rows of the grid on a tablet.
+  const [activityPages, setActivityPages] = useState(1);
   /** The garage's Pro pitch, for a basic member at their car limit. */
   const [garageUpsell, setGarageUpsell] = useState(false);
   // Kept mounted through the slide-out so content doesn't vanish mid-animation.
@@ -493,8 +529,10 @@ export default function ProfileScreen() {
   // ── Section sub tabs — see useSectionTabs ──────────────────────────────
   // Above the loading return: a hook called after it ran on the loaded render
   // only, and React threw "Rendered more hooks than during the previous render".
-  const headerPad = useHeaderPad();
-  const sectionTabs = useSectionTabs({ sections: PAGE_SECTIONS, scrollRef, headerPad });
+  // A tablet's header carries the home page's tabs, a tap going home to that section.
+  const homeTabs = useHomeTabs();
+  const headerPad = useHeaderPad({ tabs: !isPhone });
+  const sectionTabs = useSectionTabs({ sections: split ? SPLIT_SECTIONS : PAGE_SECTIONS, scrollRef, headerPad });
 
   // The page's shape in grey while the person loads — the banner, the photo,
   // the name, the pills, a card — rather than a spinner in a void.
@@ -627,32 +665,38 @@ export default function ProfileScreen() {
   // ── Top chrome ─────────────────────────────────────────────────────────────
   // Identical chrome whether it's your profile or someone else's — the back
   // chevron is replaced by the header's own navigation (plus swipe-back).
-  const topBar = <AppHeader />;
+  const topBar = isPhone ? <AppHeader /> : <AppHeader tabs={homeTabs.tabs} onTabPress={homeTabs.onTabPress} />;
 
   // ── Section tiles — tap to open a modal with that section's content ───────
   const tilesEl = (
     // Small pills, the count and the word on one line — a step down from the
     // tiles they were: who follows whom is a fact about the person, not a
     // section heading. Few enough to sit in a row without scrolling.
-    <View style={styles.tilesRow}>
+    // In the split's left column they stack, each the column's width, under the map.
+    <View style={[styles.tilesRow, split && styles.tilesStack]}>
       {/* Your own profile: Edit profile first, as murray has it. */}
       {isOwnProfile ? (
-        <GButton
-          label="Edit profile"
-          icon="penLine"
-          variant="primary"
-          size="sm"
-          onPress={() => setSettingsOpen(true)}
-        />
+        <View style={split && styles.tileCell}>
+          <GButton
+            label="Edit profile"
+            icon="penLine"
+            variant="primary"
+            size="sm"
+            grow={split}
+            onPress={() => setSettingsOpen(true)}
+          />
+        </View>
       ) : null}
       {visibleTabs.map((t) => (
-        <GButton
-          key={t.key}
-          variant="outlined"
-          size="sm"
-          label={`${(t.key === 'followers' ? followersLoading : followingLoading) ? '–' : countFor(t.key)} ${t.label}`}
-          onPress={() => setActiveSection(t.key)}
-        />
+        <View key={t.key} style={split && styles.tileCell}>
+          <GButton
+            variant="outlined"
+            size="sm"
+            grow={split}
+            label={`${(t.key === 'followers' ? followersLoading : followingLoading) ? '–' : countFor(t.key)} ${t.label}`}
+            onPress={() => setActiveSection(t.key)}
+          />
+        </View>
       ))}
     </View>
   );
@@ -662,8 +706,33 @@ export default function ProfileScreen() {
   const featuredCar = cars.find((c) => c.featured);
   const restCars = featuredCar ? cars.filter((c) => c.internal_id !== featuredCar.internal_id) : cars;
 
+  const garageCarousel = (list: GarageCar[], cardWidth: number) => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      // In the split's right column, out past the column's right padding to
+      // the screen's edge, so the cards run off it rather than being cut short.
+      style={split ? { marginRight: -SPLIT_EDGE } : undefined}
+      contentContainerStyle={styles.garageCarousel}
+      // Snaps card-by-card rather than page-by-page, so the peek stays put.
+      snapToInterval={cardWidth + GARAGE_GUTTER}
+      snapToAlignment="start"
+      decelerationRate="fast"
+    >
+      {list.map((car: GarageCar) => (
+        <View key={car.internal_id} style={{ width: cardWidth }}>
+          {/* Wide (near the screen's width on a phone), so it takes the full
+              plate and just drops its margins — `compact` scales the name down
+              for half-width grids, which these aren't. */}
+          <GarageCarCard car={car} style={styles.garageCarouselCard} />
+        </View>
+      ))}
+      <RowEndSpacer width={GARAGE_GUTTER} />
+    </ScrollView>
+  );
+
   const garageEl = (
-    <View style={styles.garageSection}>
+    <View style={[styles.garageSection, split && styles.garageSectionSplit]}>
       {/* gandini's section heading: the title, how many, and your Add new. */}
       <SectionHeader
         title="Garage"
@@ -681,6 +750,10 @@ export default function ProfileScreen() {
         <SkeletonCard ratio={1} style={styles.skelCard} />
       ) : cars.length === 0 ? (
         <EmptyState title="No cars yet" />
+      ) : split ? (
+        // Every car in the one row, the featured one leading — the column is
+        // too wide for a full-width card, and too short for a stack of them.
+        garageCarousel(featuredCar ? [featuredCar, ...restCars] : cars, splitGarageCardWidth)
       ) : (
         <>
           {featuredCar && <GarageCarCard car={featuredCar} />}
@@ -689,27 +762,7 @@ export default function ProfileScreen() {
               had nowhere to scroll to. Covers a featured car plus one other,
               too — that carousel would hold the same single card. */}
           {restCars.length === 1 && <GarageCarCard car={restCars[0]} />}
-          {restCars.length > 1 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.garageCarousel}
-              // Snaps card-by-card rather than page-by-page, so the peek stays put.
-              snapToInterval={garageCardWidth + GARAGE_GUTTER}
-              snapToAlignment="start"
-              decelerationRate="fast"
-            >
-              {restCars.map((car: GarageCar) => (
-                <View key={car.internal_id} style={{ width: garageCardWidth }}>
-                  {/* Nearly full-screen width, so it takes the full plate and
-                      just drops its margins — `compact` scales the name down
-                      for half-width grids, which these aren't. */}
-                  <GarageCarCard car={car} style={styles.garageCarouselCard} />
-                </View>
-              ))}
-              <RowEndSpacer width={GARAGE_GUTTER} />
-            </ScrollView>
-          )}
+          {restCars.length > 1 && garageCarousel(restCars, garageCardWidth)}
         </>
       )}
     </View>
@@ -721,7 +774,7 @@ export default function ProfileScreen() {
       {/* Shorter without a cover photo: the tall banner exists to show a
           photograph, and given over to the stand-in it was a large grey slab
           above every profile that hasn't set one. */}
-      <View style={[styles.bannerContainer, !bannerUri && [styles.bannerContainerBare, { height: windowWidth * 0.4 + 100 }]]}>
+      <View style={[styles.bannerContainer, split && styles.bannerSplit, !bannerUri && [styles.bannerContainerBare, { height: headWidth * 0.4 + 100 }]]}>
         {/* No cover of their own: the profile's stand-in — a car on an open
             road — dimmed under bannerDim. */}
         <Image
@@ -905,6 +958,7 @@ export default function ProfileScreen() {
         cityState={(user as any)?.cityState}
         region={regionForCityState((user as any)?.cityState)?.key}
         regionColor={viewedIsPro ? BADGE_PRO : BADGE_MEMBER}
+        pageWidth={split ? splitLeft : undefined}
       />
     </View>
   );
@@ -1113,6 +1167,176 @@ export default function ProfileScreen() {
     }
   };
 
+  // ── The page's sections — one column on a phone, the right of two when split ──
+  // Activity's grid: one column on a phone, two on a tablet held upright, three on its side.
+  const activityCols = isPhone ? 1 : landscape ? 3 : 2;
+  const activityShown = activityPages * (activityCols === 1 ? ACTIVITY_STEP : activityCols * 2);
+  const activityCard = (post: any) => (
+    <FeedItemCard
+      key={post.internal_id}
+      post={post}
+      noInset={activityCols > 1}
+      onPress={() => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
+      onCommentPress={() => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
+    />
+  );
+  const activityBlock = (
+    <>
+      {/* Their posts, ahead of the garage — what they've been saying
+          first. "View all" opens the same pane the Posts tile does. */}
+      <View onLayout={sectionTabs.measure('activity')}>
+      {/* Their posts' shapes in grey until they land. */}
+      {postsLoading ? (
+        <View style={styles.skelStrip}>
+          <SkeletonLine width={90} height={16} />
+          <View style={styles.skelStripRow}>
+            <Skeleton width={activityCardWidth} height={Math.round(activityCardWidth * 0.75) + 40} />
+            <Skeleton width={activityCardWidth} height={Math.round(activityCardWidth * 0.75) + 40} />
+          </View>
+        </View>
+      ) : (
+      posts.length ? (
+        // One column of the feed's post cards: three, then more on demand.
+        <View style={styles.activityCol}>
+          <SectionHeader
+            title="Activity"
+            count={postsData?.total ?? posts.length}
+            onAdd={isOwnProfile ? () => (navigation as any).navigate('Create') : undefined}
+          />
+          {/* gandini's filter: one pill per kind of post they've made. */}
+          {activityTypes.length > 1 ? (
+            <View style={styles.activityFilter}>
+              <Tabs
+                variant="filter"
+                items={[{ key: 'all', label: 'All' }, ...activityTypes.map((t) => ({ key: t, label: formatLabel(t) ?? t }))]}
+                value={activityType ?? 'all'}
+                onChange={(k) => { setActivityType(k === 'all' ? null : k); setActivityPages(1); }}
+              />
+            </View>
+          ) : null}
+          {activityType && typedFetching && !activityPosts.length ? <ActivityIndicator color={colors.primaryAlt} /> : null}
+          {activityCols === 1 ? activityPosts.slice(0, activityShown).map(activityCard) : (
+            // A tablet: a grid, two across upright and three on its side,
+            // each column top-aligned so a card keeps its own height.
+            <View style={styles.activityGrid}>
+              {Array.from({ length: activityCols }, (_, col) => (
+                <View key={col} style={styles.activityGridCol}>
+                  {activityPosts.slice(0, activityShown).filter((_, i) => i % activityCols === col).map(activityCard)}
+                </View>
+              ))}
+            </View>
+          )}
+          {activityShown < activityPosts.length || (!activityType && (postsData?.total ?? 0) > posts.length) ? (
+            <View style={styles.activityMore}>
+              <GButton
+                label="Load more"
+                variant="outlined"
+                size="sm"
+                onPress={() => {
+                  if (activityShown < activityPosts.length) setActivityPages((n) => n + 1);
+                  else setActiveSection('posts');
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null
+      )}
+      </View>
+    </>
+  );
+  const proVideosBlock = (
+    <>
+      {/* A Pro member's videos, and ones they're tagged in — their own tab, as
+          gandini's Pro video cards. Locked for a viewer who isn't Pro. */}
+      <View onLayout={sectionTabs.measure('proVideos')}>
+        {userId && viewedIsPro ? <ProfileProVideos userId={userId} /> : null}
+      </View>
+    </>
+  );
+  const garageBlock = <View onLayout={sectionTabs.measure('garage')}>{garageEl}</View>;
+  const restBlocks = (
+    <>
+      {/* The questions they've asked, drawn as the feed draws them so the
+          choices show and can be picked. Nothing at all when there are
+          none — see PollShelf. */}
+      <View onLayout={sectionTabs.measure('polls')}>
+      <PollShelf
+        title="Polls"
+        posts={polls.slice(0, POLL_SHELF_PREVIEW_COUNT)}
+        total={pollsData?.total ?? polls.length}
+        onPostPress={(post) => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
+        onViewAll={() => setActiveSection('polls')}
+      />
+      </View>
+      {/* The drives they've recorded, the same shape as the posts shelf
+          above it. Renders nothing at all when there are none — see
+          RouteStrip. */}
+      <View onLayout={sectionTabs.measure('routes')}>
+      <RouteStrip
+        title="Routes"
+        routes={routes}
+        total={routesData?.total ?? routes.length}
+        onViewAll={() => setActiveSection('routes')}
+      />
+      </View>
+      {/* What they've ranked and collected. Nothing at all when there are
+          none — except on your own profile as a Pro member, where the empty
+          shelf is the invitation. A basic member's way in is the Lists tile,
+          which leads to the pitch; a standing "New list" here that only ever
+          opened an advert would be the app nagging them on their own page. */}
+      <View onLayout={sectionTabs.measure('lists')}>
+      <ListShelf
+        title="Lists"
+        lists={lists.slice(0, LIST_SHELF_PREVIEW_COUNT)}
+        total={listsData?.total ?? lists.length}
+        onListPress={(l, origin) => setListSummary({ id: l.internal_id, origin })}
+        onViewAll={() => setActiveSection('lists')}
+        onAdd={isOwnProfile && isPro ? startNewList : undefined}
+        emptyHint="Your top five anything — designers, roads, the cars you'd own tomorrow."
+      />
+      </View>
+      {/* The places they've pinned for photographs. Nothing when there are
+          none — see PhotoSpotShelf. */}
+      <View onLayout={sectionTabs.measure('photoSpots')}>
+      <PhotoSpotShelf
+        spots={photoSpots}
+        total={photoSpots.length}
+        onSpotPress={(s) => setSpotSummaryId(s.internal_id)}
+        onViewAll={() => setActiveSection('photoSpots')}
+      />
+      </View>
+      {/* The events you've been to. Nothing when there are none, and only
+          on your own profile — see AttendedEventsShelf. */}
+      <View onLayout={sectionTabs.measure('events')}>
+      <AttendedEventsShelf
+        events={attendedEvents}
+        onEventPress={(e) => setEventSummaryId(e.internal_id)}
+      />
+      </View>
+      {/* Their marketplace, in the two piles it splits into. Each shelf
+          renders nothing when it's empty, so a member with nothing listed
+          gets no marketplace section at all rather than two headings over
+          two blanks. Sold listings aren't shown. */}
+      <View onLayout={sectionTabs.measure('listings')}>
+      <MemberListingsShelf
+        userId={userId}
+        title="For sale"
+        kind="sale"
+        onViewAll={() => setActiveSection('forSale')}
+        onListingPress={(l) => setListingSummary({ id: l.internal_id, origin: null })}
+      />
+      <MemberListingsShelf
+        userId={userId}
+        title="Want ads"
+        kind="want"
+        onViewAll={() => setActiveSection('wants')}
+        onListingPress={(l) => setListingSummary({ id: l.internal_id, origin: null })}
+      />
+      </View>
+    </>
+  );
+
   const activeLabel = renderedSection ? SECTION_LABELS[renderedSection] : '';
 
   return (
@@ -1126,155 +1350,57 @@ export default function ProfileScreen() {
         contentContainerStyle={[styles.list, { paddingBottom: tabBarClearance + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        {profileHeader}
-        {tilesEl}
-        {/* The sections, as sub tabs: a tap scrolls to one, and the row pins
-            under the header once scrolled up to it. */}
-        {sectionTabs.row}
-        {/* Their posts, ahead of the garage — what they've been saying
-            first. "View all" opens the same pane the Posts tile does. */}
-        <View onLayout={sectionTabs.measure('activity')}>
-        {/* Their posts' shapes in grey until they land. */}
-        {postsLoading ? (
-          <View style={styles.skelStrip}>
-            <SkeletonLine width={90} height={16} />
-            <View style={styles.skelStripRow}>
-              <Skeleton width={activityCardWidth} height={Math.round(activityCardWidth * 0.75) + 40} />
-              <Skeleton width={activityCardWidth} height={Math.round(activityCardWidth * 0.75) + 40} />
+        {split ? (
+          // One scroller, two columns side by side: the left scrolls away with
+          // the right rather than standing still, so the pull-to-refresh, the
+          // back-to-top, the header's hide and the sub tabs all keep the one
+          // ScrollView they were built on.
+          // The member's card stands still on the left (drawn beside the
+          // scroller, below); the page scrolls past it on the right.
+          <View style={[styles.split, { paddingLeft: SPLIT_EDGE + splitLeft + SPLIT_GAP, paddingRight: SPLIT_EDGE }]}>
+            {/* Starts at the page's top, so the sections' measured offsets are
+                the page's too — the sub tabs scroll to them. Clear of the
+                floating header, which the banner on the left sits under. */}
+            <View style={[styles.splitRight, { paddingTop: headerPad }]}>
+              {sectionTabs.row}
+              {garageBlock}
+              {activityBlock}
+              {proVideosBlock}
+              {restBlocks}
             </View>
           </View>
         ) : (
-        posts.length ? (
-          // One column of the feed's post cards: three, then more on demand.
-          <View style={styles.activityCol}>
-            <SectionHeader
-              title="Activity"
-              count={postsData?.total ?? posts.length}
-              onAdd={isOwnProfile ? () => (navigation as any).navigate('Create') : undefined}
-            />
-            {/* gandini's filter: one pill per kind of post they've made. */}
-            {activityTypes.length > 1 ? (
-              <View style={styles.activityFilter}>
-                <Tabs
-                  variant="filter"
-                  items={[{ key: 'all', label: 'All' }, ...activityTypes.map((t) => ({ key: t, label: formatLabel(t) ?? t }))]}
-                  value={activityType ?? 'all'}
-                  onChange={(k) => { setActivityType(k === 'all' ? null : k); setActivityShown(ACTIVITY_STEP); }}
-                />
-              </View>
-            ) : null}
-            {activityType && typedFetching && !activityPosts.length ? <ActivityIndicator color={colors.primaryAlt} /> : null}
-            {activityPosts.slice(0, activityShown).map((post) => (
-              <FeedItemCard
-                key={post.internal_id}
-                post={post}
-                onPress={() => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
-                onCommentPress={() => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
-              />
-            ))}
-            {activityShown < activityPosts.length || (!activityType && (postsData?.total ?? 0) > posts.length) ? (
-              <View style={styles.activityMore}>
-                <GButton
-                  label="Load more"
-                  variant="outlined"
-                  size="sm"
-                  onPress={() => {
-                    if (activityShown < activityPosts.length) setActivityShown((n) => n + ACTIVITY_STEP);
-                    else setActiveSection('posts');
-                  }}
-                />
-              </View>
-            ) : null}
-          </View>
-        ) : null
+          <>
+            {profileHeader}
+            {tilesEl}
+            {/* The sections, as sub tabs: a tap scrolls to one, and the row pins
+                under the header once scrolled up to it. */}
+            {sectionTabs.row}
+            {activityBlock}
+            {proVideosBlock}
+            {garageBlock}
+            {restBlocks}
+          </>
         )}
-        </View>
-        {/* A Pro member's videos, and ones they're tagged in — their own tab, as
-            gandini's Pro video cards. Locked for a viewer who isn't Pro. */}
-        <View onLayout={sectionTabs.measure('proVideos')}>
-          {userId && viewedIsPro ? <ProfileProVideos userId={userId} /> : null}
-        </View>
-        <View onLayout={sectionTabs.measure('garage')}>{garageEl}</View>
-        {/* The questions they've asked, drawn as the feed draws them so the
-            choices show and can be picked. Nothing at all when there are
-            none — see PollShelf. */}
-        <View onLayout={sectionTabs.measure('polls')}>
-        <PollShelf
-          title="Polls"
-          posts={polls.slice(0, POLL_SHELF_PREVIEW_COUNT)}
-          total={pollsData?.total ?? polls.length}
-          onPostPress={(post) => (navigation as any).navigate('PostDetailModal', { postId: post.internal_id })}
-          onViewAll={() => setActiveSection('polls')}
-        />
-        </View>
-        {/* The drives they've recorded, the same shape as the posts shelf
-            above it. Renders nothing at all when there are none — see
-            RouteStrip. */}
-        <View onLayout={sectionTabs.measure('routes')}>
-        <RouteStrip
-          title="Routes"
-          routes={routes}
-          total={routesData?.total ?? routes.length}
-          onViewAll={() => setActiveSection('routes')}
-        />
-        </View>
-        {/* What they've ranked and collected. Nothing at all when there are
-            none — except on your own profile as a Pro member, where the empty
-            shelf is the invitation. A basic member's way in is the Lists tile,
-            which leads to the pitch; a standing "New list" here that only ever
-            opened an advert would be the app nagging them on their own page. */}
-        <View onLayout={sectionTabs.measure('lists')}>
-        <ListShelf
-          title="Lists"
-          lists={lists.slice(0, LIST_SHELF_PREVIEW_COUNT)}
-          total={listsData?.total ?? lists.length}
-          onListPress={(l, origin) => setListSummary({ id: l.internal_id, origin })}
-          onViewAll={() => setActiveSection('lists')}
-          onAdd={isOwnProfile && isPro ? startNewList : undefined}
-          emptyHint="Your top five anything — designers, roads, the cars you'd own tomorrow."
-        />
-        </View>
-        {/* The places they've pinned for photographs. Nothing when there are
-            none — see PhotoSpotShelf. */}
-        <View onLayout={sectionTabs.measure('photoSpots')}>
-        <PhotoSpotShelf
-          spots={photoSpots}
-          total={photoSpots.length}
-          onSpotPress={(s) => setSpotSummaryId(s.internal_id)}
-          onViewAll={() => setActiveSection('photoSpots')}
-        />
-        </View>
-        {/* The events you've been to. Nothing when there are none, and only
-            on your own profile — see AttendedEventsShelf. */}
-        <View onLayout={sectionTabs.measure('events')}>
-        <AttendedEventsShelf
-          events={attendedEvents}
-          onEventPress={(e) => setEventSummaryId(e.internal_id)}
-        />
-        </View>
-        {/* Their marketplace, in the two piles it splits into. Each shelf
-            renders nothing when it's empty, so a member with nothing listed
-            gets no marketplace section at all rather than two headings over
-            two blanks. Sold listings aren't shown. */}
-        <View onLayout={sectionTabs.measure('listings')}>
-        <MemberListingsShelf
-          userId={userId}
-          title="For sale"
-          kind="sale"
-          onViewAll={() => setActiveSection('forSale')}
-          onListingPress={(l) => setListingSummary({ id: l.internal_id, origin: null })}
-        />
-        <MemberListingsShelf
-          userId={userId}
-          title="Want ads"
-          kind="want"
-          onViewAll={() => setActiveSection('wants')}
-          onListingPress={(l) => setListingSummary({ id: l.internal_id, origin: null })}
-        />
-        </View>
       </ScrollView>
-      {/* The sub tabs, pinned under the header once the row scrolls up to it. */}
-      {sectionTabs.pinned}
+      {split ? (
+        // The member's card, fixed in place under the header, level with the
+        // sub tabs on the right. Scrolls on its own only if it's taller than
+        // the screen.
+        <View style={[styles.splitLeftFixed, { top: headerPad + SPLIT_LEFT_TOP, left: SPLIT_EDGE, width: splitLeft }]}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabBarClearance + 24 }}>
+            {profileHeader}
+            {tilesEl}
+          </ScrollView>
+        </View>
+      ) : null}
+      {/* The sub tabs, pinned under the header once the row scrolls up to it —
+          over the right column only when the page is split. */}
+      {split ? (
+        <View style={[styles.splitPinned, { left: SPLIT_EDGE + splitLeft + SPLIT_GAP, right: SPLIT_EDGE }]} pointerEvents="box-none">
+          {sectionTabs.pinned}
+        </View>
+      ) : sectionTabs.pinned}
 
       <Modal
         visible={!!renderedSection}
@@ -1385,6 +1511,14 @@ const styles = StyleSheet.create({
   // to overlap by half its height — just not a photo's worth of height. The old
   // 10/4 plus 100: at 10/4 the stand-in read as a strip, not a cover.
   bannerContainerBare: { aspectRatio: undefined },
+  // The split's: a card in its column, rounded all round.
+  bannerSplit: { borderRadius: BANNER_RADIUS },
+  // A tablet on its side: the person's column, then their things filling the rest.
+  split:       { flexDirection: 'row', alignItems: 'flex-start' },
+  splitRight:  { flex: 1, minWidth: 0 },
+  // The pinned sub tabs' box, inset past the left column; the bar sits in it as it would the screen.
+  splitLeftFixed: { position: 'absolute', bottom: 0, zIndex: 5 },
+  splitPinned: { position: 'absolute', top: 0, right: 0, bottom: 0, zIndex: 15 },
   banner:          { width: '100%', height: '100%' },
   // Written out: RN 0.86 removed `StyleSheet.absoluteFillObject`, and spreading
   // it yields {} — the dim would have no size and silently not show.
@@ -1469,9 +1603,14 @@ const styles = StyleSheet.create({
   activityCol:   { paddingHorizontal: GUTTER, paddingTop: 16 },
   activityTitle: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
   activityMore:  { alignItems: 'center', paddingTop: 8 },
+  activityGrid:    { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 8 },
+  activityGridCol: { flex: 1, minWidth: 0, gap: 12 },
   followsItem:   { marginBottom: 10 },
   activityFilter: { paddingTop: 8, paddingBottom: 4 },
   tilesRow:   { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginTop: -6 },
+  tilesStack: { flexDirection: 'column', alignItems: 'stretch' },
+  // A row, so a growing button grows across the column (in a column it would grow down).
+  tileCell:   { flexDirection: 'row' },
   // The loading page's pieces — see the early return.
   skelHead:     { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingLeft: 18, paddingRight: 16, marginTop: -AVATAR_SIZE / 2, marginBottom: 16 },
   skelName:     { flex: 1, gap: 8, paddingBottom: 18 },
@@ -1508,6 +1647,8 @@ const styles = StyleSheet.create({
 
   // Clear of the Activity row above it.
   garageSection: { marginTop: 32 },
+  // First in the split's right column, straight under the sub tabs.
+  garageSectionSplit: { marginTop: 16 },
   // The shelves' heading (PostStrip's), so Garage and Activity read as one set.
   garageHeader:  {
     flexDirection: 'row', alignItems: 'center', gap: 8,

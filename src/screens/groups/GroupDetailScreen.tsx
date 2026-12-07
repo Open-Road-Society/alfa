@@ -92,6 +92,7 @@ import { FONT_INTER } from '../../constants/fonts'
 import { useCountBadge } from '../../hooks/useCountBadge';
 import { isProGroup } from '../../components/groups/GroupCard';
 import { useIsPro } from '../../hooks/useBrandColor';
+import { usePageBannerHeight } from '../../components/cars/PageBanner';
 
 type AppNav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -170,7 +171,8 @@ type DetailKind = 'news' | 'discussion' | 'resource';
 export default function GroupDetailScreen() {
   const badge = useCountBadge();
   // For the list's least height — see `tabsTop`.
-  const { height: screenHeight } = useLayout();
+  // isPhone: the cars tab's compact cards — see renderCars.
+  const { height: screenHeight, isPhone } = useLayout();
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const listRef = useRef<FlatList>(null);
   useScrollTopOnBack(listRef);
@@ -465,6 +467,9 @@ export default function GroupDetailScreen() {
 
   // The roster decides whether you can see this page at all, so nothing renders
   // before it has answered.
+  const bannerH = usePageBannerHeight();
+  /** How much of the photo's foot the page covers. */
+  const bannerLift = Math.round(bannerH * 0.18);
   if (isLoading || !group || !membersLoaded || redirecting) return <Spinner fullScreen />;
 
   // An admin's chosen banner first, else the group's own, else its first photo.
@@ -541,10 +546,13 @@ export default function GroupDetailScreen() {
   // ── Banner ──────────────────────────────────────────────────────────────
   // The first row of the page, scrolling away with the rest of it.
   const bannerRow = (
-    <View style={styles.bannerWrap}>
+    // The photo at the model page's height (capped at 60% of the window), its
+    // foot cut off under the page: the title and the rows after it ride
+    // further up over the picture.
+    <View style={[styles.bannerWrap, { height: bannerH - bannerLift }]}>
       {banner
-        ? <Image source={{ uri: banner }} style={styles.banner} contentFit="cover" />
-        : <View style={[styles.banner, { backgroundColor: c.primaryAlt }]} />}
+        ? <Image source={{ uri: banner }} style={[styles.banner, { height: bannerH }]} contentFit="cover" />
+        : <View style={[styles.banner, { height: bannerH, backgroundColor: c.primaryAlt }]} />}
       {/* A flat black shade over the whole image, so the photo sits back
           and anything laid over it reads however bright it is. Black rather
           than the page's grey: the grey hazed a photo without darkening it. */}
@@ -761,6 +769,9 @@ export default function GroupDetailScreen() {
             <CarGridItem
               key={car.internal_id}
               item={car}
+              // As a make's page has them on a phone: the car's name, small,
+              // and its owner's photo. An iPad keeps the full cards.
+              compact={isPhone}
               onPress={(origin) => setCarSummary({ carId: car.internal_id, origin })}
             />
           ))}
@@ -865,6 +876,9 @@ export default function GroupDetailScreen() {
             key={m.user_id}
             user={m.user}
             admin={m.member_type === 'admin'}
+            // Their place, but not their car and post counts: in a group's list
+            // they're members, not profiles to size up.
+            showStats={false}
             onPress={(origin?: SummaryOrigin | null) => openTabUser(m.user_id, origin ?? null)}
           />
         ) : null)}
@@ -1213,10 +1227,10 @@ const styles = StyleSheet.create({
   panelTitle:   { fontSize: 19, fontFamily: FONT_INTER.bold },
   rosterMore:    { paddingVertical: 16, alignItems: 'center' },
 
-  bannerWrap:     { position: 'relative' },
-  // Short enough to stay a header rather than a hero, while leaving the
-  // floating app header and the overlaid title room to sit on the image.
-  banner:         { width: '100%', aspectRatio: 5 / 3 },
+  bannerWrap:     { position: 'relative', overflow: 'hidden' },
+  // The model page's banner height (PageBanner), so a group's top reads as
+  // the same kind of page.
+  banner:         { width: '100%' },
   bannerTopScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: '38%' },
   // Over half the banner: the eased ramp needs the distance, and it's what
   // keeps the fade from reading as a band across the photo.

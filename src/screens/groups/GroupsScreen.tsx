@@ -44,6 +44,8 @@ import { SectionHeader, useLayout } from 'gandini';
 import MasonryGrid from '../../components/ui/MasonryGrid';
 import { usePhotoRatios } from '../../hooks/usePhotoRatios';
 import { useCardWidth } from '../../hooks/useCardWidth';
+import { useGridColumns } from '../../hooks/useGridColumns';
+import { Lanes } from '../../components/ui/Lanes';
 
 /** What the filter row says is applied. */
 function regionButtonLabel(key: string | null) {
@@ -97,6 +99,8 @@ const MY_CARD_GAP = 8;
  * 70%-wide 3:2 card stood at.
  */
 const MY_BANNER_FRACTION = 0.44;
+/** A tablet's shelf cards, against a phone's: the column's wider there. */
+const MY_TABLET_SCALE = 0.7;
 /** Until a picture's been read, and for a group with none: the 3:2 it was. */
 const MY_RATIO_FALLBACK = 3 / 2;
 /** How far a picture may stretch a card — never a sliver, never past the row. */
@@ -197,8 +201,13 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
   );
   // The shelf's cards are one height, each as wide as its picture's shape.
   const myRatios = usePhotoRatios(userGroups.map((g) => firstGalleryUrl(g.banners) ?? firstGalleryUrl(g.gallery)));
-  const myBannerH = useCardWidth(MY_BANNER_FRACTION);
-  const myCardMax = useLayout().column - MY_SECTION_MARGIN * 2;
+  const { isPhone, column } = useLayout();
+  // A tablet's shelf at about 70%: at the column's full share its cards
+  // stood half the screen tall.
+  const myBannerH = Math.round(useCardWidth(MY_BANNER_FRACTION) * (isPhone ? 1 : MY_TABLET_SCALE));
+  const myCardMax = (column - MY_SECTION_MARGIN * 2) * (isPhone ? 1 : MY_TABLET_SCALE);
+  // The browse grid: two on a phone, the feed's 3 or 4 on a tablet.
+  const gridCols = useGridColumns(2);
   const myWidths = myRatios.map((r) => myCardWidth(r, myBannerH, myCardMax));
   const mySnaps = myWidths.reduce<number[]>((acc, w, i) => (i ? [...acc, acc[i - 1] + myWidths[i - 1] + MY_CARD_GAP] : [0]), []);
 
@@ -380,7 +389,21 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
 
             </View>
           }
-          renderItem={() => (
+          renderItem={() => gridCols > 2 ? (
+            // A tablet's lanes, the feed's gap apart. The cards size
+            // themselves to their lane, so MasonryGrid's width isn't needed.
+            <Lanes count={gridCols} gap={16} style={styles.grid}>
+              {publicGroups.map((item) => (
+                <GroupCard
+                  key={item.internal_id}
+                  group={item}
+                  fitBanner
+                  style={styles.gridCard}
+                  onPress={(origin) => setSummary({ id: item.internal_id, origin })}
+                />
+              ))}
+            </Lanes>
+          ) : (
             <MasonryGrid
               items={publicGroups}
               keyOf={(g) => g.internal_id}

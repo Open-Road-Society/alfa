@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { SURFACE_DARK, COLOR_WHITE } from '../../constants/config';
 import { Tabs, useLayout } from 'gandini';
-import PageBanner, { PAGE_BANNER_OVERLAP } from '../../components/cars/PageBanner';
+import PageBanner, { usePageBannerOverlap } from '../../components/cars/PageBanner';
 import { imageUrl, firstGalleryUrl } from '../../utils/image';
 import { View, StyleSheet, ScrollView, TouchableOpacity, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../../theme/Text';
@@ -98,6 +98,8 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
   const colors = useColors();
+  // The content rides up over the banner's lower half.
+  const bannerOverlap = usePageBannerOverlap(true);
   const { height: screenHeight } = useLayout();
   const modelTileW = useCardWidth(0.46);
   const [filter, setFilter] = useState<Filter | null>(null);
@@ -177,7 +179,7 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
           </View>
         )}
       />
-      <View style={styles.overBanner}>
+      <View style={{ marginTop: -bannerOverlap }}>
       {/* The name with its bookmark right after it, and how many of it there
           are as a bubble at the end. */}
       <View style={styles.brandHeader}>
@@ -301,7 +303,6 @@ const styles = StyleSheet.create({
   // The name and the filter, pulled up over the banner's faded foot — the
   // model page's intro does the same.
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 16, marginTop: 14 },
-  overBanner: { marginTop: -PAGE_BANNER_OVERLAP },
   backRow: { paddingHorizontal: PAGE_GUTTER, gap: 8, alignItems: 'flex-start' },
   // Back to every make: a small pill over the banner, above the name.
   backPill: {

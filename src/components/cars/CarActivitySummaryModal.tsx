@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { View, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
-import { Wrench, Images, Tag, Users, MessageCircle, Heart, Check, Plus } from 'lucide-react-native';
+import { Check, Plus } from 'lucide-react-native';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
-import PanelTabs from '../ui/PanelTabs';
+import { Tabs } from 'gandini';
 import CarItemSummaryModal, { type CarItem } from './CarItemSummaryModal';
 import TaggedPostsPane from './TaggedPostsPane';
 import PostSummaryModal from '../social/PostSummaryModal';
 import InlineComments from '../social/InlineComments';
+import { useCommentThread } from '../../hooks/useCommentThread';
 import { LikerRow } from '../social/LikersSheet';
 import { useStackedUserSummary } from '../members/useStackedUserSummary';
 import {
@@ -95,15 +96,21 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
     comment_count: m.comment_count,
   });
 
+  // The thread's own count, so one added here shows on the tab straight away.
+  const { rows: commentRows } = useCommentThread('garagecar', carId, { skip: !visible });
   const allTabs = [
-    { key: 'mods' as const, label: 'Mods', Icon: Wrench, count: mods.data?.total },
-    { key: 'galleries' as const, label: 'Galleries', Icon: Images, count: albums.data?.total },
-    { key: 'posts' as const, label: 'Tagged', Icon: Tag, count: tagged.data?.total },
-    { key: 'followers' as const, label: 'Followers', Icon: Users, count: followers.data?.total },
-    { key: 'comments' as const, label: 'Comments', Icon: MessageCircle, count: car.comment_count },
-    { key: 'likes' as const, label: 'Likes', Icon: Heart, count: known?.count ?? likes.data?.total ?? car.like_count },
+    { key: 'mods' as const, label: 'Mods', icon: 'wrench' as const, count: mods.data?.total },
+    { key: 'galleries' as const, label: 'Galleries', icon: 'images' as const, count: albums.data?.total },
+    { key: 'posts' as const, label: 'Tagged', icon: 'tag' as const, count: tagged.data?.total },
+    { key: 'followers' as const, label: 'Followers', icon: 'users' as const, count: followers.data?.total },
+    { key: 'comments' as const, label: 'Comments', icon: 'comment' as const, count: commentRows.length || car.comment_count },
+    { key: 'likes' as const, label: 'Likes', icon: 'heart' as const, count: known?.count ?? likes.data?.total ?? car.like_count },
   ];
-  const tabs = only ? only.map((k) => allTabs.find((t) => t.key === k)!) : allTabs;
+  const picked = only ? only.map((k) => allTabs.find((t) => t.key === k)!) : allTabs;
+  // gandini's tabs, as a post's panel (PostReactionsSummaryModal) has: each
+  // with its word and count when they fit (a feed card's three), just the
+  // icon and count across the car page's six.
+  const tabs = picked.map((t) => ({ ...t, count: t.count || undefined, iconOnly: picked.length > 3 }));
 
   const loading = <ActivityIndicator color={colors.grey} style={styles.loader} />;
   const empty = (text: string) => <PanelEmpty>{text}</PanelEmpty>;
@@ -143,8 +150,8 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
       }
       case 'comments':
         // No heading — the tab already says "Comments" and how many — and no
-        // ground of its own behind the thread or the composer: the panel's shows.
-        return <InlineComments documentId={carId} entryType="garagecar" variant="panel" title="" backgroundColor="transparent" pinComposer />;
+        // ground of its own; the box follows the last comment, as on a post's panel.
+        return <InlineComments documentId={carId} entryType="garagecar" variant="panel" title="" backgroundColor="transparent" />;
       case 'likes': {
         const ids = likerIds;
         if (likes.isLoading && !ids.length) return loading;
@@ -170,8 +177,10 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
         </>
       )}
     >
-      {/* Icons rather than words, spread across the panel, so it never scrolls. */}
-      <PanelTabs tabs={tabs} value={tab} onChange={setTab} iconOnly />
+      {/* In from the panel's edges, like the list under it — a post's panel's tabs. */}
+      <View style={styles.tabs}>
+        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as CarActivityTab)} fill />
+      </View>
       <View style={styles.body}>{body()}</View>
     </SummaryModal>
   );
@@ -259,7 +268,9 @@ function CarFollowToggle({ car }: { car: GarageCar }) {
 
 const styles = StyleSheet.create({
   // No title over them — the panel grew out of the car's card.
-  body:    { paddingHorizontal: 16, paddingBottom: 8 },
+  tabs:    { paddingHorizontal: 16, paddingTop: 16 },
+  // Clear of the tabs, as a post's panel: the first row starts well below them.
+  body:    { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
   loader:  { marginTop: 30 },
   followBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,

@@ -30,7 +30,10 @@ import type { GarageCar } from '../../types/api';
 import { ss } from '../../styles/shared';
 import { GUTTER, MAIN_SCREEN_TOP_GAP, FEED_CARD_GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
-import { SkeletonGrid } from '../../components/ui/Skeleton';
+import { SkeletonGrid, SkeletonCard } from '../../components/ui/Skeleton';
+import { Lanes } from '../../components/ui/Lanes';
+import { useGridColumns } from '../../hooks/useGridColumns';
+import { useToolsWidth } from '../../hooks/useToolsWidth';
 
 
 export default function CarsScreen(_: CarsScreenProps<'Cars'>) {
@@ -55,6 +58,7 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
   /** For a host that needs to move the scroll itself — the home screen's jump to the top. */
   scrollRef?: React.RefObject<FlatList<any> | null>;
 }) {
+  const toolsWidth = useToolsWidth();
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const ownRef = useRef<FlatList<any>>(null);
   const scrollRef = givenRef ?? ownRef;
@@ -64,6 +68,8 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
   // The mosaic is one row, so the list can't drop the cars far off screen;
   // each card does that itself against this (see WindowGate).
   const { scrollWindow, onScroll: onWindowScroll } = useScrollWindow();
+  // One column on a phone; a tablet's width takes the feed's 3 or 4.
+  const cols = useGridColumns(1);
   const onListScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     onScroll?.(e);
     onWindowScroll(e);
@@ -134,6 +140,18 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
       )
     : allCars;
 
+  const renderCar = (item: GarageCar) => (
+    <WindowGate key={item.internal_id} window={scrollWindow}>
+      <CarGridItem
+        item={item}
+        // A summary first, as the home feed's suggestions do: a
+        // grid of cars is a list of things to decide about, and
+        // the full page is one button inside the panel.
+        onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
+      />
+    </WindowGate>
+  );
+
   return (
     <>
       <View style={styles.content}>
@@ -166,7 +184,7 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
             <View style={styles.searchRow} onLayout={toTop.onToolsLayout}>
               {/* Search on the left, the filter on the right — the pattern
                   events, the marketplace and groups share. */}
-              <View style={styles.toolsRow}>
+              <View style={[styles.toolsRow, toolsWidth]}>
               {/* Focused, it scrolls up to the top — room for the results over the keyboard. */}
               <SearchPill value={search} onChangeText={setSearch} onClear={() => setSearch('')} placeholder="Search cars..." onFocus={toTop.onSearchFocus} onBlur={toTop.onSearchBlur} />
               <FilterSummaryRow<string>
@@ -190,24 +208,28 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
           </>
         }
         renderItem={() => (
-          // One column: a card the screen's width, at its photo's shape.
-          <View style={styles.mosaic}>
-            {filteredCars.map((item) => (
-              <WindowGate key={item.internal_id} window={scrollWindow}>
-                <CarGridItem
-                  item={item}
-                  // A summary first, as the home feed's suggestions do: a
-                  // grid of cars is a list of things to decide about, and
-                  // the full page is one button inside the panel.
-                  onPress={(origin) => openCar(item.internal_id, origin, carPreview(item))}
-                />
-              </WindowGate>
-            ))}
-          </View>
+          // One column on a phone: a card the screen's width, at its photo's shape.
+          // On a tablet, lanes side by side (WindowGate measures in the
+          // window, so each card still drops out off screen).
+          cols > 1 ? (
+            <Lanes count={cols} gap={TABLET_GAP} rowGap={0} style={styles.mosaic}>
+              {filteredCars.map(renderCar)}
+            </Lanes>
+          ) : (
+            <View style={styles.mosaic}>
+              {filteredCars.map(renderCar)}
+            </View>
+          )
         )}
         ListEmptyComponent={
           isLoading ? (
-            <SkeletonGrid count={6} ratio={0.8} style={{ paddingHorizontal: GUTTER, paddingTop: 8 }} />
+            cols > 1 ? (
+              <Lanes count={cols} gap={TABLET_GAP} style={{ paddingHorizontal: GUTTER, paddingTop: 8 }}>
+                {Array.from({ length: cols * 2 }, (_, i) => <SkeletonCard key={i} ratio={0.8} style={{ marginBottom: 0 }} />)}
+              </Lanes>
+            ) : (
+              <SkeletonGrid count={6} ratio={0.8} style={{ paddingHorizontal: GUTTER, paddingTop: 8 }} />
+            )
           ) : (
             <EmptyState title="No cars yet" message="Be the first to add your ride." />
           )
@@ -228,6 +250,9 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
     </>
   );
 }
+
+// Between a tablet's lanes — the home feed's.
+const TABLET_GAP = 16;
 
 const styles = StyleSheet.create({
   // "All Member Cars": the Groups page's section heading — its gutter, face and room under it.

@@ -25,6 +25,81 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '2.1.0': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Cars',
+        items: [
+          'Make and model pages open as their own screens, with the app’s header and no home tabs.',
+          'Bookmark a make: tap the bookmark beside its name. Models have the same large bookmark beside theirs.',
+          'Taller banners on make and model pages, with a small Brands or Back to [make] button at the top.',
+          'Car counts sit in a darker bubble, and the model page’s Suggest an edit lives under the ⋯ beside it.',
+          'On a phone, a make’s or model’s cars show just their name and the owner’s photo.',
+          'Everything on make and model pages lines up on one margin, filter tabs included.',
+          'A model’s tabs drop their counts, so they read cleaner.',
+          'A model’s Discussion and Resources have a short + New beside the search.',
+        ],
+      },
+      {
+        title: 'Groups',
+        items: [
+          'Group banners are as tall as a model page’s.',
+          'The + Add and ⋯ buttons on a group’s banner are smaller.',
+          'On a phone, a group’s cars show just their name and the owner’s photo.',
+          'Members show where they’re from, without car and post counts.',
+        ],
+      },
+      {
+        title: 'Members',
+        items: [
+          'Member lists wait until each follow button is ready, instead of switching a moment later.',
+        ],
+      },
+      {
+        title: 'Bookmarks',
+        items: [
+          'Bookmarks slide up from the bottom and fill most of the screen.',
+          'Tabs run Cars, Makes/Models, then Posts, each with its count.',
+        ],
+      },
+      {
+        title: 'Car Spotting',
+        items: [
+          'Spots show as a photo grid, each photo in its own shape, with the spotter’s face in the corner.',
+          'Tap a photo to open the full post: its photos, likes and comments.',
+          'Pinch a photo to zoom in on it.',
+        ],
+      },
+      {
+        title: 'Photography',
+        items: [
+          'The map fills the whole screen, right up behind the header.',
+          'My Spots joins Map and List in one switch, so there are no extra tabs.',
+          'Search and Near me sit at the top, the same height and shape.',
+          'Pinch to zoom the map; the + and − buttons are gone.',
+        ],
+      },
+      {
+        title: 'Feed',
+        items: [
+          'Galleries and mods you add to your own cars show in your feed, cars you co-own included.',
+          'The car photo beside a poster’s face is bigger, tucked further in, with a black edge.',
+          'A gallery’s card shows who added it, co-owners included, and leaves out its description.',
+          'A car card’s comments open in the same panel as a post’s, with Followers, Comments and Likes tabs.',
+          'What a post is tagged with sits in one row that scrolls sideways.',
+          'A long caption ends its last line with “… more”.',
+          'Filter buttons are softer, so the one you picked stands out.',
+        ],
+      },
+      {
+        title: 'About',
+        items: [
+          'The About screen’s photo has rounded corners, and its text is brighter.',
+        ],
+      },
+    ],
+  },
   '2.0.2': {
     date: 'December 2026',
     groups: [

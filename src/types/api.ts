@@ -366,6 +366,12 @@ export interface CarActivityItem {
   type?: string | null;
   gallery?: GalleryItem[];
   created_at?: string;
+  /**
+   * Who added it — a co-owner as often as the owner. Kept for galleries made
+   * since the server began recording it; null otherwise, and the card falls
+   * back to the car's owner.
+   */
+  user_id?: string | null;
   car: GarageCar;
   /** Batched by the endpoint — see horacio's getFollowedCarActivity. */
   like_count?: number;

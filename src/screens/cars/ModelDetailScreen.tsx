@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import PageBanner, { PAGE_BANNER_OVERLAP } from '../../components/cars/PageBanner';
+import PageBanner, { usePageBannerOverlap } from '../../components/cars/PageBanner';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
@@ -120,6 +120,8 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
   const { height: screenHeight } = useLayout();
   const title = modelPageTitle(params);
   const colors = useColors();
+  // The content rides up over the banner's lower half.
+  const bannerOverlap = usePageBannerOverlap(true);
   const [tab, setTab] = useState<Tab>('cars');
   /**
    * Picking a tab rests the tab row just under the header, whatever the tab
@@ -266,7 +268,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
         )}
       />
 
-      <View style={styles.intro}>
+      <View style={[styles.intro, { marginTop: -bannerOverlap }]}>
 
         {/* ── The name with its bookmark right after it, and how many at the end — the make's page's row ── */}
         <View style={styles.titleRow}>
@@ -356,7 +358,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
           <Tabs
             variant="filter"
             inset={PAGE_GUTTER}
-            items={tabs.map((t) => ({ key: t.key, label: t.label, count: t.count || undefined, red: t.red }))}
+            items={tabs.map((t) => ({ key: t.key, label: t.label, red: t.red }))}
             value={tab}
             onChange={(k) => pickTab(k as Tab)}
           />
@@ -463,7 +465,7 @@ const styles = StyleSheet.create({
 
   // Pulled well up over the banner's faded foot — the trail and the title
   // sit on the photo, not under it.
-  intro: { paddingHorizontal: PAGE_GUTTER, marginTop: -PAGE_BANNER_OVERLAP, gap: 10 },
+  intro: { paddingHorizontal: PAGE_GUTTER, gap: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   titleName: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   titleEnd: { flexDirection: 'row', alignItems: 'center', gap: 4 },

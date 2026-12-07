@@ -27,8 +27,13 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
   sheetStyle?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
+  // On a tablet, either way up, a centred modal rather than a sheet off the
+  // foot (as SharedModal): in the middle, rounded all round, fading and
+  // lifting a little into place.
+  const { height: screenH, isPhone, column } = useLayout();
+  const modal = !isPhone;
   // Live, so it still starts and ends off-screen after a rotation or resize.
-  const offscreen = useLayout().height;
+  const offscreen = modal ? MODAL_LIFT : screenH;
   const slideY = useRef(new Animated.Value(offscreen)).current;
   const scrim = useRef(new Animated.Value(0)).current;
   const [rendered, setRendered] = useState(visible);
@@ -41,7 +46,7 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
       slideY.setValue(offscreen);
       scrim.setValue(0);
       Animated.parallel([
-        Animated.timing(slideY, { toValue: 0, duration: PANE_OPEN_MS, easing: Easing.out(Easing.back(PANE_OPEN_OVERSHOOT)), useNativeDriver: true }),
+        Animated.timing(slideY, { toValue: 0, duration: PANE_OPEN_MS, easing: modal ? Easing.out(Easing.cubic) : Easing.out(Easing.back(PANE_OPEN_OVERSHOOT)), useNativeDriver: true }),
         Animated.timing(scrim, { toValue: 1, duration: SCRIM_IN_MS, useNativeDriver: true }),
       ]).start();
     } else if (mounted.current) {
@@ -64,15 +69,22 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: PANE_SCRIM, opacity: scrim }]} pointerEvents="none" />
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <View style={styles.stack} pointerEvents="box-none">
+      <View style={[styles.stack, modal && styles.stackModal]} pointerEvents="box-none">
         {/* The sheet's own colour under its foot, shown only while the
             opening overshoots — so the screen doesn't show through below a
             sheet risen a little past its place. */}
+        {modal ? null : (
         <Animated.View
           pointerEvents="none"
           style={[styles.overshootFill, { backgroundColor: ground, opacity: slideY.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }) }]}
         />
-        <Animated.View style={[{ backgroundColor: PANE_BG }, sheetStyle, { transform: [{ translateY: slideY }] }]}>
+        )}
+        <Animated.View style={[
+          { backgroundColor: PANE_BG },
+          sheetStyle,
+          modal && [styles.sheetModal, { width: Math.min(column, MODAL_MAX_W), opacity: scrim }],
+          { transform: [{ translateY: slideY }] },
+        ]}>
           {children}
         </Animated.View>
       </View>
@@ -80,7 +92,14 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
   );
 }
 
+/** A tablet's modal: never wider than this. */
+const MODAL_MAX_W = 640;
+/** How far a tablet's modal lifts as it opens. */
+const MODAL_LIFT = 24;
+
 const styles = StyleSheet.create({
   stack: { flex: 1, justifyContent: 'flex-end' },
+  stackModal: { justifyContent: 'center', alignItems: 'center', paddingVertical: 48 },
+  sheetModal: { borderRadius: 18, overflow: 'hidden', maxHeight: '100%' },
   overshootFill: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 80 },
 });

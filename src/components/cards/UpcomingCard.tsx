@@ -115,7 +115,7 @@ export function UpcomingRallyCard({ rally, width, onPress }: {
       title={rally.title}
       // Never blank: an unscheduled rally says so rather than losing the line.
       when={formatEventDate(rally.event_date, { weekday: true }) || RALLY_DATE_TBA}
-      image={rally.hero_image ? imageUrl(rally.hero_image) : firstGalleryUrl(rally.gallery)}
+      image={rally.hero_image ? imageUrl(rally.hero_image, 'medium') : firstGalleryUrl(rally.gallery, 'medium')}
       width={width}
       onPress={onPress}
     />

@@ -13,8 +13,12 @@ import { DISCUSSION_CATEGORIES, RESOURCE_CATEGORIES } from '../../constants/grou
 import { carScopeKey } from '../../utils/carScope';
 import { COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { GUTTER } from '../../constants/config';
+import { Lanes } from '../ui/Lanes';
+import { useGridColumns } from '../../hooks/useGridColumns';
 
 const PAGE_GUTTER = GUTTER + 8;
+/** Between a tablet's columns — the home feed's. */
+const TABLET_GAP = 16;
 
 type Kind = 'discussion' | 'resource';
 
@@ -35,6 +39,8 @@ export default function ModelPostsSection({ kind, make, model }: {
   const signedIn = !!useAppSelector((s) => s.auth.userInfo);
   const [open, setOpen] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
+  // A phone's one list; a tablet's 3 across upright, 4 on its side.
+  const cols = useGridColumns(1);
 
   const discussion = useGetModelDiscussionQuery({ make, model }, { skip: kind !== 'discussion' });
   const resources = useGetModelResourcesQuery({ make, model }, { skip: kind !== 'resource' });
@@ -52,17 +58,25 @@ export default function ModelPostsSection({ kind, make, model }: {
   const categories = kind === 'discussion' ? DISCUSSION_CATEGORIES : RESOURCE_CATEGORIES;
   const labelFor = (key?: string) => categories.find((c) => c.key === key)?.label ?? 'General';
   const noun = kind === 'discussion' ? 'discussion' : 'resource';
+  const threads = items.map((item: any) => (
+    <GroupThread
+      key={item.internal_id}
+      kind={kind}
+      item={item}
+      badge={{ label: labelFor(item.category), bg: COLOR_BLACK, fg: COLOR_WHITE }}
+      onPress={() => setOpen(item)}
+    />
+  ));
 
   return (
     <View style={styles.wrap}>
       {/* gandini's SearchBar, as a group's discussion and resources have it:
-          the search filling the row, "+ Start a discussion" at its right. */}
+          the search filling the row, "+ New" at its right. */}
       <SearchBar
         value={query}
         onChange={setQuery}
         placeholder={kind === 'discussion' ? 'Search discussions…' : 'Search resources…'}
         onNew={signedIn ? () => setCreating(true) : undefined}
-        newLabel={kind === 'discussion' ? 'Start a discussion' : 'Share a resource'}
       />
 
       {isLoading ? (
@@ -78,16 +92,10 @@ export default function ModelPostsSection({ kind, make, model }: {
         />
       ) : (
         // gandini's ThreadRow: its category over the title, a thumbnail when
-        // it has a picture, and the like / comment rail.
-        items.map((item: any) => (
-          <GroupThread
-            key={item.internal_id}
-            kind={kind}
-            item={item}
-            badge={{ label: labelFor(item.category), bg: COLOR_BLACK, fg: COLOR_WHITE }}
-            onPress={() => setOpen(item)}
-          />
-        ))
+        // it has a picture, and the like / comment rail. On a tablet, dealt
+        // into columns — a thread's height is its text's, so lanes rather
+        // than rows leave no holes beside the short ones.
+        cols > 1 ? <Lanes count={cols} gap={TABLET_GAP}>{threads}</Lanes> : threads
       )}
 
       <GroupItemDetailModal

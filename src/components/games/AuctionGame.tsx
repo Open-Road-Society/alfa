@@ -19,6 +19,7 @@ import Countdown from './Countdown';
 import {
   GAME_BG, GAME_CARD, GAME_GUTTER as GUTTER, GAME_INSET, HIT, RECORD_LINE, RECORD_RADIUS, dayLabel, formatPrice,
 } from './game';
+import { useGameSide } from './useGameSide';
 
 const SOURCE_NAMES: Record<AuctionPuzzle['source'], string | null> = {
   bat: 'Bring a Trailer',
@@ -174,6 +175,7 @@ export default function AuctionGame({
   const clockStart = useStopwatchStart(`auction_${puzzle.play_date}`, timed && photoShown && !overOnArrival, true);
   // Nothing's pinned now — the guess is in the page.
   const footerH = 0;
+  const side = useGameSide();
   const value = Number(text.replace(/\D/g, ''));
 
   const submit = async () => {
@@ -206,7 +208,7 @@ export default function AuctionGame({
     <View style={styles.screen}>
       <FormScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 }]}
+        contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 }, side ? { paddingHorizontal: GUTTER + side } : null]}
         scrollIndicatorInsets={{ top: topPad }}
         bottomOffset={KEYBOARD_GAP + footerH}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" progressViewOffset={topPad} />}

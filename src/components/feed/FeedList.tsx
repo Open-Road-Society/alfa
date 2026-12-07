@@ -1,4 +1,6 @@
-import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useScrollWindow, WindowGate, type ScrollWindow } from '../ui/ScrollWindow';
+import { FeedCardInsetContext } from './feedInset';
 import { useLayout } from 'gandini';
 import { likeStates } from '../../hooks/useLikeState';
 import { FlatList, RefreshControl, ActivityIndicator, View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
@@ -109,15 +111,18 @@ type FeedRow =
   | { kind: 'spot'; spot: PhotoSpot; time: number }
   // Grid mode: a run of posts laid out together (SpotGridBlock).
   | { kind: 'block'; posts: Post[]; complete: boolean; time: number }
-  // A wide window (a tablet held sideways): a run of rows dealt into side-by-side lanes.
+  // A tablet: the whole feed as side-by-side lanes, one item (see `lanes`).
   | { kind: 'lanes'; rows: FeedRow[]; time: number };
 
 /**
- * Wide lanes: rows per run, dealt across the lanes in turn — two to a lane,
- * about a screen's height, so the list still only keeps a few screens of
- * cards (see windowSize) and "in view" stays close to what's on screen.
+ * A card's height before it's drawn, for choosing its lane: about a photo
+ * card's. Only new cards use it — cards already drawn count at their height.
  */
-const LANE_ROWS_PER_LANE = 2;
+const LANE_ROW_ESTIMATE = 480;
+
+/** A tablet's columns: the room between them and round the outside, and added between cards. */
+const LANE_GAP = 16;
+const LANE_CARD_GAP = 10;
 
 /** How many posts share a run of the grid. */
 const GRID_BLOCK = 12;
@@ -131,8 +136,44 @@ const rowKey = (row: FeedRow): string =>
     : row.kind === 'groupActivity' ? `group-${row.item.kind}-${row.item.internal_id}`
     : row.kind === 'spot' ? `spot-${row.spot.internal_id}`
     : row.kind === 'block' ? `block-${row.posts[0]?.internal_id ?? 'empty'}`
-    : row.kind === 'lanes' ? `lanes-${row.rows[0] ? rowKey(row.rows[0]) : 'empty'}`
+    : row.kind === 'lanes' ? 'lanes'
     : `route-${row.route.internal_id}`;
+
+/**
+ * Which posts are on screen in a tablet's lanes, held outside React state.
+ *
+ * The lanes are one list item holding every loaded card, so a state change
+ * there re-rendered all of them — several times a second while scrolling,
+ * which is what made a tablet stutter. Each card subscribes to its own
+ * answer instead, and only the cards whose answer changed re-render.
+ */
+type VisibleStore = {
+  has: (id: string) => boolean;
+  set: (ids: string[]) => void;
+  subscribe: (fn: () => void) => () => void;
+};
+function createVisibleStore(): VisibleStore {
+  let ids = new Set<string>();
+  const listeners = new Set<() => void>();
+  return {
+    has: (id) => ids.has(id),
+    set(next) {
+      if (next.length === ids.size && next.every((id) => ids.has(id))) return;
+      ids = new Set(next);
+      listeners.forEach((fn) => fn());
+    },
+    subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+  };
+}
+
+/** What a row draws, for telling whether a lane cell needs to re-render. */
+const rowData = (row: FeedRow): unknown =>
+  row.kind === 'post' ? row.post
+    : row.kind === 'car' ? row.car
+    : row.kind === 'carActivity' || row.kind === 'groupActivity' ? row.item
+    : row.kind === 'spot' ? row.spot
+    : row.kind === 'route' ? row.route
+    : row;
 
 /**
  * The rows, memoised on what they draw. The list re-renders whenever which
@@ -153,6 +194,38 @@ const PostRow = React.memo(function PostRow({ post, isLiked, visible, onOpen }: 
     <FeedItemCard post={post} isLiked={isLiked} onPress={onPress} visible={visible} />
   );
 });
+
+/** A post in a tablet's lanes: whether it's on screen comes from the store, so only it re-renders. */
+const LanePostRow = React.memo(function LanePostRow({ post, isLiked, store, onOpen }: {
+  post: Post;
+  isLiked?: boolean;
+  store: VisibleStore;
+  onOpen: (post: Post) => void;
+}) {
+  const id = post.internal_id;
+  const visible = useSyncExternalStore(store.subscribe, () => store.has(id));
+  return <PostRow post={post} isLiked={isLiked} visible={visible} onOpen={onOpen} />;
+});
+
+/**
+ * One card in a tablet's lanes, in its WindowGate. Memoised on what it draws,
+ * so a new page of posts re-renders only the new cards, not every one above.
+ */
+const LaneCell = React.memo(function LaneCell({ row, window, renderRow, onFrame }: {
+  row: FeedRow;
+  window: ScrollWindow;
+  renderRow: (row: FeedRow) => React.ReactElement | null;
+  onFrame: (id: string, f: { y: number; h: number }) => void;
+}) {
+  const id = row.kind === 'post' ? row.post.internal_id : null;
+  const frame = useCallback((f: { y: number; h: number }) => { if (id) onFrame(id, f); }, [id, onFrame]);
+  return (
+    <WindowGate window={window} onFrame={id ? frame : undefined}>
+      {renderRow(row)}
+    </WindowGate>
+  );
+}, (a, b) => a.window === b.window && a.renderRow === b.renderRow && a.onFrame === b.onFrame
+  && a.row.kind === b.row.kind && rowData(a.row) === rowData(b.row));
 
 const GroupRow = React.memo(function GroupRow({ item, onOpen }: {
   item: GroupActivityItem;
@@ -446,10 +519,11 @@ export default function FeedList({
    */
   const [visibleIds, setVisibleIds] = useState<ReadonlySet<string>>(() => new Set());
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    // The lanes are one item, always "in view": what's on screen there is
+    // worked out from the cards' own places instead (see laneVisible).
+    if (viewableItems.some((v) => (v.item as FeedRow)?.kind === 'lanes')) return;
     const ids = viewableItems
       .map((v) => (v.item as FeedRow))
-      // A run of lanes in view puts every post in it in view.
-      .flatMap((row) => (row?.kind === 'lanes' ? row.rows : [row]))
       .filter((row): row is Extract<FeedRow, { kind: 'post' }> => row?.kind === 'post')
       .map((row) => row.post.internal_id);
     // Only a real change re-renders: the same posts in view is the same set.
@@ -546,37 +620,85 @@ export default function FeedList({
   }, [allPosts, garageCars, newRoutes, newSpots, carActivity, groupActivity, includeGarageAdditions, hasMorePosts, ranked, home, cutoff]);
 
   /**
-   * A tablet held sideways (gandini's layout: 3 columns): the feed's rows in
-   * runs, each dealt across the lanes in turn — murray's three-across feed.
-   * Runs rather than one long set of lanes, so the list still virtualises.
+   * A tablet (gandini's layout: 3 columns upright, 4 on its side): the feed as
+   * side-by-side lanes, like murray's masonry grid. Each card goes in the
+   * lane that's shortest when it arrives — by the lanes' drawn heights, plus
+   * an estimate for cards not drawn yet — and stays there, so nothing jumps
+   * and no lane runs far ahead of the others.
+   *
+   * One list item holding every lane, so the lanes run unbroken; cards well
+   * off screen are let go by WindowGate (keeping their height), which does
+   * the list's virtualising, and their places say which posts are in view.
    */
   const { columns } = useLayout();
   const lanes = !grid && columns > 1 ? columns : 0;
-  const laneRows = useMemo<FeedRow[]>(() => {
+  /** Car Spotting on a tablet: one unbroken masonry, each photo its own shape. */
+  const masonry = grid && columns > 1;
+  const laneOf = useRef<{ lanes: number; first: string | null; map: Map<string, number> }>({ lanes: 0, first: null, map: new Map() });
+  const laneHeights = useRef<number[]>([]);
+  const dealt = useMemo<FeedRow[][]>(() => {
     if (!lanes) return [];
-    const per = lanes * LANE_ROWS_PER_LANE;
-    const out: FeedRow[] = [];
-    for (let i = 0; i < rows.length; i += per) out.push({ kind: 'lanes', rows: rows.slice(i, i + per), time: 0 });
+    const st = laneOf.current;
+    const first = rows[0] ? rowKey(rows[0]) : null;
+    // A new lane count or a fresh feed (refreshed, re-sorted): deal again.
+    if (st.lanes !== lanes || st.first !== first) {
+      st.lanes = lanes; st.first = first; st.map = new Map(); laneHeights.current = [];
+    }
+    const height = Array.from({ length: lanes }, (_, l) => laneHeights.current[l] ?? 0);
+    const out: FeedRow[][] = Array.from({ length: lanes }, () => []);
+    for (const r of rows) {
+      const k = rowKey(r);
+      let l = st.map.get(k);
+      if (l == null) {
+        l = height.indexOf(Math.min(...height));
+        st.map.set(k, l);
+        height[l] += LANE_ROW_ESTIMATE;
+      }
+      out[l].push(r);
+    }
     return out;
   }, [lanes, rows]);
+  const laneData = useMemo<FeedRow[]>(() => (lanes ? [{ kind: 'lanes', rows, time: 0 }] : []), [lanes, rows]);
+
+  /** Where each post's card sits in the lanes, for which are in view. */
+  const { scrollWindow, onScroll: onWindowScroll } = useScrollWindow();
+  const laneFrames = useRef(new Map<string, { y: number; h: number }>());
+  const laneVisibleStore = useMemo(createVisibleStore, []);
+  const setLaneFrame = useCallback((id: string, f: { y: number; h: number }) => { laneFrames.current.set(id, f); }, []);
+  const laneVisible = useCallback(() => {
+    const top = scrollWindow.top;
+    const bottom = top + scrollWindow.height;
+    const ids: string[] = [];
+    laneFrames.current.forEach((f, id) => { if (f.y + f.h > top && f.y < bottom) ids.push(id); });
+    laneVisibleStore.set(ids);
+  }, [scrollWindow, laneVisibleStore]);
+  useEffect(() => (lanes ? scrollWindow.subscribe(laneVisible) : undefined), [lanes, scrollWindow, laneVisible]);
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    onScroll?.(e);
+    if (lanes || masonry) onWindowScroll(e);
+  }, [onScroll, lanes, masonry, onWindowScroll]);
 
   /** Grid mode: the posts in runs of GRID_BLOCK, each laid out as one. */
   const gridRows = useMemo<FeedRow[]>(() => {
     if (!grid) return [];
     const posts = rows.flatMap((r) => (r.kind === 'post' ? [r.post] : []));
+    // A tablet's columns run unbroken, Pinterest-style: one block, never
+    // levelled (levelling stretched photos out of shape). Cards off screen are
+    // let go by WindowGate, keeping their height.
+    if (masonry) return posts.length ? [{ kind: 'block', posts, complete: false, time: 0 }] : [];
     const out: FeedRow[] = [];
     for (let i = 0; i < posts.length; i += GRID_BLOCK) {
       const run = posts.slice(i, i + GRID_BLOCK);
       out.push({ kind: 'block', posts: run, complete: run.length === GRID_BLOCK || !hasMorePosts, time: 0 });
     }
     return out;
-  }, [grid, rows, hasMorePosts]);
+  }, [grid, masonry, rows, hasMorePosts]);
 
   const renderRow = useCallback((row: FeedRow): React.ReactElement | null => (
     row.kind === 'lanes' ? null
     : row.kind === 'block' ? (
       <View style={styles.gridBlock}>
-        <SpotGridBlock posts={row.posts} tileWidth={tileWidth} gap={GRID_GAP} complete={row.complete} onOpen={openTile} />
+        <SpotGridBlock posts={row.posts} tileWidth={tileWidth} gap={GRID_GAP} complete={row.complete} onOpen={openTile} window={masonry ? scrollWindow : undefined} />
       </View>
     ) : row.kind === 'car' ? (
       <MemoGarageCarCard car={row.car} />
@@ -585,11 +707,18 @@ export default function FeedList({
     ) : row.kind === 'groupActivity' ? (
       <GroupRow item={row.item} onOpen={openGroupItem} />
     ) : row.kind === 'route' ? (
-      <View style={styles.feedCardGutter}>
+      <View style={lanes ? styles.laneCard : styles.feedCardGutter}>
         <MemoRouteCard route={row.route} />
       </View>
     ) : row.kind === 'spot' ? (
-      <MemoPhotoSpotCard spot={row.spot} style={styles.feedCardGutter} />
+      <MemoPhotoSpotCard spot={row.spot} style={lanes ? styles.laneCard : styles.feedCardGutter} />
+    ) : lanes ? (
+      <LanePostRow
+        post={row.post}
+        isLiked={row.post.isLiked ?? likedMap[row.post.internal_id]}
+        store={laneVisibleStore}
+        onOpen={openPost}
+      />
     ) : (
       <PostRow
         post={row.post}
@@ -598,22 +727,26 @@ export default function FeedList({
         onOpen={openPost}
       />
     )
-  ), [likedMap, visibleIds, openPost, openGroupItem, grid, tileWidth, openTile]);
+  // A tablet's lanes read visibility from their store, so scrolling doesn't change this.
+  ), [likedMap, lanes ? null : visibleIds, openPost, openGroupItem, grid, tileWidth, openTile, lanes, laneVisibleStore]);
 
   const renderItem = useCallback(({ item: row }: { item: FeedRow }) => {
     if (row.kind !== 'lanes') return renderRow(row);
-    // Dealt in turn — first to lane 1, second to lane 2… — like murray's grid.
-    const dealt = Array.from({ length: lanes }, (_, lane) => row.rows.filter((_r, i) => i % lanes === lane));
     return (
+      // Every card the column's width: the side cards drop the inset they take on a phone.
+      <FeedCardInsetContext.Provider value={0}>
       <View style={styles.lanes}>
         {dealt.map((items, lane) => (
-          <View key={lane} style={styles.lane}>
-            {items.map((r) => <React.Fragment key={rowKey(r)}>{renderRow(r)}</React.Fragment>)}
+          <View key={lane} style={styles.lane} onLayout={(e) => { laneHeights.current[lane] = e.nativeEvent.layout.height; }}>
+            {items.map((r) => (
+              <LaneCell key={rowKey(r)} row={r} window={scrollWindow} renderRow={renderRow} onFrame={setLaneFrame} />
+            ))}
           </View>
         ))}
       </View>
+      </FeedCardInsetContext.Provider>
     );
-  }, [renderRow, lanes]);
+  }, [renderRow, dealt, scrollWindow, setLaneFrame]);
 
   return (
     <>
@@ -625,7 +758,7 @@ export default function FeedList({
         // Nothing but the stand-ins until the posts are in: the garage and
         // group rows can land first, and would otherwise show alone, then be
         // shuffled down by the posts arriving around them.
-        data={firstPageIn || isError || !showPosts ? (grid ? gridRows : lanes ? laneRows : rows) : []}
+        data={firstPageIn || isError || !showPosts ? (grid ? gridRows : lanes ? laneData : rows) : []}
         // About two screens of cards either side of the one in view, rather
         // than the default ten. Each card is a photo or a carousel of them,
         // and at the default the feed kept ~470 images decoded (~370 MB) —
@@ -680,7 +813,7 @@ export default function FeedList({
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.3}
         showsVerticalScrollIndicator={false}
-        onScroll={onScroll}
+        onScroll={handleScroll}
         scrollEventThrottle={16}
         contentContainerStyle={[styles.list, { paddingTop, paddingBottom: tabBarHeight }]}
       />
@@ -726,8 +859,10 @@ const styles = StyleSheet.create({
   gutter:        { paddingHorizontal: GUTTER },
   gridBlock:     { paddingHorizontal: GUTTER, marginBottom: GRID_GAP },
   // Side by side on a wide window, a gutter at each edge and between.
-  lanes:         { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: GUTTER, gap: GUTTER },
-  lane:          { flex: 1, minWidth: 0 },
+  lanes:         { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: LANE_GAP * 2, gap: LANE_GAP },
+  lane:          { flex: 1, minWidth: 0, gap: LANE_CARD_GAP },
+  // A route or spot in a column: its width, like the posts beside it.
+  laneCard:      { marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },
   // The non-post cards' wider inset; posts are full-bleed.
   // Net of the route card's own 6 above and below: the same gap under it as
   // the other cards, and a little less room above.

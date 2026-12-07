@@ -3,7 +3,6 @@ import {
   View, TouchableOpacity, StyleSheet, Modal, Animated, Easing, useWindowDimensions, Platform,
 } from 'react-native';
 import { Text } from '../theme/Text';
-import { BlurView } from 'expo-blur';
 import { Bell, X } from 'lucide-react-native';
 import NotificationsList, { MarkAllReadButton } from './NotificationsList';
 import { useGetUnreadNotificationCountQuery, NOTIFICATION_POLL_INTERVAL, type OrsNotification } from './api';
@@ -233,10 +232,6 @@ export default function NotificationBell({ onOpen }: {
         statusBarTranslucent
       >
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: reveal }]} pointerEvents="none">
-          {/* Blurred on iOS; Android keeps the flat shade. */}
-          {Platform.OS === 'ios' && (
-            <BlurView tint="dark" intensity={30} style={StyleSheet.absoluteFill} />
-          )}
           <View style={[StyleSheet.absoluteFill, styles.scrim]} />
         </Animated.View>
         <TouchableOpacity
@@ -360,7 +355,7 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 10.5, fontFamily: FONT_INTER.extrabold, color: '#000000' }, // always black on the alert blue
 
   // Grey, not black: the panel is true black and would vanish into a black dim.
-  scrim: { backgroundColor: 'rgba(64,64,64,0.55)' },
+  scrim: { backgroundColor: 'rgba(38,38,38,0.88)' },
 
   /**
    * Stacking inside the modal, bottom to top: scrim, backdrop, box, content,

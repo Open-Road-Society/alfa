@@ -31,7 +31,7 @@ export function priceLabel(
 /** The first photo of a listing or a thread's snapshot, as a URL. */
 export function listingThumb(photo?: GalleryItem | GalleryItem[] | null): string | null {
   const first = Array.isArray(photo) ? photo[0] : photo;
-  return first?.filename ? imageUrl(first.filename) : null;
+  return first?.filename ? imageUrl(first.filename, 'medium') : null;
 }
 
 /**

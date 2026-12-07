@@ -25,6 +25,7 @@ import {
   GAME_BG, GAME_CARD, GAME_GUTTER, GAME_INSET, HIT, MISS, RECORD_LINE, RECORD_RADIUS,
   answerLabel, blurForAttempts, formatElapsed, pixelatedImage, scatterFocus, scatterZoom, zoomForAttempts,
 } from './game';
+import { useGameSide } from './useGameSide';
 
 /**
  * What the shell (GuessGame) reads off a play — the car's and the hard car's
@@ -376,6 +377,7 @@ export function GuessGame({
   const [pairWidth, setPairWidth] = useState<number | null>(null);
   const [doneFooterH, setDoneFooterH] = useState(0);
   const footerH = finished ? (doneFooter ? doneFooterH : 0) : footerMeasured ?? FOOTER_H;
+  const side = useGameSide();
 
   return (
     <View style={styles.screen}>
@@ -383,6 +385,7 @@ export function GuessGame({
         contentContainerStyle={[
           styles.content,
           { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 },
+          side ? { paddingHorizontal: GAME_GUTTER + side } : null,
         ]}
         scrollIndicatorInsets={{ top: topPad }}
         // Clear of the pinned button too, not just the keyboard.
@@ -423,7 +426,7 @@ export function GuessGame({
 
       {finished && doneFooter ? (
         <View
-          style={[styles.footerWrap, styles.footer, { paddingBottom: insets.bottom + 8 }]}
+          style={[styles.footerWrap, styles.footer, { paddingBottom: insets.bottom + 8 }, side ? { paddingHorizontal: GAME_GUTTER + side } : null]}
           onLayout={(e) => setDoneFooterH(e.nativeEvent.layout.height - insets.bottom)}
         >
           {doneFooter}
@@ -435,7 +438,7 @@ export function GuessGame({
         // taken back so the button sits right on the keys.
         <KeyboardStickyView style={styles.footerWrap} offset={{ closed: 0, opened: insets.bottom }}>
           <View
-            style={[styles.footer, { paddingBottom: insets.bottom + 4 }]}
+            style={[styles.footer, { paddingBottom: insets.bottom + 4 }, side ? { paddingHorizontal: GAME_GUTTER + side } : null]}
             onLayout={(e) => setFooterMeasured(e.nativeEvent.layout.height - insets.bottom)}
           >
             {usedHint ? <HintLine hint={usedHint} width={pairWidth} /> : null}

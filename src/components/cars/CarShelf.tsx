@@ -30,6 +30,8 @@ export interface ShelfCard {
 
 const CARD_WIDTH = 168;
 const CARD_GAP = 10;
+/** A grid's side padding — the row's own left inset. */
+const GRID_PAD = 16;
 
 /** Half the row, for a shelf of exactly two: the screen less its side padding and the gap between them. */
 export function usePairCardWidth(sidePad: number): number {
@@ -48,7 +50,7 @@ const BLANK_BG = COLOR_DARK_GREY;
  *
  * Presentational: the page fetches the handful and says what a tap does.
  */
-export default function CarShelf({ title, cards, total, onViewAll, onAdd, addLabel, ruled = false, ruleGap, cardWidth: givenWidth = CARD_WIDTH, spaceBelow = 0, splitPair = false }: {
+export default function CarShelf({ title, cards, total, onViewAll, onAdd, addLabel, ruled = false, ruleGap, cardWidth: givenWidth = CARD_WIDTH, spaceBelow = 0, splitPair = false, columns }: {
   title: string;
   cards: ShelfCard[];
   /** The whole count, for the link's label. */
@@ -68,7 +70,14 @@ export default function CarShelf({ title, cards, total, onViewAll, onAdd, addLab
   spaceBelow?: number;
   /** Exactly two: half the row each, side by side, nothing to scroll. */
   splitPair?: boolean;
+  /**
+   * A grid this many across, wrapping onto more rows, in place of the
+   * sideways row — a tablet's car page (two upright, three on its side).
+   */
+  columns?: number;
 }) {
+  // The grid's own width, measured: in a tablet's split it's the right column.
+  const [gridW, setGridW] = useState(0);
   const colors = useColors();
   const brand = useBrandColor();
   const pairWidth = usePairCardWidth(16);
@@ -111,7 +120,13 @@ export default function CarShelf({ title, cards, total, onViewAll, onAdd, addLab
           )}
         </View>
       </View>
-      {!empty && (
+      {!empty && columns && columns > 1 ? (
+        <View style={styles.grid} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
+          {gridW > 0 && cards.map((c) => (
+            <ShelfTile key={c.key} card={c} width={Math.floor((gridW - GRID_PAD * 2 - CARD_GAP * (columns - 1)) / columns)} />
+          ))}
+        </View>
+      ) : !empty && (
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -176,6 +191,7 @@ const styles = StyleSheet.create({
   viewAllText: { fontSize: 12.5, fontFamily: FONT_INTER.semibold },
   addCircle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   row: { paddingLeft: 16, gap: CARD_GAP },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: CARD_GAP, paddingHorizontal: GRID_PAD },
   card: { borderRadius: CARD_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   // Rounded at the foot as well, as PostStrip's — the picture as its own tile.
   image: {

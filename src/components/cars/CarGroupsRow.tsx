@@ -9,6 +9,11 @@ import { useColors } from '../../hooks/useColors';
 import { useCardWidth } from '../../hooks/useCardWidth';
 import { GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
+import { Lanes } from '../ui/Lanes';
+import { useGridColumns } from '../../hooks/useGridColumns';
+
+/** Between a tablet's columns — the home feed's. */
+const TABLET_GAP = 16;
 
 /**
  * The groups about a make — or one model of it — as cards. On a model's
@@ -17,7 +22,8 @@ import { FONT_INTER } from '../../constants/fonts';
  * there are none.
  *
  * `layout="row"` (the make page): a heading and a row that scrolls across.
- * `layout="list"` (the model page's Groups tab): the cards stacked, full width.
+ * `layout="list"` (the model page's Groups tab): the cards stacked, full width —
+ * on a tablet, dealt into its 3 columns upright, 4 on its side.
  */
 export default function CarGroupsRow({ make, model, layout = 'row' }: {
   make: string;
@@ -27,6 +33,7 @@ export default function CarGroupsRow({ make, model, layout = 'row' }: {
   const colors = useColors();
   // A card's width in the row — 60% of the screen, so the next peeks in.
   const cardWidth = useCardWidth(0.6);
+  const cols = useGridColumns(1);
   const { data } = useGetGroupsForCarQuery({ make, ...(model ? { model } : {}) });
   const groups = data?.entries ?? [];
   const [open, setOpen] = useState<{ id: string; origin: SummaryOrigin | null } | null>(null);
@@ -55,7 +62,7 @@ export default function CarGroupsRow({ make, model, layout = 'row' }: {
             {cards}
           </ScrollView>
         </>
-      ) : cards}
+      ) : cols > 1 ? <Lanes count={cols} gap={TABLET_GAP}>{cards}</Lanes> : cards}
       <GroupSummaryModal groupId={open?.id ?? null} origin={open?.origin} onClose={() => setOpen(null)} />
     </View>
   );

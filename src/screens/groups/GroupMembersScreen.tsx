@@ -15,7 +15,8 @@ import { ss } from '../../styles/shared';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import UserSummaryModal from '../../components/members/UserSummaryModal';
 import { type SummaryOrigin } from '../../components/ui/SummaryModal';
-import { PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { PILL_RADIUS, COLOR_WHITE, GUTTER } from '../../constants/config';
+import { useGridColumns, padGrid } from '../../hooks/useGridColumns';
 import { FONT_INTER } from '../../constants/fonts';
 import MemberRow from '../../components/members/MemberRow';
 import { Badge, TextField } from 'gandini';
@@ -29,6 +30,9 @@ export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMe
   const [userSummary, setUserSummary] = useState<{ userId: string; origin: SummaryOrigin | null } | null>(null);
   const { data: members = [], isLoading, refetch } = useGetGroupMembersQuery(groupId);
   const refreshControl = useRefreshControl(refetch);
+  // A tablet's grid: 3 across upright, 4 on its side; a phone's one list.
+  const cols = useGridColumns(1);
+  const grid = cols > 1;
 
   const q = query.trim().toLowerCase();
   const active = members
@@ -41,17 +45,23 @@ export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMe
     <SafeAreaView style={ss.fill} edges={['bottom']}>
       <FlatList
         refreshControl={refreshControl}
-        data={active}
-        keyExtractor={(m) => m.user_id}
+        // Keyed on the count: a FlatList can't change its columns in place.
+        key={cols}
+        numColumns={cols}
+        columnWrapperStyle={grid ? styles.gridRow : undefined}
+        data={padGrid(active, cols)}
+        keyExtractor={(m, i) => m?.user_id ?? `fill-${i}`}
         renderItem={({ item }) => (
-          item.user ? (
+          !item ? <View style={styles.gridCell} />
+          : item.user ? (
             <MemberRow
               user={item.user}
+              style={grid ? styles.gridCell : undefined}
               showStats={false}
               end={item.member_type === 'admin' ? <Badge label="Admin" bg={palette.primaryAlt} fg={COLOR_WHITE} /> : null}
               onPress={(origin) => item.user_id && setUserSummary({ userId: item.user_id, origin: origin ?? null })}
             />
-          ) : null
+          ) : grid ? <View style={styles.gridCell} /> : null
         )}
         ListHeaderComponent={
           <View>
@@ -74,7 +84,7 @@ export default function GroupMembersScreen({ route }: GroupsScreenProps<'GroupMe
         }
         ListEmptyComponent={<EmptyState title={query ? 'No members match' : 'No members yet'} />}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, grid && styles.gridList]}
       />
 
       <UserSummaryModal
@@ -92,4 +102,8 @@ const styles = StyleSheet.create({
   listHeader:  { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
   listHeaderText: { fontSize: 12, fontFamily: FONT_INTER.extrabold, textTransform: 'uppercase', letterSpacing: 0.5 },
   username:    { fontSize: 13, marginTop: 1 },
+  // A tablet's grid: the screen's gutter round it, 16 between cards.
+  gridList:    { paddingHorizontal: GUTTER },
+  gridRow:     { gap: 16 },
+  gridCell:    { flex: 1, minWidth: 0, marginBottom: 16 },
 });

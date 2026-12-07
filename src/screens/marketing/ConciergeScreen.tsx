@@ -140,7 +140,7 @@ function auctionResult(a: SponsoredAuction): string | null {
  */
 function AuctionRow({ auction, now, live = false }: { auction: SponsoredAuction; now: number; live?: boolean }) {
   const colors = useColors();
-  const cover = imageUrl(auction.images?.[0]);
+  const cover = imageUrl(auction.images?.[0], 'medium');
   const result = live ? null : auctionResult(auction);
   return (
     <TouchableOpacity

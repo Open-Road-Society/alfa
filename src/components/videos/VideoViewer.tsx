@@ -12,8 +12,13 @@ import InlineComments from '../social/InlineComments';
 import { muxHls, muxPoster } from '../../types/proVideos';
 import { COLOR_BLACK, COLOR_WHITE, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
+import { useLayout } from 'gandini';
 
 const CLOSE_SIZE = 38;
+/** A tablet's viewer: its share of the screen's height, the most of its width, and the side column. */
+const TABLET_TALL = 0.95;
+const TABLET_WIDE = 0.95;
+const TABLET_SIDE = 380;
 
 /**
  * A Mux video, full screen over everything — the one viewer behind a Pro
@@ -81,7 +86,8 @@ function Viewer({
   shown, playbackId, fallbackAspect, onClose, onFirstPlay, eyebrow, title, description, actions, comments, children,
 }: React.ComponentProps<typeof VideoViewer> & { fallbackAspect: number; shown: boolean }) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const { isPhone } = useLayout();
   /**
    * The screen's width, and the video's own height at that width. The saved
    * aspect is often missing (so 16:9), and a portrait clip drawn in a
@@ -143,6 +149,65 @@ function Viewer({
     return () => sub.remove();
   }, [player]);
 
+  const video = (
+    <>
+      <VideoView
+        ref={viewRef}
+        player={player}
+        style={StyleSheet.absoluteFill}
+        contentFit="contain"
+        nativeControls={systemControls}
+        fullscreenOptions={{ enable: true }}
+        onFullscreenExit={() => setSystemControls(false)}
+      />
+      {!systemControls ? <ProVideoControls player={player} onFullscreen={goFullscreen} /> : null}
+    </>
+  );
+  const info = (
+    <View style={styles.info}>
+      {eyebrow ? <Text style={styles.eyebrow} numberOfLines={1}>{eyebrow}</Text> : null}
+      <Text style={styles.title} numberOfLines={2}>{title}</Text>
+      {description ? <Text style={styles.description}>{description}</Text> : null}
+      {/* The caller's buttons, inline under the description. */}
+      {actions ? <View style={styles.actions}>{actions}</View> : null}
+    </View>
+  );
+  const thread = (
+    // Bare and see-through: no rule or panel of its own, just the thread on the black.
+    <View style={styles.comments}>
+      <InlineComments documentId={comments.documentId} entryType={comments.entryType} bare backgroundColor="transparent" />
+    </View>
+  );
+
+  if (!isPhone) {
+    // A tablet: a panel 95% of the screen tall over a dimmed page — the video
+    // on the left at its own shape (as wide as that height allows, within 95%
+    // of the screen), the title, description, buttons and comments in a
+    // column on the right.
+    const panelH = Math.round(height * TABLET_TALL);
+    const videoW = Math.min(Math.round(panelH * aspect), Math.round(width * TABLET_WIDE) - TABLET_SIDE);
+    return (
+      <View style={styles.dim}>
+        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} accessibilityLabel="Close video" />
+        <KeyboardAvoidingView style={[styles.panel, { height: panelH, width: videoW + TABLET_SIDE }]}>
+          <View style={[styles.panelVideo, { width: videoW }]}>
+            <View style={{ width: videoW, height: Math.min(panelH, Math.round(videoW / aspect)) }}>{video}</View>
+          </View>
+          <View style={styles.panelSide}>
+            <FormScrollView contentContainerStyle={{ paddingTop: CLOSE_SIZE + 12, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+              {info}
+              {thread}
+            </FormScrollView>
+            <TouchableOpacity style={[styles.closeBtn, { top: 10, right: 10 }]} onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close video">
+              <X size={20} color={COLOR_WHITE} />
+            </TouchableOpacity>
+          </View>
+          {children}
+        </KeyboardAvoidingView>
+      </View>
+    );
+  }
+
   return (
     <KeyboardAvoidingView style={styles.root}>
       <FormScrollView
@@ -151,28 +216,10 @@ function Viewer({
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ width, height: stageH }}>
-          <VideoView
-            ref={viewRef}
-            player={player}
-            style={StyleSheet.absoluteFill}
-            contentFit="contain"
-            nativeControls={systemControls}
-            fullscreenOptions={{ enable: true }}
-            onFullscreenExit={() => setSystemControls(false)}
-          />
-          {!systemControls ? <ProVideoControls player={player} onFullscreen={goFullscreen} /> : null}
+          {video}
         </View>
-        <View style={styles.info}>
-          {eyebrow ? <Text style={styles.eyebrow} numberOfLines={1}>{eyebrow}</Text> : null}
-          <Text style={styles.title} numberOfLines={2}>{title}</Text>
-          {description ? <Text style={styles.description}>{description}</Text> : null}
-          {/* The caller's buttons, inline under the description. */}
-          {actions ? <View style={styles.actions}>{actions}</View> : null}
-        </View>
-        {/* Bare and see-through: no rule or panel of its own, just the thread on the black. */}
-        <View style={styles.comments}>
-          <InlineComments documentId={comments.documentId} entryType={comments.entryType} bare backgroundColor="transparent" />
-        </View>
+        {info}
+        {thread}
       </FormScrollView>
 
       <TouchableOpacity
@@ -199,6 +246,11 @@ export const viewerCountStyle = { color: COLOR_WHITE, fontSize: 13, fontFamily: 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLOR_BLACK },
+  // A tablet's: the page dimmed, the panel centred on it.
+  dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', alignItems: 'center', justifyContent: 'center' },
+  panel: { flexDirection: 'row', backgroundColor: COLOR_BLACK, borderRadius: 18, overflow: 'hidden' },
+  panelVideo: { justifyContent: 'center', backgroundColor: COLOR_BLACK },
+  panelSide: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.14)' },
   info: { paddingHorizontal: 16, paddingTop: 14, gap: 10 },
   eyebrow: { color: 'rgba(255,255,255,0.7)', fontSize: 13, fontFamily: FONT_INTER.medium },
   title: { fontSize: 17, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },

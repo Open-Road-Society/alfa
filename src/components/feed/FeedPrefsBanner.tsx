@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react-native';
-import { Radio, Checkbox } from 'gandini';
+import { Radio, Checkbox, useLayout } from 'gandini';
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
@@ -25,6 +25,7 @@ import type { FeedContent, FeedSort } from '../../types/api';
  * (User.feedPreferences) and follows the member to the web and other phones.
  */
 export default function FeedPrefsBanner() {
+  const { isPhone } = useLayout();
   const colors = useColors();
   const brand = useBrandColor();
   const { feedSort, feedContent, setFeedPrefs } = useFeedPreferences();
@@ -61,13 +62,14 @@ export default function FeedPrefsBanner() {
   return (
     <>
       <SummaryTouchable
-        style={styles.banner}
+        // A tablet: only as wide as what it says, over the right-hand column.
+        style={[styles.banner, !isPhone && styles.bannerTablet]}
         onPress={open}
         activeOpacity={0.8}
         accessibilityLabel={`Feed settings: ${sortLabel}${contentLabel ? `, ${contentLabel}` : ''}`}
       >
         <SlidersHorizontal size={14} color={colors.grey} strokeWidth={2.4} />
-        <Text style={[styles.bannerText, { color: colors.grey }]} numberOfLines={1}>
+        <Text style={[styles.bannerText, !isPhone && styles.bannerTextTablet, { color: colors.grey }]} numberOfLines={1}>
           {sortLabel}{contentLabel ? `   ${contentLabel}` : ''}
         </Text>
         <ChevronDown size={16} color={colors.grey} strokeWidth={2.4} />
@@ -124,6 +126,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4, paddingVertical: 0,
   },
   bannerText: { flex: 1, fontSize: 13, fontFamily: FONT_INTER.semibold },
+  bannerTablet: { alignSelf: 'flex-end', marginHorizontal: 32 },
+  bannerTextTablet: { flex: 0 },
 
   body: { paddingTop: 14 },
   // 44pt targets, like the filter chips.

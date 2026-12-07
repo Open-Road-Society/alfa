@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { Image as ExpoImage, type ImageProps } from 'expo-image';
+import { TABLET_DEVICE } from '../../constants/config';
 
 /**
  * expo-image, with the app's memory defaults. Every picture in the app goes
@@ -75,7 +76,7 @@ function sourceUri(source: ImageProps['source']): string | null {
 export function configureImageMemory() {
   if (Platform.OS === 'ios') {
     try {
-      ExpoImage.configureCache({ maxMemoryCost: 96 * 1024 * 1024, maxDiskSize: 512 * 1024 * 1024 });
+      ExpoImage.configureCache({ maxMemoryCost: (TABLET_DEVICE ? 256 : 96) * 1024 * 1024, maxDiskSize: 512 * 1024 * 1024 });
     } catch {
       // An older native module without it: the defaults stand.
     }

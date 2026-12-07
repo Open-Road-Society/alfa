@@ -8,13 +8,13 @@ import ProVideoTile, { TILE_RATIO } from './ProVideoTile';
 import type { ProVideo } from '../../types/proVideos';
 import type { ProVideoUpload } from '../../utils/proVideoUpload';
 import { GUTTER } from '../../constants/config';
+import { useGridColumns } from '../../hooks/useGridColumns';
 
 /** How far from the end the next page is asked for. */
 const END_REACHED_PX = 600;
-/** Cards to a row. */
-const COLUMNS = 2;
-/** Between the cards, across and down. */
+/** Between the cards, across and down (a tablet's, the home feed's). */
 const GAP = 10;
+const TABLET_GAP = 16;
 
 /**
  * PRO › Videos' list: every video as the Pro screen's "New Pro Videos" row
@@ -48,7 +48,10 @@ export default function ProVideoStack({
   onDelete?: (v: ProVideo) => void;
 }) {
   const { width } = useWindowDimensions();
-  const tileW = Math.floor((width - (GUTTER + 4) * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
+  // Two to a row on a phone; a tablet's 3 upright, 4 on its side.
+  const columns = useGridColumns(2);
+  const gap = columns > 2 ? TABLET_GAP : GAP;
+  const tileW = Math.floor((width - (GUTTER + 4) * 2 - gap * (columns - 1)) / columns);
   const tileH = Math.round(tileW * TILE_RATIO);
 
   const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -67,7 +70,7 @@ export default function ProVideoStack({
     >
       {header}
       {videos.length === 0 ? empty : (
-        <View style={styles.grid}>
+        <View style={[styles.grid, { gap }]}>
           {videos.map((v) => (
             v.status === 'ready' && v.playback_id ? (
               <ProVideoTile key={v.internal_id} video={v} width={tileW} onPress={() => onOpen(v)} />

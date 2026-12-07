@@ -110,8 +110,14 @@ export default function EventMonthCalendar({
   onSelectDay,
   category,
   location,
+  fill = false,
 }: {
   onSelectDay: (date: Date, events: SocietyEvent[]) => void;
+  /**
+   * Fill the space it's given (a tablet's Calendar tab): the weeks share the
+   * height, each day as tall as its share, the date centred in it.
+   */
+  fill?: boolean;
   category?: string;
   /** The Events screen's Location filter, so the month shows what the list does. */
   location?: EventLocationParams;
@@ -180,7 +186,7 @@ export default function EventMonthCalendar({
     setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1));
 
   const renderDay = (date: Date | null, i: number) => {
-    if (!date) return <View key={`blank-${i}`} style={styles.cell} />;
+    if (!date) return <View key={`blank-${i}`} style={[styles.cell, fill && styles.cellFill]} />;
 
     const key = toDayKey(date);
     const dayEvents = days[key] ?? [];
@@ -193,7 +199,7 @@ export default function EventMonthCalendar({
       return (
         <TouchableOpacity
           key={key}
-          style={styles.cell}
+          style={[styles.cell, fill && styles.cellFill]}
           onPress={() => setSelectedRallyId(rally.internal_id)}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -214,7 +220,7 @@ export default function EventMonthCalendar({
       return (
         <TouchableOpacity
           key={key}
-          style={styles.cell}
+          style={[styles.cell, fill && styles.cellFill]}
           onPress={() => onSelectDay(date, dayEvents)}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -235,7 +241,7 @@ export default function EventMonthCalendar({
     return (
       <TouchableOpacity
         key={key}
-        style={styles.cell}
+        style={[styles.cell, fill && styles.cellFill]}
         disabled={!hasEvents}
         onPress={() => onSelectDay(date, dayEvents)}
         activeOpacity={0.7}
@@ -278,7 +284,7 @@ export default function EventMonthCalendar({
   };
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.card }]}>
+    <View style={[styles.wrap, fill && styles.wrapFill, { backgroundColor: colors.card }]}>
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => shiftMonth(-1)}
@@ -307,9 +313,9 @@ export default function EventMonthCalendar({
         ))}
       </View>
 
-      <View style={[styles.grid, isFetching && { opacity: 0.5 }]}>
+      <View style={[styles.grid, fill && styles.flex, isFetching && { opacity: 0.5 }]}>
         {weeks.map((week, w) => (
-          <View key={w} style={styles.week}>
+          <View key={w} style={[styles.week, fill && styles.flex]}>
             {week.map((date, i) => renderDay(date, i))}
           </View>
         ))}
@@ -338,6 +344,10 @@ const styles = StyleSheet.create({
   },
 
   grid: {},
+  // `fill`: the card takes the room it's given, a tablet's gutter either side.
+  wrapFill: { flex: 1, marginHorizontal: 16 },
+  flex: { flex: 1 },
+  cellFill: { height: undefined, minHeight: 50, justifyContent: 'center', paddingTop: 0 },
   week: { flexDirection: 'row' },
   // Seven per row; the fixed height keeps every week the same regardless of dots.
   // Circle and dots need 48 of it; the rest is only the gap between weeks.

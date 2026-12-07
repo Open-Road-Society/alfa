@@ -52,7 +52,14 @@ export function useScrollWindow() {
  * do. Out by a little either way is absorbed by the screen and a half kept.
  * Not yet laid out, it's always drawn: a gap can't be sized from nothing.
  */
-export function WindowGate({ window, children }: { window?: ScrollWindow; children: React.ReactNode }) {
+export function WindowGate({ window, onFrame, children }: {
+  window?: ScrollWindow;
+  /** Told where it sits in the scroll view's content, each time that changes. */
+  onFrame?: (frame: { y: number; h: number }) => void;
+  children: React.ReactNode;
+}) {
+  const onFrameRef = useRef(onFrame);
+  onFrameRef.current = onFrame;
   const ref = useRef<View>(null);
   const [frame, setFrame] = useState<{ y: number; h: number } | null>(null);
   const [near, setNear] = useState(true);
@@ -60,8 +67,15 @@ export function WindowGate({ window, children }: { window?: ScrollWindow; childr
   useEffect(() => {
     if (!window || !frame) return;
     const check = () => {
-      const keep = window.height * KEEP_SCREENS;
-      setNear(frame.y + frame.h > window.top - keep && frame.y < window.top + window.height + keep);
+      // Drawn within KEEP_SCREENS, let go only past twice that: a card at the
+      // edge whose height changes as it's drawn or let go (a photo's shape
+      // arriving) would otherwise move the cards round it back and forth
+      // across the line, and they'd mount and unmount each other forever.
+      const within = (screens: number) => {
+        const keep = window.height * screens;
+        return frame.y + frame.h > window.top - keep && frame.y < window.top + window.height + keep;
+      };
+      setNear((was) => (was ? within(KEEP_SCREENS * 2) : within(KEEP_SCREENS)));
     };
     check();
     return window.subscribe(check);
@@ -72,7 +86,11 @@ export function WindowGate({ window, children }: { window?: ScrollWindow; childr
     const h = e.nativeEvent.layout.height;
     const top = window.top;
     ref.current?.measureInWindow((_x, y) => {
-      setFrame((f) => (f && Math.abs(f.y - (y + top)) < 1 && f.h === h ? f : { y: y + top, h }));
+      const next = { y: y + top, h };
+      onFrameRef.current?.(next);
+      // A pixel either way is the same place: layout rounding alone moves a
+      // card by that, and re-rendering on it could chase its own tail.
+      setFrame((f) => (f && Math.abs(f.y - next.y) < 1 && Math.abs(f.h - h) < 1 ? f : next));
     });
   }, [window]);
 

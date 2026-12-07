@@ -19,7 +19,7 @@ import { firstGalleryUrl, carHeroUrl } from '../../utils/image';
 import { stripHtml } from '../../utils/text';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import type { CarActivityItem } from '../../types/api';
-import { FEED_CARD_GUTTER } from '../../constants/config';
+import { useFeedCardInset } from './feedInset';
 
 /**
  * Something added to a car you follow — a mod, or a set of photos — as
@@ -27,12 +27,16 @@ import { FEED_CARD_GUTTER } from '../../constants/config';
  * alfa's side: the item boiled down to what's drawn, and what each tap does.
  */
 export default function CarActivityCard({ item }: { item: CarActivityItem }) {
+  const inset = useFeedCardInset();
   const nav = useNavigation<any>();
   const { openUser } = useSummary();
   const accent = useBrandColor();
   const { userInfo, isLoggedIn } = useAppSelector((st) => st.auth);
   const car = item.car;
-  const { data: owner } = useGetUserByIdQuery(car?.user_id ?? '', { skip: !car?.user_id });
+  // The byline's person: whoever added it — a co-owner's gallery is theirs,
+  // not the primary owner's. Older items don't say, and fall back to the owner.
+  const posterId = item.user_id || car?.user_id;
+  const { data: poster } = useGetUserByIdQuery(posterId ?? '', { skip: !posterId });
 
   const isMod = item.kind === 'mod';
   // What likes and comments attach to: the stored type, else the same values derived.
@@ -60,20 +64,25 @@ export default function CarActivityCard({ item }: { item: CarActivityItem }) {
 
   const carName = car.title || [car.year, car.make, car.model].filter(Boolean).join(' ') || 'their car';
   const isOwner = userInfo?.user_id === car.user_id;
-  const description = item.body ? stripHtml(item.body).trim() : '';
+  // Theirs to report or not: the car's owner, or whoever added this.
+  const isMine = isOwner || (!!posterId && userInfo?.user_id === posterId);
+  // "their car" only when the poster owns it, co-owner included; else just its name.
+  const posterOwnsCar = posterId === car.user_id || (!!car.coowner_id && posterId === car.coowner_id);
+  // A mod keeps its write-up; a gallery is its photos, so the card leaves its description out.
+  const description = isMod && item.body ? stripHtml(item.body).trim() : '';
 
   return (
-    <View style={{ marginHorizontal: FEED_CARD_GUTTER }}>
+    <View style={{ marginHorizontal: inset }}>
       <CarFeedCard
         kind={isMod ? 'mod' : 'gallery'}
-        owner={toPerson(owner)}
+        owner={toPerson(poster)}
         time={item.created_at ? shortTimeAgo(item.created_at) : undefined}
-        menu={isOwner ? null : <ReportButton contentType={isMod ? 'mod' : 'cargallery'} contentId={item.internal_id} size={18} />}
-        onPressOwner={(o) => owner && openUser(owner.user_id, o, userPreview(owner))}
+        menu={isMine ? null : <ReportButton contentType={isMod ? 'mod' : 'cargallery'} contentId={item.internal_id} size={18} />}
+        onPressOwner={(o) => poster && openUser(poster.user_id, o, userPreview(poster))}
         car={{
           title: carName,
           // A car with no name to give stops at "their car" rather than repeating it.
-          whose: carName === 'their car' ? '' : undefined,
+          whose: carName === 'their car' || !posterOwnsCar ? '' : undefined,
           photoUri: carHeroUrl(car, 'thumb'),
           onPress: () => nav.navigate('CarDetail', { carId: car.internal_id }),
         }}

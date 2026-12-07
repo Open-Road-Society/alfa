@@ -4,7 +4,6 @@ import {
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { TextField } from 'gandini';
-import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -301,14 +300,8 @@ export default function SearchOverlay({
           `blurMethod` is what gives Android a real backdrop blur — without it
           expo-blur degrades to a flat wash there and the feed stays legible
           straight through the results. */}
-      <BlurView
-        intensity={38}
-        tint="dark"
-        blurMethod="dimezisBlurView"
-        style={StyleSheet.absoluteFill}
-      />
       <Pressable
-        style={[StyleSheet.absoluteFill, styles.scrim, Platform.OS === 'android' && styles.scrimAndroid]}
+        style={[StyleSheet.absoluteFill, styles.scrimAndroid]}
         onPress={() => dismiss()}
       />
 

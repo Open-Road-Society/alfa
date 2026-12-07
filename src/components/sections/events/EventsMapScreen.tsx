@@ -12,6 +12,7 @@ import { categoryFor } from '../../../constants/eventTypes';
 import { GUTTER } from '../../../constants/config';
 import { ss } from '../../../styles/shared';
 import type { SectionScreenProps } from '../types';
+import { useUnderTabsStyle } from '../../ui/headerTabsBox';
 
 /** The map's date windows, in days — EventsView's map sheet's. */
 const MAP_WINDOWS = [7, 30, 90, 180] as const;
@@ -29,6 +30,8 @@ const MAP_WINDOW_OPTIONS = MAP_WINDOWS.map((d) => ({
  */
 export default function EventsMapScreen({ headerPad, bottomPad }: SectionScreenProps) {
   const { openEventSheet } = useEventSheet();
+  // Under the header's tabs, their width, on a tablet on its side.
+  const underTabs = useUnderTabsStyle();
   const { location, category, setCategory, states, presentCategories, all } = useEventsFilter();
   const [days, setDays] = useState<MapWindow>(UPCOMING_DAYS);
 
@@ -57,7 +60,7 @@ export default function EventsMapScreen({ headerPad, bottomPad }: SectionScreenP
         style={ss.fill}
         tools={(
           <>
-            <View style={styles.toolsRow}>
+            <View style={[styles.toolsRow, underTabs]}>
               <EventSearchField style={styles.toolsSearch} onPick={(eventId) => openEventSheet({ eventId })} />
               <EventFilters
                 location={location}

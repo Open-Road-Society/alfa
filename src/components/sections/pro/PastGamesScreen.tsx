@@ -15,6 +15,7 @@ import { useRefreshControl } from '../../../hooks/useRefreshControl';
 import { GUTTER, COLOR_WHITE } from '../../../constants/config';
 import type { AuctionDay, CarDay, DailyGameKind, HardDay } from '../../../types/games';
 import type { SectionScreenProps } from '../types';
+import { useGameSide } from '../../games/useGameSide';
 
 /**
  * A game's pages of days, newest first, de-duplicated: a refetch after
@@ -53,6 +54,8 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
   onLeave?: (go: () => void) => void;
 }) {
   const navigation = useNavigation<any>();
+  // A tablet: the content down the middle 60% (useGameSide).
+  const side = useGameSide();
   const [picked, setGame] = useState<DailyGameKind>('car');
   const game = fixed ?? picked;
   const isCar = game === 'car';
@@ -118,7 +121,7 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
       ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={COLOR_WHITE} /> : null}
       ItemSeparatorComponent={() => <View style={[styles.sep, fixed && styles.sepPane]} />}
       // In the game's pane the rows run nearly the pane's full width.
-      contentContainerStyle={[styles.content, fixed && styles.contentPane, { paddingTop: headerPad + (fixed ? 24 : 12), paddingBottom: bottomPad }]}
+      contentContainerStyle={[styles.content, fixed && styles.contentPane, { paddingTop: headerPad + (fixed ? 24 : 12), paddingBottom: bottomPad }, side ? { paddingHorizontal: (fixed ? 12 : GUTTER + 8) + side } : null]}
       onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }}
       onEndReachedThreshold={0.5}
       refreshControl={refreshControl}

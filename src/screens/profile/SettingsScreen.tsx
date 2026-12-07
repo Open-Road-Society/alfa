@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLayout } from 'gandini';
+import { Lanes } from '../../components/ui/Lanes';
 import Reanimated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import {
   View, StyleSheet, TouchableOpacity, Alert, ActivityIndicator,
@@ -58,6 +60,8 @@ export default function SettingsScreen() {
   const { data: user, isLoading } = useGetLoggedInUserQuery();
   /** The section opened from the list; null is the list itself. */
   const [section, setSection] = useState<SectionKey | null>(null);
+  const { isPhone, landscape } = useLayout();
+  const sectionCols = isPhone ? 1 : landscape ? 3 : 2;
   // The list slides back in only on the way back, not when the panel opens.
   const opened = useRef(false);
   const [updateSetting] = useUpdateUserSettingMutation();
@@ -538,13 +542,19 @@ export default function SettingsScreen() {
           </Reanimated.View>
         ) : (
           <Reanimated.View key="list" entering={section === null && opened.current ? FadeInLeft.duration(200) : undefined}>
-            <View style={[styles.group, { backgroundColor: colors.bgDark }]}>
+            {/* A tablet: each section its own card, two across upright, three on its side. */}
+            <Lanes count={sectionCols} gap={12} rowGap={sectionCols > 1 ? 12 : 0} style={sectionCols > 1 ? styles.tiles : [styles.group, { backgroundColor: colors.bgDark }]}>
               {(Object.keys(SECTIONS) as SectionKey[]).map((key, i) => {
                 const { title, Icon, hint } = SECTIONS[key];
                 return (
                   <TouchableOpacity
                     key={key}
-                    style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
+                    style={[
+                      styles.row,
+                      sectionCols > 1
+                        ? [styles.group, styles.tile, { backgroundColor: colors.bgDark }]
+                        : i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                    ]}
                     onPress={() => { opened.current = true; setSection(key); }}
                     activeOpacity={0.7}
                     accessibilityRole="button"
@@ -558,7 +568,7 @@ export default function SettingsScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </Lanes>
 
             {/* A switch needs no page of its own. */}
             <View style={[styles.group, { backgroundColor: colors.bgDark }]}>
@@ -620,6 +630,9 @@ const MAX_PROFILE_LINKS = 10;
 const styles = StyleSheet.create({
   scroll:       { paddingTop: 8, paddingBottom: 40 },
   group:        { marginHorizontal: 16, marginBottom: 16, borderRadius: COMMON_RADIUS, overflow: 'hidden' },
+  // A tablet's grid of section cards: the list's own side margin round it, none on each card.
+  tiles:        { marginHorizontal: 16, marginBottom: 16 },
+  tile:         { marginHorizontal: 0, marginBottom: 0 },
   row:          { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
   rowText:      { flex: 1, minWidth: 0 },
   rowTitle:     { fontSize: 15, fontFamily: FONT_INTER.semibold },

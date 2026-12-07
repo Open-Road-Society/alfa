@@ -33,6 +33,7 @@ export default function RegionTile({
   region,
   regionColor,
   onPress,
+  pageWidth,
 }: {
   /** The stored map render. Without one there's nothing to show. */
   filename?: string | null;
@@ -50,11 +51,17 @@ export default function RegionTile({
    * lead nowhere — a member whose city never resolved belongs to no region.
    */
   onPress?: () => void;
+  /**
+   * The width of the page it sits across, when that isn't the window's — the
+   * profile's left column on a tablet on its side.
+   */
+  pageWidth?: number;
 }) {
   const colors = useColors();
   // The country map's width inside its quarter-width tile. Worked out from the
   // window rather than measured, so it's drawn at size on the first frame.
-  const { width } = useLayout();
+  const { width: windowWidth } = useLayout();
+  const width = pageWidth ?? windowWidth;
   const usMapSize = ((width - PAGE_INSET * 2 - TILE_GAP) * 0.25) - 20;
   const uri = imageUrl(filename);
 

@@ -2,12 +2,12 @@
   "expo": {
     "name": "Open Road Society",
     "slug": "alfa",
-    "version": "2.0.3",
+    "version": "2.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "co.openroadsociety.app",
       "associatedDomains": [
         "applinks:openroadsociety.co",

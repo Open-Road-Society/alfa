@@ -3,9 +3,8 @@ import { View, StyleSheet, Platform } from 'react-native';
 import { CreateButton } from 'gandini';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { BlurView } from 'expo-blur';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { GUTTER } from '../../constants/config';
+import { GUTTER, TABLET_DEVICE } from '../../constants/config';
 
 /**
  * The + — 48, a touch over the header's 42-point buttons: it's the one thing here
@@ -39,6 +38,16 @@ export const FAB_BOTTOM = Platform.OS === 'android' ? 22 : 0;
  * this the last tab would end up underneath it and unpressable.
  */
 export const FAB_LANE = BOX + FAB_RIGHT + 8;
+/**
+ * A tablet's: half as big again (scaled, + and ring together), and further in
+ * from the corner — on a big screen the phone's tuck into the corner reads as
+ * cramped. `TABLET_CLEAR` is the gap from the screen's edges to the scaled
+ * circle's own edge.
+ */
+const TABLET_SCALE = 1.5;
+const TABLET_CLEAR = 28;
+/** How far the scaled circle reaches past its unscaled box, each side. */
+const TABLET_GROW = (BOX * (TABLET_SCALE - 1)) / 2;
 
 /**
  * "New post", as a circle in the bottom-right corner of the screen.
@@ -58,15 +67,17 @@ export default function CreateFab() {
   const tint = useBrandColor();
 
   return (
-    <View style={[styles.cluster, { bottom: insets.bottom + FAB_BOTTOM }]} pointerEvents="box-none">
+    <View
+      style={[
+        styles.cluster,
+        TABLET_DEVICE
+          ? { right: TABLET_CLEAR + TABLET_GROW, bottom: insets.bottom + TABLET_CLEAR + TABLET_GROW, transform: [{ scale: TABLET_SCALE }] }
+          : { bottom: insets.bottom + FAB_BOTTOM },
+      ]}
+      pointerEvents="box-none"
+    >
     {/* The ring around the +: what's behind blurred, 60% black over it. */}
     <View style={styles.ring} pointerEvents="none">
-      <BlurView
-        intensity={30}
-        tint="dark"
-        blurMethod="dimezisBlurView"
-        style={StyleSheet.absoluteFill}
-      />
       <View style={[StyleSheet.absoluteFill, styles.ringTint]} />
     </View>
     {/* gandini's create button, in the brand colour. */}
@@ -89,7 +100,7 @@ const styles = StyleSheet.create({
     borderRadius: BOX / 2,
     overflow: 'hidden',
   },
-  ringTint: { backgroundColor: 'rgba(0,0,0,0.6)' },
+  ringTint: { backgroundColor: 'rgba(0,0,0,0.8)' },
   fab: {
     width: FAB_SIZE, height: FAB_SIZE, borderRadius: FAB_RADIUS,
     alignItems: 'center', justifyContent: 'center',

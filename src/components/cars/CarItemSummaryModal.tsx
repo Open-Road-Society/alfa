@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity,
 } from 'react-native';
@@ -6,7 +6,7 @@ import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { useNavigation } from '@react-navigation/native';
 import { Wrench, Images } from 'lucide-react-native';
-import SummaryModal, { summaryPanelWidth, type SummaryOrigin } from '../ui/SummaryModal';
+import SummaryModal, { summaryPanelWidth, summaryWideWidths, type SummaryOrigin } from '../ui/SummaryModal';
 import LikeButton from '../social/LikeButton';
 import CommentButton from '../social/CommentButton';
 import CommentsSheet from '../social/CommentsSheet';
@@ -65,9 +65,9 @@ export default function CarItemSummaryModal({
   const c = useColors();
   const nav = useNavigation<any>();
   const [page, setPage] = useState(0);
-  /** The panel's own width (summaryPanelWidth); its gallery matches so pages land square. */
-  const { width: windowW, column } = useLayout();
-  const pageWidth = summaryPanelWidth(windowW, column);
+  const { width: windowW, column, isPhone } = useLayout();
+  /** The strip's height in the tablet photo column, which the panel stretches. */
+  const [stripH, setStripH] = useState(0);
   const [commentsOpen, setCommentsOpen] = useState(false);
   /**
    * One shape for the whole strip, taken from the first photo.
@@ -84,6 +84,60 @@ export default function CarItemSummaryModal({
   const isMod = item?.kind === 'mod';
   const Mark = isMod ? Wrench : Images;
 
+  // Tablet only: a portrait lead photo puts the strip down the left of a
+  // wider panel, and the rest — the button too — in a column beside it.
+  // Phones, and wide or square photos, keep the one column.
+  // Held through the close (item goes null as it starts), so the panel
+  // doesn't snap back to one column while it fades.
+  const hadPhotos = useRef(false);
+  if (item) hadPhotos.current = photos.length > 0;
+  const wide = !isPhone && hadPhotos.current && ratio < 1;
+  const { width: wideW, lead: stripW } = summaryWideWidths(windowW, column);
+  /** What a page is as wide as — the panel (summaryPanelWidth), or the photo column — so pages land square. */
+  const pageWidth = wide ? stripW : summaryPanelWidth(windowW, column);
+
+  const strip = photos.length > 0 ? (
+    <View
+      style={wide ? StyleSheet.absoluteFill : undefined}
+      onLayout={wide ? (e) => setStripH(e.nativeEvent.layout.height) : undefined}
+    >
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(e) =>
+          setPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth))}
+      >
+        {photos.map((g, i) => (
+          <Image
+            key={`${g.filename}_${i}`}
+            source={{ uri: imageUrl(g.filename)! }}
+            // In the column, the column's full height once it's measured.
+            style={wide && stripH ? { width: pageWidth, height: stripH } : { width: pageWidth, aspectRatio: ratio }}
+            contentFit="cover"
+            contentPosition="center"
+            transition={150}
+            onLoad={i === 0 ? onLoad : undefined}
+          />
+        ))}
+      </ScrollView>
+
+      {/* Dots rather than a counter: at this size the count is the
+          only thing a counter adds, and there are rarely enough
+          photos for the number to beat seeing the row. */}
+      {photos.length > 1 && (
+        <View style={styles.dots} pointerEvents="none">
+          {photos.map((g, i) => (
+            <View
+              key={`${g.filename}_dot_${i}`}
+              style={[styles.dot, i === page && styles.dotOn]}
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  ) : null;
+
   return (
     <>
       <SummaryModal
@@ -92,46 +146,12 @@ export default function CarItemSummaryModal({
         origin={origin}
         actionLabel="View Car"
         onAction={item ? () => nav.navigate('CarDetail', { carId: item.carId }) : undefined}
+        width={wide ? wideW : undefined}
+        leading={wide ? { node: strip, width: stripW, height: Math.round(stripW / ratio) } : undefined}
       >
         {item ? (
           <View>
-            {photos.length > 0 ? (
-              <View>
-                <ScrollView
-                  horizontal
-                  pagingEnabled
-                  showsHorizontalScrollIndicator={false}
-                  onMomentumScrollEnd={(e) =>
-                    setPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth))}
-                >
-                  {photos.map((g, i) => (
-                    <Image
-                      key={`${g.filename}_${i}`}
-                      source={{ uri: imageUrl(g.filename)! }}
-                      style={{ width: pageWidth, aspectRatio: ratio }}
-                      contentFit="cover"
-                      contentPosition="center"
-                      transition={150}
-                      onLoad={i === 0 ? onLoad : undefined}
-                    />
-                  ))}
-                </ScrollView>
-
-                {/* Dots rather than a counter: at this size the count is the
-                    only thing a counter adds, and there are rarely enough
-                    photos for the number to beat seeing the row. */}
-                {photos.length > 1 && (
-                  <View style={styles.dots} pointerEvents="none">
-                    {photos.map((g, i) => (
-                      <View
-                        key={`${g.filename}_dot_${i}`}
-                        style={[styles.dot, i === page && styles.dotOn]}
-                      />
-                    ))}
-                  </View>
-                )}
-              </View>
-            ) : null}
+            {wide ? null : strip}
 
             <View style={styles.body}>
               <View style={styles.kindRow}>

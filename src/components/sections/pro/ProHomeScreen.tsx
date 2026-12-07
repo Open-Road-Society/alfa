@@ -39,6 +39,8 @@ import { FONT_INTER } from '../../../constants/fonts';
 import type { Post, Group, GroupDiscussionPost } from '../../../types/api';
 import type { SectionScreenProps } from '../types';
 import { useCardWidth } from '../../../hooks/useCardWidth';
+import { useLayout } from 'gandini';
+import { Lanes } from '../../ui/Lanes';
 
 /** How many of the group's latest go on Home before "See all". */
 const GROUP_PREVIEW = 5;
@@ -49,6 +51,12 @@ const CAR_GAP = 10;
 const POST_SKELETON_FRACTION = 0.62;
 /** The side inset the shelves' headings keep (PostStrip's). */
 const HEAD_PAD = 16;
+/** Tablet: between Home's two columns — each section keeps its own inset too. */
+const LANE_GAP = 8;
+/** A tablet's room between PRO's options row and the page under it. */
+const TABLET_TOP_GAP = 20;
+/** Tablet: the shelves' shared 30 above, taken back off the right column's top. */
+const SHELF_TOP = 30;
 
 /**
  * PRO › Home, a Pro member's landing on the PRO tab: today's Daily Games up
@@ -68,6 +76,12 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
 }) {
   const navigation = useNavigation<any>();
   const carWidth = useCardWidth(CAR_FRACTION);
+  const { isPhone, width } = useLayout();
+  // Tablet: the shelves sit in half the page, so the cars size from that
+  // column (measured; until then, worked out from the window).
+  const [laneW, setLaneW] = useState(0);
+  const tabletLane = laneW || (width - LANE_GAP) / 2;
+  const carW = isPhone ? carWidth : Math.round(tabletLane * CAR_FRACTION);
   const home = useGetProHomeQuery();
   // Pro Drivers is Pro's alone — even in December's free Pro, a member without
   // Pro sees Home without it (and the videos row on its own, as with no group).
@@ -120,127 +134,170 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   const cars = home.data?.cars ?? [];
   const groupLoading = postsFeed.isLoading || discussionFeed.isLoading;
 
+  /** The pieces of the page, so a tablet can deal them into two columns. */
+  const groupCardEl = group ? (
+    <View style={styles.groupCard}>
+      {cardGroup ? (
+        <GroupCard
+          pro
+          hideSubtitle
+          group={cardGroup}
+          role={cardGroup.membership?.member_type === 'admin' ? 'admin' : 'member'}
+          bannerRatio={2}
+          onPress={openGroup}
+        />
+      ) : (
+        <SkeletonCard ratio={2} />
+      )}
+    </View>
+  ) : null;
+
+  /* The group's latest: grey stand-ins until they're in. */
+  const groupSkeletonEl = group && groupLoading ? <SkeletonList count={2} ratio={2.4} style={styles.groupSkeleton} /> : null;
+  const groupItemsEl = group ? groupItems.map(({ kind, item }) => (kind === 'post' ? (
+    // The home feed's card, as the group page's Posts tab shows it.
+    <View key={`p-${item.internal_id}`} style={styles.feedCard}>
+      <FeedItemCard
+        post={item as Post}
+        isLiked={(item as Post).isLiked}
+        omitGroupId={groupId}
+        background={GROUP_LISTING_CARD}
+        onPress={() => openPost(item as Post)}
+      />
+    </View>
+  ) : (
+    <DiscussionCard key={`d-${item.internal_id}`} item={item as GroupDiscussionPost} onPress={() => setDetail(item as GroupDiscussionPost)} />
+  ))) : null;
+
+  /* 3. Pro members' latest posts. Hides itself when there are none. */
+  const postsEl = (
+    <PostStrip
+      titleNode={<ProSectionTitle title="Pro Member Updates" Icon={MessageSquare} />}
+      posts={home.data?.posts ?? []}
+      // The author's photo top-left on each card (a text post or a poll:
+      // under its words), as on the video cards above; no name or time.
+      avatarOnImage="right"
+      showByline={false}
+      showTime={false}
+      onPostPress={openPost}
+      onViewAll={() => setViewAll('posts')}
+      alwaysViewAll
+    />
+  );
+
+  /* 4. Pro members' latest garage cars. */
+  const carsEl = cars.length ? (
+    <View style={styles.carsWrap}>
+      <View style={[styles.shelfHead, styles.shelfHeading]}>
+        <ProSectionTitle title="Pro Member Cars" Icon={Car} />
+        <TouchableOpacity
+          style={styles.viewAllBtn}
+          onPress={() => setViewAll('cars')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="View all Pro member cars"
+        >
+          <Text style={styles.viewAllText}>View all</Text>
+        </TouchableOpacity>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.carRow}
+        snapToInterval={carW + CAR_GAP}
+        snapToAlignment="start"
+        decelerationRate="fast"
+      >
+        {cars.map((gc) => (
+          <CarPosterCard
+            key={gc.internal_id}
+            car={gc}
+            // As the featured row draws them: the garage card's plate and
+            // counts, square, with the owner — and a tap opens the summary.
+            showOwner
+            // Just the owner's photo, top-left, as on the video cards.
+            ownerAvatar
+            plain
+            square
+            summaryOnPress
+            style={[styles.carCard, { width: carW }]}
+          />
+        ))}
+        <RowEndSpacer width={HEAD_PAD} />
+      </ScrollView>
+    </View>
+  ) : null;
+
+  /* 5. Pro members: a search of them all, then the ones you don't follow yet. */
+  const membersEl = <ProMembersRow members={home.data?.members ?? []} inset={HEAD_PAD} />;
+
   return (
     <>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ paddingTop: headerPad + 2, paddingBottom: bottomPad }}
+        contentContainerStyle={{ paddingTop: headerPad + (isPhone ? 2 : TABLET_TOP_GAP), paddingBottom: bottomPad }}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
         refreshControl={refreshControl}
       >
         {notice ? <View style={styles.notice}>{notice}</View> : null}
-        {/* 1. Today's Daily Games. */}
-        <DailyGamesCard statuses={[car, auction, hard]} />
+        {isPhone ? (
+          <>
+            {/* 1. Today's Daily Games. */}
+            <DailyGamesCard statuses={[car, auction, hard]} />
 
-        {/* Home's first load: grey stand-ins for the rows under the games. */}
-        {homeLoading ? <HomeSkeleton /> : null}
+            {/* Home's first load: grey stand-ins for the rows under the games. */}
+            {homeLoading ? <HomeSkeleton /> : null}
 
-        {/* 2. The Pro-only group — only once the server has one. */}
-        {group ? (
-          <View style={styles.section}>
-            <View style={styles.groupCard}>
-              {cardGroup ? (
-                <GroupCard
-                  pro
-                  hideSubtitle
-                  group={cardGroup}
-                  role={cardGroup.membership?.member_type === 'admin' ? 'admin' : 'member'}
-                  bannerRatio={2}
-                  onPress={openGroup}
-                />
-              ) : (
-                <SkeletonCard ratio={2} />
-              )}
-            </View>
+            {/* 2. The Pro-only group — only once the server has one. */}
+            {group ? (
+              <View style={styles.section}>
+                {groupCardEl}
 
-            {/* The newest Pro videos, right under the group's card; View all
-                opens PRO › Videos. Hides itself when there are none. */}
-            <NewProVideosShelf />
+                {/* The newest Pro videos, right under the group's card; View all
+                    opens PRO › Videos. Hides itself when there are none. */}
+                <NewProVideosShelf />
 
-            {/* The group's latest: grey stand-ins until they're in. */}
-            {groupLoading ? <SkeletonList count={2} ratio={2.4} style={styles.groupSkeleton} /> : null}
-
-            {groupItems.map(({ kind, item }) => (kind === 'post' ? (
-              // The home feed's card, as the group page's Posts tab shows it.
-              <View key={`p-${item.internal_id}`} style={styles.feedCard}>
-                <FeedItemCard
-                  post={item as Post}
-                  isLiked={(item as Post).isLiked}
-                  omitGroupId={groupId}
-                  background={GROUP_LISTING_CARD}
-                  onPress={() => openPost(item as Post)}
-                />
+                {groupSkeletonEl}
+                {groupItemsEl}
               </View>
-            ) : (
-              <DiscussionCard key={`d-${item.internal_id}`} item={item as GroupDiscussionPost} onPress={() => setDetail(item as GroupDiscussionPost)} />
-            )))}
-          </View>
-        ) : null}
+            ) : null}
 
-        {/* No Pro group: the videos row stands on its own here. */}
-        {group ? null : <NewProVideosShelf />}
+            {/* No Pro group: the videos row stands on its own here. */}
+            {group ? null : <NewProVideosShelf />}
 
-        {/* 3. Pro members' latest posts. Hides itself when there are none. */}
-        <PostStrip
-          titleNode={<ProSectionTitle title="Pro Member Updates" Icon={MessageSquare} />}
-          posts={home.data?.posts ?? []}
-          // The author's photo top-left on each card (a text post or a poll:
-          // under its words), as on the video cards above; no name or time.
-          avatarOnImage="right"
-          showByline={false}
-          showTime={false}
-          onPostPress={openPost}
-          onViewAll={() => setViewAll('posts')}
-          alwaysViewAll
-        />
-
-        {/* 4. Pro members' latest garage cars. */}
-        {cars.length ? (
-          <View style={styles.carsWrap}>
-            <View style={[styles.shelfHead, styles.shelfHeading]}>
-              <ProSectionTitle title="Pro Member Cars" Icon={Car} />
-              <TouchableOpacity
-                style={styles.viewAllBtn}
-                onPress={() => setViewAll('cars')}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="View all Pro member cars"
-              >
-                <Text style={styles.viewAllText}>View all</Text>
-              </TouchableOpacity>
+            {postsEl}
+            {carsEl}
+            {membersEl}
+          </>
+        ) : (
+          // Tablet: two columns — the games and the group's card and latest
+          // (the tall, read-down blocks) on the left; the sideways shelves
+          // (videos, posts, cars, members) on the right.
+          <Lanes count={2} gap={LANE_GAP} style={styles.lanes}>
+            <View>
+              <DailyGamesCard statuses={[car, auction, hard]} />
+              {homeLoading ? <HomeSkeleton part="group" /> : null}
+              {group ? (
+                <View style={styles.section}>
+                  {groupCardEl}
+                  {groupSkeletonEl}
+                  {groupItemsEl}
+                </View>
+              ) : null}
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.carRow}
-              snapToInterval={carWidth + CAR_GAP}
-              snapToAlignment="start"
-              decelerationRate="fast"
-            >
-              {cars.map((gc) => (
-                <CarPosterCard
-                  key={gc.internal_id}
-                  car={gc}
-                  // As the featured row draws them: the garage card's plate and
-                  // counts, square, with the owner — and a tap opens the summary.
-                  showOwner
-                  // Just the owner's photo, top-left, as on the video cards.
-                  ownerAvatar
-                  plain
-                  square
-                  summaryOnPress
-                  style={[styles.carCard, { width: carWidth }]}
-                />
-              ))}
-              <RowEndSpacer width={HEAD_PAD} />
-            </ScrollView>
-          </View>
-        ) : null}
-
-        {/* 5. Pro members: a search of them all, then the ones you don't follow yet. */}
-        <ProMembersRow members={home.data?.members ?? []} inset={HEAD_PAD} />
+            {/* Every shelf here leads with the same 30 above it — lifted, so the
+                column's first heading lines up with Daily Games'. */}
+            <View style={styles.shelvesLane} onLayout={(e) => setLaneW(e.nativeEvent.layout.width)}>
+              {homeLoading ? <HomeSkeleton part="shelves" laneW={tabletLane} /> : null}
+              <NewProVideosShelf />
+              {postsEl}
+              {carsEl}
+              {membersEl}
+            </View>
+          </Lanes>
+        )}
 
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
@@ -283,14 +340,30 @@ function DailyGamesCard({ statuses }: { statuses: Status[] }) {
  * Home under the games before it's arrived — the group card, a post shelf,
  * a car shelf and the members row, as grey boxes in their places.
  */
-function HomeSkeleton() {
-  const postW = useCardWidth(POST_SKELETON_FRACTION);
-  const carW = useCardWidth(CAR_FRACTION);
-  return (
-    <View>
+function HomeSkeleton({ part, laneW }: {
+  /** Tablet: just the group's card (left column) or just the shelves (right). */
+  part?: 'group' | 'shelves';
+  /** Tablet: the shelves' column, which the cards size from instead of the screen's. */
+  laneW?: number;
+}) {
+  const colPostW = useCardWidth(POST_SKELETON_FRACTION);
+  const colCarW = useCardWidth(CAR_FRACTION);
+  const postW = laneW ? Math.round(laneW * POST_SKELETON_FRACTION) : colPostW;
+  const carW = laneW ? Math.round(laneW * CAR_FRACTION) : colCarW;
+  if (part === 'group') {
+    return (
       <View style={[styles.section, styles.groupCard]}>
         <SkeletonCard ratio={2} />
       </View>
+    );
+  }
+  return (
+    <View>
+      {part === 'shelves' ? null : (
+        <View style={[styles.section, styles.groupCard]}>
+          <SkeletonCard ratio={2} />
+        </View>
+      )}
       {[{ w: postW, ratio: 0.8 }, { w: carW, ratio: 1 }].map(({ w, ratio }, i) => (
         <View key={i} style={styles.carsWrap}>
           <SkeletonLine width={140} height={17} style={styles.skeletonHeading} />
@@ -370,5 +443,12 @@ const styles = StyleSheet.create({
   viewAllText: { fontSize: 12.5, fontFamily: FONT_INTER.semibold, color: '#FFFFFF' },
   carRow: { gap: CAR_GAP, paddingLeft: HEAD_PAD, paddingBottom: 4 },
   carCard: { marginHorizontal: 0, marginVertical: 0 },
+
+  // ── Tablet ──
+  // The two columns no wider than a page, centred on a wide screen.
+  // The whole width, not a centred cap: the right column's sideways shelves
+  // then run on to the screen's edge instead of stopping short of it.
+  lanes: { width: '100%' },
+  shelvesLane: { marginTop: -SHELF_TOP },
 
 });

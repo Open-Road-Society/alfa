@@ -2,7 +2,7 @@ import type { SectionSub } from './types';
 import { EVENTS_SUBS } from './events';
 import { MARKET_SUBS } from './market';
 import { GROUPS_SUBS } from './groups';
-import { PHOTOGRAPHY_SUBS, CARS_SUBS, MEMBERS_SUBS } from './more';
+import { CARS_SUBS, MEMBERS_SUBS } from './more';
 import { PRO_SUBS } from './pro';
 
 /**
@@ -18,7 +18,7 @@ export const SECTION_SUBS: Record<string, SectionSub[]> = {
   events: EVENTS_SUBS,
   market: MARKET_SUBS,
   groups: GROUPS_SUBS,
-  photography: PHOTOGRAPHY_SUBS,
+  // Photography has no sub-tabs: My Spots is the map's third view.
   cars: CARS_SUBS,
   members: MEMBERS_SUBS,
 };

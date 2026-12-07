@@ -17,6 +17,8 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import NavDrawer from './NavDrawer';
 import NotificationsBell from './NotificationsBell';
+import { setHeaderTabsBox } from './headerTabsBox';
+import { HEADER_TABLET, headerIcon } from './headerMetrics';
 import GarageDoor from './GarageDoor';
 import GaragePanel from '../cars/GaragePanel';
 import GarageThumbs, { garageThumbsWidth } from '../cars/GarageThumbs';
@@ -31,17 +33,19 @@ import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, COLOR_COUNT_BADGE, APP_
 import { colors, withAlpha } from '../../constants/colors';
 import { useCountBadge } from '../../hooks/useCountBadge';
 import HomeMessageBanner, { useHomeMessageInset, collapseLift } from '../homeMessages/HomeMessageBanner';
-import { Tabs, TABS_HEIGHT, Button, Avatar as GAvatar, SPACE, SIZE, AVATAR_SIZE } from 'gandini';
+import { Tabs, TABS_HEIGHT, Button, Avatar as GAvatar, SPACE, SIZE, AVATAR_SIZE, useLayout } from 'gandini';
 import { toPerson } from '../../utils/person';
 import type { TabItem, IconName } from 'gandini';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
-const BTN = 46;          // floating button edge length
+const BTN = HEADER_TABLET ? 54 : 46;          // floating button edge length
 /** How far the garage button runs in under the logo, so it reads as a tab pulled out from behind it. */
 const GARAGE_TUCK = 14;
 /** Each car photo on the garage tab — well inside the button's height. */
-const GARAGE_THUMB = AVATAR_SIZE.sm;
+/** The garage's car photos: a step up on a tablet. */
+const GARAGE_THUMB_SIZE = HEADER_TABLET ? 'list' : 'sm';
+const GARAGE_THUMB = AVATAR_SIZE[GARAGE_THUMB_SIZE];
 /** Around the photos: the same at the ends as above and below them. */
 const GARAGE_THUMB_PAD = (BTN - GARAGE_THUMB) / 2;
 /** The garage button's own chrome around its photos: padding either end, and the tucked-under length. */
@@ -56,22 +60,22 @@ const GARAGE_THUMBS_DEFAULT = 2;
 function fitGarageThumbs(count: number, room: number | null): number {
   if (room == null) return GARAGE_THUMBS_DEFAULT;
   const space = room - GARAGE_CHROME;
-  if (garageThumbsWidth(count, false, 'sm') <= space) return count;
+  if (garageThumbsWidth(count, false, GARAGE_THUMB_SIZE) <= space) return count;
   for (let n = count - 1; n > 1; n--) {
-    if (garageThumbsWidth(n, true, 'sm') <= space) return n;
+    if (garageThumbsWidth(n, true, GARAGE_THUMB_SIZE) <= space) return n;
   }
   return 1;
 }
 
 /** A bare button's drawn width: narrower than BTN, so the glyphs in the right-hand row sit closer. */
-const BARE_W = 38;
+const BARE_W = HEADER_TABLET ? 46 : 38;
 /** Your photo in the right-hand row: inside a bare button's width. */
 /** Its touch target, back out to BTN — neighbours' slop overlaps, and the one under the finger wins. */
 const BARE_SLOP = { left: (BTN - BARE_W) / 2, right: (BTN - BARE_W) / 2 };
 // Half the button: the logo square (and the garage tab's far end) read as a
 // circle. Was the app's shared corner (20), which only came out round at 40.
 const BTN_RADIUS = BTN / 2;
-const ROW_PAD_V = 8;     // vertical padding around the button row
+const ROW_PAD_V = HEADER_TABLET ? 14 : 8;     // vertical padding around the button row
 
 /**
  * How far below the safe-area inset the button row starts.
@@ -99,7 +103,7 @@ const BACK_W = 30;
 const BACK_GAP = 7;
 
 /** The bar's side padding: the app's gutter, no extra — the back button's travel has to clear it too. */
-const BAR_PAD_H = GUTTER;
+const BAR_PAD_H = HEADER_TABLET ? 18 : GUTTER;
 /** The header buttons' inset from the screen edge — for rows that should line up with them. */
 export const HEADER_GUTTER = BAR_PAD_H;
 /**
@@ -129,6 +133,22 @@ export const APP_HEADER_HEIGHT = BTN + TOP_OFFSET + ROW_PAD_V;
  * the floating buttons. The bar is an absolute overlay and reserves no layout
  * space, so content scrolls up underneath it.
  */
+/**
+ * A tablet on its side: the main tabs ride in the button row, in the room
+ * between the logo and garage and the buttons on the right, rather than in a
+ * row of their own beneath it. The section's options still get their row.
+ */
+export function useInlineTabs(): boolean {
+  // Any tablet, held either way: upright, the row scrolls sideways if the tabs run out of room.
+  const { isPhone } = useLayout();
+  return !isPhone;
+}
+
+/** The main tab row's height: none when the tabs ride in the button row. */
+export function useHeaderTabsHeight(): number {
+  return useInlineTabs() ? 0 : HEADER_TABS_HEIGHT;
+}
+
 export function useHeaderPad({ tabs = false, subTabs = false, proSubTabs = false }: {
   tabs?: boolean;
   subTabs?: boolean;
@@ -136,7 +156,8 @@ export function useHeaderPad({ tabs = false, subTabs = false, proSubTabs = false
   proSubTabs?: boolean;
 } = {}): number {
   const insets = useSafeAreaInsets();
-  return insets.top + APP_HEADER_HEIGHT + (tabs ? HEADER_TABS_HEIGHT : 0)
+  const tabsH = useHeaderTabsHeight();
+  return insets.top + APP_HEADER_HEIGHT + (tabs ? tabsH : 0)
     + (proSubTabs ? PRO_SUB_TABS_HEIGHT : subTabs ? HEADER_SUB_TABS_HEIGHT : 0);
 }
 
@@ -244,7 +265,9 @@ function HeaderGround({ height, inset = 0 }: { height: number; inset?: number })
   );
 }
 
-function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, top, inset = 0 }: {
+function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, top, inset = 0, under }: {
+  /** The main tabs' place in the button row, when they're there — see UnderBox. */
+  under?: UnderBox | null;
   tabs: HeaderTab[];
   /** Draw the options as PRO's contained track — see ProTabsRow. */
   proSubTabs?: boolean;
@@ -281,22 +304,29 @@ function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubT
     extrapolate: 'clamp',
   });
   const lift = inset ? Animated.add(headerLift, collapseLift(inset)) : headerLift;
+  // On a tablet on its side the main tabs are in the button row (AppHeader);
+  // this row is only the section's options, if it has any.
+  const inline = useInlineTabs();
+  if (inline && !subTabs?.length) return null;
+  const subH = subTabs?.length ? (proSubTabs ? PRO_SUB_TABS_HEIGHT : HEADER_SUB_TABS_HEIGHT) : 0;
 
   return (
-    <Animated.View style={[styles.tabs, subTabs?.length ? (proSubTabs ? styles.tabsWithProSubs : styles.tabsWithSubs) : null, { top, transform: [{ translateY: lift }] }]}>
+    <Animated.View style={[styles.tabs, subTabs?.length ? (proSubTabs ? styles.tabsWithProSubs : styles.tabsWithSubs) : null, inline && { height: subH }, { top, transform: [{ translateY: lift }] }]}>
       {/* The pills are MainTabs. What's the header's own is how the row
           rides it: as the row sticks it only moves up — same size, same
           horizontal place, flush with the header's buttons. */}
       {/* Mounted for good: the row stays the same whichever section is
           showing, and the section's own options open beneath it. */}
       {/* gandini's Tabs — the same row murray's home page draws. */}
-      <View style={styles.tabsRow}>
-        <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} />
-      </View>
+      {inline ? null : (
+        <View style={styles.tabsRow}>
+          <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} />
+        </View>
+      )}
       {subTabs?.length && proSubTabs ? (
         // PRO's options: one row for all of PRO's screens, so switching
         // between them slides the thumb rather than redrawing the row.
-        <ProTabsRow tabs={subTabs} value={activeSubTab} onChange={onSubTabPress} />
+        <ProTabsRow tabs={subTabs} value={activeSubTab} onChange={onSubTabPress} under={inline ? under : null} />
       ) : subTabs?.length ? (
         <SubTabsRow
           // Keyed on the set of options, so moving to another section fades
@@ -306,6 +336,7 @@ function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubT
           value={activeSubTab}
           onChange={onSubTabPress}
           action={subTabsAction}
+          under={inline ? under : null}
         />
       ) : null}
     </Animated.View>
@@ -319,17 +350,18 @@ function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubT
  * label lines up with the inside of the main row's track. Scrolls sideways
  * if they run long.
  */
-function SubTabsRow({ tabs, value, onChange, action }: {
+function SubTabsRow({ tabs, value, onChange, action, under }: {
   tabs: HeaderTab[];
   value?: string;
   onChange?: (key: string) => void;
   action?: SubTabsAction;
+  under?: UnderBox | null;
 }) {
   return (
-    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.subRow, styles.subRowInner]}>
+    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.subRow, styles.subRowInner, under && underStyle(under)]}>
       {/* gandini's Tabs again, labels only — the section's views. */}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Tabs size="sm" items={tabs.map(({ key, label }) => ({ key, label }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
+        <Tabs size="sm" fill={!!under} items={tabs.map(({ key, label }) => ({ key, label }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
       </View>
       {action ? <Button variant="secondary" size="sm" icon="plus" label={action.label} onPress={() => action.onPress()} /> : null}
     </Reanimated.View>
@@ -342,19 +374,28 @@ function SubTabsRow({ tabs, value, onChange, action }: {
  * picked one on a Pro-red thumb, lettered black, sliding to it; the rest in
  * the Pro red, so the row reads as PRO's. Each with its icon (PRO_TAB_ICONS).
  */
-function ProTabsRow({ tabs, value, onChange }: {
+function ProTabsRow({ tabs, value, onChange, under }: {
   tabs: HeaderTab[];
   value?: string;
   onChange?: (key: string) => void;
+  under?: UnderBox | null;
 }) {
   return (
-    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.proSubRow, styles.subRowInner]}>
+    <Reanimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.proSubRow, styles.subRowInner, under && underStyle(under)]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Tabs tone="pro" size="sm" items={tabs.map(({ key, label }) => ({ key, label, icon: PRO_TAB_ICONS[key] }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
+        <Tabs tone="pro" size="sm" fill={!!under} items={tabs.map(({ key, label }) => ({ key, label, icon: PRO_TAB_ICONS[key] }))} value={value ?? ''} onChange={(k) => onChange?.(k)} />
       </View>
     </Reanimated.View>
   );
 }
+
+/**
+ * Where the main tabs sit when they ride in the button row (a tablet on its
+ * side), across the window — so a section's options line up beneath them,
+ * the same width.
+ */
+type UnderBox = { x: number; width: number };
+const underStyle = (b: UnderBox) => ({ paddingHorizontal: 0, marginLeft: b.x, width: b.width });
 
 /** An action at the end of a section's options. */
 export type SubTabsAction = UnderlineTabsAction;
@@ -457,12 +498,30 @@ interface AppHeaderProps {
    * `useHomeMessageInset()`; how much of it is open is `homeMessageCollapse`,
    * which the screen drives from the feed's scroll.
    */
+  /**
+   * No dark ground fading down behind the tabs — for a screen that's a map
+   * running up behind the header (Photography), which the ground would hide.
+   * The scrim behind the buttons and status bar stays.
+   */
+  clearGround?: boolean;
   homeMessage?: boolean;
 }
 
-export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, onLogoPress, homeMessage = false }: AppHeaderProps = {}) {
+export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, onLogoPress, homeMessage = false, clearGround = false }: AppHeaderProps = {}) {
   /** How much the options row adds under the tabs, when there is one. */
   const subRowH = subTabs?.length ? (proSubTabs ? PRO_SUB_TABS_HEIGHT : HEADER_SUB_TABS_HEIGHT) : 0;
+  const inlineTabs = useInlineTabs() && !!tabs?.length;
+  const inlineRef = useRef<View>(null);
+  const [under, setUnder] = useState<UnderBox | null>(null);
+  const measureInline = useCallback(() => {
+    inlineRef.current?.measureInWindow((x, _y, width) => {
+      setUnder((b) => (b && Math.abs(b.x - x) < 1 && Math.abs(b.width - width) < 1 ? b : { x, width }));
+      setHeaderTabsBox({ x, width });
+    });
+  }, []);
+  // Shared with the screen below, for rows that line up under the tabs.
+  useEffect(() => { if (!inlineTabs) setHeaderTabsBox(null); }, [inlineTabs]);
+  const tabsRowH = useHeaderTabsHeight();
   // Room for the home message banner, when this header shows one and there is one.
   const messageInset = useHomeMessageInset(homeMessage);
   const badge = useCountBadge();
@@ -547,7 +606,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
    * only once there's one — and the back button slides in on its own.
    */
   const [garageRoom, setGarageRoom] = useState<number | null>(null);
-  const garageThumbMax = fitGarageThumbs(garageCars.length, garageRoom);
+  const garageThumbMax = fitGarageThumbs(garageCars.length, inlineTabs ? null : garageRoom);
 
   // Bookmarked models, from the live profile — the button appears with the first.
   const { data: me } = useGetLoggedInUserQuery(undefined, { skip: !isLoggedIn });
@@ -581,11 +640,11 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
       {/* The bar is transparent, so the status bar shows the screen behind it. */}
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {spacer && <View style={{ height: insets.top + APP_HEADER_HEIGHT + messageInset + (tabs?.length ? HEADER_TABS_HEIGHT : 0) + (tabs?.length ? subRowH : 0) }} />}
+      {spacer && <View style={{ height: insets.top + APP_HEADER_HEIGHT + messageInset + (tabs?.length ? tabsRowH : 0) + (tabs?.length ? subRowH : 0) }} />}
 
-      {tabs?.length ? (
+      {tabs?.length && !clearGround ? (
         <HeaderGround
-          height={insets.top + APP_HEADER_HEIGHT + messageInset + HEADER_TABS_HEIGHT + subRowH}
+          height={insets.top + APP_HEADER_HEIGHT + messageInset + tabsRowH + subRowH}
           inset={messageInset}
         />
       ) : null}
@@ -631,7 +690,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         ]}
         pointerEvents="box-none"
       >
-        <View style={styles.leftActions}>
+        <View style={[styles.leftActions, inlineTabs && styles.leftActionsInline]}>
         {/* Back — collapses to nothing on a screen with no history. */}
         <Animated.View
           style={{ width: backProgress.interpolate({ inputRange: [0, 1], outputRange: [0, BACK_W + BACK_GAP], extrapolateLeft: 'clamp' }) }}
@@ -685,7 +744,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         {/* Garage, a tab pulled out from behind the logo: a garage-door icon
             in place of the word, and as many of your cars as there's room
             for. Opens in place rather than navigating to the garage tab. */}
-        <View style={styles.garageRoom} onLayout={(e) => setGarageRoom(e.nativeEvent.layout.width)}>
+        <View style={inlineTabs ? styles.garageRoomInline : styles.garageRoom} onLayout={inlineTabs ? undefined : (e) => setGarageRoom(e.nativeEvent.layout.width)}>
         <View ref={garageRef} collapsable={false}>
           <FloatingButton
             label="Garage"
@@ -699,10 +758,10 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
           >
             {/* Your cars are the button; the door only stands in for an empty garage. */}
             {garageCars.length > 0 ? (
-              <GarageThumbs cars={garageCars} max={garageThumbMax} size="sm" />
+              <GarageThumbs cars={garageCars} max={garageThumbMax} size={GARAGE_THUMB_SIZE} />
             ) : (
               <View>
-                <GarageDoor size={23} color={COLOR_WHITE} strokeWidth={2.4} />
+                <GarageDoor size={headerIcon(23)} color={COLOR_WHITE} strokeWidth={2.4} />
                 {/* No cars yet: a notice dot, the nudge to add the first. */}
                 {garageEmpty && <View style={[styles.garageDot, { backgroundColor: badge.bg }]} />}
               </View>
@@ -711,6 +770,15 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         </View>
         </View>
         </View>
+
+        {/* A tablet on its side: the main tabs here, in the room between. */}
+        {inlineTabs ? (
+          <View style={styles.inlineTabs}>
+            <View ref={inlineRef} collapsable={false} onLayout={measureInline} style={styles.inlineTabsTrack}>
+              <Tabs items={toTabItems(tabs!)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} />
+            </View>
+          </View>
+        ) : null}
 
         {/* Right — notifications unfilled, then bookmarks, search and menu.
             Search moved to the tab bar: it's something you do *while* looking
@@ -729,7 +797,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
             // As tight to the bell as search is to it — one spacing for the three.
             <View ref={bookmarksRef} collapsable={false} style={styles.bookmarkTight}>
               <FloatingButton label="Bookmarks" tint={tint} bare round onPress={openBookmarks}>
-                <Bookmark size={21} color={COLOR_WHITE} strokeWidth={2.4} />
+                <Bookmark size={headerIcon(21)} color={COLOR_WHITE} strokeWidth={2.4} />
               </FloatingButton>
             </View>
           )}
@@ -743,7 +811,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
             style={bookmarkCount > 0 && styles.searchAfterBookmark}
             onPress={openSearch}
           >
-            <Search size={22} color={COLOR_WHITE} strokeWidth={2.4} />
+            <Search size={headerIcon(22)} color={COLOR_WHITE} strokeWidth={2.4} />
           </FloatingButton>
 
           {/* Your profile photo, just left of the menu. */}
@@ -769,7 +837,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
               bare round
               onPress={openDrawer}
             >
-              <MenuBars size={24} color={COLOR_WHITE} strokeWidth={2.2} />
+              <MenuBars size={headerIcon(24)} color={COLOR_WHITE} strokeWidth={2.2} />
             </FloatingButton>
           </View>
         </View>
@@ -787,6 +855,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
           proSubTabs={proSubTabs}
           top={insets.top + APP_HEADER_HEIGHT + messageInset}
           inset={messageInset}
+          under={under}
         />
       ) : null}
 
@@ -895,6 +964,12 @@ const styles = StyleSheet.create({
 
   // Takes what the right-hand row leaves, so the garage button can grow into it.
   leftActions:  { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
+  // With the tabs between: only as wide as the logo and garage.
+  leftActionsInline: { flex: 0 },
+  garageRoomInline: { marginLeft: -GARAGE_TUCK },
+  // The tabs' room: what's left between the two ends, the row centred in it.
+  inlineTabs: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 12 },
+  inlineTabsTrack: { maxWidth: '100%' },
   // The garage button's room: off the logo by 7, and kept 7 clear of the
   // right-hand row. The button sits at its start, at its own width.
   garageRoom:   { flex: 1, minWidth: 0, marginLeft: -GARAGE_TUCK, marginRight: 7, alignItems: 'flex-start' },
@@ -922,10 +997,10 @@ const styles = StyleSheet.create({
   },
   // A small gap between the unfilled glyphs; each button's hitSlop still
   // reaches its neighbour, so there's no dead space between targets.
-  rightActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rightActions: { flexDirection: 'row', alignItems: 'center', gap: HEADER_TABLET ? 14 : 6 },
   // Bell, bookmark and search sit closer together than the rest of the row.
-  searchAfterBookmark: { marginLeft: -10 },
-  bookmarkTight: { marginLeft: -10 },
+  searchAfterBookmark: { marginLeft: HEADER_TABLET ? -4 : -10 },
+  bookmarkTight: { marginLeft: HEADER_TABLET ? -4 : -10 },
   // The full button's width, so the larger photo is a circle, not clipped to the bare 38.
   profileTight: { marginLeft: -4, width: BTN },
 
@@ -971,6 +1046,6 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
 
-  logo: { width: 32, height: 32 },
+  logo: { width: HEADER_TABLET ? 38 : 32, height: HEADER_TABLET ? 38 : 32 },
 
 });

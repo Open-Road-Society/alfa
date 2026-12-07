@@ -30,6 +30,7 @@ import { useAppDispatch } from '../../store/store';
 import { COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import type { DailyGameKind, CarStatus } from '../../types/games';
 import type { FeedStackParamList } from '../../navigation/types';
+import { useGameSide } from '../../components/games/useGameSide';
 
 type Props = NativeStackScreenProps<FeedStackParamList, 'DailyGame'>;
 
@@ -56,8 +57,10 @@ function GameLinks({ game }: { game: DailyGameKind }) {
 /** Nothing scheduled for today: says so, and when to look again. */
 function NoGame({ game, nextAt, onRetry }: { game: DailyGameKind; nextAt?: string; onRetry: () => void }) {
   const { bottom } = useSafeAreaInsets();
+  // A tablet: down the middle 60%, as the game itself (useGameSide).
+  const side = useGameSide();
   return (
-    <View style={[styles.noGame, { paddingTop: useHeaderHeight(), paddingBottom: bottom + 24 }]}>
+    <View style={[styles.noGame, { paddingTop: useHeaderHeight(), paddingBottom: bottom + 24 }, side ? { paddingHorizontal: GAME_GUTTER + 24 + side } : null]}>
       <CalendarX size={36} color={COLOR_GRAY_160} strokeWidth={1.8} />
       <Text style={styles.noGameTitle}>No game today</Text>
       <Text style={styles.noGameText}>

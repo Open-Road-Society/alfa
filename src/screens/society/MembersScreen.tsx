@@ -33,10 +33,14 @@ import { type SummaryOrigin } from '../../components/ui/SummaryModal';
 import { FONT_INTER } from '../../constants/fonts';
 import { GUTTER, MAIN_SCREEN_TOP_GAP } from '../../constants/config';
 import { SkeletonPeople } from '../../components/ui/Skeleton';
+import { useLayout } from 'gandini';
+import { useToolsWidth } from '../../hooks/useToolsWidth';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
 const LIMIT = 20;
+/** Between a tablet's two columns of rows. */
+const COLUMN_GAP = 16;
 
 export default function MembersScreen() {
   const headerPad = useHeaderPad();
@@ -63,12 +67,16 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
   /** Start filtered to this region — a region tile on a member's profile. */
   region?: string;
 }) {
+  const toolsWidth = useToolsWidth();
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const ownRef = useRef<FlatList<any>>(null);
   const scrollRef = givenRef ?? ownRef;
   useScrollTopOnBack(scrollRef);
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
+  // Two columns of rows on a tablet, either way up; one on a phone, as before.
+  const { isPhone } = useLayout();
+  const columns = isPhone ? 1 : 2;
   const onAccent = contrastText(colors.primaryAlt);
   const [query, setQuery] = useState('');
   // Near me by default — measured from the zip on your profile. A region tile
@@ -162,7 +170,7 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
       />
       {/* Search on the left, the filter on the right — the pattern events,
           the marketplace, groups and cars share. */}
-      <View style={styles.toolsRow} onLayout={toTop.onToolsLayout}>
+      <View style={[styles.toolsRow, toolsWidth]} onLayout={toTop.onToolsLayout}>
         {/* Focused, it scrolls up to the top — room for the results over the keyboard. */}
         <SearchPill value={query} onChangeText={handleQueryChange} placeholder="Search members..." onFocus={toTop.onSearchFocus} onBlur={toTop.onSearchBlur} />
         <FilterSummaryRow<string>
@@ -189,21 +197,40 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
     <>
       <View style={styles.content}>
       <FlatList
+        // numColumns can't change on a mounted list — a new one when it does.
+        key={`members-${columns}`}
         ref={scrollRef}
         data={allUsers}
         keyExtractor={(u) => u.user_id}
         ListHeaderComponent={ListHeader}
-        renderItem={({ item }) => (
-          <MemberRow
-            user={item}
-            isFollowing={item.username ? followStatuses?.[item.username] : undefined}
-            // A summary first, as the home feed's suggestions do — the
-            // profile is one button inside the panel.
-            onPress={(origin) => setSummary({ userId: item.user_id, origin: origin ?? null })}
-          />
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? styles.columnRow : undefined}
+        renderItem={({ item, index }) => (
+          <>
+            <MemberRow
+              user={item}
+              isFollowing={item.username ? followStatuses?.[item.username] : undefined}
+              // A summary first, as the home feed's suggestions do — the
+              // profile is one button inside the panel.
+              onPress={(origin) => setSummary({ userId: item.user_id, origin: origin ?? null })}
+              // Undefined on a phone: the row's own margins, as before.
+              style={columns > 1 ? styles.cell : undefined}
+            />
+            {/* A lone last row keeps to its column rather than stretching across both. */}
+            {columns > 1 && index === allUsers.length - 1 && allUsers.length % columns !== 0 && (
+              <View style={styles.cell} />
+            )}
+          </>
         )}
         ListEmptyComponent={
-          isLoading ? <SkeletonPeople count={8} style={{ paddingHorizontal: GUTTER }} /> : (
+          isLoading ? (
+            columns > 1 ? (
+              <View style={styles.skeletonColumns}>
+                <SkeletonPeople count={8} style={styles.cell} />
+                <SkeletonPeople count={8} style={styles.cell} />
+              </View>
+            ) : <SkeletonPeople count={8} style={{ paddingHorizontal: GUTTER }} />
+          ) : (
             <EmptyState
               title={location.choice !== 'all' && !location.others
                 ? `No members ${isNear(location.choice) ? `within ${location.radius} miles` : `in ${locationPill(location.choice).label}`}`
@@ -247,4 +274,8 @@ const styles = StyleSheet.create({
   },
   regionChipText: { fontSize: 13, fontFamily: FONT_INTER.bold },
   list:        { paddingBottom: 80, flexGrow: 1 },
+  // A tablet's two columns: on the gutter, COLUMN_GAP between them.
+  columnRow:   { paddingHorizontal: GUTTER, gap: COLUMN_GAP },
+  cell:        { flex: 1, marginBottom: 8 },
+  skeletonColumns: { flexDirection: 'row', paddingHorizontal: GUTTER, gap: COLUMN_GAP },
 });

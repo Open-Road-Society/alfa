@@ -10,6 +10,7 @@ import { useEventSheet } from '../../../providers/EventSheetProvider';
 import { useRefreshControl } from '../../../hooks/useRefreshControl';
 import { useColors } from '../../../hooks/useColors';
 import { GUTTER } from '../../../constants/config';
+import { useLayout } from 'gandini';
 import type { SocietyEvent } from '../../../types/api';
 import type { SectionScreenProps } from '../types';
 
@@ -26,6 +27,9 @@ export default function EventsCalendarScreen({ headerPad, onScroll, bottomPad }:
   // The calendar holds its own month query; a pull refreshes the filter's
   // list, and the calendar's goes with it (both provide 'SocietyEvent').
   const refreshControl = useRefreshControl(upcoming.refetch, headerPad);
+  // A tablet's month fills the pane, edge to edge less a gutter, top to bottom.
+  const { isPhone } = useLayout();
+  const fill = !isPhone;
 
   return (
     <>
@@ -34,15 +38,16 @@ export default function EventsCalendarScreen({ headerPad, onScroll, bottomPad }:
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: headerPad, paddingBottom: bottomPad }}
+        contentContainerStyle={[{ paddingTop: headerPad, paddingBottom: bottomPad }, fill && { flexGrow: 1, paddingBottom: bottomPad + 16 }]}
       >
         {location.fellBack && (
           <Text style={[styles.note, { color: colors.grey }]}>{NO_ZIP_NOTE}</Text>
         )}
         {location.others && <NoResultsNear radius={location.radius} style={{ marginTop: 6 }} />}
 
-        <View style={styles.calendar}>
+        <View style={[styles.calendar, fill && styles.calendarFill]}>
           <EventMonthCalendar
+            fill={fill}
             category={category ?? undefined}
             location={location.params}
             onSelectDay={(date, events) => setDay({ date, events })}
@@ -62,4 +67,5 @@ export default function EventsCalendarScreen({ headerPad, onScroll, bottomPad }:
 const styles = StyleSheet.create({
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: GUTTER, marginTop: 6 },
   calendar: { marginTop: 12 },
+  calendarFill: { flex: 1 },
 });

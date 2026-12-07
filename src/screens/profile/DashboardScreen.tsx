@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { useLayout } from 'gandini';
+import { Lanes } from '../../components/ui/Lanes';
 import DeclinedInvitesSheet from '../../components/groups/DeclinedInvitesSheet';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
@@ -423,6 +425,9 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
   const insets = useSafeAreaInsets();
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const scrollRef = useRef<ScrollView>(null);
+  // The sections' columns: one on a phone, two on an upright tablet, three on its side.
+  const { isPhone, landscape } = useLayout();
+  const sectionCols = isPhone ? 1 : landscape ? 3 : 2;
   useScrollTopOnBack(scrollRef);
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
@@ -866,35 +871,25 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
           />
         )}
 
-        {/* Groups of rows: the title, then how many and the way in. */}
-        <Text style={[styles.bucketTitle, { color: COLOR_WHITE }]}>My Content & Settings</Text>
-        {renderRows(contentRows)}
-
-        <Text style={[styles.bucketTitle, { color: COLOR_WHITE }]}>Cars</Text>
-        {renderRows(carRows)}
-
-        <Text style={[styles.bucketTitle, { color: COLOR_WHITE }]}>Members</Text>
-        {renderRows(peopleRows)}
-
-        <Text style={[styles.bucketTitle, { color: COLOR_WHITE }]}>Groups</Text>
-        {renderRows(groupRows)}
-
-        <Text style={[styles.bucketTitle, { color: COLOR_WHITE }]}>Marketplace</Text>
-        {renderRows(marketRows)}
-
-
-        <Text style={[styles.bucketTitle, { color: COLOR_WHITE }]}>Notifications</Text>
-        {renderRows(notifRows)}
-
-        {isAdmin && (
-          <>
-            <Text style={[styles.bucketTitle, { color: COLOR_MUTED_ORANGE }]}>Admin</Text>
-            {renderRows(adminRows, COLOR_MUTED_ORANGE)}
-          </>
-        )}
-
-        <Text style={[styles.bucketTitle, { color: COLOR_WHITE }]}>Danger Zone</Text>
-        {renderRows(dangerRows)}
+        {/* Groups of rows: the title, then how many and the way in. A tablet
+            sets them side by side — two columns upright, three on its side. */}
+        <Lanes count={sectionCols} gap={16} rowGap={14}>
+          {[
+            ['My Content & Settings', contentRows],
+            ['Cars', carRows],
+            ['Members', peopleRows],
+            ['Groups', groupRows],
+            ['Marketplace', marketRows],
+            ['Notifications', notifRows],
+            ...(isAdmin ? [['Admin', adminRows, COLOR_MUTED_ORANGE] as const] : []),
+            ['Danger Zone', dangerRows],
+          ].map(([title, rows, tint]) => (
+            <View key={title as string} style={styles.bucket}>
+              <Text style={[styles.bucketTitle, { color: (tint as string | undefined) ?? COLOR_WHITE }]}>{title as string}</Text>
+              {renderRows(rows as DashRow[], tint as string | undefined)}
+            </View>
+          ))}
+        </Lanes>
       </ScrollView>
 
       {/* Cars sheet */}
@@ -1224,6 +1219,8 @@ const styles = StyleSheet.create({
   paneCloseSpace: { width: 38, height: 38 },
   paneClose:      { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   // Over each group of rows; the screen's gap would hold it too far off its own.
+  // A section: its title, then its rows — the page's own gap between them.
+  bucket:         { gap: 14 },
   bucketTitle:    { fontSize: 16, fontFamily: FONT_INTER.medium, marginTop: 6, marginBottom: -6 },
 
 

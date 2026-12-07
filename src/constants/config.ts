@@ -1,4 +1,15 @@
-import { Alert, Platform } from 'react-native';
+import { Alert, Dimensions, Platform } from 'react-native';
+import { isTabletScreen } from 'gandini';
+
+/**
+ * A tablet, by the device (not the window — an iPad stays a tablet in split
+ * view). Fixed at launch, as the constants laid out against it are: on a
+ * tablet the screens' side gutter is doubled, the room a big screen wants.
+ */
+export const TABLET_DEVICE = (() => {
+  const { width, height } = Dimensions.get('screen');
+  return isTabletScreen(width, height);
+})();
 import { FONT_INTER } from '../theme/fonts';
 import { colors as THEME_COLORS } from '../theme/colors';
 
@@ -113,7 +124,7 @@ export const imageUrl = (filename: string | null | undefined): string | null => 
  * no rounded corners to inset it the way an iPhone's do — and the iOS
  * figure read as cramped against the side.
  */
-export const GUTTER = Platform.OS === 'android' ? 14 : 6;
+export const GUTTER = (Platform.OS === 'android' ? 14 : 6) * (TABLET_DEVICE ? 2 : 1);
 /** The side inset for the home feed's non-post cards (cars, mods, galleries, groups, routes) — wider than GUTTER; posts run full-bleed. */
 export const FEED_CARD_GUTTER = GUTTER + 8;
 /** Room under each of those cards — more than a post's, so each reads as its own item. */

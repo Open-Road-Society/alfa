@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Plus, ArrowDownUp } from 'lucide-react-native';
 import SearchPill from '../ui/SearchPill';
+import { useHeaderTabsBox } from '../ui/headerTabsBox';
 import { TextField } from 'gandini';
 import FilterSummaryRow, { FilterChoiceRow, FilterLabel, FilterDivider, COMPACT_FILTER_HEIGHT } from '../ui/FilterSummaryRow';
 import { colors } from '../../constants/colors';
@@ -52,9 +53,11 @@ export default function ProVideoFilters({
     ...(panel.make ? [{ key: 'make', label: panel.make }] : []),
   ];
 
+  // A tablet on its side: lined up under PRO's options row, at its width.
+  const tabsBox = useHeaderTabsBox();
   return (
     <View style={styles.wrap}>
-      <View style={styles.tools}>
+      <View style={[styles.tools, tabsBox && { paddingHorizontal: 0, marginLeft: tabsBox.x, width: tabsBox.width }]}>
         <SearchPill value={search} onChangeText={onSearch} onClear={() => onSearch('')} placeholder="Search videos..." style={styles.search} />
         <FilterSummaryRow<VideoPanelFilters> value={panel} onApply={onPanel} pills={pills} compact compactVariant="icon" label="Sort and filter">
           {(draft, setDraft) => (
