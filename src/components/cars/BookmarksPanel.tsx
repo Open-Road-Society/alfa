@@ -4,11 +4,10 @@ import { Text } from '../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
 import { Image } from '../ui/AppImage';
 import { Bookmark, Car, FileText } from 'lucide-react-native';
-import { useSummaryPanel } from '../ui/SummaryModal';
-import PanelTabs from '../ui/PanelTabs';
+import { Tabs } from 'gandini';
 import {
   useGetCarsQuery, useGetLoggedInUserQuery, useGetPostBookmarksQuery, useGetUserByIdQuery,
-  useToggleModelBookmarkMutation, useTogglePostBookmarkMutation,
+  useToggleModelBookmarkMutation, useTogglePostBookmarkMutation, useToggleMakeBookmarkMutation,
   useGetCarBookmarksQuery, useToggleCarBookmarkMutation,
 } from '../../api/apiService';
 import { imageUrl, carHeroUrl } from '../../utils/image';
@@ -17,7 +16,7 @@ import { stripHtml } from '../../utils/text';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { useColors } from '../../hooks/useColors';
 import { bookmarkTitle, bookmarkRoute } from '../../utils/modelBookmark';
-import type { GarageCar, ModelBookmark, Post } from '../../types/api';
+import type { GarageCar, MakeBookmark, ModelBookmark, Post } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
 import { COLOR_DARK_GREY } from '../../constants/config';
 import PanelEmpty from '../ui/PanelEmpty';
@@ -97,6 +96,40 @@ function ModelRow({ bookmark: b, onPress }: { bookmark: ModelBookmark; onPress: 
   );
 }
 
+/** A bookmarked make: a photo of one of its cars, its name and how many there are. */
+function MakeRow({ bookmark: b, onPress }: { bookmark: MakeBookmark; onPress: () => void }) {
+  const colors = useColors();
+  const [toggle] = useToggleMakeBookmarkMutation();
+  const { data } = useGetCarsQuery({ page: 0, limit: 1, make: b.make.toLowerCase() });
+  const car = data?.entries?.[0];
+  const photo = imageUrl(car?.profile_image || car?.gallery?.[0]?.filename, 'thumb');
+
+  return (
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onPress}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={b.make}
+    >
+      {photo ? (
+        <Image source={{ uri: photo }} style={styles.thumb} contentFit="cover" transition={150} />
+      ) : (
+        <View style={[styles.thumb, styles.thumbBlank]}>
+          <Car size={18} color={colors.grey} />
+        </View>
+      )}
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, { color: colors.fg }]} numberOfLines={1}>{b.make}</Text>
+        {data?.total != null && (
+          <Text style={[styles.rowSub, { color: colors.grey }]}>{data.total} {data.total === 1 ? 'car' : 'cars'}</Text>
+        )}
+      </View>
+      <Unbookmark label={b.make} onPress={() => toggle({ make: b.make })} />
+    </TouchableOpacity>
+  );
+}
+
 /** A bookmarked post: its picture, its title (or first words) and who posted it. */
 function PostRow({ post, onPress }: { post: Post; onPress: () => void }) {
   const colors = useColors();
@@ -166,16 +199,19 @@ function CarRow({ car, onPress }: { car: GarageCar; onPress: () => void }) {
 }
 
 /**
- * Your bookmarks, inside the summary panel the header's bookmark button opens:
+ * Your bookmarks, in the slide-up pane the header's bookmark button opens:
  * posts, members' cars and car models, a tab each. A row opens its post or model page once
- * the panel has closed; the bookmark at its end takes it off the list.
+ * the pane has slid away (`leave`); the bookmark at its end takes it off the list.
  */
-export default function BookmarksPanel() {
+export default function BookmarksPanel({ leave }: {
+  /** Close the pane, then do this — opening a row's page once it's out of the way. */
+  leave?: (go: () => void) => void;
+} = {}) {
   const colors = useColors();
   const nav = useNavigation<any>();
-  const panel = useSummaryPanel();
   const { data: me } = useGetLoggedInUserQuery();
   const models = me?.modelBookmarks ?? [];
+  const makes = me?.makeBookmarks ?? [];
   const postIds = me?.postBookmarks ?? [];
   const { data: postData, isLoading: postsLoading } = useGetPostBookmarksQuery(undefined, { skip: postIds.length === 0 });
   // The profile's list is updated on the tap; the fetched posts catch up on
@@ -185,30 +221,40 @@ export default function BookmarksPanel() {
   const { data: carData, isLoading: carsLoading } = useGetCarBookmarksQuery(undefined, { skip: carIds.length === 0 });
   const cars = (carData?.entries ?? []).filter((c) => carIds.includes(c.internal_id));
 
-  // The first tab with anything in it — posts when there's nothing at all.
+  // The first tab with anything in it, in the tabs' order — cars when there's nothing at all.
   const [tab, setTab] = useState<Tab>(() => (
-    postIds.length ? 'posts' : carIds.length ? 'cars' : models.length ? 'models' : 'posts'
+    carIds.length ? 'cars' : models.length || makes.length ? 'models' : postIds.length ? 'posts' : 'cars'
   ));
 
-  const leaveTo = (go: () => void) => (panel ? panel.closeThen(go) : go());
+  const leaveTo = (go: () => void) => (leave ? leave(go) : go());
   const openModel = (b: ModelBookmark) => leaveTo(() => nav.navigate('MainTabs', {
     screen: 'CarsTab',
     params: { screen: 'ModelDetail', params: bookmarkRoute(b) },
+  }));
+  const openMake = (b: MakeBookmark) => leaveTo(() => nav.navigate('MainTabs', {
+    screen: 'CarsTab',
+    params: { screen: 'BrandDetail', params: { brand: b.make } },
   }));
   const openPost = (p: Post) => leaveTo(() => nav.navigate('PostDetailModal', { postId: p.internal_id }));
   const openCar = (c: GarageCar) => leaveTo(() => nav.navigate('CarDetail', { carId: c.internal_id }));
 
   const tabs: { key: Tab; label: string; count: number }[] = [
-    { key: 'posts', label: 'Posts', count: postIds.length },
     { key: 'cars', label: 'Cars', count: carIds.length },
-    { key: 'models', label: 'Models', count: models.length },
+    { key: 'models', label: 'Makes/Models', count: makes.length + models.length },
+    { key: 'posts', label: 'Posts', count: postIds.length },
   ];
 
   return (
     <>
-    {/* No heading — the panel opened from the bookmark button, so it's
-        already clear what this is. Posts, cars or models: the panel's tabs. */}
-    <PanelTabs tabs={tabs} value={tab} onChange={setTab} />
+    {/* gandini's tabs at their small size, each with its count. */}
+    <View style={styles.tabs}>
+      <Tabs
+        size="sm"
+        items={tabs.map((t) => ({ key: t.key, label: t.label, count: t.count || undefined }))}
+        value={tab}
+        onChange={(k) => setTab(k as Tab)}
+      />
+    </View>
     <View style={styles.body}>
 
       {tab === 'posts' ? (
@@ -231,10 +277,14 @@ export default function BookmarksPanel() {
             {cars.map((c) => <CarRow key={c.internal_id} car={c} onPress={() => openCar(c)} />)}
           </View>
         )
-      ) : models.length === 0 ? (
+      ) : models.length === 0 && makes.length === 0 ? (
         <PanelEmpty>No models bookmarked yet — bookmark a make or model from its page.</PanelEmpty>
       ) : (
         <View style={styles.list}>
+          {/* Makes first, then their models. */}
+          {makes.map((b) => (
+            <MakeRow key={`make-${b.make_handle}`} bookmark={b} onPress={() => openMake(b)} />
+          ))}
           {models.map((b) => (
             <ModelRow
               key={`${b.make}-${b.model_handle}-${b.generation_handle ?? ''}`}
@@ -252,6 +302,7 @@ export default function BookmarksPanel() {
 const styles = StyleSheet.create({
   // The tabs above bring their own room under them.
   body: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
+  tabs: { paddingHorizontal: 16, paddingBottom: 12 },
   empty: { fontSize: 14, lineHeight: 20 },
   list: { gap: 8 },
   // No padding and no edge: the photo runs to the row's top, bottom and left,

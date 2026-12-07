@@ -15,7 +15,7 @@ import type {
   ListingDetailResponse, MyListingsResponse,
   MarketplaceThread, MarketplaceThreadPage, MarketplaceMessage,
   MarketplaceRoleFilter, MarketplaceUnreadCount, Badges,
-  Alert, AlertsResponse, AlertMeta, AlertInput, AlertWriteResponse, AlertCounts, ModelBookmark, CarGeneration, CarTransferEntry, IapConfig, MemberSubscription, PostTaxonomy, HomeMessage } from '../types/api';
+  Alert, AlertsResponse, AlertMeta, AlertInput, AlertWriteResponse, AlertCounts, ModelBookmark, MakeBookmark, CarGeneration, CarTransferEntry, IapConfig, MemberSubscription, PostTaxonomy, HomeMessage } from '../types/api';
 import type {
   CarToday, CarDay, CarDaysPage, CarPlay, CarCredit, CarStats, CarHistoryPage, CarLeaderboard,
   AuctionToday, AuctionDay, AuctionDaysPage, AuctionPlay, AuctionStats, AuctionLeaderboard, LeaderboardPeriod,
@@ -2719,6 +2719,32 @@ export const apiService = createApi({
     }),
 
     /**
+     * Bookmark a car make, or un-bookmark it — like the model bookmarks: the
+     * cached profile's list is changed on the tap, then replaced by the
+     * server's, and undone if it refuses.
+     */
+    toggleMakeBookmark: builder.mutation<{ bookmarked: boolean; makeBookmarks: MakeBookmark[] }, { make: string }>({
+      query: (body) => ({ url: 'api/users/make-bookmarks', method: 'POST', body }),
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        const same = (b: MakeBookmark) => b.make.toLowerCase() === arg.make.toLowerCase();
+        const patch = dispatch(apiService.util.updateQueryData('getLoggedInUser', undefined, (draft) => {
+          const list = draft.makeBookmarks ?? [];
+          draft.makeBookmarks = list.some(same)
+            ? list.filter((b) => !same(b))
+            : [{ make: arg.make, make_handle: arg.make.toLowerCase().replace(/[^a-z0-9]+/g, '-') }, ...list];
+        }));
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(apiService.util.updateQueryData('getLoggedInUser', undefined, (draft) => {
+            draft.makeBookmarks = data.makeBookmarks;
+          }));
+        } catch {
+          patch.undo();
+        }
+      },
+    }),
+
+    /**
      * Bookmark a post, or un-bookmark it — a toggle, like the model bookmarks.
      * Applied to the profile's list in the cache first, so the icon fills on
      * the tap; undone if the server refuses. The menu's list refetches.
@@ -3820,6 +3846,7 @@ export const {
   useRequestCarPhotosMutation,
   useRequestProfilePhotoMutation,
   useToggleModelBookmarkMutation,
+  useToggleMakeBookmarkMutation,
   useTogglePostBookmarkMutation,
   useGetPostBookmarksQuery,
   useToggleCarBookmarkMutation,

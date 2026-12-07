@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, Lock, Plus } from 'lucide-react-native';
@@ -9,6 +9,7 @@ import { listPreviewPhotos } from './ListPreviewMosaic';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
+import { useShelfWidths } from '../../hooks/useShelfWidths';
 import type { List } from '../../types/api';
 import { COMMON_RADIUS, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
@@ -18,10 +19,6 @@ export const LIST_SHELF_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
 const ROW_PAD_LEFT = 12;
-/** 80% of the screen, so the next card peeks in. */
-const CARD_WIDTH = Math.round(Dimensions.get('window').width * 0.8);
-/** A lone card: the screen less the row's two side margins. */
-const SINGLE_WIDTH = Dimensions.get('window').width - ROW_PAD_LEFT * 2;
 /** The car page's shelves' card width — see `carShelf`. */
 const CAR_CARD_WIDTH = 232;
 /** Tall enough that the three-up mosaic's small tiles are still pictures, not swatches. */
@@ -74,9 +71,12 @@ export default function ListShelf({
   const colors = useColors();
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
+  // 80% of the screen, so the next card peeks in; a lone card, the screen
+  // less the row's two side margins.
+  const { card: shelfCardWidth, single: singleWidth } = useShelfWidths(0.8, ROW_PAD_LEFT);
 
   if (lists.length === 0 && !onAdd) return null;
-  const cardWidth = carShelf ? CAR_CARD_WIDTH : CARD_WIDTH;
+  const cardWidth = carShelf ? CAR_CARD_WIDTH : shelfCardWidth;
   const previewHeight = Math.round(cardWidth * 3 / 4);
   const hasMore = !!onViewAll && (total ?? lists.length) > lists.length;
 
@@ -129,7 +129,7 @@ export default function ListShelf({
               // gandini's PhotoCard: what's on it as a mosaic (up to three of
               // its items' photos — see listPreviewPhotos), the title on the fade,
               // the count top left.
-              <View key={list.internal_id} style={{ width: lists.length === 1 ? SINGLE_WIDTH : cardWidth }}>
+              <View key={list.internal_id} style={{ width: lists.length === 1 ? singleWidth : cardWidth }}>
                 <PhotoCard
                   title={list.title}
                   photos={listPreviewPhotos(list)}
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
 
   row:  { paddingLeft: ROW_PAD_LEFT, gap: CARD_GAP },
   card: {
-    width: CARD_WIDTH, borderRadius: COMMON_RADIUS,
+    borderRadius: COMMON_RADIUS,
     borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
   },
   // Same padding and type as a post card's caption (PostStrip).

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import EventImage from '../society/EventImage';
 import RegionBadge from '../ui/RegionBadge';
@@ -8,6 +8,7 @@ import { RALLY_DATE_TBA } from '../../utils/rally';
 import {
   categoryFor, occurrenceDate, formatEventDate, formatEventRange, ORS_EVENT_COLOR, orsBadgeLabel } from '../../constants/eventTypes';
 import { contrastText } from '../../hooks/useBrandColor';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import type { Rally, SocietyEvent } from '../../types/api';
 import {
   COMMON_RADIUS,
@@ -27,7 +28,9 @@ const THUMB = 90;
  * screen: most of a second card shows beside the first, and the title still
  * gets two lines' worth of room beside the thumbnail.
  */
-export const UPCOMING_CARD_WIDTH = Dimensions.get('window').width * 0.58;
+export function useUpcomingCardWidth(): number {
+  return useCardWidth(0.58);
+}
 
 /**
  * One entry in an upcoming carousel — the Events screen's and the feed's —

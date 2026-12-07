@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, Platform, ScrollView, Dimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Platform, ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
@@ -10,7 +10,9 @@ import { MapPin, ChevronRight, X } from 'lucide-react-native';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import { categoryFor, parseDayKey } from '../../constants/eventTypes';
 import { firstGalleryUrl } from '../../utils/image';
+import { useLayout } from 'gandini';
 import { useColors } from '../../hooks/useColors';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_38, COLOR_GRAY_90, COLOR_WHITE, GUTTER, SURFACE_BLACK, COLOR_DARK_GREY } from '../../constants/config';
 import type { SocietyEvent } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
@@ -132,13 +134,6 @@ function cameraOn(center: { lat: number; lng: number; miles: number }) {
 const spotKey = (e: SocietyEvent) =>
   `${(e.location_lat as number).toFixed(5)},${(e.location_lng as number).toFixed(5)}`;
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
-/**
- * A tapped event's card: narrower than the screen and centred, like a summary
- * panel — and in a spot's carousel, the next one peeks in at the side.
- */
-const CARD_W = Math.min(340, Math.round(SCREEN_WIDTH * 0.8));
-const PEEK_CARD_W = CARD_W;
 const PEEK_GAP = 10;
 
 /**
@@ -206,6 +201,15 @@ export function EventsMapView({ events, center, onOpenEvent, tools, topInset, bo
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  /**
+   * A tapped event's card: narrower than the screen and centred, like a summary
+   * panel — and in a spot's carousel, the next one peeks in at the side.
+   */
+  const cardW = useCardWidth(0.8, 340);
+  // The map's own width, to centre the carousel in; the window's until it's laid out.
+  const { width: screenWidth } = useLayout();
+  const [mapW, setMapW] = useState(0);
+  const rowW = mapW || screenWidth;
   // The tapped pin's spot, and every event at it.
   const [selectedSpot, setSelectedSpot] = useState<string | null>(null);
   const selectedEvents = useMemo(
@@ -253,7 +257,7 @@ export function EventsMapView({ events, center, onOpenEvent, tools, topInset, bo
     return (
       <TouchableOpacity
         key={ev.internal_id}
-        style={[styles.preview, { backgroundColor: colors.card, borderColor: colors.borderDark }]}
+        style={[styles.preview, { width: cardW, backgroundColor: colors.card, borderColor: colors.borderDark }]}
         onPress={() => onOpenEvent(ev)}
         activeOpacity={0.9}
         accessibilityRole="button"
@@ -295,7 +299,7 @@ export function EventsMapView({ events, center, onOpenEvent, tools, topInset, bo
   );
 
   return (
-    <View style={[styles.mapWrap, style]}>
+    <View style={[styles.mapWrap, style]} onLayout={(e) => setMapW(e.nativeEvent.layout.width)}>
       {camera && (Platform.OS === 'ios'
         ? <AppleMaps.View {...mapProps} markers={markers as any} />
         : (
@@ -323,15 +327,15 @@ export function EventsMapView({ events, center, onOpenEvent, tools, topInset, bo
         <View style={[styles.previewDockScroll, { bottom: bottomInset }]} pointerEvents="box-none">
           <ScrollView
             horizontal
-            contentContainerStyle={styles.previewRow}
+            contentContainerStyle={[styles.previewRow, { paddingHorizontal: (rowW - cardW) / 2 }]}
             showsHorizontalScrollIndicator={false}
-            snapToInterval={PEEK_CARD_W + PEEK_GAP}
+            snapToInterval={cardW + PEEK_GAP}
             snapToAlignment="center"
             decelerationRate="fast"
           >
             {selectedEvents.map((ev) => previewCard(ev))}
           </ScrollView>
-          <View style={styles.closeAbove}>{closeButton}</View>
+          <View style={[styles.closeAbove, { left: (rowW + cardW) / 2 - 46 }]}>{closeButton}</View>
         </View>
       ) : null}
     </View>
@@ -357,9 +361,9 @@ const styles = StyleSheet.create({
   previewDockScroll: { position: 'absolute', left: 0, right: 0 },
   // Padded vertically for the cards' shadow, which a scroller would clip;
   // the first card starts centred.
-  previewRow: { paddingHorizontal: (SCREEN_WIDTH - CARD_W) / 2, gap: PEEK_GAP, paddingVertical: 12 },
+  previewRow: { gap: PEEK_GAP, paddingVertical: 12 },
   preview: {
-    width: CARD_W, overflow: 'hidden',
+    overflow: 'hidden',
     borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth,
     shadowColor: COLOR_BLACK, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 },
     elevation: 10,
@@ -378,7 +382,7 @@ const styles = StyleSheet.create({
     width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.65)',
   },
-  closeAbove: { position: 'absolute', top: 12, left: (SCREEN_WIDTH + CARD_W) / 2 - 46, width: 46, height: 46 },
+  closeAbove: { position: 'absolute', top: 12, width: 46, height: 46 },
   catPill: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   catText: { fontSize: 10, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
   previewTitle: { fontSize: 17, fontFamily: FONT_INTER.bold },

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, ScrollView, StyleSheet, TouchableOpacity, Linking, Dimensions, Alert, Platform,
+  View, ScrollView, StyleSheet, TouchableOpacity, Linking, Alert, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
@@ -38,10 +38,8 @@ import TaggedProVideosShelf from '../videos/TaggedProVideosShelf';
 import type { SocietyEvent, User, EventAttendee } from '../../types/api';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, PANE_BG } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
+import { useLayout } from 'gandini';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-// Three tiles across the padded section, so a fourth peeks from the slider.
-const POST_TILE = (SCREEN_WIDTH - 32 - 16) / 3;
 /** The poster's width in the head, beside the title. */
 const HEAD_PHOTO_W = 112;
 
@@ -150,6 +148,9 @@ export function EventDetailBody({
 }) {
   const colors = useColors();
   const nav = useNavigation();
+  const { column } = useLayout();
+  // Three tiles across the padded section, so a fourth peeks from the slider.
+  const postTile = (column - 32 - 16) / 3;
   const { userInfo } = useAppSelector((s) => s.auth);
   const [deleteEvent] = useDeleteSocietyEventMutation();
   /**
@@ -403,7 +404,7 @@ export function EventDetailBody({
             // Negative margin lets the row bleed to the screen edge inside a
             // padded section, so the last card isn't cut off mid-gutter.
             style={styles.postRowOuter}
-            snapToInterval={POST_TILE + 8}
+            snapToInterval={postTile + 8}
             decelerationRate="fast"
           >
             {taggedPosts.map((post) => {
@@ -411,7 +412,7 @@ export function EventDetailBody({
               return (
                 <TouchableOpacity
                   key={post.internal_id}
-                  style={styles.postTile}
+                  style={[styles.postTile, { width: postTile }]}
                   onPress={() => go('PostDetailModal', { postId: post.internal_id })}
                   activeOpacity={0.85}
                 >
@@ -617,7 +618,7 @@ const styles = StyleSheet.create({
 
   postRowOuter: { marginHorizontal: -16 },
   postRow:      { paddingLeft: 16, gap: 8 },
-  postTile:     { width: POST_TILE, aspectRatio: 1, borderRadius: 8, overflow: 'hidden' },
+  postTile:     { aspectRatio: 1, borderRadius: 8, overflow: 'hidden' },
 
   footer: {
     position: 'absolute', bottom: 0, left: 0, right: 0,

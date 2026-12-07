@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import {
-  View, StyleSheet, FlatList, ScrollView, TouchableOpacity, RefreshControl, Dimensions,
+  View, StyleSheet, FlatList, ScrollView, TouchableOpacity, RefreshControl,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
@@ -20,23 +20,24 @@ import { calendarDate, calendarTime } from '../../utils/calendarDate';
 import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import RallyCard, { rallyHero } from '../../components/rallys/RallyCard';
+import { useCardWidth } from '../../hooks/useCardWidth';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 /** A past rally in the scroller — wide enough to read, narrow enough that the
  *  next one peeks in and announces the row is scrollable. */
-const PAST_CARD_WIDTH = Math.min(220, SCREEN_WIDTH * 0.58);
+const usePastCardWidth = () => useCardWidth(0.58, 220);
 /** Past rallys are a reference shelf, not a browsable list — one page is plenty. */
 const PAST_LIMIT = 20;
 
 /** The compact card for a past rally — an archive entry, so image and title only. */
 function PastRallyCard({ rally, onPress }: { rally: Rally; onPress: () => void }) {
   const colors = useColors();
+  const width = usePastCardWidth();
   const hero = rallyHero(rally);
   const eventDay = calendarDate(rally.event_date);
   const date = eventDay ? format(eventDay, 'MMM yyyy') : null;
 
   return (
-    <TouchableOpacity style={[styles.pastCard, { backgroundColor: colors.card }]} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity style={[styles.pastCard, { width, backgroundColor: colors.card }]} onPress={onPress} activeOpacity={0.85}>
       {hero
         ? <Image source={{ uri: hero }} style={styles.pastImage} contentFit="cover" />
         : <View style={[styles.pastImage, styles.cardPlaceholder]} />
@@ -51,6 +52,7 @@ function PastRallyCard({ rally, onPress }: { rally: Rally; onPress: () => void }
 
 export default function RallysScreen() {
   const colors = useColors();
+  const pastCardWidth = usePastCardWidth();
   const headerPad = useHeaderPad();
   const [page, setPage] = useState(0);
   const [upcoming, setUpcoming] = useState<Rally[]>([]);
@@ -129,7 +131,7 @@ export default function RallysScreen() {
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.pastScroll}
-                snapToInterval={PAST_CARD_WIDTH + 10}
+                snapToInterval={pastCardWidth + 10}
                 decelerationRate="fast"
               >
                 {sortedPast.map((rally) => (
@@ -166,7 +168,7 @@ const styles = StyleSheet.create({
 
   pastSection:  { marginTop: 6 },
   pastScroll:   { paddingHorizontal: 12, paddingTop: 10, gap: 10 },
-  pastCard:     { width: PAST_CARD_WIDTH, borderRadius: COMMON_RADIUS, overflow: 'hidden' },
+  pastCard:     { borderRadius: COMMON_RADIUS, overflow: 'hidden' },
   pastImage:    { width: '100%', aspectRatio: 16 / 9, borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS },
   pastBody:     { padding: 10 },
   pastDate:     { fontSize: 11, fontFamily: FONT_INTER.bold },

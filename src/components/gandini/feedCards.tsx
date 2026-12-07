@@ -34,9 +34,14 @@ import CarActivitySummaryModal, { type CarActivityTab } from '../cars/CarActivit
 import ReportButton from '../ui/ReportButton';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import { FEED_CARD_GUTTER } from '../../constants/config';
+import PinchZoom from '../media/PinchZoom';
 
-/** Inter by weight, and alfa's cached image component, in gandini's cards. */
-configureGandini({ Text, Image });
+/**
+ * Inter by weight, alfa's cached image component, and its pinch-to-zoom
+ * (drawn above everything while held, through the app's portal), in
+ * gandini's cards.
+ */
+configureGandini({ Text, Image, Zoom: PinchZoom });
 
 /** The car's activity panels a feed card opens: followers, comments, likes. */
 const FEED_ACTIVITY_TABS: CarActivityTab[] = ['followers', 'comments', 'likes'];

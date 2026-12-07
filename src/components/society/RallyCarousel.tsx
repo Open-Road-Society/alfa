@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { format } from 'date-fns';
 import RallyDetailSheet from './RallyDetailSheet';
@@ -14,10 +14,8 @@ import { calendarDate } from '../../utils/calendarDate';
 import { RALLY_DATE_TBA } from '../../utils/rally';
 import { COLOR_BLACK, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
+import { useCardWidth } from '../../hooks/useCardWidth';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-// Cards stop short of full width so the next one peeks, matching the events row.
-const CARD_WIDTH = SCREEN_WIDTH * 0.72;
 /** A card's corners, and its picture's — tighter than the app's radius. */
 const CARD_RADIUS = 12;
 
@@ -27,6 +25,8 @@ const CARD_RADIUS = 12;
  */
 export default function RallyCarousel() {
   const colors = useColors();
+  // Cards stop short of full width so the next one peeks, matching the events row.
+  const cardWidth = useCardWidth(0.72);
   const [selectedRallyId, setSelectedRallyId] = useState<string | null>(null);
   const { data } = useGetRallysQuery({ page: 0, limit: 12, time_filter: 'upcoming' });
 
@@ -43,7 +43,7 @@ export default function RallyCarousel() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
-        snapToInterval={CARD_WIDTH + 12}
+        snapToInterval={cardWidth + 12}
         snapToAlignment="start"
         decelerationRate="fast"
       >
@@ -51,6 +51,7 @@ export default function RallyCarousel() {
           <RallyCard
             key={rally.internal_id}
             rally={rally}
+            width={cardWidth}
             onPress={() => setSelectedRallyId(rally.internal_id)}
           />
         ))}
@@ -71,7 +72,7 @@ export default function RallyCarousel() {
  * photo now; the title and the day go under it, on the same card surface the event cards use, so a rally in
  * this row reads as one more event rather than a different kind of object.
  */
-function RallyCard({ rally, onPress }: { rally: Rally; onPress: () => void }) {
+function RallyCard({ rally, width, onPress }: { rally: Rally; width: number; onPress: () => void }) {
   const colors = useColors();
   const { ratio, onAspectRatio } = useNaturalRatio(FALLBACK_RATIO);
 
@@ -82,7 +83,7 @@ function RallyCard({ rally, onPress }: { rally: Rally; onPress: () => void }) {
 
   return (
     <TouchableOpacity
-      style={[styles.card, { width: CARD_WIDTH, backgroundColor: colors.card }]}
+      style={[styles.card, { width, backgroundColor: colors.card }]}
       onPress={onPress}
       activeOpacity={0.9}
     >

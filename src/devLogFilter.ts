@@ -23,6 +23,9 @@ const QUIET = [
   'Require cycle:',
   // React Native: an Animated value updated after its listener went away.
   'Sending `onAnimatedValueUpdate` with no listeners registered',
+  // React Native: the dev tools' websocket got a message nothing subscribed
+  // to — dev-only plumbing, nothing in the app.
+  'Sending `websocketMessage` with no listeners registered',
   // React Native: our own reach into RCTLog, below — the only way to catch a
   // native warning before LogBox prints it; RN has no public hook for that.
   // Named exactly, so a deep import anywhere else still warns.

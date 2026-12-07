@@ -17,6 +17,13 @@ export interface ProfileSocials {
   website?: string;
 }
 
+/** A bookmarked car make — see horacio's User.makeBookmarks. */
+export interface MakeBookmark {
+  make: string;
+  make_handle: string;
+  created_at?: string;
+}
+
 /** A bookmarked car model — see horacio's User.modelBookmarks. */
 export interface ModelBookmark {
   make: string;
@@ -102,6 +109,8 @@ export interface User {
   feedPreferences?: FeedPreferences;
   /** Car models you've bookmarked, newest first — your own profile only. */
   modelBookmarks?: ModelBookmark[];
+  /** Car makes you've bookmarked, newest first — your own profile only. */
+  makeBookmarks?: MakeBookmark[];
   /** internal_ids of the posts you've bookmarked, newest first — your own profile only. */
   postBookmarks?: string[];
   /** internal_ids of other members' cars you've bookmarked, newest first — your own profile only. */

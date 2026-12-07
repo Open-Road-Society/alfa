@@ -1,12 +1,13 @@
 import React from 'react';
 import { SectionHeader } from 'gandini';
-import { View, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { GandiniPhotoSpotCard } from '../gandini/photoSpotCards';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import type { PhotoSpot } from '../../types/ors';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
+import { useShelfWidths } from '../../hooks/useShelfWidths';
 import {
   COMMON_RADIUS,
   COLOR_BLACK,
@@ -17,12 +18,8 @@ import { FONT_INTER } from '../../constants/fonts'
 
 /** As many as fit before "View all" is the better answer — same as PostStrip. */
 export const PHOTO_SPOT_SHELF_COUNT = 6;
-/** 80% of the screen, so the next card peeks in. */
-const CARD_WIDTH = Math.round(Dimensions.get('window').width * 0.8);
 const CARD_GAP = 10;
 const ROW_PAD_LEFT = 16;
-/** A lone card: the screen less the row's two side margins. */
-const SINGLE_WIDTH = Dimensions.get('window').width - ROW_PAD_LEFT * 2;
 const MEDIA_RATIO = 4 / 3;
 /** The profile shelves' card shade — see PostStrip and ListShelf. */
 const CARD_BG = COLOR_DARK_GREY;
@@ -45,6 +42,9 @@ export default function PhotoSpotShelf({ spots, total, onSpotPress, onViewAll }:
   onViewAll: () => void;
 }) {
   const colors = useColors();
+  // 80% of the screen, so the next card peeks in; a lone card, the screen
+  // less the row's two side margins.
+  const { card: shelfCardWidth, single: singleWidth } = useShelfWidths(0.8, ROW_PAD_LEFT);
   if (spots.length === 0) return null;
   const shown = spots.slice(0, PHOTO_SPOT_SHELF_COUNT);
   const hasMore = total > shown.length;
@@ -60,7 +60,7 @@ export default function PhotoSpotShelf({ spots, total, onSpotPress, onViewAll }:
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
-        snapToInterval={CARD_WIDTH + CARD_GAP}
+        snapToInterval={shelfCardWidth + CARD_GAP}
         scrollEnabled={!single}
         snapToAlignment="start"
         decelerationRate="fast"
@@ -69,7 +69,7 @@ export default function PhotoSpotShelf({ spots, total, onSpotPress, onViewAll }:
             // gandini's photo spot card — the feed's, without the "pinned a
             // photo spot" line: the spot's photos, its type's badge, the
             // title and words, and where it is.
-            <View key={spot.internal_id} style={{ width: single ? SINGLE_WIDTH : CARD_WIDTH }}>
+            <View key={spot.internal_id} style={{ width: single ? singleWidth : shelfCardWidth }}>
               <GandiniPhotoSpotCard spot={spot} shelf onPress={() => onSpotPress(spot)} style={{ flexGrow: 1 }} />
             </View>
         ))}
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
 
   row:  { paddingLeft: ROW_PAD_LEFT, gap: CARD_GAP },
   card: {
-    width: CARD_WIDTH, borderRadius: COMMON_RADIUS, overflow: 'hidden',
+    borderRadius: COMMON_RADIUS, overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth, backgroundColor: CARD_BG,
   },
   // Rounded along its foot as well, so the photo reads as its own piece over
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   imageWrap: { borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
   image: { width: '100%', aspectRatio: MEDIA_RATIO, backgroundColor: COLOR_DARK_GREY },
   typeBadge: {
-    position: 'absolute', left: 8, bottom: 8, maxWidth: CARD_WIDTH - 60,
+    position: 'absolute', left: 8, bottom: 8,
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
   },
   typeText:  { fontSize: 11, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },

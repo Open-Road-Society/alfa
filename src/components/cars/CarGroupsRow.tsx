@@ -1,17 +1,14 @@
 import { useState } from 'react';
-import { View, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { type SummaryOrigin } from '../ui/SummaryModal';
 import GroupSummaryModal from '../groups/GroupSummaryModal';
 import GroupCard from '../groups/GroupCard';
 import { useGetGroupsForCarQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import { GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-/** A card's width in the row — 60% of the screen, so the next peeks in. */
-const CARD_WIDTH = Math.round(SCREEN_WIDTH * 0.6);
 
 /**
  * The groups about a make — or one model of it — as cards. On a model's
@@ -28,6 +25,8 @@ export default function CarGroupsRow({ make, model, layout = 'row' }: {
   layout?: 'row' | 'list';
 }) {
   const colors = useColors();
+  // A card's width in the row — 60% of the screen, so the next peeks in.
+  const cardWidth = useCardWidth(0.6);
   const { data } = useGetGroupsForCarQuery({ make, ...(model ? { model } : {}) });
   const groups = data?.entries ?? [];
   const [open, setOpen] = useState<{ id: string; origin: SummaryOrigin | null } | null>(null);
@@ -42,7 +41,7 @@ export default function CarGroupsRow({ make, model, layout = 'row' }: {
     <GroupCard
       key={g.internal_id}
       group={g}
-      style={layout === 'row' ? styles.cardRow : styles.cardList}
+      style={layout === 'row' ? { width: cardWidth } : styles.cardList}
       onPress={(origin) => setOpen({ id: g.internal_id, origin })}
     />
   ));
@@ -65,10 +64,9 @@ export default function CarGroupsRow({ make, model, layout = 'row' }: {
 
 const styles = StyleSheet.create({
   wrap: { paddingTop: 16 },
-  heading: { fontSize: 17, fontFamily: FONT_INTER.bold, paddingHorizontal: 16, paddingBottom: 10 },
-  row: { paddingHorizontal: 12, gap: 10, alignItems: 'flex-start' },
+  heading: { fontSize: 17, fontFamily: FONT_INTER.bold, paddingHorizontal: GUTTER + 8, paddingBottom: 10 },
+  row: { paddingHorizontal: GUTTER + 8, gap: 10, alignItems: 'flex-start' },
   list: { paddingHorizontal: GUTTER + 8, gap: 12, paddingTop: 4 },
   empty: { fontSize: 14, textAlign: 'center', paddingTop: 30, paddingHorizontal: 24 },
-  cardRow: { width: CARD_WIDTH },
   cardList: { width: '100%' },
 });

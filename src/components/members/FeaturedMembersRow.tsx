@@ -1,5 +1,5 @@
 import {
-  View, ScrollView, StyleSheet, Dimensions,
+  View, ScrollView, StyleSheet,
 } from 'react-native';
 import { useShuffled } from '../../hooks/useShuffled';
 import { useGetSiteSettingsQuery } from '../../api/apiService';
@@ -7,9 +7,8 @@ import RowEndSpacer from '../ui/RowEndSpacer';
 import { GUTTER } from '../../constants/config';
 import { type SummaryOrigin } from '../ui/SummaryModal';
 import { FeaturedMemberCard } from '../gandini/featuredCards';
+import { useCardWidth } from '../../hooks/useCardWidth';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = SCREEN_WIDTH * 0.6;
 const CARD_GAP = 10;
 /** The row's inset — the app's gutter, as the heading and tools above and below it. */
 const ROW_PAD = GUTTER;
@@ -20,6 +19,7 @@ interface Props {
 }
 
 export default function FeaturedMembersRow({ onMemberPress }: Props) {
+  const cardWidth = useCardWidth(0.6);
   const { data } = useGetSiteSettingsQuery();
   // A fresh order on every visit, for the same reason as the featured cars
   // row — see FeaturedCarsRow and useShuffled.
@@ -33,12 +33,12 @@ export default function FeaturedMembersRow({ onMemberPress }: Props) {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
-        snapToInterval={CARD_WIDTH + CARD_GAP}
+        snapToInterval={cardWidth + CARD_GAP}
         decelerationRate="fast"
         pagingEnabled={false}
       >
         {members.map((member) => (
-          <View key={member.user_id} style={styles.card}>
+          <View key={member.user_id} style={{ width: cardWidth }}>
             <FeaturedMemberCard member={member} onPress={(origin) => onMemberPress(member.user_id, member.username, origin)} />
           </View>
         ))}
@@ -52,5 +52,4 @@ const styles = StyleSheet.create({
   // Transparent: on the page's own ground, not a black band across it.
   container:  { paddingTop: 2, paddingBottom: 4 },
   scroll:     { gap: CARD_GAP, paddingLeft: ROW_PAD },
-  card:       { width: CARD_WIDTH },
 });

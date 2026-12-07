@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Alert, Image, Dimensions,
+  View, StyleSheet, TouchableOpacity, Alert, Image,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { ArrowLeft } from 'lucide-react-native';
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 // Room for the floating back button (8 offset + 40 button + 16 gap).
 const BACK_CLEARANCE = 64;
 import * as ImagePicker from 'expo-image-picker';
@@ -16,7 +15,7 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { registerUser, clearError } from '../../store/authSlice';
 import { useCheckUsernameMutation, useCheckEmailMutation } from '../../api/apiService';
 import Button from '../../components/ui/Button';
-import { TextField, Checkbox } from 'gandini';
+import { TextField, Checkbox, useLayout, CONTENT_WIDTH } from 'gandini';
 import TermsModal from '../../components/auth/TermsModal';
 import CrossfadeBackground from '../../components/ui/CrossfadeBackground';
 import { SPLASH_IMAGES } from '../../constants/splash';
@@ -37,6 +36,7 @@ import { FONT_INTER } from '../../constants/fonts'
 import { alertPermissionDenied } from '../../utils/permissionAlert';
 
 export default function RegisterScreen({ navigation }: AuthScreenProps<'Register'>) {
+  const { height: screenHeight } = useLayout();
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   const { loading, error } = useAppSelector((s) => s.auth);
@@ -274,7 +274,7 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
             styles.container,
             {
               paddingTop: insets.top + BACK_CLEARANCE,
-              paddingBottom: insets.bottom + SCREEN_HEIGHT * 0.1 + 24,
+              paddingBottom: insets.bottom + screenHeight * 0.1 + 24,
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -423,6 +423,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: {
     flexGrow: 1,
+    // A tablet: the form keeps to a drawer's width, centred, over the full-bleed photo.
+    width: '100%',
+    maxWidth: CONTENT_WIDTH.drawer,
+    alignSelf: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
   },

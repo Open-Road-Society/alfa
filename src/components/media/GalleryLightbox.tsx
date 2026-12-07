@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Dimensions, Modal, StatusBar, SafeAreaView as RNSafeAreaView, Platform,
+  View, StyleSheet, TouchableOpacity, Modal, StatusBar, SafeAreaView as RNSafeAreaView, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { PortalHost } from '../Portal';
@@ -13,8 +13,8 @@ import { imageUrl } from '../../utils/image';
 import type { GalleryItem } from '../../types/api';
 import { COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+import { useLayout } from 'gandini';
+import { usePagerWidth } from '../../hooks/usePagerWidth';
 
 /*
  * The full-screen photo viewer — the car gallery's, and anywhere else a row of
@@ -32,15 +32,16 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
  * (`simultaneousWith`) so the two share the screen.
  */
 function LightboxPage({
-  item, height, listRef, onPinchChange,
+  item, width, height, listRef, onPinchChange,
 }: {
   item: GalleryItem;
+  width: number;
   height: number;
   listRef: React.RefObject<any>;
   onPinchChange: (pinching: boolean) => void;
 }) {
   return (
-    <View style={{ width: SCREEN_WIDTH, height }}>
+    <View style={{ width, height }}>
       <PinchZoom style={StyleSheet.absoluteFill} simultaneousWith={listRef} onActiveChange={onPinchChange}>
         <Image source={{ uri: imageUrl(item.filename, 'full')! }} style={StyleSheet.absoluteFill} contentFit="contain" enforceEarlyResizing={false} />
       </PinchZoom>
@@ -52,12 +53,15 @@ function Lightbox({
   images, initialIndex, title, onClose, onManage,
 }: { images: GalleryItem[]; initialIndex: number; title?: string; onClose: () => void; onManage?: () => void }) {
   const [index, setIndex] = useState(initialIndex);
-  const [listHeight, setListHeight] = useState(SCREEN_HEIGHT - 80);
+  const { height: windowHeight } = useLayout();
+  const [listHeight, setListHeight] = useState(windowHeight - 80);
   // The list holds still while a photo is pinched, so a pinch that drifts
   // sideways doesn't page.
   const [pinching, setPinching] = useState(false);
   /** Gesture-handler's list, named to each photo's pinch — see LightboxPage. */
   const listRef = useRef<any>(null);
+  // Pages are the list's own width, kept on the same photo through a resize.
+  const pager = usePagerWidth({ ref: listRef, index });
   // RN's SafeAreaView only pads on iOS. On Android the modal is
   // `statusBarTranslucent`, so the header — close button included — was drawn
   // under the status bar, where its taps go to the system instead. The app's
@@ -90,7 +94,7 @@ function Lightbox({
         <GHFlatList
           ref={listRef}
           style={{ flex: 1 }}
-          onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
+          onLayout={(e) => { setListHeight(e.nativeEvent.layout.height); pager.onLayout(e); }}
           data={images}
           keyExtractor={(img, i) => img.filename ?? String(i)}
           horizontal
@@ -98,10 +102,10 @@ function Lightbox({
           scrollEnabled={!pinching}
           initialScrollIndex={initialIndex}
           showsHorizontalScrollIndicator={false}
-          getItemLayout={(_, i) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * i, index: i })}
-          onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH))}
+          getItemLayout={(_, i) => ({ length: pager.width, offset: pager.width * i, index: i })}
+          onMomentumScrollEnd={(e) => setIndex(pager.pageOf(e))}
           renderItem={({ item }) => (
-            <LightboxPage item={item} height={listHeight} listRef={listRef} onPinchChange={setPinching} />
+            <LightboxPage item={item} width={pager.width} height={listHeight} listRef={listRef} onPinchChange={setPinching} />
           )}
         />
       </RNSafeAreaView>

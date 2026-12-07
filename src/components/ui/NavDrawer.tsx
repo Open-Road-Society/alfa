@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import {
-  View, TouchableOpacity, StyleSheet, Modal, ScrollView, Linking, Dimensions, Alert,
+  View, TouchableOpacity, StyleSheet, Modal, ScrollView, Linking, Alert,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from './AppImage';
@@ -51,28 +51,6 @@ import { useCountBadge } from '../../hooks/useCountBadge';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
-/**
- * The panel is the screen.
- *
- * It went 85% → 92%-capped-at-400 → all of it, each time for the same reason:
- * the two-up tiles were too narrow and the longer labels wrapped. There is no
- * width left to find, and a sliver of the feed showing down one edge was never
- * doing anything except making the menu feel like a drawer you had to hold
- * open. Full width also means the tiles can be sized from the real screen
- * rather than from a cap that stopped matching phones years ago.
- */
-/**
- * The panel is nine tenths of the screen now, not all of it — the tiles are
- * sized off that, or the pair overflows the row and wraps to one per line.
- */
-/** How much of the screen the open panel takes; the content scrolls inside. */
-const PANEL_RATIO = 0.9;
-const PANEL_WIDTH = Dimensions.get('window').width * PANEL_RATIO;
-/**
- * Half the row, minus the 8px gutter — and a pixel of slack, so a rounding
- * error can't overflow the row and wrap the tiles to one per line.
- */
-const TILE_WIDTH = Math.floor((PANEL_WIDTH - 32 - 8) / 2) - 1;
 /** How far the header's fade runs below its logo row. */
 const HEADER_FADE_H = 10;
 /** The header's fade: the panel's colour (PANE_BG, #121212) to clear. */
@@ -844,8 +822,9 @@ const styles = StyleSheet.create({
   // The home sections: tiles two to a row, filling the pane's width.
   sectionGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
 
+  // No width of its own: every tile is sized by its row (fill, row, flex or
+  // wide), so it follows the pane on any screen.
   navTile:  {
-    width: TILE_WIDTH,
     // Stacked, not inline. An icon beside a label is a list row wearing a
     // background; an icon over a label is a card. The height that costs is the
     // point of it — these were squeezed flat to keep the menu off a scroll,

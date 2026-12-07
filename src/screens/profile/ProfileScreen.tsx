@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-  View, StyleSheet, FlatList, TouchableOpacity, ScrollView, Alert, Modal, Animated, Easing, Pressable, Dimensions, ActivityIndicator, PanResponder,
+  View, StyleSheet, FlatList, TouchableOpacity, ScrollView, Alert, Modal, Animated, Easing, Pressable, ActivityIndicator, PanResponder,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { Settings, Warehouse, Plus, MoreVertical, X, Camera } from 'lucide-react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField } from 'gandini';
+import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField, useLayout } from 'gandini';
 import { toPerson } from '../../utils/person';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -90,6 +90,7 @@ import ListingCard, { LISTING_GRID_ROW } from '../../components/marketplace/List
 import ListingSummaryModal from '../../components/marketplace/ListingSummaryModal';
 import type { SummaryOrigin } from '../../components/ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { imageUrl } from '../../utils/image';
 import { useViewableIds } from '../../hooks/useViewableIds';
@@ -198,9 +199,6 @@ const BIO_LINES = 3;
 const BIO_MORE_ROOM = 8;
 
 const GARAGE_GUTTER = 12;
-const GARAGE_CARD_WIDTH = Dimensions.get('window').width * 0.9 - GARAGE_GUTTER;
-/** The Activity shelf's cards: 80% of the screen, so the next one peeks in. */
-const ACTIVITY_CARD_WIDTH = Math.round(Dimensions.get('window').width * 0.8);
 /** Activity's posts: three at first, three more per "Load more". */
 const ACTIVITY_STEP = 3;
 
@@ -212,6 +210,10 @@ export default function ProfileScreen() {
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const scrollRef = useRef<ScrollView>(null);
   useScrollTopOnBack(scrollRef);
+  const { width: windowWidth, height: windowHeight } = useLayout();
+  const garageCardWidth = useCardWidth(0.9) - GARAGE_GUTTER;
+  // The Activity shelf's cards: 80% of the screen, so the next one peeks in.
+  const activityCardWidth = useCardWidth(0.8);
 
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
@@ -276,7 +278,7 @@ export default function ProfileScreen() {
   const [blockProfileUser] = useBlockUserMutation();
   const [reportProfileUser] = useCreateReportMutation();
   // A screen's height down, so the 85% sheet starts wholly below the edge.
-  const sheetOffscreen = Dimensions.get('window').height;
+  const sheetOffscreen = windowHeight;
   const sheetY = useRef(new Animated.Value(sheetOffscreen)).current;
   // Dragged down by its grabber, it closes — far enough or fast enough — as
   // SharedModal's panes do; short of that it settles back.
@@ -693,12 +695,12 @@ export default function ProfileScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.garageCarousel}
               // Snaps card-by-card rather than page-by-page, so the peek stays put.
-              snapToInterval={GARAGE_CARD_WIDTH + GARAGE_GUTTER}
+              snapToInterval={garageCardWidth + GARAGE_GUTTER}
               snapToAlignment="start"
               decelerationRate="fast"
             >
               {restCars.map((car: GarageCar) => (
-                <View key={car.internal_id} style={styles.garageCarouselItem}>
+                <View key={car.internal_id} style={{ width: garageCardWidth }}>
                   {/* Nearly full-screen width, so it takes the full plate and
                       just drops its margins — `compact` scales the name down
                       for half-width grids, which these aren't. */}
@@ -719,7 +721,7 @@ export default function ProfileScreen() {
       {/* Shorter without a cover photo: the tall banner exists to show a
           photograph, and given over to the stand-in it was a large grey slab
           above every profile that hasn't set one. */}
-      <View style={[styles.bannerContainer, !bannerUri && styles.bannerContainerBare]}>
+      <View style={[styles.bannerContainer, !bannerUri && [styles.bannerContainerBare, { height: windowWidth * 0.4 + 100 }]]}>
         {/* No cover of their own: the profile's stand-in — a car on an open
             road — dimmed under bannerDim. */}
         <Image
@@ -1137,8 +1139,8 @@ export default function ProfileScreen() {
           <View style={styles.skelStrip}>
             <SkeletonLine width={90} height={16} />
             <View style={styles.skelStripRow}>
-              <Skeleton width={ACTIVITY_CARD_WIDTH} height={Math.round(ACTIVITY_CARD_WIDTH * 0.75) + 40} />
-              <Skeleton width={ACTIVITY_CARD_WIDTH} height={Math.round(ACTIVITY_CARD_WIDTH * 0.75) + 40} />
+              <Skeleton width={activityCardWidth} height={Math.round(activityCardWidth * 0.75) + 40} />
+              <Skeleton width={activityCardWidth} height={Math.round(activityCardWidth * 0.75) + 40} />
             </View>
           </View>
         ) : (
@@ -1382,7 +1384,7 @@ const styles = StyleSheet.create({
   // Still deep enough for the floating header to sit over, and for the avatar
   // to overlap by half its height — just not a photo's worth of height. The old
   // 10/4 plus 100: at 10/4 the stand-in read as a strip, not a cover.
-  bannerContainerBare: { aspectRatio: undefined, height: Dimensions.get('window').width * 0.4 + 100 },
+  bannerContainerBare: { aspectRatio: undefined },
   banner:          { width: '100%', height: '100%' },
   // Written out: RN 0.86 removed `StyleSheet.absoluteFillObject`, and spreading
   // it yields {} — the dim would have no size and silently not show.
@@ -1525,7 +1527,6 @@ const styles = StyleSheet.create({
     gap: GARAGE_GUTTER, paddingLeft: GARAGE_GUTTER,
     paddingTop: 10, paddingBottom: 16,
   },
-  garageCarouselItem: { width: GARAGE_CARD_WIDTH },
   garageCarouselCard: { marginHorizontal: 0, marginVertical: 0 },
   newListBtn:    {
     flexDirection: 'row', alignItems: 'center', gap: 6,

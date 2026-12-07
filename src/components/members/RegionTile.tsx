@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { useLayout } from 'gandini';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,11 +15,6 @@ import { COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 const TILE_HEIGHT = 92;
 const TILE_GAP = 8;
 const PAGE_INSET = 12;
-/**
- * The country map's width inside its quarter-width tile. Worked out from the
- * window rather than measured, so it's drawn at size on the first frame.
- */
-const US_MAP_SIZE = ((Dimensions.get('window').width - PAGE_INSET * 2 - TILE_GAP) * 0.25) - 20;
 
 /**
  * Where a member is, as a picture rather than as a string.
@@ -56,6 +52,10 @@ export default function RegionTile({
   onPress?: () => void;
 }) {
   const colors = useColors();
+  // The country map's width inside its quarter-width tile. Worked out from the
+  // window rather than measured, so it's drawn at size on the first frame.
+  const { width } = useLayout();
+  const usMapSize = ((width - PAGE_INSET * 2 - TILE_GAP) * 0.25) - 20;
   const uri = imageUrl(filename);
 
   // No map, but a place — most members are in exactly this state, since the
@@ -112,7 +112,7 @@ export default function RegionTile({
         <View style={[styles.wrap, styles.usTile, { borderColor: colors.border }]}>
           <RegionBadge
             region={region}
-            size={US_MAP_SIZE}
+            size={usMapSize}
             color={regionColor}
             backdrop={false}
           />

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, FlatList, StyleSheet, Alert, RefreshControl, Linking, Dimensions, Keyboard, TouchableOpacity } from 'react-native';
+import { View, FlatList, StyleSheet, Alert, RefreshControl, Linking, Keyboard, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
@@ -10,6 +10,7 @@ import Button from '../ui/Button';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { usePlayAuctionGameMutation } from '../../api/apiService';
 import { imageUrl } from '../../utils/image';
+import { usePagerWidth } from '../../hooks/usePagerWidth';
 import type { AuctionPlay, AuctionPuzzle } from '../../types/games';
 import Stopwatch, { useStopwatchStart } from './Stopwatch';
 import Bullseye from './Bullseye';
@@ -34,9 +35,6 @@ const RESULT_PAD = 16;
 /** The pinned footer's height above the safe area: the field-and-button row and its padding. */
 const FOOTER_H = 12 + 46 + 4;
 
-const PHOTO_W = Dimensions.get('window').width;
-const PHOTO_H = Math.round(PHOTO_W * (2 / 3));
-
 /**
  * The listing's photos (up to three), edge to edge, a swipe apiece — with a
  * dot for each so you know there's more. The rest load behind the cover, so
@@ -45,6 +43,11 @@ const PHOTO_H = Math.round(PHOTO_W * (2 / 3));
  */
 function Photos({ images, onReady, resetsAt }: { images: string[]; onReady: () => void; resetsAt?: string | null }) {
   const [at, setAt] = useState(0);
+  const listRef = useRef<FlatList>(null);
+  // Edge to edge: a page is the strip's own width, 3:2.
+  const pager = usePagerWidth({ ref: listRef, index: at });
+  const photoW = pager.width;
+  const photoH = Math.round(photoW * (2 / 3));
   useEffect(() => {
     const rest = images.slice(1).map((img) => imageUrl(img)).filter((u): u is string => !!u);
     if (rest.length) Image.prefetch(rest).catch(() => {});
@@ -52,16 +55,18 @@ function Photos({ images, onReady, resetsAt }: { images: string[]; onReady: () =
   return (
     <View style={styles.photos}>
       <FlatList
+        ref={listRef}
+        onLayout={pager.onLayout}
         data={images}
         keyExtractor={(img, i) => `${i}:${img}`}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => setAt(Math.round(e.nativeEvent.contentOffset.x / PHOTO_W))}
+        onMomentumScrollEnd={(e) => setAt(pager.pageOf(e))}
         renderItem={({ item, index }) => (
           <Image
             source={{ uri: imageUrl(item) ?? undefined }}
-            style={{ width: PHOTO_W, height: PHOTO_H, backgroundColor: GAME_INSET }}
+            style={{ width: photoW, height: photoH, backgroundColor: GAME_INSET }}
             contentFit="cover"
             transition={150}
             onLoad={index === 0 ? onReady : undefined}

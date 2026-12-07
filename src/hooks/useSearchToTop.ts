@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { Dimensions, type LayoutChangeEvent } from 'react-native';
+import { type LayoutChangeEvent } from 'react-native';
+import { useLayout } from 'gandini';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Below the status bar, where the search row comes to rest. */
@@ -26,6 +27,7 @@ export function useSearchToTop(
   contentTop: number,
 ) {
   const insets = useSafeAreaInsets();
+  const { height } = useLayout();
   const toolsY = useRef(0);
   const [searching, setSearching] = useState(false);
 
@@ -42,7 +44,7 @@ export function useSearchToTop(
   const onSearchBlur = useCallback(() => setSearching(false), []);
 
   const contentMinHeight = searching
-    ? { minHeight: Dimensions.get('window').height + offset() }
+    ? { minHeight: height + offset() }
     : null;
 
   return { onToolsLayout, onSearchFocus, onSearchBlur, contentMinHeight };

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Pressable, Animated, Easing, StyleSheet, Dimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Modal, Pressable, Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useLayout } from 'gandini';
 import { PANE_BG, PANE_SCRIM, PANE_OPEN_MS, PANE_OPEN_OVERSHOOT } from '../../constants/config';
 
 /** How long the sheet takes to go back down, and the wash to fade. */
@@ -26,7 +27,8 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
   sheetStyle?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const offscreen = Dimensions.get('window').height;
+  // Live, so it still starts and ends off-screen after a rotation or resize.
+  const offscreen = useLayout().height;
   const slideY = useRef(new Animated.Value(offscreen)).current;
   const scrim = useRef(new Animated.Value(0)).current;
   const [rendered, setRendered] = useState(visible);

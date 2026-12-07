@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, ImageBackground, Linking, Dimensions,
+  View, StyleSheet, TouchableOpacity, ImageBackground, Linking,
 } from 'react-native';
+import { useLayout, CONTENT_WIDTH } from 'gandini';
 import { Text, type TextInput } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,11 +20,11 @@ import { ss } from '../../styles/shared';
 import { FONT_INTER } from '../../constants/fonts'
 import { COLOR_ERROR_BG, COLOR_WHITE } from '../../constants/config';
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 const RESEND_COOLDOWN = 60;
 const SUPPORT_EMAIL = 'matt@openroadsociety.co';
 
 export default function VerifyEmailScreen({ navigation, route }: AuthScreenProps<'VerifyEmail'>) {
+  const { height: screenHeight } = useLayout();
   const { email, password, verificationSent } = route.params;
   const dispatch = useAppDispatch();
 
@@ -131,7 +132,7 @@ export default function VerifyEmailScreen({ navigation, route }: AuthScreenProps
         </TouchableOpacity>
         <FormScrollView
           style={styles.flex}
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[styles.container, { paddingBottom: screenHeight * 0.15 + 24 }]}
           showsVerticalScrollIndicator={false}
         >
           <BlurView intensity={60} tint="dark" style={styles.form}>
@@ -201,10 +202,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: {
     flexGrow: 1,
+    // A tablet: the form keeps to a drawer's width, centred, over the full-bleed photo.
+    width: '100%',
+    maxWidth: CONTENT_WIDTH.drawer,
+    alignSelf: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 24,
-    paddingBottom: SCREEN_HEIGHT * 0.15 + 24,
   },
   form: {
     borderRadius: 14,

@@ -1,12 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import PageBanner, { PAGE_BANNER_OVERLAP } from '../../components/cars/PageBanner';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
-import { Car, ChevronRight, Pencil, Check, X } from 'lucide-react-native';
+import { Car, ChevronLeft, MoreVertical, Check, X } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CarMosaic from '../../components/cars/CarMosaic';
 import ModelBookmarkButton from '../../components/cars/ModelBookmarkButton';
+import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
 import type { ModelPageParams } from './BrandDetailScreen';
 import ModelPostsSection from '../../components/cars/ModelPostsSection';
 import CarGroupsRow from '../../components/cars/CarGroupsRow';
@@ -23,13 +24,18 @@ import { firstGalleryUrl, imageUrl } from '../../utils/image';
 import type { CarsScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import { FONT_INTER } from '../../constants/fonts';
-import { Tabs, StatCard } from 'gandini';
+import { Tabs, StatCard, useLayout } from 'gandini';
 import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
 import { COLOR_BLACK, COLOR_GREEN, COLOR_WHITE, GUTTER, PILL_RADIUS } from '../../constants/config';
 
+/**
+ * The page's one side margin — the intro, the stats, the filter tabs, the
+ * cars and every tab's section all start on it (the feed cards' gutter).
+ */
+export const PAGE_GUTTER = GUTTER + 8;
+
 type Tab = 'cars' | 'discussion' | 'resources' | 'groups' | 'videos';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 /**
  * How many characters the last clamped line gives up for "… more" — the
  * link's width and a little, in the description's type.
@@ -69,23 +75,31 @@ export function modelShortTitle(p: { model: string; generation?: string; standal
  * discussion, its resources, and the groups about it. Everything above the tabs
  * scrolls away with whichever section is showing.
  */
+/**
+ * A model as its own screen, the way a profile is: the app's header floating
+ * over the banner and none of the home screen's tabs. With no stack title
+ * bar to carry it, the bookmark leads the model's name on the page.
+ */
 export default function ModelDetailScreen({ route, navigation }: CarsScreenProps<'ModelDetail'>) {
+  const headerPad = useHeaderPad();
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
       <ModelDetailView
         params={route.params}
-        navigation={navigation}
         onOpenBrand={(brand) => navigation.navigate('BrandDetail', { brand })}
+        // A jump to a section stops below the floating header, not under it.
+        scrollClearance={headerPad}
       />
+      <AppHeader />
     </SafeAreaView>
   );
 }
 
 /**
  * A model's page, for any host. With a `navigation` it's a pushed screen,
- * and the bookmark rides the stack's transparent header; without one — the
- * home screen's Cars tab, in place under a breadcrumb trail — the bookmark
- * sits on the banner itself, and going back to the make is the host's.
+ * and the bookmark rides the stack's transparent header; without one, the
+ * bookmark sits on the banner itself, and going back to the make is the
+ * host's. Every host today pushes it (ModelDetail).
  */
 export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0, bannerOverlay, onScroll, scrollClearance = 0 }: {
   params: ModelPageParams;
@@ -103,6 +117,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
   scrollClearance?: number;
 }) {
   const { brand, model, modelHandle, generationHandle } = params;
+  const { height: screenHeight } = useLayout();
   const title = modelPageTitle(params);
   const colors = useColors();
   const [tab, setTab] = useState<Tab>('cars');
@@ -130,7 +145,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
       scrollRef.current?.scrollTo({ y: Math.max(0, tabsY - scrollClearance), animated: false });
     });
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const minContentHeight = tabsY ? tabsY - scrollClearance + SCREEN_HEIGHT : undefined;
+  const minContentHeight = tabsY ? tabsY - scrollClearance + screenHeight : undefined;
   const { data: firstCar } = useGetCarsQuery({ page: 0, limit: 1, make: brand.toLowerCase(), model: modelHandle, generation: generationHandle });
   const total = firstCar?.total;
   // For the counts on the tabs; the sections read the same cached lists.
@@ -141,6 +156,11 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
 
   // Members propose the description; admins review what's waiting, right here.
   const [editing, setEditing] = useState(false);
+  // The ⋯ beside the count: anyone can propose the page's text; an admin approves it.
+  const openMenu = () => Alert.alert(modelShortTitle(params), undefined, [
+    { text: profile?.description ? 'Suggest an edit' : 'Add model description', onPress: () => setEditing(true) },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
   const isAdmin = useAppSelector((s) => s.auth.userInfo?.accountType === 'admin');
   const { data: proposals } = useGetModelProposalsQuery(
     { make: brand, model: modelHandle, generation: generationHandle },
@@ -220,33 +240,43 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
   const header = (
     <>
       {/* ── The banner — shared with the make's page ── */}
-      <PageBanner photo={banner} overlay={bannerOverlay} />
+      {/* The way back up, just under the floating header: a small pill to
+          the make, as the make's page has to Brands. */}
+      <PageBanner
+        photo={banner}
+        tall
+        overlay={(
+          <View style={[styles.backRow, { paddingTop: scrollClearance + 8 }]}>
+            {bannerOverlay}
+    {crumbs.map((c) => (
+      <TouchableOpacity
+        key={c.label}
+        style={styles.backPill}
+        onPress={c.onPress}
+        activeOpacity={0.75}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={`Back to ${c.label}`}
+      >
+        <ChevronLeft size={14} color={COLOR_WHITE} strokeWidth={2.4} />
+        <Text style={styles.backPillText} numberOfLines={1}>{`Back to ${c.label}`}</Text>
+      </TouchableOpacity>
+    ))}
+          </View>
+        )}
+      />
 
       <View style={styles.intro}>
-        {/* ── The way back up ── */}
-        <View style={styles.crumbs}>
-          {crumbs.map((c, i) => (
-            <React.Fragment key={c.label}>
-              {i > 0 && <ChevronRight size={13} color={colors.grey} />}
-              <TouchableOpacity
-                style={[styles.crumb, { borderColor: colors.border }]}
-                onPress={c.onPress}
-                activeOpacity={0.75}
-                accessibilityRole="link"
-                accessibilityLabel={`Back to ${c.label}`}
-              >
-                <Text style={[styles.crumbText, { color: colors.fg }]} numberOfLines={1}>{c.label}</Text>
-              </TouchableOpacity>
-            </React.Fragment>
-          ))}
-        </View>
 
-        {/* ── The name, and how many ── */}
+        {/* ── The name with its bookmark right after it, and how many at the end — the make's page's row ── */}
         <View style={styles.titleRow}>
-          {/* In place, with no header to carry it: the bookmark leads the name. */}
-          {!navigation && (
-            <View style={styles.titleBookmark}>
+          <View style={styles.titleName}>
+            {/* Without the make — the pill just above already says it. */}
+            <Text style={[styles.title, { color: colors.fg }]} numberOfLines={2}>{modelShortTitle(params)}</Text>
+            {/* On a pushed screen the stack's header carried it; there's none now. */}
+            {!navigation && (
               <ModelBookmarkButton
+                large
                 make={brand}
                 model={model}
                 modelHandle={modelHandle}
@@ -254,16 +284,27 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
                 generationHandle={generationHandle}
                 standalone={params.standalone}
               />
-            </View>
-          )}
-          {/* Without the make — the trail just above already says it. */}
-          <Text style={[styles.title, { color: colors.fg }]} numberOfLines={2}>{modelShortTitle(params)}</Text>
-          {total != null && (
-            <View style={styles.count} accessibilityLabel={`${total} ${total === 1 ? 'car' : 'cars'}`}>
-              <Car size={13} color={COLOR_WHITE} strokeWidth={2.2} />
-              <Text style={styles.countText}>{total}</Text>
-            </View>
-          )}
+            )}
+          </View>
+          <View style={styles.titleEnd}>
+            {total != null && (
+              <View style={styles.count} accessibilityLabel={`${total} ${total === 1 ? 'car' : 'cars'}`}>
+                <Car size={15} color={colors.fg} strokeWidth={2.2} />
+                <Text style={[styles.countText, { color: colors.fg }]}>{total}</Text>
+              </View>
+            )}
+            {/* More: the page's own actions — suggesting its description. */}
+            <TouchableOpacity
+              style={styles.moreBtn}
+              onPress={openMenu}
+              hitSlop={10}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="More options"
+            >
+              <MoreVertical size={20} color={colors.fg} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* ── About it ── */}
@@ -296,19 +337,6 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
         ) : null}
       </View>
 
-      {/* Anyone can propose the text; an admin approves it. */}
-      <TouchableOpacity
-        style={[styles.suggestBtn, { borderColor: colors.border }]}
-        onPress={() => setEditing(true)}
-        activeOpacity={0.75}
-        accessibilityRole="button"
-      >
-        <Pencil size={13} color={colors.fg} strokeWidth={2.2} />
-        <Text style={[styles.suggestText, { color: colors.fg }]}>
-          {profile?.description ? 'Suggest an edit' : 'Add model description'}
-        </Text>
-      </TouchableOpacity>
-
       {/* An admin sees what's waiting for this page, to approve or reject. */}
       {isAdmin && proposals?.map((p) => <ProposalReview key={p.internal_id} proposal={p} />)}
 
@@ -327,6 +355,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
         <View style={styles.tabsScroll}>
           <Tabs
             variant="filter"
+            inset={PAGE_GUTTER}
             items={tabs.map((t) => ({ key: t.key, label: t.label, count: t.count || undefined, red: t.red }))}
             value={tab}
             onChange={(k) => pickTab(k as Tab)}
@@ -346,6 +375,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
       />
       {tab === 'cars' ? (
         <CarMosaic
+          gutter={PAGE_GUTTER}
           make={brand} model={modelHandle} generation={generationHandle}
           header={header} emptyTitle={`No ${title}s yet`} onScroll={onScroll}
           scrollRef={scrollRef}
@@ -362,7 +392,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
           {/* A plain View, which never grows — see CarMosaic. */}
           <View>{header}</View>
           {tab === 'videos'
-            ? <TaggedProVideosShelf params={videoParams} />
+            ? <TaggedProVideosShelf params={videoParams} inset={PAGE_GUTTER} />
             : tab === 'groups'
             ? <CarGroupsRow make={brand} model={model} layout="list" />
             : <ModelPostsSection kind={tab === 'discussion' ? 'discussion' : 'resource'} make={brand} model={model} />}
@@ -430,26 +460,30 @@ function ProposalReview({ proposal }: { proposal: ModelProposal }) {
 }
 
 const styles = StyleSheet.create({
-  titleBookmark: { marginRight: 2 },
 
   // Pulled well up over the banner's faded foot — the trail and the title
   // sit on the photo, not under it.
-  intro: { paddingHorizontal: GUTTER + 8, marginTop: -PAGE_BANNER_OVERLAP, gap: 10 },
-  crumbs: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  // Small outlined pills, as the other outline buttons (Add car, View channel).
-  crumb: {
-    paddingHorizontal: 11, paddingVertical: 5, borderRadius: PILL_RADIUS, borderWidth: 1,
-    backgroundColor: 'rgba(10,10,10,0.55)',
+  intro: { paddingHorizontal: PAGE_GUTTER, marginTop: -PAGE_BANNER_OVERLAP, gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  titleName: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  titleEnd: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  moreBtn: { paddingHorizontal: 4, paddingVertical: 6 },
+  backRow: { paddingHorizontal: PAGE_GUTTER, gap: 8, alignItems: 'flex-start' },
+  // Back to the make: the make page's pill back to Brands.
+  backPill: {
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4,
+    height: 28, paddingLeft: 8, paddingRight: 12, borderRadius: 999,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(0,0,0,0.5)',
   },
-  crumbText: { fontSize: 12.5, fontFamily: FONT_INTER.semibold },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  backPillText: { fontSize: 13, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, maxWidth: 220 },
   title: { flexShrink: 1, fontSize: 28, fontFamily: FONT_INTER.bold, letterSpacing: -0.5 },
+  // The make page's count: a bubble on a 30% black.
   count: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: PILL_RADIUS,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 11, paddingVertical: 6, borderRadius: PILL_RADIUS,
+    backgroundColor: 'rgba(0,0,0,0.3)',
   },
-  countText: { fontSize: 13, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
+  countText: { fontSize: 14, fontFamily: FONT_INTER.extrabold },
 
   description: { fontSize: 14, lineHeight: 20 },
   // Same box as the real one, invisible and out of flow.
@@ -458,21 +492,15 @@ const styles = StyleSheet.create({
   more: { fontFamily: FONT_INTER.bold, textDecorationLine: 'underline' },
 
   // Tiles in a row that scrolls — a stat each, the label over the value.
-  stats: { gap: 8, paddingHorizontal: GUTTER + 8, paddingTop: 14 },
+  stats: { gap: 8, paddingHorizontal: PAGE_GUTTER, paddingTop: 14 },
   // As wide as its value on one line — the row scrolls, so a tile can widen
   // rather than wrap — up to a cap, past which the value ends in "…".
 
   // Outlined, like the page's other small buttons.
-  suggestBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
-    marginHorizontal: GUTTER + 8, marginTop: 12,
-    paddingHorizontal: 12, paddingVertical: 7, borderRadius: PILL_RADIUS, borderWidth: 1,
-  },
-  suggestText: { fontSize: 13, fontFamily: FONT_INTER.semibold },
 
   // An admin's review card — outlined, set apart from the page's own text.
   review: {
-    marginHorizontal: GUTTER + 8, marginTop: 12, padding: 12, gap: 10,
+    marginHorizontal: PAGE_GUTTER, marginTop: 12, padding: 12, gap: 10,
     borderRadius: 14, borderWidth: 1, borderStyle: 'dashed',
   },
   reviewWho: { fontSize: 13, fontFamily: FONT_INTER.semibold },

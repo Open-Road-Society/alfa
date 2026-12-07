@@ -9,6 +9,7 @@ import { X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
 import { HomeIndicatorSpacer } from '../../keyboard/useKeyboardPadding';
+import { useLayout } from 'gandini';
 import { PortalHost } from '../Portal';
 import { KeyboardHandledAbove } from '../../keyboard/FormScrollView';
 import { COLOR_WHITE, PANE_BG, PANE_SCRIM, PANE_OPEN_MS, SHEET_RADIUS } from '../../constants/config';
@@ -124,7 +125,10 @@ interface SharedModalProps {
    * spacer under it — the content pads its own foot for the device's UI.
    */
   edgeToEdge?: boolean;
-  /** The fade under the title row — off where something pinned sits right under it. */
+  /**
+   * The fade under the title row — off where something pinned sits right
+   * under it. With `hideHeader`, the fade under the floating grabber too.
+   */
   headFade?: boolean;
   /**
    * Stop following the keyboard — for a pane with another pane open over it
@@ -165,6 +169,9 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
   const [rendered, setRendered] = useState(false);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  // On a tablet the sheet keeps to the content column, centred, rather than spanning the window.
+  const { isPhone, column } = useLayout();
+  const sheetWidth = isPhone ? undefined : { width: column, alignSelf: 'center' as const };
 
 
   useEffect(() => {
@@ -256,12 +263,13 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
             has risen a little past its place. */}
         <Animated.View
           pointerEvents="none"
-          style={[styles.overshootFill, bgStyle, { opacity: slideY.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }) }]}
+          style={[styles.overshootFill, bgStyle, !isPhone && { left: undefined, right: undefined, width: column, alignSelf: 'center' }, { opacity: slideY.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }) }]}
         />
         <Animated.View
           style={[
             styles.sheet,
             bgStyle,
+            sheetWidth,
             heightRatio
               // A flex basis that can shrink, not a fixed height: the stack
               // pads itself by the keyboard, and a fixed height ignored that
@@ -288,7 +296,7 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
             }
             onLayout={overlay ? (e) => setHeadH(Math.round(e.nativeEvent.layout.height)) : undefined}
           >
-            {hideHeader ? (
+            {hideHeader && headFade ? (
               <LinearGradient
                 colors={fadeColors(bg)}
                 locations={FADE_LOCATIONS}

@@ -1,13 +1,14 @@
 import React from 'react';
 import { SectionHeader } from 'gandini';
 import {
-  View, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, ScrollView, TouchableOpacity, StyleSheet,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import FeedItemCard from '../cards/FeedItemCard';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import type { Post } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -16,8 +17,6 @@ export const POLL_SHELF_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
 const ROW_PAD_LEFT = 12;
-/** The route shelf's width: room for the question and its options, with the next card peeking. */
-const CARD_WIDTH = Math.min(Dimensions.get('window').width * 0.86, 360);
 
 /**
  * A shelf of a member's polls — the posts of theirs that ask a question.
@@ -46,6 +45,8 @@ export default function PollShelf({
   onViewAll: () => void;
 }) {
   const colors = useColors();
+  // The route shelf's width: room for the question and its options, with the next card peeking.
+  const cardWidth = useCardWidth(0.86, 360);
 
   // Nothing to show is nothing to say — a member without polls gets no
   // section, not an empty one.
@@ -72,7 +73,7 @@ export default function PollShelf({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
-        snapToInterval={CARD_WIDTH + CARD_GAP}
+        snapToInterval={cardWidth + CARD_GAP}
         snapToAlignment="start"
         decelerationRate="fast"
       >
@@ -80,7 +81,7 @@ export default function PollShelf({
           /* The feed card takes whatever width it's given; here it's given
              the shelf's. It brings its own ground and corners — the same
              ones it has in the feed — so nothing is drawn around it. */
-          <View key={post.internal_id} style={styles.item}>
+          <View key={post.internal_id} style={{ width: cardWidth }}>
             <FeedItemCard
               post={post}
               onPress={() => onPostPress(post)}
@@ -106,7 +107,6 @@ const styles = StyleSheet.create({
   viewAllText: { fontSize: 13, fontFamily: FONT_INTER.bold },
 
   row:  { paddingLeft: ROW_PAD_LEFT, gap: CARD_GAP },
-  item: { width: CARD_WIDTH },
   // The row's own inset on both sides.
   single: { paddingHorizontal: ROW_PAD_LEFT },
 });

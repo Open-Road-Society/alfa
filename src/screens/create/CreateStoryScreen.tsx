@@ -1,12 +1,13 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import {
-  View, TouchableOpacity, StyleSheet, Alert, StatusBar, ActivityIndicator, Dimensions,
+  View, TouchableOpacity, StyleSheet, Alert, StatusBar, ActivityIndicator,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { getThumbnailAsync } from 'expo-video-thumbnails';
+import { applyOrientationRule } from '../../utils/orientation';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,7 +24,6 @@ import { FONT_INTER } from '../../constants/fonts'
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
 const MAX_DURATION = 30;
-const { width: SW, height: SH } = Dimensions.get('window');
 
 // ─── Progress bar ─────────────────────────────────────────────────────────────
 
@@ -133,7 +133,8 @@ export default function CreateStoryScreen() {
   useEffect(() => {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
     return () => {
-      ScreenOrientation.unlockAsync().catch(() => {});
+      // Not unlock: on a phone that would let the whole app turn. Back to the app's rule.
+      applyOrientationRule();
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);

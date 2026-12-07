@@ -1,15 +1,16 @@
 import React from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { useLayout } from 'gandini';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Car } from 'lucide-react-native';
 import { useColors } from '../../hooks/useColors';
 import { COLOR_DARK_GREY } from '../../constants/config';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
-
 /** The banner photo's height — behind the status bar and the header's buttons too. */
-export const PAGE_BANNER_H = Math.round(SCREEN_WIDTH * 0.85);
+function usePageBannerHeight(tall?: boolean) {
+  return Math.round(useLayout().width * (tall ? 1.15 : 0.85));
+}
 /**
  * How far a page's content is pulled up over the banner — the title and what
  * follows it sit on the photo, not under it. Give the content
@@ -26,15 +27,18 @@ export const PAGE_BANNER_OVERLAP = 180;
  * `overlay` is laid over the top of the photo and scrolls away with it — the
  * Cars tab's breadcrumb trail.
  */
-export default function PageBanner({ photo, overlay, ground }: {
+export default function PageBanner({ photo, overlay, ground, tall }: {
   photo?: string | null;
+  /** Taller: a make's page, which has its own screen's whole top to fill. */
+  tall?: boolean;
   overlay?: React.ReactNode;
   /** The page's ground, which the foot fades into. The app's own by default. */
   ground?: string;
 }) {
   const colors = useColors();
+  const height = usePageBannerHeight(tall);
   return (
-    <View style={styles.banner}>
+    <View style={[styles.banner, { height }]}>
       {photo ? (
         <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
       ) : (
@@ -63,7 +67,7 @@ export default function PageBanner({ photo, overlay, ground }: {
 }
 
 const styles = StyleSheet.create({
-  banner:  { width: '100%', height: PAGE_BANNER_H, backgroundColor: COLOR_DARK_GREY },
+  banner:  { width: '100%', backgroundColor: COLOR_DARK_GREY },
   blank:   { alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', left: 0, right: 0, top: 0 },
   top:     { position: 'absolute', left: 0, right: 0, top: 0, height: 130 },

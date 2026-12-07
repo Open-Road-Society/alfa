@@ -7,7 +7,7 @@ import FormScrollView from '../../keyboard/FormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import Button from '../../components/ui/Button';
-import { TextField } from 'gandini';
+import { TextField, CONTENT_WIDTH } from 'gandini';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { CONFIG } from '../../constants/config';
@@ -83,7 +83,8 @@ export default function ForgotPasswordScreen({ navigation }: AuthScreenProps<'Fo
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24 },
+  // On a tablet, a drawer's width, centred.
+  container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24, width: '100%', maxWidth: CONTENT_WIDTH.drawer, alignSelf: 'center' },
   backBtn: { marginBottom: 24 },
   back: { fontSize: 14, color: colors.primaryAlt, fontFamily: FONT_INTER.semibold },
   title: { fontSize: 26, fontFamily: FONT_INTER.bold, marginBottom: 8 },

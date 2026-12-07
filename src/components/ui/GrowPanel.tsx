@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, StyleSheet, Modal, Pressable, Animated, Easing, Dimensions,
+  View, StyleSheet, Modal, Pressable, Animated, Easing,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLayout } from 'gandini';
+import { usePanelWidth } from '../../hooks/usePanelWidth';
 import { COLOR_BLACK, PANE_BG, PANE_SCRIM } from '../../constants/config';
 
 /** A rectangle in window coordinates — where a button was when it was pressed. */
@@ -116,15 +118,16 @@ export default function GrowPanel({
   contentFade?: { delay?: number; duration?: number };
 }) {
   const insets = useSafeAreaInsets();
-  const { width: screenW, height: screenH } = Dimensions.get('window');
+  // Live, so the panel follows rotation and split view / window resizing.
+  const { width: screenW, height: screenH } = useLayout();
 
-  // Nine tenths of the screen, or less when the content asked for less — and
+  // Nine tenths of the screen (width capped on wide windows, see usePanelWidth), or less when the content asked for less — and
   // never under the status bar, where on a short phone the centred top edge
   // would be.
   const [fit, setFit] = useState<number | null>(null);
   const fitHeight = useCallback((h: number) => setFit((prev) => (prev != null && Math.abs(prev - h) < 1 ? prev : h)), []);
   const maxH = screenH * GROW_PANEL_RATIO;
-  const panelW = screenW * GROW_PANEL_RATIO;
+  const panelW = usePanelWidth();
   const panelH = fit != null ? Math.min(maxH, Math.max(MIN_FIT_H, fit)) : maxH;
   const panelX = (screenW - panelW) / 2;
   const panelY = Math.max(insets.top + 8, (screenH - panelH) / 2);

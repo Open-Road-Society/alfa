@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import CarGridItem from './CarGridItem';
+import { useLayout } from 'gandini';
 import CarSummaryModal from './CarSummaryModal';
 import EmptyState from '../ui/EmptyState';
 import type { SummaryOrigin } from '../ui/SummaryModal';
@@ -23,7 +24,9 @@ const PAGE_SIZE = 12;
  *
  * A tap opens the car's summary over the page, as on the Cars screen.
  */
-export default function CarMosaic({ make, model, generation, header, footer, emptyTitle, onScroll, scrollRef, minContentHeight }: {
+export default function CarMosaic({ make, model, generation, header, footer, emptyTitle, onScroll, scrollRef, minContentHeight, gutter = 8 }: {
+  /** The grid's side margin — a page's own gutter, so the cards line up with what's above them. */
+  gutter?: number;
   /** A make's display value or handle — the listing matches either. */
   make: string;
   /** One model's handle, to narrow to it. */
@@ -46,6 +49,7 @@ export default function CarMosaic({ make, model, generation, header, footer, emp
   minContentHeight?: number;
 }) {
   const colors = useColors();
+  const { isPhone } = useLayout();
   const [page, setPage] = useState(0);
   const [cars, setCars] = useState<GarageCar[]>([]);
   const [summary, setSummary] = useState<{ carId: string; origin: SummaryOrigin | null } | null>(null);
@@ -110,13 +114,16 @@ export default function CarMosaic({ make, model, generation, header, footer, emp
             ? <ActivityIndicator size="large" color={colors.primaryAlt} style={{ marginTop: 40 }} />
             : <EmptyState title={emptyTitle} message="Be the first to add one." />
         ) : (
-          <View style={styles.mosaic}>
+          <View style={[styles.mosaic, { paddingHorizontal: gutter }]}>
             {[0, 1].map((col) => (
               <View key={col} style={styles.column}>
                 {cars.filter((_, i) => i % 2 === col).map((item) => (
                   <CarGridItem
                     key={item.internal_id}
                     item={item}
+                    // On a phone the make is the page: just each car's name,
+                    // small, and its owner's photo. An iPad keeps the full cards.
+                    compact={isPhone}
                     onPress={(origin) => setSummary({ carId: item.internal_id, origin })}
                   />
                 ))}

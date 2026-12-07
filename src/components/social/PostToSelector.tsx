@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, ScrollView, StyleSheet, Dimensions, type LayoutChangeEvent } from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Check, ChevronDown, ChevronUp, Globe, Users } from 'lucide-react-native';
 import { Checkbox } from 'gandini';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
 import { COMMON_RADIUS, SURFACE_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
@@ -20,8 +21,6 @@ const CARD_GAP = 8;
  * of them left the third card with nothing to peek with.
  */
 const CARD_FRACTION = 0.34;
-/** Before the first layout has reported a width. */
-const FALLBACK_WIDTH = Math.round(Dimensions.get('window').width * CARD_FRACTION);
 /** One height for every card, so a long group name doesn't make its card taller. */
 const CARD_HEIGHT = 96;
 /** The scrolling row's: shorter, since it's one line of a longer form. */
@@ -64,9 +63,11 @@ export function ChoiceCardRow({ items, bleed = 0, layout = 'row' }: {
   const colors = useColors();
   const brand = useBrandColor();
   const [rowWidth, setRowWidth] = useState(0);
+  // Before the first layout has reported a width.
+  const fallbackWidth = useCardWidth(CARD_FRACTION);
   const cardWidth = layout === 'grid'
-    ? (rowWidth > 0 ? Math.floor((rowWidth - CARD_GAP) / 2) : FALLBACK_WIDTH)
-    : (rowWidth > 0 ? Math.round(rowWidth * CARD_FRACTION) : FALLBACK_WIDTH);
+    ? (rowWidth > 0 ? Math.floor((rowWidth - CARD_GAP) / 2) : fallbackWidth)
+    : (rowWidth > 0 ? Math.round(rowWidth * CARD_FRACTION) : fallbackWidth);
   // Sized against the space inside the padding, as before the row bled out.
   const onLayout = (e: LayoutChangeEvent) => setRowWidth(e.nativeEvent.layout.width - bleed * 2);
 

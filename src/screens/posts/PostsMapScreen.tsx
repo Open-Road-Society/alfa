@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, Platform, TouchableOpacity, ScrollView, Dimensions, Alert, Linking, type LayoutChangeEvent,
+  View, StyleSheet, Platform, TouchableOpacity, ScrollView, Alert, Linking, type LayoutChangeEvent,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import AddressField from '../../components/AddressField';
@@ -18,6 +18,7 @@ import { useInputSurface, INPUT_TEXT_STYLE } from '../../components/ui/FormInput
 import { PlacePostRow } from '../../components/social/PlacePostsModal';
 import { useGetPostMapPlacesQuery, useGetPostsQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
+import { useLayout } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, FORM_RADIUS, GUTTER } from '../../constants/config';
@@ -79,9 +80,6 @@ const WHO_OPTIONS: { key: Who; label: string }[] = [
   { key: 'mine', label: 'Mine' },
 ];
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
-/** A card in the place's carousel: the width less a peek of the next one — EventsMap's measure. */
-const PEEK_CARD_W = SCREEN_WIDTH - 24 - 36;
 const PEEK_GAP = 10;
 
 const postsLabel = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`;
@@ -89,6 +87,9 @@ const postsLabel = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`;
 export default function PostsMapScreen() {
   const navigation = useNavigation<any>();
   const colors = useColors();
+  const { width: screenWidth } = useLayout();
+  /** A card in the place's carousel: the width less a peek of the next one — EventsMap's measure. */
+  const peekCardW = screenWidth - 24 - 36;
   const inputSurface = useInputSurface();
   const brand = useBrandColor();
   const insets = useSafeAreaInsets();
@@ -184,14 +185,21 @@ export default function PostsMapScreen() {
       } catch {
         // Nothing cached is the common case, not a failure.
       }
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const here = await Promise.race([
           Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out')), 10000)),
+          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), 10000); }),
         ]);
         go(here.coords.latitude, here.coords.longitude);
       } catch (err) {
-        console.warn('[posts map] no location fix:', err);
+        // Timing out is expected (no location on a simulator, or indoors) and
+        // the map copes, so it isn't worth a warning; anything else is.
+        if (!(err instanceof Error && err.message === 'timed out')) {
+          console.warn('[posts map] no location fix:', err);
+        }
+      } finally {
+        clearTimeout(timer);
       }
     })();
     return () => { cancelled = true; };
@@ -511,7 +519,7 @@ export default function PostsMapScreen() {
             EventsMap. The place's name and count sit just above. */}
         {selected && (
           <View style={[styles.foot, { bottom: footBottom }]} pointerEvents="box-none">
-            <View style={[styles.placeLabel, styles.mapShadow, { backgroundColor: colors.card }]}>
+            <View style={[styles.placeLabel, styles.mapShadow, { maxWidth: screenWidth - 24, backgroundColor: colors.card }]}>
               <MapPin size={13} color={brand} strokeWidth={2.4} />
               <Text style={[styles.placeName, { color: colors.fg }]} numberOfLines={1}>{selected.name}</Text>
               <Text style={[styles.placeCount, { color: colors.grey }]}>{postsLabel(selected.count)}</Text>
@@ -525,11 +533,11 @@ export default function PostsMapScreen() {
                 style={styles.carousel}
                 contentContainerStyle={styles.carouselRow}
                 showsHorizontalScrollIndicator={false}
-                snapToInterval={PEEK_CARD_W + PEEK_GAP}
+                snapToInterval={peekCardW + PEEK_GAP}
                 snapToAlignment="start"
                 decelerationRate="fast"
               >
-                {placePosts.map((p) => postRow(p, PEEK_CARD_W))}
+                {placePosts.map((p) => postRow(p, peekCardW))}
               </ScrollView>
             ) : (
               <View style={[styles.single]}>
@@ -601,7 +609,7 @@ const styles = StyleSheet.create({
   foot: { position: 'absolute', left: 0, right: 0, zIndex: 6 },
   placeLabel: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    alignSelf: 'flex-start', maxWidth: SCREEN_WIDTH - 24,
+    alignSelf: 'flex-start',
     marginLeft: 12, paddingHorizontal: 12, paddingVertical: 6,
   },
   placeName:  { fontSize: 13, fontFamily: FONT_INTER.bold, flexShrink: 1 },

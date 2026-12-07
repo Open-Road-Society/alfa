@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, FlatList, Linking, Dimensions,
+  View, StyleSheet, ScrollView, TouchableOpacity, FlatList, Linking,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
@@ -31,8 +31,8 @@ import { useViewableIds } from '../../hooks/useViewableIds';
 import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { openInMaps } from '../../utils/openInMaps';
+import { usePagerWidth } from '../../hooks/usePagerWidth';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 type Tab = 'info' | 'posts';
 
 // Reached only as the root "EventDetailModal" route now — the society stack's
@@ -43,6 +43,8 @@ export default function EventDetailScreen({ route }: { route: { params: { eventI
   const colors = useColors();
   const [tab, setTab] = useState<Tab>('info');
   const [galleryIndex, setGalleryIndex] = useState(0);
+  // The gallery pages by its own measured width.
+  const pager = usePagerWidth();
 
   const { data: event, isLoading, refetch } = useGetEventQuery(eventId);
   const refreshControl = useRefreshControl(refetch);
@@ -77,14 +79,15 @@ export default function EventDetailScreen({ route }: { route: { params: { eventI
             keyExtractor={(g, i) => g.internal_id ?? g.filename ?? String(i)}
             horizontal
             pagingEnabled
+            onLayout={pager.onLayout}
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(e) => {
-              setGalleryIndex(Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH));
+              setGalleryIndex(pager.pageOf(e));
             }}
             renderItem={({ item }) => (
               <Image
                 source={{ uri: imageUrl(item.filename) ?? undefined }}
-                style={{ width: SCREEN_WIDTH, aspectRatio: 16 / 9 }}
+                style={{ width: pager.width, aspectRatio: 16 / 9 }}
                 contentFit="cover"
               />
             )}
@@ -98,7 +101,7 @@ export default function EventDetailScreen({ route }: { route: { params: { eventI
           )}
         </View>
       ) : (
-        <View style={[{ width: SCREEN_WIDTH, aspectRatio: 16 / 9 }, styles.imagePlaceholder]} />
+        <View style={[{ width: pager.width, aspectRatio: 16 / 9 }, styles.imagePlaceholder]} />
       )}
 
       {/* Title + meta */}

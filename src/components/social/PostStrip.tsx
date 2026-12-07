@@ -24,7 +24,7 @@ import { POST_TYPES } from '../../constants/postTypes';
 import { COLOR_BLACK, COLOR_GRAY_160 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { SpotDateBadge } from '../feed/SpotResultBody';
-import { pairCardWidth } from '../cars/CarShelf';
+import { usePairCardWidth } from '../cars/CarShelf';
 
 /** As many as fit before "View all" is the better answer. */
 export const STRIP_PREVIEW_COUNT = 6;
@@ -147,7 +147,8 @@ export default function PostStrip({
   body?: React.ReactNode;
 }) {
   const split = splitPair && posts.length === 2;
-  const cardWidth = split ? pairCardWidth(ROW_PAD_LEFT) : givenWidth;
+  const pairWidth = usePairCardWidth(ROW_PAD_LEFT);
+  const cardWidth = split ? pairWidth : givenWidth;
   const colors = useColors();
   const brand = useBrandColor();
 

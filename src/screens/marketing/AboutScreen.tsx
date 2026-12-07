@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Modal, FlatList, StatusBar, SafeAreaView as RNSafeAreaView, type ImageSourcePropType,
+  View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, StatusBar, SafeAreaView as RNSafeAreaView, type ImageSourcePropType,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
@@ -18,12 +18,11 @@ import { ss } from '../../styles/shared';
 import { HISTORY_IMAGES } from './historyImages';
 import { FONT_INTER } from '../../constants/fonts'
 import { COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+import { useLayout } from 'gandini';
+import { usePagerWidth } from '../../hooks/usePagerWidth';
 
 // Two-column mosaic — the gutter is applied on both sides and between columns.
 const MOSAIC_GUTTER = 8;
-const MOSAIC_COL_WIDTH = (SCREEN_WIDTH - MOSAIC_GUTTER * 3) / 2;
 
 const PARAGRAPHS = [
   "The Open Road Society is an online home for car enthusiasts. We created a digital garage and community based in the northwest that lets you access local groups, meets, and drives. Creating your digital garage allows you to maintain historical records for your cars, as well as share mods, restorations, and photo shoots with your group of friends.",
@@ -107,6 +106,10 @@ function FounderBlock({ founder, flipped }: { founder: (typeof FOUNDERS)[number]
 
 function Lightbox({ index, onClose }: { index: number; onClose: () => void }) {
   const [current, setCurrent] = useState(index);
+  const { height } = useLayout();
+  const listRef = useRef<FlatList>(null);
+  // Pages are the list's own width, kept on the same photo through a resize.
+  const pager = usePagerWidth({ ref: listRef, index: current });
 
   return (
     <Modal visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -119,18 +122,20 @@ function Lightbox({ index, onClose }: { index: number; onClose: () => void }) {
           </TouchableOpacity>
         </View>
         <FlatList
+          ref={listRef}
+          onLayout={pager.onLayout}
           data={HISTORY_IMAGES}
           keyExtractor={(_item, i) => `history-${i}`}
           horizontal
           pagingEnabled
           initialScrollIndex={index}
           showsHorizontalScrollIndicator={false}
-          getItemLayout={(_d, i) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * i, index: i })}
-          onMomentumScrollEnd={(e) => setCurrent(Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH))}
+          getItemLayout={(_d, i) => ({ length: pager.width, offset: pager.width * i, index: i })}
+          onMomentumScrollEnd={(e) => setCurrent(pager.pageOf(e))}
           renderItem={({ item }) => (
             <Image
               source={item}
-              style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT - 120 }}
+              style={{ width: pager.width, height: height - 120 }}
               contentFit="contain"
             />
           )}
@@ -196,6 +201,7 @@ export default function AboutScreen() {
   const headerPad = useHeaderPad();
   const onScroll = useHeaderScroll(headerPad);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const { height } = useLayout();
 
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
@@ -208,7 +214,7 @@ export default function AboutScreen() {
         scrollEventThrottle={16}
       >
         {/* Marquee — runs to the top of the screen, under the floating header. */}
-        <View style={styles.marquee}>
+        <View style={[styles.marquee, { maxHeight: height * 0.6 }]}>
           <Image
             source={require('../../../assets/about/banner.jpg')}
             style={StyleSheet.absoluteFill}
@@ -250,7 +256,7 @@ const styles = StyleSheet.create({
   scroll:  { paddingBottom: 48 },
 
   marquee:       {
-    width: '100%', aspectRatio: 3 / 4, maxHeight: SCREEN_HEIGHT * 0.6,
+    width: '100%', aspectRatio: 3 / 4,
     borderBottomLeftRadius: 24, borderBottomRightRadius: 24, overflow: 'hidden',
   },
   marqueeScrim:  { position: 'absolute', top: 0, left: 0, right: 0, height: '45%' },
@@ -281,7 +287,8 @@ const styles = StyleSheet.create({
   historyGap: { height: 28 },
 
   mosaic:    { flexDirection: 'row', gap: MOSAIC_GUTTER, paddingHorizontal: MOSAIC_GUTTER },
-  mosaicCol: { width: MOSAIC_COL_WIDTH, gap: MOSAIC_GUTTER },
+  // Halves of the row, between its gutters.
+  mosaicCol: { flex: 1, gap: MOSAIC_GUTTER },
   mosaicImg: { width: '100%', borderRadius: 10 },
 
   lightboxSafe:   { flex: 1, backgroundColor: COLOR_BLACK },

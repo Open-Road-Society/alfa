@@ -342,14 +342,21 @@ export default function PhotographyScreen({
        * leave the map on the continent with no word why. Ten seconds is
        * plenty for a phone; past it, whatever the map already shows stands.
        */
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const here = await Promise.race([
           Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out')), 10000)),
+          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), 10000); }),
         ]);
         go(here.coords.latitude, here.coords.longitude);
       } catch (err) {
-        console.warn('[photography] no location fix:', err);
+        // Timing out is expected (no location on a simulator, or indoors) and
+        // the map copes, so it isn't worth a warning; anything else is.
+        if (!(err instanceof Error && err.message === 'timed out')) {
+          console.warn('[photography] no location fix:', err);
+        }
+      } finally {
+        clearTimeout(timer);
       }
     })();
     return () => { cancelled = true; };

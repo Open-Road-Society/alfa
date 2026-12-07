@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View, StyleSheet, ScrollView, Dimensions, TouchableOpacity,
+  View, StyleSheet, ScrollView, TouchableOpacity,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { useNavigation } from '@react-navigation/native';
 import { Wrench, Images } from 'lucide-react-native';
-import SummaryModal, { SUMMARY_WIDTH_RATIO, type SummaryOrigin } from '../ui/SummaryModal';
+import SummaryModal, { summaryPanelWidth, type SummaryOrigin } from '../ui/SummaryModal';
 import LikeButton from '../social/LikeButton';
 import CommentButton from '../social/CommentButton';
 import CommentsSheet from '../social/CommentsSheet';
@@ -17,9 +17,7 @@ import { stripHtml } from '../../utils/text';
 import type { GalleryItem } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
 import { COLOR_WHITE } from '../../constants/config';
-
-/** The panel's own width (SUMMARY_WIDTH_RATIO); its gallery matches so pages land square. */
-const PAGE_WIDTH = Dimensions.get('window').width * SUMMARY_WIDTH_RATIO;
+import { useLayout } from 'gandini';
 
 export interface CarItem {
   internal_id: string;
@@ -67,6 +65,9 @@ export default function CarItemSummaryModal({
   const c = useColors();
   const nav = useNavigation<any>();
   const [page, setPage] = useState(0);
+  /** The panel's own width (summaryPanelWidth); its gallery matches so pages land square. */
+  const { width: windowW, column } = useLayout();
+  const pageWidth = summaryPanelWidth(windowW, column);
   const [commentsOpen, setCommentsOpen] = useState(false);
   /**
    * One shape for the whole strip, taken from the first photo.
@@ -101,13 +102,13 @@ export default function CarItemSummaryModal({
                   pagingEnabled
                   showsHorizontalScrollIndicator={false}
                   onMomentumScrollEnd={(e) =>
-                    setPage(Math.round(e.nativeEvent.contentOffset.x / PAGE_WIDTH))}
+                    setPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth))}
                 >
                   {photos.map((g, i) => (
                     <Image
                       key={`${g.filename}_${i}`}
                       source={{ uri: imageUrl(g.filename)! }}
-                      style={[styles.photo, { aspectRatio: ratio }]}
+                      style={{ width: pageWidth, aspectRatio: ratio }}
                       contentFit="cover"
                       contentPosition="center"
                       transition={150}
@@ -194,7 +195,6 @@ export default function CarItemSummaryModal({
 }
 
 const styles = StyleSheet.create({
-  photo: { width: PAGE_WIDTH },
   dots: {
     position: 'absolute', left: 0, right: 0, bottom: 10,
     flexDirection: 'row', justifyContent: 'center', gap: 5,

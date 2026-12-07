@@ -1,20 +1,12 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ActivityIndicator, Dimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { useLayout } from 'gandini';
 import { Text } from '../../theme/Text';
 import { WebView } from 'react-native-webview';
 import { useColors } from '../../hooks/useColors';
 import { FONT_INTER } from '../../constants/fonts'
 import { COLOR_WHITE } from '../../constants/config';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-/**
- * How tall the form starts. Enough of the form to be obviously a form, and — on
- * the short ones — enough to fill in without scrolling anything at all.
- */
-const BASE_HEIGHT = Math.round(Math.min(720, SCREEN_HEIGHT * 0.8));
-/** A runaway page shouldn't turn the pane into an endless scroll. */
-const MAX_HEIGHT = Math.round(SCREEN_HEIGHT * 2.5);
 /** Within this of the box's own height, a measurement tells us nothing. */
 const SELF_SCROLL_TOLERANCE = 48;
 
@@ -61,7 +53,17 @@ const MEASURE_HEIGHT = `
  */
 export default function RallyRegistrationForm({ url }: { url: string }) {
   const colors = useColors();
-  const [height, setHeight] = useState(BASE_HEIGHT);
+  const { height: screenHeight } = useLayout();
+  /**
+   * How tall the form starts. Enough of the form to be obviously a form, and — on
+   * the short ones — enough to fill in without scrolling anything at all.
+   */
+  const baseHeight = Math.round(Math.min(720, screenHeight * 0.8));
+  /** A runaway page shouldn't turn the pane into an endless scroll. */
+  const maxHeight = Math.round(screenHeight * 2.5);
+  // What the page reported; until then, the base height, which follows the window.
+  const [reported, setHeight] = useState<number | null>(null);
+  const height = reported ?? baseHeight;
   // Only stop the inner scroll once the page has told us it fits.
   const [fitsContent, setFitsContent] = useState(false);
 
@@ -86,8 +88,8 @@ export default function RallyRegistrationForm({ url }: { url: string }) {
             // measurements that match the box leaves such a form scrolling
             // internally, which is the only thing that works for it.
             if (Math.abs(measured - height) <= SELF_SCROLL_TOLERANCE) return;
-            setHeight(Math.min(measured, MAX_HEIGHT));
-            setFitsContent(measured <= MAX_HEIGHT);
+            setHeight(Math.min(measured, maxHeight));
+            setFitsContent(measured <= maxHeight);
           }}
           renderLoading={() => (
             <View style={styles.loading}>

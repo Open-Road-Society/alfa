@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Modal, Pressable, Animated, Easing, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Modal, Pressable, Animated, Easing } from 'react-native';
+import { useLayout } from 'gandini';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLOR_BLACK, PANE_BG, PANE_SCRIM } from '../../constants/config';
 
@@ -35,8 +36,9 @@ export const appPush = new Animated.Value(0);
  * slides left as the panel comes in, by exactly the panel's width.
  */
 export function AppPushView({ children }: { children: React.ReactNode }) {
-  const { width } = useWindowDimensions();
-  const shift = width * SLIDE_PANEL_RATIO;
+  const { width, drawer } = useLayout();
+  // The app slides aside by the pane's width — capped like the pane (drawerWidth).
+  const shift = Math.min(width * SLIDE_PANEL_RATIO, drawer);
   const translateX = appPush.interpolate({ inputRange: [-1, 0, 1], outputRange: [shift, 0, -shift] });
   return <Animated.View style={[styles.fill, { transform: [{ translateX }] }]}>{children}</Animated.View>;
 }
@@ -62,9 +64,10 @@ export default function SlidePanel({ visible, onClose, side = 'right', fullBleed
   children: (api: { closeThen: (run?: () => void) => void; fitHeight: (h: number) => void }) => React.ReactNode;
 }) {
   const open = side === 'right' ? 1 : -1;
-  const { width } = useWindowDimensions();
+  const { width, drawer } = useLayout();
   const insets = useSafeAreaInsets();
-  const paneW = Math.round(width * SLIDE_PANEL_RATIO);
+  // Nearly the phone's width; on a tablet no wider than a drawer (480), like murray's.
+  const paneW = Math.round(Math.min(width * SLIDE_PANEL_RATIO, drawer));
   /** Touchable once it's on its way in, not before — a pane still arriving mustn't eat a tap. */
   const [ready, setReady] = useState(false);
   const pending = useRef<(() => void) | null>(null);

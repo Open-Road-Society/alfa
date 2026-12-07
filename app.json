@@ -3,7 +3,7 @@
     "name": "Open Road Society",
     "slug": "alfa",
     "version": "2.0.3",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
@@ -122,7 +122,8 @@
       ],
       "expo-apple-authentication",
       "expo-splash-screen",
-      "react-native-compressor"
+      "react-native-compressor",
+      "./plugins/withPhonePortrait"
     ],
     "scheme": "openroadsociety",
     "extra": {

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert as RNAlert,
-  Dimensions,
 } from 'react-native';
 import { Text } from '../../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
@@ -26,6 +25,7 @@ import { ProUpsellModal } from '../../pro/ProUpsell';
 import type { SummaryOrigin } from '../../ui/SummaryModal';
 import { useColors } from '../../../hooks/useColors';
 import { useBrandColor } from '../../../hooks/useBrandColor';
+import { useCardWidth } from '../../../hooks/useCardWidth';
 import {
   COMMON_RADIUS, GUTTER, COLOR_BLACK, APP_BG, FORM_RADIUS,
 } from '../../../constants/config';
@@ -35,8 +35,6 @@ import type { SectionScreenProps } from '../types';
 
 /** How many current matches a watch shows — a glance, not the browse. */
 const MATCH_PREVIEW = 10;
-/** Narrow enough that the next card peeks out and says the row scrolls. */
-const MATCH_CARD_W = Math.min(Dimensions.get('window').width * 0.5, 220);
 
 /** The two marketplace events a watch can be on. */
 const WATCH_EVENTS: { key: 'listing_created' | 'want_created'; label: string; Icon: typeof Tag }[] = [
@@ -298,6 +296,8 @@ function WatchRow({ alert, meta, conditions, onToggle, onManage, onOpen }: {
 }) {
   const colors = useColors();
   const brand = useBrandColor();
+  // Narrow enough that the next card peeks out and says the row scrolls.
+  const matchCardW = useCardWidth(0.5, 220);
   const params = useMemo(() => matchParams(alert), [alert]);
   const { data, isFetching } = useGetListingsQuery(params);
   const matches = data?.entries ?? [];
@@ -348,12 +348,12 @@ function WatchRow({ alert, meta, conditions, onToggle, onManage, onOpen }: {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.shelf}
-          snapToInterval={MATCH_CARD_W + 10}
+          snapToInterval={matchCardW + 10}
           snapToAlignment="start"
           decelerationRate="fast"
         >
           {matches.map((listing) => (
-            <View key={listing.internal_id} style={{ width: MATCH_CARD_W }}>
+            <View key={listing.internal_id} style={{ width: matchCardW }}>
               <ListingCard
                 listing={listing}
                 conditions={conditions}

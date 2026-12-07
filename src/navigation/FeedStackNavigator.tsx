@@ -78,8 +78,10 @@ export default function FeedStackNavigator() {
       <Stack.Screen name="CarDetail" component={CarDetailScreen} options={{ headerShown: false }} />
       {/* Reached from the home screen's Cars tab — the Cars stack's pages, registered here too. */}
       <Stack.Screen name="Brands" component={BrandsScreen} options={{ title: 'Browse Brands' }} />
-      <Stack.Screen name="BrandDetail" component={BrandDetailScreen} options={({ route }) => ({ title: route.params.brand })} />
-      <Stack.Screen name="ModelDetail" component={ModelDetailScreen} options={({ route }) => ({ title: modelPageTitle(route.params) })} />
+      {/* Make and model pages are their own screens, as a profile is: the
+          app's header over the banner, no stack title bar, no home tabs. */}
+      <Stack.Screen name="BrandDetail" component={BrandDetailScreen} options={({ route }) => ({ title: route.params.brand, headerShown: false })} />
+      <Stack.Screen name="ModelDetail" component={ModelDetailScreen} options={({ route }) => ({ title: modelPageTitle(route.params), headerShown: false })} />
       <Stack.Screen name="Marketplace" component={MarketplaceScreen} options={{ headerShown: false }} />
       {/* The PRO tab's Daily Games. On the game's own dark ground, and
           immersive (see immersiveScreens): the Guess button is pinned where

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, StyleSheet, FlatList, ScrollView, TouchableOpacity, RefreshControl, Dimensions,
+  View, StyleSheet, FlatList, ScrollView, TouchableOpacity, RefreshControl,
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
 import { Text } from '../../theme/Text';
@@ -40,9 +40,10 @@ import {
 import { FONT_INTER } from '../../constants/fonts'
 import { SkeletonGrid, SkeletonRow } from '../../components/ui/Skeleton';
 import GroupCard, { CARD_RADIUS } from '../../components/groups/GroupCard';
-import { SectionHeader } from 'gandini';
+import { SectionHeader, useLayout } from 'gandini';
 import MasonryGrid from '../../components/ui/MasonryGrid';
 import { usePhotoRatios } from '../../hooks/usePhotoRatios';
+import { useCardWidth } from '../../hooks/useCardWidth';
 
 /** What the filter row says is applied. */
 function regionButtonLabel(key: string | null) {
@@ -86,25 +87,24 @@ interface GroupFilterValue {
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 /** The shelf's side inset — the app's GUTTER, as every section here sits on. */
 const MY_SECTION_MARGIN = GUTTER;
 const MY_CARD_GAP = 8;
 /**
- * Every card on the shelf is this tall in its picture, and as wide as the
- * picture's shape makes it — so a wide banner isn't cropped to a tall card, nor
- * a tall one to a wide card. About what a 70%-wide 3:2 card stood at.
+ * Every card on the shelf is this tall in its picture (this share of the
+ * column), and as wide as the picture's shape makes it — so a wide banner
+ * isn't cropped to a tall card, nor a tall one to a wide card. About what a
+ * 70%-wide 3:2 card stood at.
  */
-const MY_BANNER_H = Math.round(SCREEN_WIDTH * 0.44);
+const MY_BANNER_FRACTION = 0.44;
 /** Until a picture's been read, and for a group with none: the 3:2 it was. */
 const MY_RATIO_FALLBACK = 3 / 2;
 /** How far a picture may stretch a card — never a sliver, never past the row. */
 const MY_RATIO_MIN = 0.8;
-/** The row's whole width — the widest any one card gets. */
-const MY_CARD_WIDTH_MAX = SCREEN_WIDTH - MY_SECTION_MARGIN * 2;
-const myCardWidth = (ratio: number | null) => Math.min(
-  MY_CARD_WIDTH_MAX,
-  Math.round(MY_BANNER_H * Math.max(MY_RATIO_MIN, ratio ?? MY_RATIO_FALLBACK)),
+/** `max` is the row's whole width — the widest any one card gets. */
+const myCardWidth = (ratio: number | null, bannerH: number, max: number) => Math.min(
+  max,
+  Math.round(bannerH * Math.max(MY_RATIO_MIN, ratio ?? MY_RATIO_FALLBACK)),
 );
 /** The list's one item — the whole masonry grid (as FindsFeed's). */
 const GRID = ['grid'];
@@ -197,7 +197,9 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
   );
   // The shelf's cards are one height, each as wide as its picture's shape.
   const myRatios = usePhotoRatios(userGroups.map((g) => firstGalleryUrl(g.banners) ?? firstGalleryUrl(g.gallery)));
-  const myWidths = myRatios.map(myCardWidth);
+  const myBannerH = useCardWidth(MY_BANNER_FRACTION);
+  const myCardMax = useLayout().column - MY_SECTION_MARGIN * 2;
+  const myWidths = myRatios.map((r) => myCardWidth(r, myBannerH, myCardMax));
   const mySnaps = myWidths.reduce<number[]>((acc, w, i) => (i ? [...acc, acc[i - 1] + myWidths[i - 1] + MY_CARD_GAP] : [0]), []);
 
   const { data, isFetching, isLoading: allGroupsLoading, refetch } = useGetGroupsQuery({ page, limit: 20 });
@@ -313,7 +315,7 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
                         <GroupCard
                           group={item}
                           role={item.membership?.member_type === 'admin' ? 'admin' : 'member'}
-                          bannerRatio={myWidths[i] / MY_BANNER_H}
+                          bannerRatio={myWidths[i] / myBannerH}
                           hideSubtitle
                           onPress={() => goToGroup(item.internal_id)}
                         />

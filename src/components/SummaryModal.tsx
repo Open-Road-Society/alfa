@@ -15,7 +15,7 @@ import { COMMON_RADIUS } from '../theme/radius';
 import { FONT_INTER } from '../theme/fonts';
 
 import { COLOR_BLACK } from 'gandini/tokens';
-import { Button } from 'gandini';
+import { Button, useLayout } from 'gandini';
 import type { IconName } from 'gandini';
 
 /** The rectangle a summary grows out of, in window coordinates. */
@@ -137,7 +137,15 @@ export function SummaryTouchable({
  * out to it — a two-up grid sizes its cards from this.
  */
 export const SUMMARY_WIDTH_RATIO = 0.95;
-const WIDTH_RATIO = SUMMARY_WIDTH_RATIO;
+
+/**
+ * The panel's width in a window this wide: nearly all of a phone; on a
+ * tablet, no wider than the content column (gandini's CONTENT_WIDTH). Shared
+ * with anything inside it that has to match it — a gallery paging by it.
+ */
+export function summaryPanelWidth(windowWidth: number, column: number): number {
+  return Math.min(windowWidth * SUMMARY_WIDTH_RATIO, column);
+}
 /** The close button's edge, and so how far above the panel it sits. */
 const CLOSE_SIZE = 44;
 /** Space between the close button and the panel, and between it and the status bar. */
@@ -431,7 +439,8 @@ export default function SummaryModal({
   const scrollRef = useRef<ScrollView>(null);
   const scrollOffset = useRef(0);
 
-  const panelW = screenW * WIDTH_RATIO;
+  const { column } = useLayout();
+  const panelW = summaryPanelWidth(screenW, column);
   const panelX = (screenW - panelW) / 2;
   /**
    * Short enough that the close button, which sits above the panel, always

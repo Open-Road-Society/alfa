@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, StatusBar, Image, Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet, StatusBar, Image, Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text } from '../../theme/Text';
 import { FONT_INTER } from '../../constants/fonts';
@@ -22,8 +22,8 @@ import GaragePanel from '../cars/GaragePanel';
 import GarageThumbs, { garageThumbsWidth } from '../cars/GarageThumbs';
 import { useAppSelector } from '../../store/store';
 import { useGetUserGarageQuery, useGetLoggedInUserQuery } from '../../api/apiService';
-import SummaryModal, { type SummaryOrigin } from './SummaryModal';
 import BookmarksPanel from '../cars/BookmarksPanel';
+import SharedModal, { PANE_GRABBER_H } from './SharedModal';
 import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
 import MainTabs, { DENSE_TRACK_H, type MainTab } from './MainTabs';
 import type { AppStackParamList } from '../../navigation/types';
@@ -552,13 +552,17 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
   // Bookmarked models, from the live profile — the button appears with the first.
   const { data: me } = useGetLoggedInUserQuery(undefined, { skip: !isLoggedIn });
   // Posts and car models together — the button's panel has a tab for each.
-  const bookmarkCount = (me?.modelBookmarks?.length ?? 0) + (me?.postBookmarks?.length ?? 0) + (me?.carBookmarks?.length ?? 0);
+  const bookmarkCount = (me?.modelBookmarks?.length ?? 0) + (me?.makeBookmarks?.length ?? 0)
+    + (me?.postBookmarks?.length ?? 0) + (me?.carBookmarks?.length ?? 0);
   const bookmarksRef = useRef<View>(null);
-  const [bookmarks, setBookmarks] = useState<{ origin: SummaryOrigin | null } | null>(null);
-  const openBookmarks = useCallback(() => {
-    const node = bookmarksRef.current;
-    if (!node) { setBookmarks({ origin: null }); return; }
-    node.measureInWindow((x, y, w, h) => setBookmarks({ origin: { x, y, w, h } }));
+  /** The bookmarks pane, slid up from the foot of the screen. */
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const openBookmarks = useCallback(() => setBookmarksOpen(true), []);
+  /** A row's page, opened once the pane has slid away (see onDismissed). */
+  const afterBookmarks = useRef<(() => void) | null>(null);
+  const leaveBookmarks = useCallback((go: () => void) => {
+    afterBookmarks.current = go;
+    setBookmarksOpen(false);
   }, []);
 
   // Fully faded by the time it's travelled its own height — about where the
@@ -793,9 +797,21 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
 
       <NavDrawer visible={drawerOpen} origin={drawerOrigin} onClose={() => setDrawerOpen(false)} />
       <GaragePanel visible={garageOpen} origin={garageOrigin} onClose={() => setGarageOpen(false)} drop />
-      <SummaryModal visible={!!bookmarks} origin={bookmarks?.origin} onClose={() => setBookmarks(null)}>
-        <BookmarksPanel />
-      </SummaryModal>
+      <SharedModal
+        visible={bookmarksOpen}
+        onClose={() => setBookmarksOpen(false)}
+        // Most of the screen, just the grabber over the tabs: no title row,
+        // no fade.
+        heightRatio={0.9}
+        hideHeader
+        headFade={false}
+        onDismissed={() => { const go = afterBookmarks.current; afterBookmarks.current = null; go?.(); }}
+      >
+        {/* Starts clear of the floating grabber — see PANE_GRABBER_H. */}
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: PANE_GRABBER_H }}>
+          <BookmarksPanel leave={leaveBookmarks} />
+        </ScrollView>
+      </SharedModal>
     </>
   );
 }

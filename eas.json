@@ -27,6 +27,13 @@
         "buildType": "apk"
       }
     },
+    "tablet": {
+      "extends": "production",
+      "env": {
+        "EAS_SKIP_AUTO_FINGERPRINT": "1",
+        "ORS_TABLET": "1"
+      }
+    },
     "production": {
       "distribution": "store",
       "env": {

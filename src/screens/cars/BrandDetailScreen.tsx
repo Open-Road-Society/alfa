@@ -1,26 +1,26 @@
 import React, { useRef, useState } from 'react';
-import { SURFACE_DARK } from '../../constants/config';
-import { Tabs } from 'gandini';
+import { SURFACE_DARK, COLOR_WHITE } from '../../constants/config';
+import { Tabs, useLayout } from 'gandini';
 import PageBanner, { PAGE_BANNER_OVERLAP } from '../../components/cars/PageBanner';
 import { imageUrl, firstGalleryUrl } from '../../utils/image';
-import { View, StyleSheet, ScrollView, Dimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../../theme/Text';
-import { Car } from 'lucide-react-native';
+import { Car, ChevronLeft } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CarMosaic from '../../components/cars/CarMosaic';
 import ModelTile from '../../components/cars/ModelTile';
+import MakeBookmarkButton from '../../components/cars/MakeBookmarkButton';
+import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
 import GarageMatchBadge from '../../components/cars/GarageMatchBadge';
 import { useGarageMatch } from '../../hooks/useGarageMatch';
 import CarGroupsRow from '../../components/cars/CarGroupsRow';
 import { useGetCarsQuery, useGetCarModelsQuery, useGetCarBannerQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import type { CarsScreenProps } from '../../navigation/types';
-import { modelShortTitle } from './ModelDetailScreen';
+import { modelShortTitle, PAGE_GUTTER } from './ModelDetailScreen';
 import { ss } from '../../styles/shared';
 import { FONT_INTER } from '../../constants/fonts'
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 
 /** The colour the make page's banner fades into. */
@@ -45,20 +45,42 @@ export type ModelPageParams = {
   generation?: string; generationHandle?: string; standalone?: boolean;
 };
 
+/**
+ * A make as its own screen, the way a profile is: the app's header floating
+ * over the banner (logo, back, bookmarks, search) and none of the home
+ * screen's tabs. The stack's own title bar is off (see the navigators).
+ */
 export default function BrandDetailScreen({ route, navigation }: CarsScreenProps<'BrandDetail'>) {
+  const headerPad = useHeaderPad();
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
-      <BrandDetailView brand={route.params.brand} onOpenModel={(p) => navigation.navigate('ModelDetail', p)} />
+      <BrandDetailView
+        brand={route.params.brand}
+        onOpenModel={(p) => navigation.navigate('ModelDetail', p)}
+        onBackToBrands={() => {
+          // Straight back when brands is where we came from (Cars › Brands
+          // on the home screen, or the Brands list); otherwise open the list.
+          const state = navigation.getState();
+          const prev: string | undefined = state.routes[state.index - 1]?.name;
+          if (prev === 'Feed' || prev === 'Brands') navigation.goBack();
+          else (navigation as any).navigate('Brands');
+        }}
+        // A jump to the cars stops below the floating header, not under it.
+        scrollClearance={headerPad}
+      />
+      <AppHeader />
     </SafeAreaView>
   );
 }
 
 /**
- * A make's page, for any host — the Brands stack, or the home screen's Cars
- * tab, which shows it in place under a breadcrumb trail. Opening a model is
- * the host's: a push, or one more step on the trail.
+ * A make's page — its own screen (BrandDetail), pushed on the Cars stack or
+ * the home stack, never in place under the home header's tabs. Opening a
+ * model is the host's: a push of ModelDetail.
  */
-export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverlay, onScroll, scrollClearance = 0 }: {
+export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad = 0, bannerOverlay, onScroll, scrollClearance = 0 }: {
+  /** A small "Brands" pill above the name, back to every make. */
+  onBackToBrands?: () => void;
   brand: string;
   onOpenModel: (params: ModelPageParams) => void;
   /**
@@ -76,6 +98,8 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
   const colors = useColors();
+  const { height: screenHeight } = useLayout();
+  const modelTileW = useCardWidth(0.46);
   const [filter, setFilter] = useState<Filter | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   /**
@@ -129,14 +153,41 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
     <>
       {/* One of its cars as a shaded backdrop, the page floating over it — the
           model page's banner. */}
-      <PageBanner photo={bannerPhoto} overlay={bannerOverlay} ground={MAKE_GROUND} />
+      {/* Back to every make, just under the floating header. */}
+      <PageBanner
+        photo={bannerPhoto}
+        ground={MAKE_GROUND}
+        tall
+        overlay={(
+          <View style={[styles.backRow, { paddingTop: scrollClearance + 8 }]}>
+            {bannerOverlay}
+            {onBackToBrands ? (
+              <TouchableOpacity
+                style={styles.backPill}
+                onPress={onBackToBrands}
+                activeOpacity={0.75}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Back to brands"
+              >
+                <ChevronLeft size={14} color={COLOR_WHITE} strokeWidth={2.4} />
+                <Text style={styles.backPillText}>Brands</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
+      />
       <View style={styles.overBanner}>
-      {/* The name, and how many of it there are as a bubble beside it. */}
+      {/* The name with its bookmark right after it, and how many of it there
+          are as a bubble at the end. */}
       <View style={styles.brandHeader}>
-        <Text style={[styles.brandTitle, { color: colors.fg }]} numberOfLines={1}>{brand}</Text>
+        <View style={styles.brandName}>
+          <Text style={[styles.brandTitle, { color: colors.fg }]} numberOfLines={1}>{brand}</Text>
+          <MakeBookmarkButton make={brand} />
+        </View>
         {total != null && (
           <View
-            style={[styles.brandCount, { backgroundColor: colors.segment }]}
+            style={styles.brandCount}
             accessibilityLabel={`${total} ${total === 1 ? 'car' : 'cars'}`}
           >
             <Car size={15} color={colors.fg} strokeWidth={2.2} />
@@ -162,7 +213,7 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
               photos={m.sample_photos}
               count={m.qty}
               countLabel={`${m.qty} ${m.qty === 1 ? 'car' : 'cars'}`}
-              style={styles.modelTile}
+              style={{ width: modelTileW }}
               badgeLeft={ownsModel(brand, m.model_handle) ? <GarageMatchBadge /> : undefined}
               onPress={() => onOpenModel({
                 brand,
@@ -180,7 +231,7 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
                 photos={g.sample_photos}
                 count={g.qty}
                 countLabel={`${g.qty} ${g.qty === 1 ? 'car' : 'cars'}`}
-                style={styles.modelTile}
+                style={{ width: modelTileW }}
                   badgeLeft={ownsGen(m, g) ? <GarageMatchBadge /> : undefined}
                 onPress={() => onOpenModel({
                   brand,
@@ -228,6 +279,7 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
   return (
     <View style={[ss.fill, { paddingTop: headerPad }]}>
       <CarMosaic
+        gutter={PAGE_GUTTER}
         make={brand}
         model={filter?.model}
         generation={filter?.generation}
@@ -239,7 +291,7 @@ export function BrandDetailView({ brand, onOpenModel, headerPad = 0, bannerOverl
         scrollRef={scrollRef}
         // Always room to bring the tabs to the top: a model with only a car
         // or two would otherwise run out of page before they got there.
-        minContentHeight={tabsY ? tabsY - scrollClearance + SCREEN_HEIGHT : undefined}
+        minContentHeight={tabsY ? tabsY - scrollClearance + screenHeight : undefined}
       />
     </View>
   );
@@ -250,24 +302,33 @@ const styles = StyleSheet.create({
   // model page's intro does the same.
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 16, marginTop: 14 },
   overBanner: { marginTop: -PAGE_BANNER_OVERLAP },
+  backRow: { paddingHorizontal: PAGE_GUTTER, gap: 8, alignItems: 'flex-start' },
+  // Back to every make: a small pill over the banner, above the name.
+  backPill: {
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4,
+    height: 28, paddingLeft: 8, paddingRight: 12, borderRadius: 999,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  backPillText: { fontSize: 13, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
   brandHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2,
+    paddingHorizontal: PAGE_GUTTER, paddingTop: 12, paddingBottom: 2,
   },
   brandTitle:  { fontSize: 26, fontFamily: FONT_INTER.bold, flexShrink: 1 },
+  brandName:   { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   brandCount:  {
+    backgroundColor: 'rgba(0,0,0,0.3)',
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999,
   },
   brandCountText: { fontSize: 14, fontFamily: FONT_INTER.extrabold },
   // Stretched to the tallest tile; each centers its name in the extra height.
-  models:    { paddingHorizontal: 12, paddingTop: 14, paddingBottom: 6, gap: 10, alignItems: 'stretch' },
-  section:   { fontSize: 17, fontFamily: FONT_INTER.bold, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 10 },
+  models:    { paddingHorizontal: PAGE_GUTTER, paddingTop: 14, paddingBottom: 6, gap: 10, alignItems: 'stretch' },
+  section:   { fontSize: 17, fontFamily: FONT_INTER.bold, paddingHorizontal: PAGE_GUTTER, paddingTop: 18, paddingBottom: 10 },
   // 38% of the screen — two and a half, so more of the make's models show
   // at once. Two or three cars show as MakeTile's angled, shadowed slices;
   // one fills the photo. Compact: small name, count on the photo.
-  modelTile: { width: SCREEN_WIDTH * 0.46 },
   // The filter buttons at the page's gutter.
-  pills:     { paddingBottom: 12, paddingHorizontal: 16 },
+  pills:     { paddingBottom: 12, paddingHorizontal: PAGE_GUTTER },
   // The count in its own small circle, centred on the label, set off from it.
 });

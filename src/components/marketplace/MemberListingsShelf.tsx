@@ -1,7 +1,7 @@
 import React from 'react';
 import { SectionHeader } from 'gandini';
 import {
-  View, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, ScrollView, TouchableOpacity, StyleSheet,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
@@ -9,6 +9,7 @@ import RowEndSpacer from '../ui/RowEndSpacer';
 import ListingCard from './ListingCard';
 import { useGetListingsQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
+import { useCardWidth } from '../../hooks/useCardWidth';
 import type { Listing, ListingKind } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -17,8 +18,6 @@ export const LISTING_STRIP_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
 const ROW_PAD_LEFT = 12;
-/** Wide enough for the seller and the actions; narrow enough that the next one peeks out. */
-const CARD_WIDTH = Math.min(Dimensions.get('window').width * 0.66, 260);
 
 /**
  * What a member has on the marketplace, as a shelf on their profile.
@@ -54,6 +53,8 @@ export default function MemberListingsShelf({
   onListingPress: (listing: Listing) => void;
 }) {
   const colors = useColors();
+  // Wide enough for the seller and the actions; narrow enough that the next one peeks out.
+  const cardWidth = useCardWidth(0.66, 260);
 
   const { data } = useGetListingsQuery(
     {
@@ -83,13 +84,13 @@ export default function MemberListingsShelf({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
-        snapToInterval={CARD_WIDTH + CARD_GAP}
+        snapToInterval={cardWidth + CARD_GAP}
         snapToAlignment="start"
         decelerationRate="fast"
       >
         {listings.map((listing) => (
           // gandini's ListingCard, as the marketplace draws one.
-          <View key={listing.internal_id} style={styles.item}>
+          <View key={listing.internal_id} style={{ width: cardWidth }}>
             <ListingCard listing={listing} fill onPress={() => onListingPress(listing)} />
           </View>
         ))}
@@ -111,6 +112,5 @@ const styles = StyleSheet.create({
 
   row:  { paddingLeft: ROW_PAD_LEFT, gap: CARD_GAP },
   // The row stretches every card to the tallest.
-  item: { width: CARD_WIDTH },
 
 });

@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { toPerson } from '../../utils/person';
-import { StatCard, PhotoCard, ActionRail, Avatar as GAvatar, Tabs, CarHeader, RoundButton, Button as GButton, TextField } from 'gandini';
+import { StatCard, PhotoCard, ActionRail, Avatar as GAvatar, Tabs, CarHeader, RoundButton, Button as GButton, TextField, useLayout } from 'gandini';
 import { usePostLike } from '../../hooks/usePostLike';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Pressable, Dimensions, FlatList, Modal, StatusBar, SafeAreaView as RNSafeAreaView, ActivityIndicator, Alert, Animated, Platform, Share,
+  View, StyleSheet, ScrollView, TouchableOpacity, Pressable, FlatList, Modal, StatusBar, SafeAreaView as RNSafeAreaView, ActivityIndicator, Alert, Animated, Platform, Share,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
@@ -108,7 +108,6 @@ import {
   COLOR_GRAY_236,
   COLOR_DARK_GREY,
   COLOR_WHITE,
-  SHEET_RADIUS,
   SURFACE_BLACK,
   SURFACE_DARK,
 } from '../../constants/config';
@@ -130,13 +129,17 @@ function carShareTitle(car: GarageCar): string {
   return ymm || car.title || 'A car on Open Road Society';
 }
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const HERO_WIDTH = SCREEN_WIDTH * 0.92;
 const ALBUM_COL_WIDTH = 260;
-// Derived from the hero's width so the main image lands on 4:3 rather than the
-// near-square it was at a fixed 380. The album cards and the strip's frame are
-// both sized off this, so they follow it down.
-const GALLERY_HEIGHT = Math.round(HERO_WIDTH * 3 / 4);
+/** The strip's main photo's width, and its height — off the live window. */
+function useHeroSize() {
+  const { width } = useLayout();
+  const heroWidth = width * 0.92;
+  // Derived from the hero's width so the main image lands on 4:3 rather than the
+  // near-square it was at a fixed 380. The album cards and the strip's frame are
+  // both sized off this, so they follow it down.
+  const galleryHeight = Math.round(heroWidth * 3 / 4);
+  return { width, heroWidth, galleryHeight };
+}
 /**
  * The tallest the strip's main photo may go — 4:5, a portrait phone shot with
  * a little off each end. At the fixed 4:3 a tall photo lost the roof and the
@@ -188,7 +191,8 @@ const CAR_TILES: {
 // ── Album card ───────────────────────────────────────────────────────────────
 
 function AlbumCard({ album, onPress, onManage, height }: { album: CarGalleryAlbum; onPress: () => void; onManage?: () => void; /** Half the strip, less the gap — see CarGalleryStrip's stripH. */ height?: number }) {
-  const h = height ?? (GALLERY_HEIGHT - 10) / 2;
+  const { galleryHeight } = useHeroSize();
+  const h = height ?? (galleryHeight - 10) / 2;
   const thumb = album.gallery?.[0] ? imageUrl(album.gallery[0].filename, 'small') : null;
   // gandini's PhotoCard at the strip's cell shape; the owner's ⋯ over its corner.
   return (
@@ -234,6 +238,7 @@ function ChangeHeroButton({ onPress, busy }: { onPress: () => void; busy?: boole
 
 function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onOpenAlbum, onChangeHero, heroBusy }: { carId: string; heroFilename?: string; onAddGallery?: () => void; onManageAlbum?: (album: CarGalleryAlbum) => void; onOpenAlbum: (album: CarGalleryAlbum) => void; onChangeHero?: () => void; heroBusy?: boolean; }) {
   const [lightbox, setLightbox] = useState<{ images: GalleryItem[]; index: number; title?: string } | null>(null);
+  const { width: screenWidth, heroWidth, galleryHeight } = useHeroSize();
   /**
    * The lone hero's true ratio, once the image reports it.
    *
@@ -256,7 +261,7 @@ function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onO
    * a wide photo cropped at its ends loses sky, not car. The album cards
    * beside it take the same height, so the strip stays one even band.
    */
-  const stripH = Math.round(HERO_WIDTH / Math.min(4 / 3, Math.max(STRIP_TALLEST, heroRatio)));
+  const stripH = Math.round(heroWidth / Math.min(4 / 3, Math.max(STRIP_TALLEST, heroRatio)));
 
   // Two to a column; the owner's Add Gallery takes the next slot after the
   // last album, at an album's size — under it, or atop a column of its own.
@@ -279,7 +284,7 @@ function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onO
       <>
         <TouchableOpacity
           // Someone else's car, with nothing to change on it: edge to edge.
-          style={[styles.fullHero, !onChangeHero && styles.fullHeroBleed, { aspectRatio: heroRatio }]}
+          style={[styles.fullHero, { width: screenWidth - 24 }, !onChangeHero && [styles.fullHeroBleed, { width: screenWidth }], { aspectRatio: heroRatio }]}
           activeOpacity={0.95}
           onPress={() => effectiveHero && setLightbox({ images: [{ filename: effectiveHero }], index: 0 })}
         >
@@ -315,12 +320,12 @@ function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onO
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.galleryStrip}
-        snapToInterval={HERO_WIDTH + 10}
+        snapToInterval={heroWidth + 10}
         decelerationRate="fast"
       >
         {heroUrl ? (
           <TouchableOpacity
-            style={[styles.heroSlide, { height: stripH }]}
+            style={[styles.heroSlide, { width: heroWidth, height: stripH }]}
             activeOpacity={0.92}
             onPress={() => effectiveHero && setLightbox({ images: [{ filename: effectiveHero }], index: 0 })}
           >
@@ -337,7 +342,7 @@ function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onO
             {onChangeHero && <ChangeHeroButton onPress={onChangeHero} busy={heroBusy} />}
           </TouchableOpacity>
         ) : (
-          <View style={styles.heroSlide}>
+          <View style={[styles.heroSlide, { width: heroWidth, height: galleryHeight }]}>
             <Image source={require('../../../assets/car-placeholder.jpg')} style={StyleSheet.absoluteFill} contentFit="cover" />
             {onChangeHero && <ChangeHeroButton onPress={onChangeHero} busy={heroBusy} />}
           </View>
@@ -2515,7 +2520,7 @@ const styles = StyleSheet.create({
    */
   galleryWrap:    {},
   galleryStrip:   { paddingTop: 0, paddingBottom: 4, paddingLeft: 12, gap: 10, alignItems: 'flex-start' },
-  heroSlide:      { width: HERO_WIDTH, height: GALLERY_HEIGHT, borderRadius: 12, overflow: 'hidden' },
+  heroSlide:      { borderRadius: 12, overflow: 'hidden' },
   // A lone photo is inset and rounded rather than run to the edges: with no
   // second card beside it there's no strip to be part of, so full-bleed made it
   // read as a banner rather than as the car's one picture. `overflow: hidden`
@@ -2524,9 +2529,8 @@ const styles = StyleSheet.create({
   // Height comes from the photo's own ratio — see CarGalleryStrip.
   // On a car that isn't yours, the one photo runs to the screen's edges —
   // its corners still rounded, as the inset one's are.
-  fullHeroBleed: { width: SCREEN_WIDTH, marginHorizontal: 0 },
+  fullHeroBleed: { marginHorizontal: 0 },
   fullHero: {
-    width: SCREEN_WIDTH - 24,
     marginHorizontal: 12,
     borderRadius: 12,
     overflow: 'hidden',
@@ -2546,7 +2550,6 @@ const styles = StyleSheet.create({
   },
   addGalleryOverlayText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontFamily: FONT_INTER.bold },
   albumCol:       { gap: 10 },
-  albumCard:      { width: ALBUM_COL_WIDTH, height: (GALLERY_HEIGHT - 10) / 2, borderRadius: COMMON_RADIUS, overflow: 'hidden' },
   albumOverlay:   {
     position: 'absolute', bottom: 0, left: 0, right: 0, padding: 8,
     backgroundColor: 'rgba(0,0,0,0.55)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -2759,7 +2762,6 @@ const styles = StyleSheet.create({
   specCellValue:   { fontSize: 15, fontFamily: FONT_INTER.bold },
   emptyText:       { fontSize: 14, textAlign: 'center', paddingVertical: 24 },
 
-  sheet:          { minHeight: SCREEN_HEIGHT * 0.5, maxHeight: '90%', borderTopLeftRadius: SHEET_RADIUS, borderTopRightRadius: SHEET_RADIUS, overflow: 'hidden' },
   sheetHeader:    {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1,

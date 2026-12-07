@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { skipToken } from '@reduxjs/toolkit/query/react';
-import { UpcomingRallyCard, UPCOMING_CARD_WIDTH } from '../cards/UpcomingCard';
+import { UpcomingRallyCard, useUpcomingCardWidth } from '../cards/UpcomingCard';
 import EventGridCard from '../society/EventGridCard';
 import RallyDetailSheet from '../society/RallyDetailSheet';
 import RowEndSpacer from '../ui/RowEndSpacer';
@@ -14,8 +14,6 @@ import { collapseMultiDay } from '../../constants/eventTypes';
 import type { SocietyEvent } from '../../types/api';
 import { useLocationFilter } from '../../hooks/useLocationFilter';
 
-// Shared with the Events screen's carousel, so an event is one size in both.
-const CARD_WIDTH = UPCOMING_CARD_WIDTH;
 const CARD_GAP = 12;
 /** How far ahead the row looks — matches the Events screen's own carousel. */
 const UPCOMING_DAYS = 30;
@@ -44,6 +42,8 @@ export default function UpcomingEventsRow() {
   const navigation = useNavigation<any>();
   const { openEventSheet } = useEventSheet();
   const [openRallyId, setOpenRallyId] = useState<string | null>(null);
+  // Shared with the Events screen's carousel, so an event is one size in both.
+  const cardWidth = useUpcomingCardWidth();
   // Near the member only — the same "Near me" the Events screen opens on:
   // where the phone is, or the profile zip when location is off. A member
   // with neither gets every upcoming event instead (the server answers
@@ -82,7 +82,7 @@ export default function UpcomingEventsRow() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
-        snapToInterval={CARD_WIDTH + CARD_GAP}
+        snapToInterval={cardWidth + CARD_GAP}
         snapToAlignment="start"
         decelerationRate="fast"
       >
@@ -91,13 +91,13 @@ export default function UpcomingEventsRow() {
             <UpcomingRallyCard
               key={`rally-${entry.item.internal_id}`}
               rally={entry.item}
-              width={CARD_WIDTH}
+              width={cardWidth}
               onPress={() => setOpenRallyId(entry.item.internal_id)}
             />
           ) : (
             // A repeating event can appear on several dates in the window, so
             // the occurrence's day is part of the key.
-            <View key={`${entry.item.internal_id}-${entry.item.day}-${i}`} style={{ width: CARD_WIDTH }}>
+            <View key={`${entry.item.internal_id}-${entry.item.day}-${i}`} style={{ width: cardWidth }}>
               <EventGridCard event={entry.item} onPress={open} />
             </View>
           )

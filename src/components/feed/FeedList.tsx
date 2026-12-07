@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useLayout } from 'gandini';
 import { likeStates } from '../../hooks/useLikeState';
-import { FlatList, RefreshControl, ActivityIndicator, View, Text, StyleSheet, Platform } from 'react-native';
+import { FlatList, RefreshControl, ActivityIndicator, View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent, ViewToken } from 'react-native';
 import { GUTTER, FEED_CARD_GUTTER, FEED_CARD_GAP } from '../../constants/config';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -26,6 +27,8 @@ import { useColors } from '../../hooks/useColors';
 import { useAppDispatch, useAppSelector } from '../../store/store';
 import type { Post, GarageCar, DrivingRoute, CarActivityItem, GroupActivityItem } from '../../types/api';
 import { SkeletonList } from '../ui/Skeleton';
+import SpotGridBlock from './SpotGridBlock';
+import PostSummaryModal from '../social/PostSummaryModal';
 import { useFeedPreferences } from '../../hooks/useFeedPreferences';
 
 interface FeedListProps {
@@ -58,6 +61,11 @@ interface FeedListProps {
   where?: { near?: 'me'; near_lat?: number; near_lng?: number; radius?: number; state?: string; region?: string };
   /** Near me was asked and the server doesn't know where you are. */
   onNearUnavailable?: () => void;
+  /**
+   * Posts as a two-across grid of photo cards (SpotTile) rather than feed
+   * cards; a tap opens the whole post in its summary panel. Car Spotting.
+   */
+  grid?: boolean;
 }
 
 const PAGE_SIZE = 12;
@@ -98,16 +106,32 @@ type FeedRow =
   | { kind: 'carActivity'; item: CarActivityItem; time: number }
   | { kind: 'groupActivity'; item: GroupActivityItem; time: number }
   | { kind: 'route'; route: DrivingRoute; time: number }
-  | { kind: 'spot'; spot: PhotoSpot; time: number };
+  | { kind: 'spot'; spot: PhotoSpot; time: number }
+  // Grid mode: a run of posts laid out together (SpotGridBlock).
+  | { kind: 'block'; posts: Post[]; complete: boolean; time: number }
+  // A wide window (a tablet held sideways): a run of rows dealt into side-by-side lanes.
+  | { kind: 'lanes'; rows: FeedRow[]; time: number };
+
+/**
+ * Wide lanes: rows per run, dealt across the lanes in turn — two to a lane,
+ * about a screen's height, so the list still only keeps a few screens of
+ * cards (see windowSize) and "in view" stays close to what's on screen.
+ */
+const LANE_ROWS_PER_LANE = 2;
+
+/** How many posts share a run of the grid. */
+const GRID_BLOCK = 12;
 
 const timeOf = (iso?: string) => (iso ? new Date(iso).getTime() : 0);
 
-const rowKey = (row: FeedRow) =>
+const rowKey = (row: FeedRow): string =>
   row.kind === 'post' ? `post-${row.post.internal_id}`
     : row.kind === 'car' ? `car-${row.car.internal_id}`
     : row.kind === 'carActivity' ? `${row.item.kind}-${row.item.internal_id}`
     : row.kind === 'groupActivity' ? `group-${row.item.kind}-${row.item.internal_id}`
     : row.kind === 'spot' ? `spot-${row.spot.internal_id}`
+    : row.kind === 'block' ? `block-${row.posts[0]?.internal_id ?? 'empty'}`
+    : row.kind === 'lanes' ? `lanes-${row.rows[0] ? rowKey(row.rows[0]) : 'empty'}`
     : `route-${row.route.internal_id}`;
 
 /**
@@ -169,6 +193,7 @@ export default function FeedList({
   search,
   where,
   onNearUnavailable,
+  grid = false,
 }: FeedListProps) {
   const colors = useColors();
   const tabBarHeight = useBottomTabBarHeight();
@@ -423,6 +448,8 @@ export default function FeedList({
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const ids = viewableItems
       .map((v) => (v.item as FeedRow))
+      // A run of lanes in view puts every post in it in view.
+      .flatMap((row) => (row?.kind === 'lanes' ? row.rows : [row]))
       .filter((row): row is Extract<FeedRow, { kind: 'post' }> => row?.kind === 'post')
       .map((row) => row.post.internal_id);
     // Only a real change re-renders: the same posts in view is the same set.
@@ -433,6 +460,12 @@ export default function FeedList({
   const onPostPressRef = useRef(onPostPress);
   onPostPressRef.current = onPostPress;
   const openPost = useCallback((post: Post) => onPostPressRef.current?.(post), []);
+  /** Grid mode: the post open in its summary panel, and where its tile was. */
+  const [tilePost, setTilePost] = useState<{ post: Post; origin: SummaryOrigin | null } | null>(null);
+  const openTile = useCallback((post: Post, origin: SummaryOrigin | null) => setTilePost({ post, origin }), []);
+  const { width: screenWidth } = useWindowDimensions();
+  /** Two columns and the gap between them across the screen, inside the gutters. */
+  const tileWidth = (screenWidth - GUTTER * 2 - GRID_GAP) / 2;
   const openGroupItem = useCallback(
     (item: GroupActivityItem, origin: SummaryOrigin | null) => setGroupItem({ item, origin }),
     [],
@@ -512,8 +545,40 @@ export default function FeedList({
     return hasMorePosts ? out : [...out, ...queue];
   }, [allPosts, garageCars, newRoutes, newSpots, carActivity, groupActivity, includeGarageAdditions, hasMorePosts, ranked, home, cutoff]);
 
-  const renderItem = useCallback(({ item: row }: { item: FeedRow }) => (
-    row.kind === 'car' ? (
+  /**
+   * A tablet held sideways (gandini's layout: 3 columns): the feed's rows in
+   * runs, each dealt across the lanes in turn — murray's three-across feed.
+   * Runs rather than one long set of lanes, so the list still virtualises.
+   */
+  const { columns } = useLayout();
+  const lanes = !grid && columns > 1 ? columns : 0;
+  const laneRows = useMemo<FeedRow[]>(() => {
+    if (!lanes) return [];
+    const per = lanes * LANE_ROWS_PER_LANE;
+    const out: FeedRow[] = [];
+    for (let i = 0; i < rows.length; i += per) out.push({ kind: 'lanes', rows: rows.slice(i, i + per), time: 0 });
+    return out;
+  }, [lanes, rows]);
+
+  /** Grid mode: the posts in runs of GRID_BLOCK, each laid out as one. */
+  const gridRows = useMemo<FeedRow[]>(() => {
+    if (!grid) return [];
+    const posts = rows.flatMap((r) => (r.kind === 'post' ? [r.post] : []));
+    const out: FeedRow[] = [];
+    for (let i = 0; i < posts.length; i += GRID_BLOCK) {
+      const run = posts.slice(i, i + GRID_BLOCK);
+      out.push({ kind: 'block', posts: run, complete: run.length === GRID_BLOCK || !hasMorePosts, time: 0 });
+    }
+    return out;
+  }, [grid, rows, hasMorePosts]);
+
+  const renderRow = useCallback((row: FeedRow): React.ReactElement | null => (
+    row.kind === 'lanes' ? null
+    : row.kind === 'block' ? (
+      <View style={styles.gridBlock}>
+        <SpotGridBlock posts={row.posts} tileWidth={tileWidth} gap={GRID_GAP} complete={row.complete} onOpen={openTile} />
+      </View>
+    ) : row.kind === 'car' ? (
       <MemoGarageCarCard car={row.car} />
     ) : row.kind === 'carActivity' ? (
       <MemoCarActivityCard item={row.item} />
@@ -533,17 +598,34 @@ export default function FeedList({
         onOpen={openPost}
       />
     )
-  ), [likedMap, visibleIds, openPost, openGroupItem]);
+  ), [likedMap, visibleIds, openPost, openGroupItem, grid, tileWidth, openTile]);
+
+  const renderItem = useCallback(({ item: row }: { item: FeedRow }) => {
+    if (row.kind !== 'lanes') return renderRow(row);
+    // Dealt in turn — first to lane 1, second to lane 2… — like murray's grid.
+    const dealt = Array.from({ length: lanes }, (_, lane) => row.rows.filter((_r, i) => i % lanes === lane));
+    return (
+      <View style={styles.lanes}>
+        {dealt.map((items, lane) => (
+          <View key={lane} style={styles.lane}>
+            {items.map((r) => <React.Fragment key={rowKey(r)}>{renderRow(r)}</React.Fragment>)}
+          </View>
+        ))}
+      </View>
+    );
+  }, [renderRow, lanes]);
 
   return (
     <>
       <FlatList
         keyboardShouldPersistTaps="handled"
         ref={listRef}
+        // Grid mode is its own list: runs of photos rather than cards.
+        key={grid ? 'grid' : lanes ? `lanes-${lanes}` : 'list'}
         // Nothing but the stand-ins until the posts are in: the garage and
         // group rows can land first, and would otherwise show alone, then be
         // shuffled down by the posts arriving around them.
-        data={firstPageIn || isError || !showPosts ? rows : []}
+        data={firstPageIn || isError || !showPosts ? (grid ? gridRows : lanes ? laneRows : rows) : []}
         // About two screens of cards either side of the one in view, rather
         // than the default ten. Each card is a photo or a carousel of them,
         // and at the default the feed kept ~470 images decoded (~370 MB) —
@@ -602,6 +684,9 @@ export default function FeedList({
         scrollEventThrottle={16}
         contentContainerStyle={[styles.list, { paddingTop, paddingBottom: tabBarHeight }]}
       />
+      {grid ? (
+        <PostSummaryModal post={tilePost?.post ?? null} origin={tilePost?.origin} onClose={() => setTilePost(null)} />
+      ) : null}
       {signalLoading ? (
         <View style={[styles.signalLoader, { top: paddingTop + 8 }]} pointerEvents="none">
           <ActivityIndicator size="small" color={colors.primaryAlt} />
@@ -626,6 +711,9 @@ export default function FeedList({
   );
 }
 
+/** The space between grid tiles, across and down. */
+const GRID_GAP = 10;
+
 /** The least time the logo's refresh spinner shows for. */
 const SIGNAL_MIN_MS = 700;
 
@@ -636,6 +724,10 @@ const styles = StyleSheet.create({
   endNote:       { color: colors.grey, fontSize: 13, textAlign: 'center' },
   signalLoader:  { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   gutter:        { paddingHorizontal: GUTTER },
+  gridBlock:     { paddingHorizontal: GUTTER, marginBottom: GRID_GAP },
+  // Side by side on a wide window, a gutter at each edge and between.
+  lanes:         { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: GUTTER, gap: GUTTER },
+  lane:          { flex: 1, minWidth: 0 },
   // The non-post cards' wider inset; posts are full-bleed.
   // Net of the route card's own 6 above and below: the same gap under it as
   // the other cards, and a little less room above.

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, FlatList, Dimensions,
+  View, StyleSheet, ScrollView, TouchableOpacity, FlatList,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
@@ -20,8 +20,8 @@ import { calendarDate } from '../../utils/calendarDate';
 import { COMMON_RADIUS, COLOR_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { openInMaps } from '../../utils/openInMaps';
+import { usePagerWidth } from '../../hooks/usePagerWidth';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface Props {
   eventId: string | null;
@@ -35,6 +35,8 @@ interface Props {
 export default function EventDetailSheet({ eventId, onClose }: Props) {
   const colors = useColors();
   const [galleryIndex, setGalleryIndex] = useState(0);
+  // The gallery pages by its own measured width.
+  const pager = usePagerWidth();
 
   // The last event shown, kept through the close slide so the pane doesn't
   // drop to a spinner on its way down.
@@ -75,12 +77,13 @@ export default function EventDetailSheet({ eventId, onClose }: Props) {
                   keyExtractor={(g, i) => g.internal_id ?? g.filename ?? String(i)}
                   horizontal
                   pagingEnabled
+                  onLayout={pager.onLayout}
                   showsHorizontalScrollIndicator={false}
-                  onMomentumScrollEnd={(e) => setGalleryIndex(Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH))}
+                  onMomentumScrollEnd={(e) => setGalleryIndex(pager.pageOf(e))}
                   renderItem={({ item }) => (
                     <Image
                       source={{ uri: imageUrl(item.filename) ?? undefined }}
-                      style={{ width: SCREEN_WIDTH, aspectRatio: 16 / 9 }}
+                      style={{ width: pager.width, aspectRatio: 16 / 9 }}
                       contentFit="cover"
                     />
                   )}
@@ -94,7 +97,7 @@ export default function EventDetailSheet({ eventId, onClose }: Props) {
                 )}
               </View>
             ) : (
-              <View style={[{ width: SCREEN_WIDTH, aspectRatio: 16 / 9 }, { backgroundColor: colors.primaryAlt }]} />
+              <View style={[{ width: pager.width, aspectRatio: 16 / 9 }, { backgroundColor: colors.primaryAlt }]} />
             )}
 
             {/* Title + meta */}

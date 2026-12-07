@@ -13,8 +13,8 @@ import { GUTTER, MAIN_SCREEN_TOP_GAP } from '../../constants/config';
 type SpottingFilters = { location: LocationChoice };
 
 /**
- * Car Spotting — every post typed Spotted (`type: spot`), newest first, in
- * the home feed's cards. Over them, the search and where-to-look row every
+ * Car Spotting — every post typed Spotted (`type: spot`), newest first, as a
+ * grid of photo cards (FeedList's `grid`) that each open the whole post. Over them, the search and where-to-look row every
  * browse has (SearchPill, LocationFilterRow) — near me to start. A post is
  * near when it was made at a place nearby, or by a member who lives nearby
  * (horacio's getEntries).
@@ -67,6 +67,7 @@ export function SpottingView({ headerPad, onScroll, scrollRef }: {
   return (
     <FeedList
       type="spot"
+      grid
       search={activeSearch || undefined}
       where={location.params}
       onNearUnavailable={fallBack}

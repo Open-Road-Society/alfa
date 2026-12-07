@@ -1,13 +1,14 @@
 import React from 'react';
 import { SectionHeader } from 'gandini';
 import {
-  View, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, ScrollView, TouchableOpacity, StyleSheet,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import RouteCard from '../cards/RouteCard';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
+import { useShelfWidths } from '../../hooks/useShelfWidths';
 import type { DrivingRoute } from '../../types/api';
 import { COMMON_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
@@ -17,14 +18,6 @@ export const ROUTE_STRIP_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
 const ROW_PAD_LEFT = 12;
-/** One route alone: the page width, less the same inset on both sides. */
-const SINGLE_WIDTH = Dimensions.get('window').width - ROW_PAD_LEFT * 2;
-/**
- * Wide enough for the trace plus a readable column of words beside it, short
- * of full width so the next card peeks out and says the row scrolls — the same
- * bargain the garage carousel strikes.
- */
-const CARD_WIDTH = Math.min(Dimensions.get('window').width * 0.86, 360);
 
 /**
  * A shelf of recorded drives — a handful of them, sideways, with the rest
@@ -54,6 +47,11 @@ export default function RouteStrip({
   onViewAll: () => void;
 }) {
   const colors = useColors();
+  // Wide enough for the trace plus a readable column of words beside it, short
+  // of full width so the next card peeks out and says the row scrolls — the
+  // same bargain the garage carousel strikes. One route alone: the page width,
+  // less the same inset on both sides.
+  const { card: shelfCardWidth, single: singleWidth } = useShelfWidths(0.86, ROW_PAD_LEFT, 360);
 
   // Nothing to show is nothing to say — an empty shelf reads as something
   // failing to load.
@@ -72,14 +70,14 @@ export default function RouteStrip({
         contentContainerStyle={styles.row}
         scrollEnabled={!single}
         // Card-by-card rather than page-by-page, so the peek stays put.
-        snapToInterval={CARD_WIDTH + CARD_GAP}
+        snapToInterval={shelfCardWidth + CARD_GAP}
         snapToAlignment="start"
         decelerationRate="fast"
       >
         {routes.map((route) => (
           // A lone route takes the full width: there's nothing to peek at, and
           // at 86% it looked like a row that failed to load its second card.
-          <View key={route.internal_id} style={[styles.item, single && styles.itemSingle]}>
+          <View key={route.internal_id} style={{ width: single ? singleWidth : shelfCardWidth }}>
             {/* The feed card takes whatever width it's given; here it's given
                 the shelf's, plus a border and corners so a card reads as a
                 card rather than as a slab of the page. */}
@@ -108,8 +106,6 @@ const styles = StyleSheet.create({
   viewAllText: { fontSize: 13, fontFamily: FONT_INTER.bold },
 
   row:  { paddingLeft: ROW_PAD_LEFT, gap: CARD_GAP },
-  item: { width: CARD_WIDTH },
-  itemSingle: { width: SINGLE_WIDTH },
   // Drops the feed card's vertical margins — the row supplies the rhythm here.
   card: {
     marginVertical: 0, paddingBottom: 12,

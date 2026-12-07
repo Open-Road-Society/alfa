@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, FlatList, Alert, Animated, Easing,
-  ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent, Platform, Dimensions } from 'react-native';
+  ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent, Platform } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,7 +35,7 @@ import GroupSettingsSheet from '../../components/groups/GroupSettingsSheet';
 import FollowButton from '../../components/social/FollowButton';
 import { useAppSelector } from '../../store/store';
 import UserByline from '../../components/members/UserByline';
-import { Tabs, SearchBar, TitleActions } from 'gandini';
+import { Tabs, SearchBar, TitleActions, useLayout } from 'gandini';
 import AppHeader, { useHeaderPad, APP_HEADER_HEIGHT } from '../../components/ui/AppHeader';
 import { headerOffset, hideHeader, holdHeader, useHeaderScroll } from '../../hooks/useHeaderScroll';
 import CarGridItem from '../../components/cars/CarGridItem';
@@ -126,9 +126,6 @@ const FEED_TAB_KEYS: ReadonlySet<string> = new Set(['discussion', 'posts', 'news
 const TAB_GLIDE_MS = 560;
 /** The group's name over the docked tab row. */
 const DOCK_TITLE_H = 22;
-/** For the list's least height — see `tabsTop`. */
-const SCREEN_HEIGHT = Dimensions.get('window').height;
-
 /** The back and cog squares on the banner. */
 const HEADER_BTN = 34;
 
@@ -172,6 +169,8 @@ type DetailKind = 'news' | 'discussion' | 'resource';
 
 export default function GroupDetailScreen() {
   const badge = useCountBadge();
+  // For the list's least height — see `tabsTop`.
+  const { height: screenHeight } = useLayout();
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const listRef = useRef<FlatList>(null);
   useScrollTopOnBack(listRef);
@@ -954,7 +953,7 @@ export default function GroupDetailScreen() {
         style={ss.fill}
         // At least a screen past the tab row, so any section — a short one
         // included — can be scrolled up under the docked tabs.
-        contentContainerStyle={[styles.scroll, tabsTop ? { minHeight: tabsTop - insets.top + SCREEN_HEIGHT } : null]}
+        contentContainerStyle={[styles.scroll, tabsTop ? { minHeight: tabsTop - insets.top + screenHeight } : null]}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}

@@ -12,6 +12,9 @@ import { useColors } from '../../hooks/useColors';
 import { DISCUSSION_CATEGORIES, RESOURCE_CATEGORIES } from '../../constants/groupCategories';
 import { carScopeKey } from '../../utils/carScope';
 import { COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { GUTTER } from '../../constants/config';
+
+const PAGE_GUTTER = GUTTER + 8;
 
 type Kind = 'discussion' | 'resource';
 
@@ -110,5 +113,5 @@ export default function ModelPostsSection({ kind, make, model }: {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 12, paddingTop: 4, gap: 10 },
+  wrap: { paddingHorizontal: PAGE_GUTTER, paddingTop: 4, gap: 10 },
 });

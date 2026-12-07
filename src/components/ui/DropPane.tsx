@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { View, StyleSheet, Modal, Animated, Easing, Dimensions } from 'react-native';
+import { View, StyleSheet, Modal, Animated, Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLayout } from 'gandini';
 import { MODAL_BG, PANE_OPEN_MS, PANE_OPEN_OVERSHOOT } from '../../constants/config';
 
 /** And to go back up — quicker, since a dismissal that lingers feels like it didn't take. */
@@ -33,7 +34,8 @@ export default function DropPane({
   }) => React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const screenH = Dimensions.get('window').height;
+  // Live, so "above the screen" follows a rotation or resize.
+  const screenH = useLayout().height;
   /** 0 is up above the screen, 1 is down over it. */
   const drop = useRef(new Animated.Value(0)).current;
   const pending = useRef<(() => void) | null>(null);

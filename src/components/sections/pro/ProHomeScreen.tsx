@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../../../theme/Text';
 import RowEndSpacer from '../../ui/RowEndSpacer';
@@ -38,15 +38,15 @@ import {
 import { FONT_INTER } from '../../../constants/fonts';
 import type { Post, Group, GroupDiscussionPost } from '../../../types/api';
 import type { SectionScreenProps } from '../types';
+import { useCardWidth } from '../../../hooks/useCardWidth';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
 /** How many of the group's latest go on Home before "See all". */
 const GROUP_PREVIEW = 5;
 /** The garage row's cards — most of the screen, the next one peeking in. */
-const CAR_WIDTH = Math.round(SCREEN_WIDTH * 0.72);
+const CAR_FRACTION = 0.72;
 const CAR_GAP = 10;
 /** A Pro Updates card's width while it loads — about PostStrip's. */
-const POST_SKELETON_W = Math.round(SCREEN_WIDTH * 0.62);
+const POST_SKELETON_FRACTION = 0.62;
 /** The side inset the shelves' headings keep (PostStrip's). */
 const HEAD_PAD = 16;
 
@@ -67,6 +67,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   footer?: React.ReactNode;
 }) {
   const navigation = useNavigation<any>();
+  const carWidth = useCardWidth(CAR_FRACTION);
   const home = useGetProHomeQuery();
   // Pro Drivers is Pro's alone — even in December's free Pro, a member without
   // Pro sees Home without it (and the videos row on its own, as with no group).
@@ -214,7 +215,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.carRow}
-              snapToInterval={CAR_WIDTH + CAR_GAP}
+              snapToInterval={carWidth + CAR_GAP}
               snapToAlignment="start"
               decelerationRate="fast"
             >
@@ -230,7 +231,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
                   plain
                   square
                   summaryOnPress
-                  style={styles.carCard}
+                  style={[styles.carCard, { width: carWidth }]}
                 />
               ))}
               <RowEndSpacer width={HEAD_PAD} />
@@ -283,12 +284,14 @@ function DailyGamesCard({ statuses }: { statuses: Status[] }) {
  * a car shelf and the members row, as grey boxes in their places.
  */
 function HomeSkeleton() {
+  const postW = useCardWidth(POST_SKELETON_FRACTION);
+  const carW = useCardWidth(CAR_FRACTION);
   return (
     <View>
       <View style={[styles.section, styles.groupCard]}>
         <SkeletonCard ratio={2} />
       </View>
-      {[{ w: POST_SKELETON_W, ratio: 0.8 }, { w: CAR_WIDTH, ratio: 1 }].map(({ w, ratio }, i) => (
+      {[{ w: postW, ratio: 0.8 }, { w: carW, ratio: 1 }].map(({ w, ratio }, i) => (
         <View key={i} style={styles.carsWrap}>
           <SkeletonLine width={140} height={17} style={styles.skeletonHeading} />
           <View style={styles.skeletonShelf}>
@@ -366,6 +369,6 @@ const styles = StyleSheet.create({
   viewAllBtn: { height: 28, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   viewAllText: { fontSize: 12.5, fontFamily: FONT_INTER.semibold, color: '#FFFFFF' },
   carRow: { gap: CAR_GAP, paddingLeft: HEAD_PAD, paddingBottom: 4 },
-  carCard: { width: CAR_WIDTH, marginHorizontal: 0, marginVertical: 0 },
+  carCard: { marginHorizontal: 0, marginVertical: 0 },
 
 });

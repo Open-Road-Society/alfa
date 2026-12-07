@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Dimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useLayout } from 'gandini';
+import { View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 /**
  * How much of a long scroll is worth keeping drawn: what's on screen, and
@@ -21,9 +22,11 @@ export type ScrollWindow = {
  * car loaded kept its photo decoded for as long as the tab was open.
  */
 export function useScrollWindow() {
+  // Only a first guess; the first scroll event measures the real view.
+  const { height } = useLayout();
   const store = useRef<ScrollWindow & { listeners: Set<() => void> }>({
     top: 0,
-    height: Dimensions.get('window').height,
+    height,
     listeners: new Set(),
     subscribe(fn) {
       store.current.listeners.add(fn);

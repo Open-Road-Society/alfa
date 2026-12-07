@@ -1,15 +1,14 @@
 import React, { useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Alert, Image, Dimensions,
+  View, StyleSheet, TouchableOpacity, Alert, Image,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView from '../../keyboard/FormScrollView';
 import { BlurView } from 'expo-blur';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TextField } from 'gandini';
+import { TextField, useLayout, CONTENT_WIDTH } from 'gandini';
 import { COLOR_ERROR_BG, COLOR_WHITE } from '../../constants/config';
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 import { useAppDispatch, useAppSelector } from '../../store/store';
 import { userLogin, clearError, type LoginRejection } from '../../store/authSlice';
 import Button from '../../components/ui/Button';
@@ -23,6 +22,7 @@ import AppleSignInButton from '../../components/auth/AppleSignInButton';
 import { FONT_INTER } from '../../constants/fonts';
 
 export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
+  const { height: screenHeight } = useLayout();
   const dispatch = useAppDispatch();
   const { loading, error, sessionExpired } = useAppSelector((s) => s.auth);
   /** Google's own failures, which never reach the auth slice's `error`. */
@@ -66,7 +66,7 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
       <SafeAreaView style={[ss.fill, { backgroundColor: 'transparent' }]} edges={['top', 'bottom']}>
         <FormScrollView
           style={styles.flex}
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[styles.container, { paddingBottom: screenHeight * 0.2 + 24 }]}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
@@ -172,10 +172,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: {
     flexGrow: 1,
+    // A tablet: the form keeps to a drawer's width, centred, over the full-bleed photo.
+    width: '100%',
+    maxWidth: CONTENT_WIDTH.drawer,
+    alignSelf: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 24,
-    paddingBottom: SCREEN_HEIGHT * 0.2 + 24,
   },
   header: {
     alignItems: 'center',

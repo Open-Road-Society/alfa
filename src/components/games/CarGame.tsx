@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, Alert, RefreshControl, Dimensions, Linking, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Alert, RefreshControl, Linking, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useNavigation } from '@react-navigation/native';
@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, Timer } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
-import { Button as GButton } from 'gandini';
+import { Button as GButton, useLayout } from 'gandini';
 import { useIsPro } from '../../hooks/useBrandColor';
 import Avatar from '../ui/Avatar';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
@@ -78,6 +78,7 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
     : zoomForAttempts(puzzle.zoom, attempts);
   const blur = !finished && mode === 'blur' ? blurForAttempts(attempts) : 0;
   const startScale = scattered ? scatterZoom(puzzle.zoom, 0) : zoomForAttempts(puzzle.zoom, 0);
+  const { height: screenHeight } = useLayout();
 
   return (
     <View style={styles.frame}>
@@ -90,7 +91,8 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
         cut={mode}
         blurRadius={blur}
         duration={finished ? 900 : scattered ? 250 : 600}
-        style={styles.window}
+        // Never less than 30% of the screen, so a wide photo is cropped rather than a strip.
+        style={{ minHeight: Math.round(screenHeight * 0.3) }}
         onReady={onReady}
       />
       {finished && resetsAt ? (
@@ -471,8 +473,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden', borderRadius: 20, borderColor: 'rgba(255,255,255,0.25)',
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  // Never less than 30% of the screen, so a wide photo is cropped rather than a strip.
-  window: { minHeight: Math.round(Dimensions.get('window').height * 0.3) },
   // The guess table's corners (GuessTable), in the content's own gap.
   banner: {
     flexDirection: 'row', alignItems: 'center', gap: 5,

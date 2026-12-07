@@ -33,8 +33,10 @@ export default function CarsStackNavigator() {
       <Stack.Screen name="CarDetail" component={CarDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="UserDetail" component={ProfileScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Brands" component={BrandsScreen} options={{ title: 'Browse Brands' }} />
-      <Stack.Screen name="BrandDetail" component={BrandDetailScreen} options={({ route }) => ({ title: route.params.brand })} />
-      <Stack.Screen name="ModelDetail" component={ModelDetailScreen} options={({ route }) => ({ title: modelPageTitle(route.params) })} />
+      {/* Make and model pages are their own screens, as a profile is: the
+          app's header over the banner, no stack title bar, no home tabs. */}
+      <Stack.Screen name="BrandDetail" component={BrandDetailScreen} options={({ route }) => ({ title: route.params.brand, headerShown: false })} />
+      <Stack.Screen name="ModelDetail" component={ModelDetailScreen} options={({ route }) => ({ title: modelPageTitle(route.params), headerShown: false })} />
     </Stack.Navigator>
   );
 }

@@ -21,6 +21,7 @@ import OfflineOverlay from './src/components/ui/OfflineOverlay';
 import HeaderNoticeHost from './src/components/ui/HeaderNoticeHost';
 import AppErrorBoundary from './src/components/ui/AppErrorBoundary';
 import { AppPushView } from './src/components/ui/SlidePanel';
+import { applyOrientationRule } from './src/utils/orientation';
 import { configureImageMemory } from './src/components/ui/AppImage';
 // Registers the route background-location task. Imported for its side
 // effect: defineTask must run before React mounts, because the OS can
@@ -34,6 +35,8 @@ import './src/utils/alertDefaults';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 // A cap on the image cache, and a purge when the OS is short of memory.
 configureImageMemory();
+// Phones upright, tablets free — before the first screen draws.
+applyOrientationRule();
 
 export default function App() {
   /**
