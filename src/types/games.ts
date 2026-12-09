@@ -81,6 +81,8 @@ export interface CarPlay {
   guesses: CarGuess[];
   make_solved: boolean;
   model_solved: boolean;
+  /** On your card in the home feed's Daily Games row (Share to the home feed). */
+  feed_shared?: boolean;
   /** Begun after its day — played in full, but left out of stats. */
   late?: boolean;
   mode?: CarMode;
@@ -307,6 +309,8 @@ export interface AuctionPlay {
   late: boolean;
   time_ms: number | null;
   status: 'done';
+  /** On your card in the home feed's Daily Games row (Share to the home feed). */
+  feed_shared?: boolean;
   guess: number;
   /** 0–100: how close. */
   score: number;

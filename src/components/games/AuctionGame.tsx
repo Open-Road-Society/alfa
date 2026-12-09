@@ -133,7 +133,7 @@ function Result({ play }: { play: AuctionPlay }) {
  * Today's and a past day's from the log are the same game.
  */
 export default function AuctionGame({
-  puzzle, play, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, topPad = 0,
+  puzzle, play, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, afterResult, topPad = 0,
 }: {
   puzzle: AuctionPuzzle;
   play: AuctionPlay | null;
@@ -148,6 +148,8 @@ export default function AuctionGame({
   timed?: boolean;
   children?: React.ReactNode;
   doneFooter?: React.ReactNode;
+  /** Right under the result once it's guessed — today's share button and the other games. */
+  afterResult?: React.ReactNode;
   /** Room at the top for a header floating over the scroll — it scrolls up under it. */
   topPad?: number;
 }) {
@@ -300,6 +302,7 @@ export default function AuctionGame({
         ) : null}
 
         {guessed ? <Result play={play} /> : null}
+        {guessed && afterResult ? afterResult : null}
 
 
         {/* Once guessed: a rule, the links (`below`), then the record — the car's order. */}

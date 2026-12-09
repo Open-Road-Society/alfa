@@ -3,7 +3,7 @@ import { baseQuery, UPLOAD_TIMEOUT_MS } from './baseQuery';
 import type {
   User, GarageCar, Post, Event, SocietyEvent, EventAttendee, Group, GroupMember, Article, CrossPosts,
   CarTask, CarJournalEntry, Mod, Message, Notification, Tag, PaginatedResponse, LikeInfo, LoginResponse,
-  CarSpotToday, CarSpotDay, CarSpotDifficulty, SpotFeedToday, ConciergeRow, SponsoredAuction,
+  CarSpotToday, CarSpotDay, CarSpotDifficulty, SpotFeedToday, SpotGameKind, ConciergeRow, SponsoredAuction,
   GroupVoteResult,
   Rally, GroupDiscussionPost, GroupNewsPost, GroupResource, CarGalleryAlbum, GalleryItem, DiecastAnalysis,
   DrivingRoute, DrivingRouteDetail, RouteListParams, RouteVoteResult, NearbyPlace, RoutePlotPreview,
@@ -22,7 +22,7 @@ import type {
   HardToday, HardDay, HardDaysPage, HardPlay, HardStats, HardLeaderboard,
 } from '../types/games';
 import type { ProVideo, ProVideoMeta, ProVideoPage, ProVideoListParams, ProVideoFields, ProVideoTaggedParams } from '../types/proVideos';
-import type { MarketplaceFind, MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult, FindAlerts } from '../types/finds';
+import type { MarketplaceFind, MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult, MarketplaceFindDigest, FindAlerts } from '../types/finds';
 import { carScopeKey } from '../utils/carScope';
 
 /** GET api/pro/home — see getProHome. */
@@ -539,6 +539,26 @@ export const apiService = createApi({
     getSpotFeedToday: builder.query<SpotFeedToday, void>({
       query: () => 'api/carspot/feed/today',
       providesTags: ['SpotFeed'],
+    }),
+    /**
+     * Put one of today's finished games on your card in the home feed's
+     * Daily Games row — nothing goes there until you do. Marks today's play
+     * shared at once, so the button turns to "Shared" without a refetch.
+     */
+    shareDailyGameToFeed: builder.mutation<{ feed_shared: boolean }, { game: SpotGameKind; play_id: string }>({
+      query: (body) => ({ url: 'api/carspot/feed/share', method: 'POST', body }),
+      async onQueryStarted({ game }, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          const mark = (draft: { play?: { feed_shared?: boolean } | null }) => { if (draft.play) draft.play.feed_shared = true; };
+          if (game === 'car') dispatch(apiService.util.updateQueryData('getCarGameToday', undefined, mark as any));
+          if (game === 'hard') dispatch(apiService.util.updateQueryData('getHardGameToday', undefined, mark as any));
+          if (game === 'auction') dispatch(apiService.util.updateQueryData('getAuctionGameToday', undefined, mark as any));
+        } catch {
+          // The button says so.
+        }
+      },
+      invalidatesTags: (result) => (result ? ['SpotFeed'] : []),
     }),
 
     // ── Daily Games (the PRO tab) ───────────────────────────────────────────
@@ -3446,6 +3466,12 @@ export const apiService = createApi({
       providesTags: (_r, _e, id) => [{ type: 'MarketplaceFind', id }],
     }),
 
+    /** The daily digest's "New finds" modal — the finds one digest named ('' for the last day's). */
+    getMarketplaceFindDigest: builder.query<MarketplaceFindDigest, string>({
+      query: (id) => ({ url: 'api/finds/digest', params: id ? { id } : {} }),
+      providesTags: [{ type: 'MarketplaceFind', id: 'LIST' }],
+    }),
+
     /** "Submit your marketplace find" — a Facebook share link, from a Pro member. */
     submitMarketplaceFind: builder.mutation<MarketplaceFindSubmitResult, { url: string }>({
       query: (body) => ({ url: 'api/finds/submit', method: 'POST', body }),
@@ -3458,7 +3484,7 @@ export const apiService = createApi({
       providesTags: [{ type: 'MarketplaceFind', id: 'ALERTS' }],
     }),
     // The switch is a notification-settings row too, so the settings screen re-reads.
-    updateFindAlerts: builder.mutation<FindAlerts, { enabled?: boolean; area?: string }>({
+    updateFindAlerts: builder.mutation<FindAlerts, Partial<Pick<FindAlerts, 'enabled' | 'area' | 'delivery' | 'digest_hour' | 'time_zone'>>>({
       query: (body) => ({ url: 'api/finds/alerts', method: 'PUT', body }),
       async onQueryStarted(patch, { dispatch, queryFulfilled }) {
         const undo = dispatch(apiService.util.updateQueryData('getFindAlerts', undefined, (d) => { Object.assign(d, patch); }));
@@ -3817,6 +3843,7 @@ export const {
   useGetCarSpotTodayQuery,
   useGetCarSpotDayQuery,
   useGetSpotFeedTodayQuery,
+  useShareDailyGameToFeedMutation,
   useGetCarGameTodayQuery,
   useGetCarGameDaysInfiniteQuery,
   useGetCarGameDayQuery,
@@ -4118,6 +4145,7 @@ export const {
   // Marketplace finds
   useGetMarketplaceFindsInfiniteQuery,
   useGetMarketplaceFindQuery,
+  useGetMarketplaceFindDigestQuery,
   useSubmitMarketplaceFindMutation,
   useGetFindAlertsQuery,
   useUpdateFindAlertsMutation,

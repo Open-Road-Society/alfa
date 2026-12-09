@@ -965,10 +965,13 @@ const styles = StyleSheet.create({
   // Takes what the right-hand row leaves, so the garage button can grow into it.
   leftActions:  { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   // With the tabs between: only as wide as the logo and garage.
-  leftActionsInline: { flex: 0 },
+  leftActionsInline: { flex: 0, flexShrink: 0 },
   garageRoomInline: { marginLeft: -GARAGE_TUCK },
   // The tabs' room: what's left between the two ends, the row centred in it.
-  inlineTabs: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 12 },
+  // Clipped to its room: a long row of tabs scrolls inside it and never
+  // spreads over the buttons either side — the bell, when it appears, has
+  // to have its place on the right.
+  inlineTabs: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 12, overflow: 'hidden' },
   inlineTabsTrack: { maxWidth: '100%' },
   // The garage button's room: off the logo by 7, and kept 7 clear of the
   // right-hand row. The button sits at its start, at its own width.
@@ -997,7 +1000,9 @@ const styles = StyleSheet.create({
   },
   // A small gap between the unfilled glyphs; each button's hitSlop still
   // reaches its neighbour, so there's no dead space between targets.
-  rightActions: { flexDirection: 'row', alignItems: 'center', gap: HEADER_TABLET ? 14 : 6 },
+  // Never squeezed: on a tablet the tabs between give way instead, so the
+  // bell has room to appear when something's waiting.
+  rightActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: HEADER_TABLET ? 14 : 6 },
   // Bell, bookmark and search sit closer together than the rest of the row.
   searchAfterBookmark: { marginLeft: HEADER_TABLET ? -4 : -10 },
   bookmarkTight: { marginLeft: HEADER_TABLET ? -4 : -10 },

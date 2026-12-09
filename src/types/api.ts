@@ -592,6 +592,8 @@ export interface SpotDayCar {
   time_ms: number | null;
   /** One entry per guess: [make right, model right]. */
   grid: [boolean, boolean][];
+  /** Yours only: whether it's on your card in the home feed. */
+  shared?: boolean;
 }
 
 /**
@@ -599,7 +601,7 @@ export interface SpotDayCar {
  * (positive is over). Never the guess itself, which with the percentage
  * would give the price away.
  */
-export interface SpotDayAuction { score: number; off_pct: number | null; bullseye: boolean }
+export interface SpotDayAuction { score: number; off_pct: number | null; bullseye: boolean; shared?: boolean }
 
 /** A finished Guess the Car Hard game, spoiler-free. */
 export interface SpotDayHard {
@@ -610,6 +612,7 @@ export interface SpotDayHard {
   score: number | null;
   /** One row per guess: make · model · generation · year, each hit, close (the year only) or miss. */
   grid: ('hit' | 'close' | 'miss')[][];
+  shared?: boolean;
 }
 
 /** One member's Car Spotter day: each game null when it wasn't played. */
@@ -620,11 +623,11 @@ export interface SpotDayGames {
   hard?: SpotDayHard | null;
 }
 
-/** GET api/carspot/feed/today — today's games from every Pro member who's played (Pro only), and yours. `trivia` comes back null and is ignored. */
+/** GET api/carspot/feed/today — today's games every Pro member has shared to the home feed (Pro only), and all of yours. `trivia` comes back null and is ignored. */
 export interface SpotFeedToday {
   /** 'YYYY-MM-DD' in the game's timezone. */
   date: string;
-  /** Pro members who've finished at least one game today, the latest first. */
+  /** Pro members who've shared at least one of today's games, only those games, the latest share first. */
   players: (SpotDayGames & { user: User; played_at: string | null })[];
   me: SpotDayGames;
 }

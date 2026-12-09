@@ -57,6 +57,8 @@ export type FeedStackParamList = {
     sub?: string;
     /** With `tab: 'pro'`: a marketplace find to show in a panel over PRO — a "New marketplace find" push. */
     findId?: string;
+    /** With `tab: 'pro'`: the daily digest's "New finds" modal — its bell row's id, or '' for the last day's. */
+    digestId?: string;
   } | undefined;
   PostDetail: { postId: string; edit?: boolean };
   UserDetail: { userId: string; username?: string };

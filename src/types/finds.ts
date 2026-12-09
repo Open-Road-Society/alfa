@@ -39,6 +39,18 @@ export interface MarketplaceFindPage {
   near_unavailable?: boolean;
 }
 
+/**
+ * The daily digest's "New finds" modal (GET api/finds/digest?id=): the finds
+ * one digest named, or the last day's in the member's area. `removed` counts
+ * any taken down since.
+ */
+export interface MarketplaceFindDigest {
+  entries: MarketplaceFind[];
+  since: string | null;
+  until: string | null;
+  removed: number;
+}
+
 /** What the feed asks for: a search, and where to look (useLocationFilter's params). */
 export interface MarketplaceFindParams {
   q?: string;
@@ -69,5 +81,9 @@ export interface MarketplaceFindSubmitResult {
 export interface FindAlerts {
   enabled: boolean;
   area: string;
+  /** A push per find as it lands, or one a day at `digest_hour` (0-23) in `time_zone`. */
+  delivery: 'instant' | 'digest';
+  digest_hour: number;
+  time_zone: string;
   has_location: boolean;
 }

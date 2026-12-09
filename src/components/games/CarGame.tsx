@@ -294,6 +294,8 @@ export interface GuessGameFrame {
   timed?: boolean;
   children?: React.ReactNode;
   doneFooter?: React.ReactNode;
+  /** Right under the result once it's over — today's share button and the other games. */
+  afterResult?: React.ReactNode;
 }
 
 /**
@@ -305,7 +307,7 @@ export interface GuessGameFrame {
  * the shell times it, buzzes, and on a refusal says so and calls `onStale`.
  */
 export function GuessGame({
-  puzzle, play, answer, credit, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, topPad = 0,
+  puzzle, play, answer, credit, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, afterResult, topPad = 0,
   table, form, ready, guessing, sendGuess, onGuessed, revealHint, revealing,
 }: GuessGameFrame & {
   puzzle: CarPuzzle;
@@ -399,6 +401,7 @@ export function GuessGame({
         {finished && play?.answer?.photo_credit ? <PhotoCredit credit={play.answer.photo_credit} /> : null}
         {finished && play ? <ResultBar play={play} answer={answer} timeMs={play.time_ms ?? endedAt} /> : null}
         {finished && play && credit ? <MemberCredit credit={credit} car={answer} /> : null}
+        {finished && play && afterResult ? afterResult : null}
 
         {/* Where you are, then how you got here, then the next guess. */}
         {!finished && (

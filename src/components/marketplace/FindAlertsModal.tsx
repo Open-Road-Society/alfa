@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { Switch } from 'gandini';
+import { Switch, NotifyCadence, type NotifyDelivery } from 'gandini';
 import { Globe } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
@@ -17,7 +17,9 @@ import { FONT_INTER } from '../../constants/fonts';
 export const findAlertArea = (area: string) => (area === 'all' ? 'Anywhere' : locationPill(area).label);
 
 /**
- * "Be notified of new finds": the switch, and where. A push when a new
+ * "Be notified of new finds": the switch, where, and how often — each find
+ * right away, or a daily digest at an hour the member picks (gandini's
+ * NotifyCadence). A push when a new
  * marketplace find lands there (horacio's helpers/findAlertNotify). The
  * switch is the "New marketplace finds" row in notification settings, so
  * either place changes both.
@@ -36,6 +38,8 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
   const [save, { isLoading }] = useUpdateFindAlertsMutation();
   const [enabled, setEnabled] = useState(false);
   const [area, setArea] = useState('all');
+  const [delivery, setDelivery] = useState<NotifyDelivery>('instant');
+  const [hour, setHour] = useState(8);
   const [error, setError] = useState<string | null>(null);
 
   // Each opening starts from what's saved.
@@ -43,6 +47,8 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
     if (!visible) return;
     setEnabled(!!data?.enabled);
     setArea(data?.area ?? 'all');
+    setDelivery(data?.delivery === 'digest' ? 'digest' : 'instant');
+    setHour(data?.digest_hour ?? 8);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -50,7 +56,9 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
   const send = async () => {
     setError(null);
     try {
-      await save({ enabled, area }).unwrap();
+      // The phone's zone, so the digest's hour is the member's own.
+      const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      await save({ enabled, area, delivery, digest_hour: hour, ...(time_zone ? { time_zone } : null) }).unwrap();
       onClose();
     } catch (err: any) {
       setError(err?.data?.error ?? 'Couldn’t save that. Please try again.');
@@ -82,6 +90,15 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
                 note={noZip ? 'Near me uses the zip on your profile, and there isn’t one yet — add it in Settings, or pick a state.' : null}
               />
             </View>
+            <NotifyCadence
+              delivery={delivery}
+              hour={hour}
+              onDelivery={setDelivery}
+              onHour={setHour}
+              instantDescription="A notification for each new find."
+              digestDescription="One notification a day with everything new."
+              accent={brand}
+            />
           </>
         ) : null}
 

@@ -80,18 +80,32 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
   }
 
   /**
-   * A new marketplace find (horacio's helpers/findAlertNotify): PRO, with the
-   * find in a panel over it — its "View in marketplace" goes on to PRO › Finds
-   * (FeedScreen, FindDetailModal). `pro_finds_new` is what the push was
-   * called before. FREE PRO for a member without Pro while that's open
-   * (FeedScreen does the swap).
+   * A new marketplace find (horacio's helpers/findAlertNotify): PRO › Finds,
+   * and the find in a panel over it (FeedScreen, FindDetailModal).
+   * `pro_finds_new` is what the push was called before. FREE PRO for a member
+   * without Pro while that's open (FeedScreen does the swap).
+   *
+   * The once-a-day digest of them: PRO › Finds with the "New finds" modal over
+   * it, a row per find (FindDigestModal). The id is the digest's bell row; an
+   * older digest push that named a find instead gets the last day's.
    */
-  if (n.type === 'marketplace_finds' || n.type === 'pro_finds_new' || kind === 'marketplace_find') {
+  if (n.type === 'marketplace_finds_digest') {
     return {
       name: 'MainTabs',
       params: {
         screen: 'FeedTab',
-        params: { screen: 'Feed', params: id ? { tab: 'pro', findId: id, at: Date.now() } : { tab: 'pro', sub: 'finds', at: Date.now() } },
+        params: { screen: 'Feed', params: { tab: 'pro', sub: 'finds', digestId: id ?? '', at: Date.now() } },
+      },
+    };
+  }
+
+  if (n.type === 'marketplace_finds' || n.type === 'pro_finds_new'
+    || kind === 'marketplace_find' || kind === 'marketplace_finds') {
+    return {
+      name: 'MainTabs',
+      params: {
+        screen: 'FeedTab',
+        params: { screen: 'Feed', params: { tab: 'pro', sub: 'finds', ...(id ? { findId: id } : null), at: Date.now() } },
       },
     };
   }

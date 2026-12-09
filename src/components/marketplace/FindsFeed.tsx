@@ -8,9 +8,9 @@ import { SkeletonGrid } from '../ui/Skeleton';
 import { useColors } from '../../hooks/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation, useGetLoggedInUserQuery } from '../../api/apiService';
-import { ListingCard, Tap, MenuDots, shortTimeAgo } from 'gandini';
+import { ListingCard, Tap, MenuDots, shortTimeAgo, useLayout } from 'gandini';
 import { toPerson } from '../../utils/person';
-import { imageUrl } from '../../utils/image';
+import { imageUrl, originalImageUrl } from '../../utils/image';
 import MasonryGrid from '../ui/MasonryGrid';
 import { GUTTER, SURFACE_DARK } from '../../constants/config';
 import type { MarketplaceFind, MarketplaceFindParams } from '../../types/finds';
@@ -135,7 +135,7 @@ const priceLabel = (f: MarketplaceFind) => {
 /** The photo's own shape, within these — a panorama isn't a letter slot, nor a tall one a column. */
 /**
  * One find, as gandini's ListingCard: the photo in its own shape with the
- * price on it, the title, where it is, the note, and who found it and when.
+ * price on it (beside the place, on a phone), the title, where it is, the note, and who found it and when.
  * Opens the listing on Facebook. Your own find has a ⋯ to remove it.
  */
 function FindCard({ find, onPress, onRemove }: {
@@ -143,6 +143,8 @@ function FindCard({ find, onPress, onRemove }: {
   onPress: () => void;
   onRemove?: () => void;
 }) {
+  // On a phone the two columns are narrow: the price goes small beside the place, off the photo.
+  const { isPhone } = useLayout();
   const photo = imageUrl(find.image, 'small');
   const finder = find.found_by?.username ? find.found_by : null;
   const place = [find.location, find.distance_miles != null ? `${Math.round(find.distance_miles)} mi` : null].filter(Boolean).join(' · ');
@@ -150,8 +152,11 @@ function FindCard({ find, onPress, onRemove }: {
     <ListingCard
       title={find.title ?? 'Facebook Marketplace listing'}
       photoUri={photo ?? null}
+      // The original, if the CDN's resize fails — a grid of finds at once can make it.
+      photoAlts={find.image ? [originalImageUrl(find.image)!] : undefined}
       photoShape
       price={priceLabel(find) ?? undefined}
+      priceInline={isPhone}
       distance={place || undefined}
       note={find.note ?? undefined}
       seller={finder ? toPerson(finder as any) : null}

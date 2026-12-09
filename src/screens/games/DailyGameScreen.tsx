@@ -14,6 +14,7 @@ import CarGame from '../../components/games/CarGame';
 import HardGame from '../../components/games/HardGame';
 import AuctionGame from '../../components/games/AuctionGame';
 import Countdown from '../../components/games/Countdown';
+import GameDoneActions from '../../components/games/GameDoneActions';
 import GameListPane, { type GameList } from '../../components/games/GameListPane';
 import { CarStatsSummary, AuctionStatsSummary } from '../../components/games/GameStats';
 import { useDayTurnover } from '../../components/games/useDayTurnover';
@@ -160,6 +161,7 @@ function CarToday() {
       // Under the photo and the guesses; the countdown goes on the photo once it's over.
       above={<GameLinks game="car" />}
       resetsAt={next_at}
+      afterResult={play ? <GameDoneActions game="car" playId={play.internal_id} shared={!!play.feed_shared} /> : null}
     >
       {stats ? <CarStatsSummary stats={stats} highlight={carRow(play)} /> : null}
     </CarGame>
@@ -217,6 +219,7 @@ function HardToday() {
       onRefresh={refetch}
       above={<GameLinks game="hard" />}
       resetsAt={next_at}
+      afterResult={play ? <GameDoneActions game="hard" playId={play.internal_id} shared={!!play.feed_shared} /> : null}
     >
       {stats ? <CarStatsSummary stats={stats} highlight={carRow(play)} game="hard" /> : null}
     </HardGame>
@@ -272,6 +275,7 @@ function AuctionToday() {
       // The car's layout: the links under the game, the countdown on the photo.
       above={<GameLinks game="auction" />}
       resetsAt={next_at}
+      afterResult={play ? <GameDoneActions game="auction" playId={play.internal_id} shared={!!play.feed_shared} /> : null}
     >
       {stats ? <AuctionStatsSummary stats={stats} /> : null}
     </AuctionGame>

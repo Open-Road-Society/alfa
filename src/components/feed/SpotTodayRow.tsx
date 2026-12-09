@@ -3,7 +3,7 @@ import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { DailyPlayCard, dailyChips, useLayout, type DailyChip } from 'gandini';
+import { DailyPlayCard, dailyChips, useLayout } from 'gandini';
 import { toPerson } from '../../utils/person';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import type { SummaryOrigin } from '../ui/SummaryModal';
@@ -15,7 +15,6 @@ import { useIsPro } from '../../hooks/useBrandColor';
 import { useAppSelector } from '../../store/store';
 import { openDailyGames } from '../games/openDailyGames';
 import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_GREEN, COLOR_SHEEN_GOLD } from '../../constants/config';
 import type { SpotFeedToday } from '../../types/api';
 
 type Player = SpotFeedToday['players'][number];
@@ -26,23 +25,12 @@ const todayLabel = () =>
 
 const CARD_GAP = 12;
 
-/**
- * A day's chips: gandini's (the car and the auction), then Guess the Car
- * Hard's, which gandini doesn't know yet — its colours (green for a win,
- * gold otherwise), on the wheel so it isn't taken for the car's.
- */
-function chipsOf(p: Player): DailyChip[] {
-  const chips = dailyChips(p);
-  if (p.hard) {
-    chips.push({ key: 'hard', icon: 'wheel', color: p.hard.won ? COLOR_GREEN : COLOR_SHEEN_GOLD, text: `in ${p.hard.attempts}` });
-  }
-  return chips;
-}
 
 /**
- * The top of the home feed: the Pro members who've played the PRO tab's
- * Daily Games today, one card each, opening their day against yours —
- * yours among them, first, once you've played (it opens your day alone).
+ * The top of the home feed: the Pro members who've shared today's Daily
+ * Games here (Share to the home feed, under a finished game), one card each
+ * with only the games they shared, opening their day against yours — yours
+ * among them, first, once you've shared one (it opens your day alone).
  * The server leaves you out of `players` and sends your day as `me`, so
  * your card is made here from that and your own profile.
  *
@@ -65,10 +53,16 @@ export default function SpotTodayRow() {
   const played = !!(data?.me?.car || data?.me?.auction || data?.me?.hard);
   const cta = !played ? { label: 'Play', onPress: openDailyGames } : null;
 
-  // Your card, first, once you've played — the others' day is what they
-  // played, and yours belongs in the row with it.
-  const mine: Player | null = played && myself && data?.me
-    ? { user: myself, ...data.me, played_at: null }
+  // Your card, first, once you've shared a game to the home feed — only the
+  // games you shared, as everyone else sees it.
+  const me = data?.me;
+  const myShared = me ? {
+    car: me.car?.shared ? me.car : null,
+    hard: me.hard?.shared ? me.hard : null,
+    auction: me.auction?.shared ? me.auction : null,
+  } : null;
+  const mine: Player | null = myself && myShared && (myShared.car || myShared.hard || myShared.auction)
+    ? { user: myself, ...myShared, played_at: null }
     : null;
   const others = data?.players ?? [];
   const players = mine ? [mine, ...others.filter((p) => p.user.user_id !== mine.user.user_id)] : others;
@@ -80,8 +74,8 @@ export default function SpotTodayRow() {
     <DailyPlayCard
       full={full}
       person={toPerson(p.user as any) ?? {}}
-      chips={chipsOf(p)}
-      label={isMine(p) ? 'You played the Daily Games today' : `${p.user.username} played the Daily Games today`}
+      chips={dailyChips(p)}
+      label={isMine(p) ? 'Your Daily Games today' : `${p.user.username}'s Daily Games today`}
       onPress={(origin) => setOpen({ player: p, origin: origin as SummaryOrigin | null, self: isMine(p) })}
     />
   );

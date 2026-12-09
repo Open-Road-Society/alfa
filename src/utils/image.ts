@@ -1,4 +1,4 @@
-import { imageUrl as kitImageUrl, type ImageSize } from '../constants/appConfig';
+import { imageUrl as kitImageUrl, appConfig, type ImageSize } from '../constants/appConfig';
 import type { GalleryItem } from '../types/api';
 
 export type { ImageSize };
@@ -9,6 +9,17 @@ export type { ImageSize };
  */
 export function imageUrl(filename: string | null | undefined, size?: ImageSize): string | null {
   return kitImageUrl(filename, size);
+}
+
+/**
+ * The uploaded file itself, straight from S3, unresized: a photo's fallback
+ * when the CDN's resize fails (gandini's `photoAlts`). A full URL is
+ * returned as is.
+ */
+export function originalImageUrl(filename: string | null | undefined): string | null {
+  if (!filename) return null;
+  if (/^https?:\/\//.test(filename)) return filename;
+  return `${appConfig().S3_BASE_URL}/${filename}`;
 }
 
 export function firstGalleryUrl(gallery?: GalleryItem[] | null, size?: ImageSize): string | null {
