@@ -15,5 +15,5 @@ if [ -z "${GANDINI_TOKEN:-}" ]; then
 fi
 
 git clone --depth 1 "https://x-access-token:${GANDINI_TOKEN}@github.com/Open-Road-Society/gandini.git" ../gandini
-(cd ../gandini && npm install --include=dev && npm run build)
+(cd ../gandini && yarn install --frozen-lockfile && yarn build)
 echo "gandini: built at ../gandini"

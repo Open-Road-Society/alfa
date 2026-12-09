@@ -573,7 +573,7 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                       two small chips in the same style. The version is the one
                       piece of small print anyone goes looking for, usually to
                       read it out when something's wrong; it tracks app.json,
-                      which `npm run bump` rewrites. */}
+                      which `yarn bump` rewrites. */}
                   {/* The word, then the circle — one control, so either takes the tap. */}
                   <TouchableOpacity
                     style={styles.footerChips}

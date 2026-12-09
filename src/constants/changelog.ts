@@ -3,7 +3,7 @@
  *
  * Data rather than JSX so shipping a version's notes is one edit here: add a
  * key for the version, group the lines, done. Keyed by the exact string in
- * app.json's `version` field (what `npm run bump` writes, and what
+ * app.json's `version` field (what `yarn bump` writes, and what
  * APP_VERSION reads back), so a release with nothing written up simply has no
  * entry and the button doesn't render — better than a panel that opens on a
  * stale list from two versions ago.

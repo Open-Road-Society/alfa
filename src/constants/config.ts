@@ -66,7 +66,7 @@ const PRODUCTION_API = 'https://factory.openroadsociety.co';
  * horacio running on this machine with `EXPO_PUBLIC_API_URL` in `.env.local`
  * (git-ignored) — e.g. `http://192.168.1.20:5000`. Read in __DEV__ only, so a
  * release build can't ship pointed at a laptop. Expo inlines EXPO_PUBLIC_*
- * when Metro starts, so restart it (`npx expo start -c`) after changing it.
+ * when Metro starts, so restart it (`yarn start -c`) after changing it.
  */
 const LOCAL_API = __DEV__ ? process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') : undefined;
 // Said once at startup, so it's never a guess which server you're talking to.
