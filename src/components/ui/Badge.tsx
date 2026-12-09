@@ -10,7 +10,7 @@ interface BadgeProps {
   label?: string;
 }
 
-// The labels live in gandini (tokens/postTypes), with their colours.
+// The labels live in gandini (tokens/badges), with their colours.
 import { TYPE_LABELS, CATEGORY_LABELS } from 'gandini/tokens';
 export { TYPE_LABELS, CATEGORY_LABELS };
 

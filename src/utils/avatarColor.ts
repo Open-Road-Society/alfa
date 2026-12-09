@@ -1,4 +1,4 @@
-// The palette and the pick live in gandini (tokens/avatar), shared with murray.
+// The palette and the pick live in gandini (tokens/colors), shared with murray.
 export { AVATAR_COLORS, avatarColorFor } from 'gandini/tokens';
 /**
  * The colour behind a member's initials when they have no photo.

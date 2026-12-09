@@ -75,7 +75,7 @@ export type ColorKey = keyof typeof colors;
 
 
 
-// Post type and category badge colours live in gandini (tokens/postTypes).
+// Post type and category badge colours live in gandini (tokens/badges).
 export { BADGE_COLORS, CATEGORY_BADGE_COLORS } from 'gandini/tokens';
 
 /**

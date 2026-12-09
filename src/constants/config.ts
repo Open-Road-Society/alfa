@@ -14,7 +14,7 @@ import { FONT_INTER } from '../theme/fonts';
 import { colors as THEME_COLORS } from '../theme/colors';
 
 /**
- * The palette and measures gandini owns (../gandini/src/tokens/palette) —
+ * The palette and measures gandini owns (../gandini/src/tokens/colors) —
  * defined there once for alfa and murray. Re-exported so imports from here keep working.
  */
 import {

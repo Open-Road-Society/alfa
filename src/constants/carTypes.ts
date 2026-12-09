@@ -1,5 +1,5 @@
 // Car types, categories, their badge colours and labels live in gandini
-// (tokens/carTypes) — one definition for alfa and murray.
+// (tokens/badges) — one definition for alfa and murray.
 export { CAR_TYPES, CAR_CATEGORIES, TYPE_COLORS, CATEGORY_COLORS, formatLabel } from 'gandini/tokens';
 
 export const MOD_TYPES = [
