@@ -11,18 +11,22 @@
  * ios.supportsTablet is turned on for real. Shipping iPad support can't
  * easily be taken back, so that's a deliberate edit, not an env var on EAS.
  *
- * ORS_LOCAL_DEVICE=1 builds something a free Apple ID ("Personal Team") can
- * sign, so a dev who isn't on the paid team can run on their own iPhone:
+ * ORS_LOCAL=1 builds without anything that needs the paid Apple team, for a
+ * dev who isn't on it. Expo makes even simulator builds code-sign when Sign in
+ * with Apple or associated domains are in the entitlements, so without this a
+ * Mac with no team certificate fails with "No code signing certificates".
  *
- *   ORS_LOCAL_DEVICE=1 npx expo prebuild -p ios --clean
- *   ORS_LOCAL_DEVICE=1 yarn dev --device
+ *   ORS_LOCAL=1 npx expo prebuild -p ios --clean
+ *   yarn dev -d "iPhone 17 Pro"     # simulator: no Apple ID needed
+ *   yarn dev --device               # own iPhone, signed with a free Personal Team
  *
- * It swaps the bundle id for a per-user one (the real id belongs to the paid
- * team) and drops what a Personal Team can't sign: push, Sign in with Apple
- * and associated domains (universal links). Google sign-in is tied to the real
- * bundle id too, so expect it to fail. Optional: ORS_BUNDLE_ID to pick the id,
+ * It drops push, Sign in with Apple and associated domains (universal links),
+ * and swaps the bundle id for a per-user one (the real id belongs to the paid
+ * team; a Personal Team needs its own). Google sign-in is tied to the real
+ * bundle id, so expect it to fail too. Optional: ORS_BUNDLE_ID to pick the id,
  * ORS_TEAM_ID to set the signing team (else pick it in Xcode once).
- * Rerun prebuild --clean without the flag to go back to a normal build.
+ * The flag only matters at prebuild: rerun prebuild --clean without it to go
+ * back to a normal build.
  */
 const fs = require('fs');
 const os = require('os');
@@ -50,7 +54,7 @@ const withNoEntitlements = (config) =>
     },
   ]);
 
-function localDevice(config) {
+function localBuild(config) {
   const user = os.userInfo().username.toLowerCase().replace(/[^a-z0-9-]/g, '');
   const { associatedDomains, entitlements, ...ios } = config.ios ?? {};
   return {
@@ -78,5 +82,5 @@ module.exports = ({ config }) => {
       supportsTablet: process.env.ORS_TABLET === '1' || !!config.ios?.supportsTablet,
     },
   };
-  return process.env.ORS_LOCAL_DEVICE === '1' ? localDevice(base) : base;
+  return process.env.ORS_LOCAL === '1' ? localBuild(base) : base;
 };
