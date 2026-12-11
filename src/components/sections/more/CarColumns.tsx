@@ -59,7 +59,8 @@ export default function CarColumns({ cars, isLoading, emptyTitle, onRefresh, hea
           <View style={styles.mosaic}>{cards}</View>
         )
       ) : isLoading ? (
-        <SkeletonGrid count={6} ratio={0.8} style={{ paddingHorizontal: GUTTER, paddingTop: 8 }} />
+        // Two columns on a phone, as the mosaic; a tablet's 3 or 4 as its lanes.
+        <SkeletonGrid count={cols > 1 ? cols * 2 : 6} columns={Math.max(cols, 2)} ratio={0.8} style={{ paddingHorizontal: GUTTER, paddingTop: 8 }} />
       ) : (
         <EmptyState title={emptyTitle} />
       )}

@@ -42,7 +42,7 @@ const todayPill = (date?: string) => (date
  * that game's screen (DailyGameScreen), where its Past Games and Leaderboard
  * are.
  */
-export default function DailyGameTiles({ title, titleNode, stacked = false }: {
+export default function DailyGameTiles({ title, titleNode, stacked = false, except, replace = false }: {
   title?: string;
   /**
    * One above the other, each the full width, with a line on each and an
@@ -51,13 +51,20 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
   stacked?: boolean;
   /** Drawn in the title's place — the Pro screen's red heading. */
   titleNode?: React.ReactNode;
+  /** Leave this game out — under a finished game, the rows to the other two. */
+  except?: DailyGameKind;
+  /**
+   * Open a game in this screen's place rather than over it — from a game's
+   * own screen, so back still goes where it came from.
+   */
+  replace?: boolean;
 }) {
   const navigation = useNavigation<any>();
   // The games' own today — shared with their screens and the status hooks.
   const car = useGetCarGameTodayQuery().data;
   const auction = useGetAuctionGameTodayQuery().data;
   const hard = useGetHardGameTodayQuery().data;
-  const today: Record<DailyGameKind, { puzzle: unknown; play: unknown } | undefined> = { car, auction, hard };
+  const today: Record<DailyGameKind, { puzzle: unknown; play: { status: string } | null } | undefined> = { car, auction, hard };
   const date = car?.puzzle?.play_date ?? auction?.puzzle?.play_date ?? hard?.puzzle?.play_date;
   // Today's own photos — the cars' and the auction's cover — heavily blurred,
   // so they set the scene without giving any answer away. The bundled
@@ -67,7 +74,15 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
     auction: auction?.puzzle?.images?.[0] ? imageUrl(auction.puzzle.images[0], 'medium') : null,
     hard: hard?.puzzle?.image ? imageUrl(hard.puzzle.image, 'medium') : null,
   };
+  const open = (game: DailyGameKind) => (replace
+    ? navigation.replace('DailyGame', { game })
+    : navigation.navigate('DailyGame', { game }));
   const pictureOf = (g: DailyGameKind) => (todayPictures[g] ? { uri: todayPictures[g]! } : null);
+  // Once you've finished today's game the answer's no secret: its photo shows clear.
+  const blurOf = (g: DailyGameKind) => {
+    const status = today[g]?.play?.status;
+    return todayPictures[g] && status && status !== 'playing' ? undefined : TODAY_BLUR;
+  };
 
   return (
     <View style={styles.wrap}>
@@ -86,7 +101,7 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
       )}
 
       <View style={stacked ? styles.stack : styles.grid}>
-        {DAILY_GAMES.map(({ value: game }) => {
+        {DAILY_GAMES.filter((g) => g.value !== except).map(({ value: game }) => {
           const t = TILES[game];
           // Today's game, and you've not made a move in it yet.
           const isNew = !!today[game]?.puzzle && !today[game]?.play;
@@ -97,13 +112,13 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
               <TouchableOpacity
                 key={t.label}
                 style={[styles.row, t.hot && styles.rowHot]}
-                onPress={() => navigation.navigate('DailyGame', { game })}
+                onPress={() => open(game)}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel={isNew ? `${t.label}, new` : t.label}
               >
                 <View style={styles.square}>
-                  <Image source={pictureOf(game) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
+                  <Image source={pictureOf(game) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={blurOf(game)} />
                   {isNew ? (
                     <View style={[styles.newBadge, styles.newBadgeStacked]}>
                       <Text style={[styles.newText, styles.newTextStacked]}>NEW</Text>
@@ -120,12 +135,12 @@ export default function DailyGameTiles({ title, titleNode, stacked = false }: {
             <TouchableOpacity
               key={t.label}
               style={[styles.tile, t.hot && styles.tileHot]}
-              onPress={() => navigation.navigate('DailyGame', { game })}
+              onPress={() => open(game)}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={isNew ? `${t.label}, new` : t.label}
             >
-              <Image source={pictureOf(game) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={TODAY_BLUR} />
+              <Image source={pictureOf(game) ?? t.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={blurOf(game)} />
               {/* Clear at the top, darkening down to the title. */}
               <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
               {isNew ? (

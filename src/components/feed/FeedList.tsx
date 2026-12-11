@@ -122,6 +122,8 @@ const LANE_ROW_ESTIMATE = 480;
 
 /** A tablet's columns: the room between them and round the outside, and added between cards. */
 const LANE_GAP = 16;
+/** A tablet's lanes' inset from the screen's sides — rows over the feed (Daily Games) line up with it. */
+export const FEED_LANE_INSET = LANE_GAP * 2;
 const LANE_CARD_GAP = 10;
 
 /** How many posts share a run of the grid. */
@@ -783,8 +785,9 @@ export default function FeedList({
         ) : firstPageIn || isError ? (
           <EmptyState title="No posts yet" message="Be the first to share something!" />
         ) : (
-          <View style={styles.gutter}>
-            <SkeletonList count={3} ratio={1.25} />
+          // A tablet's 3 or 4 lanes of them, as the feed will be.
+          <View style={lanes || masonry ? styles.skeletonLanes : styles.gutter}>
+            <SkeletonList count={3} ratio={1.25} columns={lanes || (masonry ? columns : 1)} gap={LANE_GAP} />
           </View>
         )}
         ListFooterComponent={
@@ -857,9 +860,10 @@ const styles = StyleSheet.create({
   endNote:       { color: colors.grey, fontSize: 13, textAlign: 'center' },
   signalLoader:  { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   gutter:        { paddingHorizontal: GUTTER },
+  skeletonLanes: { paddingHorizontal: FEED_LANE_INSET },
   gridBlock:     { paddingHorizontal: GUTTER, marginBottom: GRID_GAP },
   // Side by side on a wide window, a gutter at each edge and between.
-  lanes:         { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: LANE_GAP * 2, gap: LANE_GAP },
+  lanes:         { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: FEED_LANE_INSET, gap: LANE_GAP },
   lane:          { flex: 1, minWidth: 0, gap: LANE_CARD_GAP },
   // A route or spot in a column: its width, like the posts beside it.
   laneCard:      { marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },

@@ -1,5 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Button as GButton } from 'gandini';
 import { Text } from '../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
 import { Mail } from 'lucide-react-native';
@@ -20,8 +21,11 @@ export default function SummaryMessageButton({
   username,
   label = 'Message',
   style,
+  outlined = false,
 }: {
   userId: string;
+  /** gandini's outlined Button at its natural width — the user summary's pair with Follow. */
+  outlined?: boolean;
   username?: string;
   label?: string;
   /** Onto the button — a host matching it to a neighbour's height. */
@@ -31,11 +35,14 @@ export default function SummaryMessageButton({
   const panel = useSummaryPanel();
 
   const compose = () => nav.navigate('ComposeMessage', { userId, username });
+  const onPress = () => (panel ? panel.closeThen(compose) : compose());
+
+  if (outlined) return <GButton label={label} icon="message" variant="outlined" size="sm" onPress={onPress} />;
 
   return (
     <TouchableOpacity
       style={[styles.btn, style]}
-      onPress={() => (panel ? panel.closeThen(compose) : compose())}
+      onPress={onPress}
       activeOpacity={0.85}
       accessibilityRole="button"
     >

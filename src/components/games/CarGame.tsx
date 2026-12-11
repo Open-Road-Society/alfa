@@ -308,8 +308,15 @@ export interface GuessGameFrame {
  */
 export function GuessGame({
   puzzle, play, answer, credit, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, afterResult, topPad = 0,
-  table, form, ready, guessing, sendGuess, onGuessed, revealHint, revealing,
+  table, form, ready, guessing, sendGuess, onGuessed, revealHint, revealing, clockKey,
 }: GuessGameFrame & {
+  /**
+   * Where this game's stopwatch start is kept on the phone — its own per
+   * game. Guess the Car's is the day itself; Hard passes its own. The two
+   * used to share the day's key, so Hard's clock started when you first saw
+   * the car's photo, and a 30-second Hard game read as minutes.
+   */
+  clockKey?: string;
   puzzle: CarPuzzle;
   play: GuessGamePlay | null;
   /** The answer in words, for the result bar and the credit — empty mid-game. */
@@ -335,7 +342,7 @@ export function GuessGame({
   const overOnArrival = useRef((play?.status ?? 'playing') !== 'playing').current;
   const [photoShown, setPhotoShown] = useState(false);
   const onPhotoReady = useCallback(() => setPhotoShown(true), []);
-  const clockStart = useStopwatchStart(puzzle.play_date, timed && photoShown && !overOnArrival, !play);
+  const clockStart = useStopwatchStart(clockKey ?? puzzle.play_date, timed && photoShown && !overOnArrival, !play);
   /** The stopwatch at the guess that ended it, for the banner until the server's time lands. */
   const [endedAt, setEndedAt] = useState<number | null>(null);
 

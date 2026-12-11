@@ -3,7 +3,7 @@ import { baseQuery, UPLOAD_TIMEOUT_MS } from './baseQuery';
 import type {
   User, GarageCar, Post, Event, SocietyEvent, EventAttendee, Group, GroupMember, Article, CrossPosts,
   CarTask, CarJournalEntry, Mod, Message, Notification, Tag, PaginatedResponse, LikeInfo, LoginResponse,
-  CarSpotToday, CarSpotDay, CarSpotDifficulty, SpotFeedToday, SpotGameKind, ConciergeRow, SponsoredAuction,
+  CarSpotToday, CarSpotDay, CarSpotDifficulty, SpotFeedToday, ConciergeRow, SponsoredAuction,
   GroupVoteResult,
   Rally, GroupDiscussionPost, GroupNewsPost, GroupResource, CarGalleryAlbum, GalleryItem, DiecastAnalysis,
   DrivingRoute, DrivingRouteDetail, RouteListParams, RouteVoteResult, NearbyPlace, RoutePlotPreview,
@@ -539,26 +539,6 @@ export const apiService = createApi({
     getSpotFeedToday: builder.query<SpotFeedToday, void>({
       query: () => 'api/carspot/feed/today',
       providesTags: ['SpotFeed'],
-    }),
-    /**
-     * Put one of today's finished games on your card in the home feed's
-     * Daily Games row — nothing goes there until you do. Marks today's play
-     * shared at once, so the button turns to "Shared" without a refetch.
-     */
-    shareDailyGameToFeed: builder.mutation<{ feed_shared: boolean }, { game: SpotGameKind; play_id: string }>({
-      query: (body) => ({ url: 'api/carspot/feed/share', method: 'POST', body }),
-      async onQueryStarted({ game }, { dispatch, queryFulfilled }) {
-        try {
-          await queryFulfilled;
-          const mark = (draft: { play?: { feed_shared?: boolean } | null }) => { if (draft.play) draft.play.feed_shared = true; };
-          if (game === 'car') dispatch(apiService.util.updateQueryData('getCarGameToday', undefined, mark as any));
-          if (game === 'hard') dispatch(apiService.util.updateQueryData('getHardGameToday', undefined, mark as any));
-          if (game === 'auction') dispatch(apiService.util.updateQueryData('getAuctionGameToday', undefined, mark as any));
-        } catch {
-          // The button says so.
-        }
-      },
-      invalidatesTags: (result) => (result ? ['SpotFeed'] : []),
     }),
 
     // ── Daily Games (the PRO tab) ───────────────────────────────────────────
@@ -3843,7 +3823,6 @@ export const {
   useGetCarSpotTodayQuery,
   useGetCarSpotDayQuery,
   useGetSpotFeedTodayQuery,
-  useShareDailyGameToFeedMutation,
   useGetCarGameTodayQuery,
   useGetCarGameDaysInfiniteQuery,
   useGetCarGameDayQuery,

@@ -25,6 +25,39 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '2.22': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Daily Games',
+        items: [
+          'A finished game goes on your card in the home feed’s Daily Games row by itself. No more Share button.',
+          'Under a finished game, the other two show as rows, marked NEW until you’ve played them.',
+          'Once you’ve finished a game, its photo shows clear.',
+          'Guess the Car Hard keeps its own timer, so a quick game no longer reads as minutes.',
+          'Daily Games cards are as wide as what’s in them, and the row scrolls sideways when they don’t fit.',
+          'Tap a card to see each player’s face and name, how they did, and a crown for whoever took it.',
+        ],
+      },
+      {
+        title: 'Members',
+        items: [
+          'A member’s summary opens over a darker backdrop, on a borderless panel a shade lighter than the page.',
+          'It opens and closes more smoothly.',
+          'Its close button sits just outside the panel’s top-right corner.',
+          'Follow and Message are a matched pair of outlined buttons.',
+        ],
+      },
+      {
+        title: 'Tablet',
+        items: [
+          'The Daily Games row lines up with the columns of posts under it.',
+          'View Profile sits at the end of the Follow and Message row.',
+          'The home feed, groups and cars load with as many placeholder columns as they’ll show.',
+        ],
+      },
+    ],
+  },
   '2.1.0': {
     date: 'December 2026',
     groups: [

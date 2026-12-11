@@ -41,6 +41,8 @@ export default function HardGame({ puzzle, play, ...shell }: GuessGameFrame & {
       {...shell}
       puzzle={puzzle}
       play={play}
+      // Its own clock, not Guess the Car's (see GuessGame's clockKey).
+      clockKey={`hard_${puzzle.play_date}`}
       answer={hardAnswerLabel(play?.answer)}
       table={<HardGuessTable guesses={play?.guesses ?? []} />}
       form={<HardGuessForm play={play} values={values} onChange={setValues} generations={generations} />}

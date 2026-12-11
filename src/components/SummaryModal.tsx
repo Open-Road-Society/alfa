@@ -170,10 +170,10 @@ const CLOSE_GAP = 10;
 
 const PANEL_RADIUS = 32;
 /**
- * The panel's border, which the content sits inside rather than over: a dark
- * grey edge, just enough to set the black panel off the near-black backdrop.
+ * The panel's border: none — the black panel sits straight on the black 90%
+ * backdrop. Kept as a value (0) since the panel's height math counts it.
  */
-const PANEL_BORDER = 1;
+const PANEL_BORDER = 0;
 const PANEL_EDGE = '#2A2A2A';
 /** Height to assume before the content has been measured. */
 const UNMEASURED_RATIO = 0.55;
@@ -216,11 +216,13 @@ const OPEN_MS = 260;
 /** How long the contents take to come up once the box has landed. */
 const CONTENT_MS = 180;
 /**
- * Slower than it arrives. Opening is a response to a tap and wants to feel
- * immediate; closing is the panel taking its leave, and at 190ms it read as
- * being snatched away.
+ * A touch slower than it arrives, eased at both ends: opening is a response
+ * to a tap and wants to feel immediate; closing is the panel taking its
+ * leave, and at 180ms on an ease-in it read as being snatched away.
  */
-const CLOSE_MS = 180;
+const CLOSE_MS = 240;
+/** The backdrop's fade in, from the moment the Modal is up — not held for the panel's measuring. */
+const SCRIM_IN_MS = 220;
 /**
  * The beat between the Modal being gone and what the close was for — a
  * screen, another panel. Android's whole wait (it reports no dismissal), and
@@ -230,7 +232,7 @@ const DISMISS_BEAT_MS = 60;
 /** When the contents start to fade in — and so, near enough, become scrollable. */
 const CONTENT_DELAY_MS = 40;
 /** The close settles to this scale as it fades. */
-const EXIT_SCALE = 0.94;
+const EXIT_SCALE = 0.97;
 /** Where the panel starts from on the way in: full size — it fades in, it doesn't grow. */
 const OPEN_SCALE_FROM = 1;
 
@@ -448,6 +450,8 @@ export default function SummaryModal({
   // re-render leaves alone.
   const fadeStyles = useMemo(() => ({
     reveal: { opacity: reveal },
+    // The close button arrives with the panel, not ahead of it on the backdrop.
+    closeBtn: { opacity: box },
     content: { flex: 1, opacity: content },
     // The box's scale, built once for the same reason: rebuilt per render it
     // was a new native node on every mid-grow commit, and there are several.
@@ -658,12 +662,6 @@ export default function SummaryModal({
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.timing(reveal, {
-          toValue: 1,
-          duration: OPEN_MS,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
         // The surface arrives, then what's on it: filling a box still in
         // motion reads as a screen appearing rather than a panel opening.
         //
@@ -681,7 +679,7 @@ export default function SummaryModal({
       // has finished — waiting that out made a panel feel stuck.
       unlockTimer.current = setTimeout(() => setExpanded(true), CONTENT_DELAY_MS + 40);
     }
-  }, [box, reveal, content]);
+  }, [box, content]);
 
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const armSettle = useCallback(() => {
@@ -698,12 +696,20 @@ export default function SummaryModal({
     // then, if it hasn't reported its size yet, wait for it (below).
     requestAnimationFrame(() => {
       if (!wasVisible.current) return;
+      // The backdrop starts now, so the tap is answered at once; the panel
+      // fades in over it once its content has a size (startGrow).
+      Animated.timing(reveal, {
+        toValue: 1,
+        duration: SCRIM_IN_MS,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
       growPending.current = true;
       growFallback.current = setTimeout(() => { if (growPending.current) startGrow(); }, MEASURE_WAIT_MS);
       // Already measured (reopened on the same content): settle from here.
       if (measuredRef.current) armSettle();
     });
-  }, [startGrow]);
+  }, [startGrow, reveal]);
 
   // Each new size restarts the wait: the panel opens once its content has
   // held one size for SIZE_SETTLE_MS — at that size, a frame on so it's landed.
@@ -750,13 +756,13 @@ export default function SummaryModal({
       Animated.timing(exit, {
         toValue: 0,
         duration: CLOSE_MS,
-        easing: Easing.in(Easing.cubic),
+        easing: Easing.inOut(Easing.quad),
         useNativeDriver: true,
       }),
       Animated.timing(reveal, {
         toValue: 0,
         duration: CLOSE_MS,
-        easing: Easing.in(Easing.cubic),
+        easing: Easing.inOut(Easing.quad),
         useNativeDriver: true,
       }),
     ]).start(({ finished }) => {
@@ -1003,23 +1009,23 @@ export default function SummaryModal({
         </Animated.View>
       </Animated.View>
 
-      {/* Outside the panel, pinned to the screen's top-right — just under the
-          status bar, in line with the panel's right edge — so it's in the same
-          place whatever the panel's height. Over the content it sat on the
-          photo every summary opens with, and on a pale one it had to carry its
-          own dark disc to stay visible; out here it's on the dimmed backdrop,
-          where white reads on its own. The panel's top never rises above
-          `closeClearance`, so the two can't overlap. Positioned by a plain
-          view and faded by the one inside, for the same reason as the
-          content. */}
-      <View
+      {/* Just outside the panel's top-right corner: in line with its right
+          edge, CLOSE_GAP above its top, and riding that top as it re-fits or
+          the keyboard lifts it. It used to be pinned under the status bar,
+          which on a tablet left it far above a short, centred panel. Over the
+          content it sat on the photo every summary opens with; out here it's
+          on the dimmed backdrop. The panel's top never rises above
+          `closeClearance`, which keeps this clear of the status bar.
+          Positioned by this view (JS: the panel's top) and faded by the one
+          inside (native), as the box is. */}
+      <Animated.View
         style={[
           styles.close,
-          { left: panelX + panelW - CLOSE_SIZE, top: insets.top + CLOSE_GAP },
+          { left: panelX + panelW - CLOSE_SIZE, top: Animated.add(topAnim, -(CLOSE_SIZE + CLOSE_GAP)) },
         ]}
         pointerEvents={expanded ? 'box-none' : 'none'}
       >
-        <Animated.View style={fadeStyles.reveal}>
+        <Animated.View style={fadeStyles.closeBtn}>
           <TouchableOpacity
             style={[styles.closeBtn, closeColor ? { backgroundColor: closeColor } : null]}
             onPress={onClose}
@@ -1030,7 +1036,7 @@ export default function SummaryModal({
             <X size={24} color="rgba(255,255,255,0.7)" strokeWidth={2.2} />
           </TouchableOpacity>
         </Animated.View>
-      </View>
+      </Animated.View>
       </Animated.View>
       </Animated.View>
 

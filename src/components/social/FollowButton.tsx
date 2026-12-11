@@ -30,6 +30,12 @@ interface FollowButtonProps {
    * an unfollow one stray tap away was too easy to hit.
    */
   iconOnly?: boolean;
+  /**
+   * Outlined in both states — Follow too, not just Following: beside another
+   * outlined action (the user summary's Message), as a matched pair. The
+   * label and icon still say which state it's in.
+   */
+  outlined?: boolean;
 }
 
 /**
@@ -48,7 +54,7 @@ interface FollowButtonProps {
  * It doesn't swallow failures. The press used to be a bare await with no catch,
  * so a rejected follow looked exactly like a successful one.
  */
-export default function FollowButton({ username, isFollowing: known, iconOnly, grow }: FollowButtonProps) {
+export default function FollowButton({ username, isFollowing: known, iconOnly, grow, outlined }: FollowButtonProps) {
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
   // A caller that already has the answer doesn't need us to ask again.
@@ -144,7 +150,7 @@ export default function FollowButton({ username, isFollowing: known, iconOnly, g
   // send a follow whose result we'd have no way to reflect.
   // gandini's Button: Follow in the primary fill, Following outlined with a check.
   if (!skip && isError && resolved === undefined) {
-    return <GButton label="Follow" variant="primary" size="sm" grow={grow} disabled />;
+    return <GButton label="Follow" variant={outlined ? 'outlined' : 'primary'} size="sm" grow={grow} disabled />;
   }
 
   return (
@@ -152,7 +158,7 @@ export default function FollowButton({ username, isFollowing: known, iconOnly, g
       label={isFollowing ? 'Following' : 'Follow'}
       icon={isFollowing ? 'check' : 'userPlus'}
       onPress={() => { void handlePress(); }}
-      variant={isFollowing ? 'outlined' : 'primary'}
+      variant={outlined || isFollowing ? 'outlined' : 'primary'}
       size="sm"
       grow={grow}
       busy={busy}

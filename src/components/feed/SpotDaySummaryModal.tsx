@@ -7,6 +7,8 @@ import Avatar from '../ui/Avatar';
 import { useColors } from '../../hooks/useColors';
 import { colors as palette } from '../../constants/colors';
 import { openDailyGames } from '../games/openDailyGames';
+import { PlayerResult } from '../games/GameStats';
+import { useAppSelector } from '../../store/store';
 import { GuessDots, HardGuessDots, HIT, MISS, MAX_ATTEMPTS, SimpleCrown, SpotHintBadge, winnerOf } from './SpotResultBody';
 import {
   COMMON_RADIUS,
@@ -17,7 +19,7 @@ import {
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type {
-  SpotDayAuction, SpotDayCar, SpotDayGames, SpotDayHard, SpotFeedToday, SpotGameKind,
+  SpotDayAuction, SpotDayCar, SpotDayGames, SpotDayHard, SpotFeedToday, SpotGameKind, User,
 } from '../../types/api';
 
 export const SPOT_GAMES: {
@@ -91,20 +93,21 @@ function PlayButton({ game }: { game: (typeof SPOT_GAMES)[number] }) {
 }
 
 /**
- * One person's line in a game: how it went, then a crown if they took it. No
- * face or name — theirs is the first line and yours the second, and the
- * card's head says who took it.
+ * One person's line in a game, as the results page's played-today list draws
+ * it: their face and name, then how it went at the right (PlayerResult) —
+ * the guess table small and without words, or how far off the price — and a
+ * crown after it if they took it.
  */
-function PlayerLine({ crowned, label, children }: {
-  crowned: boolean; label: string; children: React.ReactNode;
+function PlayerLine({ user, name, game, day, crowned }: {
+  user: User | null; name: string; game: SpotGameKind; day: SpotDayGames; crowned: boolean;
 }) {
+  const colors = useColors();
   return (
-    <View style={styles.line} accessible accessibilityLabel={label}>
-      <View style={styles.lineResult}>
-        {children}
-        {/* After the result, so both lines start level. */}
-        {crowned ? <SimpleCrown size={14} color={COLOR_SHEEN_GOLD} /> : null}
-      </View>
+    <View style={styles.line}>
+      {user ? <Avatar user={user} size={32} edge={false} /> : null}
+      <Text style={[styles.lineName, { color: colors.fg }]} numberOfLines={1}>{name}</Text>
+      <PlayerResult game={game} day={day} />
+      {crowned ? <SimpleCrown size={14} color={COLOR_SHEEN_GOLD} /> : null}
     </View>
   );
 }
@@ -153,9 +156,10 @@ export function AuctionResult({ auction }: { auction: SpotDayAuction }) {
   );
 }
 
-function GameCard({ game, them, me, theirName, self = false }: {
+function GameCard({ game, them, me, theirUser, myUser, theirName, self = false }: {
   game: (typeof SPOT_GAMES)[number];
   them: SpotDayGames; me: SpotDayGames;
+  theirUser: User; myUser: User | null;
   theirName: string;
   /** Your own day: one line per game, nobody to beat. */
   self?: boolean;
@@ -169,11 +173,6 @@ function GameCard({ game, them, me, theirName, self = false }: {
   if (!self && k === 'auction' && them.auction && me.auction) winner = auctionWinner(me.auction, them.auction);
   if (!self && k === 'hard' && them.hard && me.hard) winner = winnerOf(carGame(me.hard), carGame(them.hard));
 
-  const result = (day: SpotDayGames) => (
-    k === 'car' ? (day.car ? <CarResult car={day.car} /> : null)
-      : k === 'hard' ? (day.hard ? <HardResult hard={day.hard} /> : null)
-      : (day.auction ? <AuctionResult auction={day.auction} /> : null)
-  );
   const iPlayed = fillOf(k, me) != null;
 
   return (
@@ -189,12 +188,10 @@ function GameCard({ game, them, me, theirName, self = false }: {
       </View>
 
       {/* Only cards for games they played are drawn — see the panel. */}
-      <PlayerLine label={theirName} crowned={winner === 'them'}>
-        {result(them)}
-      </PlayerLine>
+      <PlayerLine user={theirUser} name={self ? 'You' : theirName} game={k} day={them} crowned={winner === 'them'} />
 
       {self ? null : iPlayed ? (
-        <PlayerLine label="You" crowned={winner === 'me'}>{result(me)}</PlayerLine>
+        <PlayerLine user={myUser} name="You" game={k} day={me} crowned={winner === 'me'} />
       ) : (
         <View style={styles.playRow}><PlayButton game={game} /></View>
       )}
@@ -221,6 +218,7 @@ export default function SpotDaySummaryModal({ player, me, onClose, origin, self 
   origin?: SummaryOrigin | null;
 }) {
   const colors = useColors();
+  const myself = useAppSelector((s) => s.auth.userInfo) as User | null;
   const mine: SpotDayGames = me ?? { car: null, auction: null, hard: null };
   const user = player?.user;
   const name = user?.username || 'They';
@@ -245,7 +243,7 @@ export default function SpotDaySummaryModal({ player, me, onClose, origin, self 
           {/* Only the games they played — a game they skipped has nothing of
               theirs to compare against. */}
           {SPOT_GAMES.filter((g) => fillOf(g.key, player) != null).map((g) => (
-            <GameCard key={g.key} game={g} them={player} me={mine} theirName={shortName} self={self} />
+            <GameCard key={g.key} game={g} them={player} me={mine} theirUser={user} myUser={myself} theirName={shortName} self={self} />
           ))}
 
         </View>
@@ -269,9 +267,9 @@ const styles = StyleSheet.create({
   gameHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   gameTitle: { fontSize: 14, fontFamily: FONT_INTER.bold },
   gameWinner: { marginLeft: 'auto', fontSize: 11, fontFamily: FONT_INTER.bold, flexShrink: 1 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 },
-  // From the left, under the card's title — not pushed to the far side.
-  lineResult: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8 },
+  // The played-today list's row: face, name, then the result at the right.
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
+  lineName: { flex: 1, minWidth: 0, fontSize: 14, fontFamily: FONT_INTER.bold },
   figure: { fontSize: 13, fontFamily: FONT_INTER.extrabold, fontVariant: ['tabular-nums'] },
   auctionCol: { flex: 1, maxWidth: 120, gap: 3 },
   scoreTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },

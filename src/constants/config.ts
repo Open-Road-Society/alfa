@@ -297,6 +297,10 @@ export { FORM_CARD_BG } from 'gandini/tokens';
 export const FORM_CARD_RADIUS = 18;
 /** The light grey wash behind every pane and summary while it's open — one for all of them. */
 export const PANE_SCRIM = 'rgba(100,100,100,0.55)';
+/** Behind the summary modal (SummaryModal): black at 90%. Panes keep PANE_SCRIM. */
+export const MODAL_SCRIM = 'rgba(0,0,0,0.9)';
+/** The summary modal's panel: a touch lighter than the page (APP_BG, #121212), so it lifts off the backdrop. */
+export const SUMMARY_MODAL_BG = '#1A1A1A';
 
 /** The group pages' ground — the app's, like every other page. */
 export const GROUP_GROUND = SURFACE_DARK;

@@ -271,7 +271,7 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
     return (
       <View style={[styles.content, { paddingTop: headerPad + MAIN_SCREEN_TOP_GAP, paddingHorizontal: GUTTER }]}>
         <SkeletonRow count={3} size={88} radius={COMMON_RADIUS} style={{ marginBottom: 20 }} />
-        <SkeletonGrid count={6} ratio={1.1} />
+        <SkeletonGrid count={gridCols * 3} columns={gridCols} ratio={1.1} />
       </View>
     );
   }

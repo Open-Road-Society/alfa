@@ -8,6 +8,7 @@ import { toPerson } from '../../utils/person';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import { HEADER_GUTTER } from '../ui/AppHeader';
+import { FEED_LANE_INSET } from './FeedList';
 import SpotDaySummaryModal from './SpotDaySummaryModal';
 import { useColors } from '../../hooks/useColors';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
@@ -53,26 +54,20 @@ export default function SpotTodayRow() {
   const played = !!(data?.me?.car || data?.me?.auction || data?.me?.hard);
   const cta = !played ? { label: 'Play', onPress: openDailyGames } : null;
 
-  // Your card, first, once you've shared a game to the home feed — only the
-  // games you shared, as everyone else sees it.
+  // Your card, first, once you've finished a game — every game you've
+  // finished goes on it, as it does on everyone else's.
   const me = data?.me;
-  const myShared = me ? {
-    car: me.car?.shared ? me.car : null,
-    hard: me.hard?.shared ? me.hard : null,
-    auction: me.auction?.shared ? me.auction : null,
-  } : null;
-  const mine: Player | null = myself && myShared && (myShared.car || myShared.hard || myShared.auction)
-    ? { user: myself, ...myShared, played_at: null }
+  const mine: Player | null = myself && me && played
+    ? { user: myself, car: me.car, hard: me.hard ?? null, auction: me.auction, played_at: null }
     : null;
   const others = data?.players ?? [];
   const players = mine ? [mine, ...others.filter((p) => p.user.user_id !== mine.user.user_id)] : others;
   const isMine = (p: Player) => p === mine;
   if (!isPro || !players.length) return null;
 
-  // gandini's card: as wide as its chips and name, or across the row alone.
-  const card = (p: Player, full = false) => (
+  // gandini's card: as wide as its chips and name.
+  const card = (p: Player) => (
     <DailyPlayCard
-      full={full}
       person={toPerson(p.user as any) ?? {}}
       chips={dailyChips(p)}
       label={isMine(p) ? 'Your Daily Games today' : `${p.user.username}'s Daily Games today`}
@@ -81,11 +76,12 @@ export default function SpotTodayRow() {
   );
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, !isPhone && styles.wrapTablet]}>
       {/* The game's name, with the day it's for in a badge beside it — these
           cards are today's only and gone at midnight. */}
       {/* A tablet: the date and Play straight after the heading, not off at the row's far end. */}
-      <View style={[styles.sectionHead, !isPhone && styles.sectionHeadInline]}>
+      {/* A tablet: in line with the posts' lanes below, not the header's buttons. */}
+      <View style={[styles.sectionHead, !isPhone && styles.sectionHeadInline, !isPhone && styles.laneGutter]}>
         <Text style={[styles.sectionTitle, { color: colors.fg }]} numberOfLines={1}>Daily Games</Text>
         <View style={styles.headEnd}>
           <View style={[styles.dateBadge, { borderColor: colors.border }]}>
@@ -107,22 +103,16 @@ export default function SpotTodayRow() {
           )}
         </View>
       </View>
-      {/* One player is one card across the row — a lone carousel card left
-          most of the row empty beside it, and nothing to scroll to. */}
-      {players.length === 1 ? (
-        <View style={styles.single}>
-          {card(players[0], true)}
-        </View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.carousel}
-        >
-          {players.map((p) => <View key={p.user.user_id}>{card(p)}</View>)}
-          <RowEndSpacer />
-        </ScrollView>
-      )}
+      {/* Each card its natural width, one or many; sideways once they overflow. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={[styles.carousel, !isPhone && styles.carouselLanes]}
+      >
+        {players.map((p) => <View key={p.user.user_id}>{card(p)}</View>)}
+        {/* A tablet: the lane inset at the far end too (after the cards' gap). */}
+        <RowEndSpacer width={isPhone ? undefined : FEED_LANE_INSET - CARD_GAP} />
+      </ScrollView>
 
       <SpotDaySummaryModal
         player={open?.player ?? null}
@@ -138,6 +128,8 @@ export default function SpotTodayRow() {
 const styles = StyleSheet.create({
   // A little clear of the header's tabs above.
   wrap: { paddingTop: 4, paddingBottom: 14 },
+  // A tablet: a little closer to the lanes of posts under it.
+  wrapTablet: { paddingBottom: 8 },
   sectionHead: {
     // The title on the left, the date pinned to the right edge.
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
@@ -159,6 +151,7 @@ const styles = StyleSheet.create({
   ctaBadge:   { flexDirection: 'row', gap: 2, paddingRight: 7 },
   ctaChevron: { marginTop: 1 },
   carousel: { paddingLeft: HEADER_GUTTER, gap: CARD_GAP, alignItems: 'flex-start' },
-  // The lone card: the carousel's start gutter, and the same on the right.
-  single:   { paddingHorizontal: HEADER_GUTTER },
+  // A tablet: the feed's lane inset, so the cards start over the first post's edge.
+  laneGutter:    { paddingHorizontal: FEED_LANE_INSET },
+  carouselLanes: { paddingLeft: FEED_LANE_INSET },
 });

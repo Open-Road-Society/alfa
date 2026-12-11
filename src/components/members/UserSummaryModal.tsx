@@ -12,6 +12,7 @@ import RegionBadge from '../ui/RegionBadge';
 import { regionForCityState } from '../../constants/regions';
 import { Skeleton, SkeletonLine, FadeIn } from '../ui/Skeleton';
 import FollowButton from '../social/FollowButton';
+import { Button as GButton, useLayout } from 'gandini';
 import {
   useGetPublicUserByIdQuery,
   useGetCarsQuery,
@@ -91,6 +92,12 @@ export default function UserSummaryModal({
     afterClose.current = run;
     onClose();
   };
+  /**
+   * A tablet: View Profile is its natural width at the right of the
+   * Follow/Message row, not the panel's full-width foot (a phone keeps that).
+   */
+  const { isPhone } = useLayout();
+  const openProfile = userId ? () => nav.navigate('UserDetail', { userId, username: user?.username }) : undefined;
   const runAfterClose = () => {
     const run = afterClose.current;
     afterClose.current = null;
@@ -119,7 +126,7 @@ export default function UserSummaryModal({
       actionLabel="View Profile"
       actionIcon="user"
       bottomRadius={BOTTOM_RADIUS}
-      onAction={userId ? () => nav.navigate('UserDetail', { userId, username: user?.username }) : undefined}
+      onAction={isPhone ? openProfile : undefined}
     >
       {isLoading || !user ? (
         // Their avatar and handle from the card that was tapped, with grey
@@ -208,20 +215,20 @@ export default function UserSummaryModal({
               />
             )}
 
-          {/* Nothing to follow or send when it's you. */}
-          {!isMe && (
-            <View style={styles.actions}>
-              {/* Both buttons in the same grey — they're a pair of things you
-                  can do to this person, not one offer and one afterthought.
-                  The label still says which state Follow is in. */}
-              {/* Each takes half the row — FollowButton has no style prop of
-                  its own, so it fills a growing wrapper. */}
-              {user.username ? (
-                <View style={styles.actionSlot}>
-                  <FollowButton username={user.username} variant="secondary" />
+          {/* Nothing to follow or send when it's you — but a tablet's row
+              still carries View Profile. */}
+          {(!isMe || (!isPhone && openProfile)) && (
+            <View style={[styles.actions, !isPhone && styles.actionsInline]}>
+              {/* Two outlined buttons, each its natural width, from the left —
+                  a pair of things you can do to this person, not one offer and
+                  one afterthought. Follow's label says which state it's in. */}
+              {!isMe && user.username ? <FollowButton username={user.username} outlined /> : null}
+              {!isMe ? <SummaryMessageButton userId={user.user_id} username={user.username} outlined /> : null}
+              {!isPhone && openProfile ? (
+                <View style={styles.actionEnd}>
+                  <GButton label="View Profile" icon="user" size="sm" onPress={() => closeThen(openProfile)} />
                 </View>
               ) : null}
-              <SummaryMessageButton userId={user.user_id} username={user.username} style={styles.actionGrow} />
             </View>
           )}
           </View>
@@ -252,7 +259,8 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
    * so a tall shot isn't sliced to a letterbox. One car takes the row's
    * width at its photo's ratio. Two or more share one height, each as wide as
    * its photo wants: two sized to fill the row between them, three or more a
-   * carousel at the height that shows a little over two. Ratios are bounded
+   * carousel at the height that shows a little over two. Two never go below
+   * that carousel height — if they'd have to, they scroll like three. Ratios are bounded
    * (CAR_RATIO_MIN/MAX), and read before anything is drawn so nothing jumps.
    */
   const [rowW, setRowW] = useState(0);
@@ -260,10 +268,13 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
   const ratios = usePhotoRatios(uris);
   const count = cars.length + (more > 0 ? 1 : 0);
   const rs = [...(ratios ?? cars.map(() => FALLBACK_RATIO)), ...(more > 0 ? [MORE_RATIO] : [])];
+  // The carousel's height — never shrunk below it to squeeze cards in: too
+  // many (or too wide) to fit, and the row scrolls instead.
+  const peekH = ((rowW - CAR_CARD_GAP * 2) / PEEK_CARDS) * 3 / 4;
   const cardH = !rowW ? 0
     : count === 1 ? Math.min(rowW / rs[0], rowW * MAX_SINGLE_H)
-    : count === 2 ? Math.min((rowW - CAR_CARD_GAP) / (rs[0] + rs[1]), rowW * MAX_ROW_H)
-    : ((rowW - CAR_CARD_GAP * 2) / PEEK_CARDS) * 3 / 4;
+    : count === 2 ? Math.max(Math.min((rowW - CAR_CARD_GAP) / (rs[0] + rs[1]), rowW * MAX_ROW_H), peekH)
+    : peekH;
   const widths = rs.map((r) => (count === 1 ? rowW : cardH * r));
   const scrolls = widths.reduce((a, w) => a + w, 0) + CAR_CARD_GAP * (count - 1) > rowW + 1;
   const offsets = widths.reduce<number[]>((acc, w, i) => (i ? [...acc, acc[i - 1] + widths[i - 1] + CAR_CARD_GAP] : [0]), []);
@@ -403,8 +414,8 @@ const GARAGE_PREVIEW = 6;
 const AVATAR = 72;
 const BODY_PAD = 18;
 const TOP_RADIUS = AVATAR / 2 + BODY_PAD;
-// Rounder than the panel's own 32 at the foot, toward the View Profile pill's ends.
-const BOTTOM_RADIUS = 40;
+// A little tighter than the panel's own 32 at the foot.
+const BOTTOM_RADIUS = 24;
 
 /**
  * The banner's shape: its own, between a 2.4:1 strip and a 5:4 photo — a
@@ -472,7 +483,9 @@ const styles = StyleSheet.create({
   // pair keep between them, so the two rows of buttons read as one group.
   // No negative margin: pulled down, the row ran under the View Profile
   // button and was cut off by it.
-  actions: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  actionSlot: { flex: 1 },
-  actionGrow: { flex: 1, justifyContent: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8 },
+  // Pushed to the row's right end.
+  actionEnd: { marginLeft: 'auto' },
+  // A tablet: no footer under the row, so it keeps its own room from the panel's foot.
+  actionsInline: { marginBottom: 26 },
 });

@@ -70,24 +70,34 @@ export function SkeletonCard({ ratio = 1.5, style }: { ratio?: number; style?: S
   );
 }
 
-/** A column of cards, for a list that hasn't loaded. */
-export function SkeletonList({ count = 3, ratio = 1.5, style }: { count?: number; ratio?: number; style?: StyleProp<ViewStyle> }) {
-  const keys = useRef(Array.from({ length: count }, (_, i) => i)).current;
+/**
+ * A column of cards, for a list that hasn't loaded. `columns` > 1 (a list
+ * that's a tablet's 3 or 4 lanes) lays `count` rows of them side by side.
+ */
+export function SkeletonList({ count = 3, ratio = 1.5, columns = 1, gap = 16, style }: {
+  count?: number; ratio?: number; columns?: number; gap?: number; style?: StyleProp<ViewStyle>;
+}) {
+  if (columns > 1) return <SkeletonGrid count={count * columns} columns={columns} ratio={ratio} gap={gap} style={style} />;
   return (
     <View style={style}>
-      {keys.map((k) => <SkeletonCard key={k} ratio={ratio} />)}
+      {Array.from({ length: count }, (_, k) => <SkeletonCard key={k} ratio={ratio} />)}
     </View>
   );
 }
 
-/** Two columns of cards, for a grid that hasn't loaded. */
-export function SkeletonGrid({ count = 6, ratio = 1, gap = 12, style }: { count?: number; ratio?: number; gap?: number; style?: StyleProp<ViewStyle> }) {
-  const keys = useRef(Array.from({ length: count }, (_, i) => i)).current;
+/**
+ * Columns of cards — two, or the grid's own (a tablet's 3 or 4) — for a grid
+ * that hasn't loaded. `count` is rounded up to fill the last row.
+ */
+export function SkeletonGrid({ count = 6, ratio = 1, gap = 12, columns = 2, style }: {
+  count?: number; ratio?: number; gap?: number; columns?: number; style?: StyleProp<ViewStyle>;
+}) {
+  const perColumn = Math.ceil(count / columns);
   return (
     <View style={[styles.grid, { gap }, style]}>
-      {[0, 1].map((col) => (
+      {Array.from({ length: columns }, (_, col) => (
         <View key={col} style={[styles.column, { gap }]}>
-          {keys.filter((k) => k % 2 === col).map((k) => <SkeletonCard key={k} ratio={ratio} style={styles.gridCard} />)}
+          {Array.from({ length: perColumn }, (_, k) => <SkeletonCard key={k} ratio={ratio} style={styles.gridCard} />)}
         </View>
       ))}
     </View>

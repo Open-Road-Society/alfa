@@ -15,6 +15,7 @@ import { colors } from '../../constants/colors';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { MAX_ATTEMPTS, type AuctionStats, type CarStats, type DailyGameKind } from '../../types/games';
+import type { SpotDayGames } from '../../types/api';
 import { GAME_CARD } from './game';
 
 /**
@@ -122,20 +123,7 @@ function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
               <View style={styles.playerFace}><Avatar user={p.user} size={44} edge={false} /></View>
               {/* Level with the photo's middle. */}
               <Text style={styles.playerName} numberOfLines={1}>{p === me ? 'You' : p.user.username}</Text>
-              {game === 'car' && p.car ? (
-                <View style={styles.playerResult}>
-                  {p.car.hint_used ? <SpotHintBadge /> : null}
-                  {/* The results page's table, small and without the words. */}
-                  <GuessGrid grid={p.car.grid} />
-                </View>
-              ) : null}
-              {game === 'hard' && p.hard ? (
-                <View style={styles.playerResult}>
-                  {p.hard.hint_used ? <SpotHintBadge /> : null}
-                  <HardGuessGrid grid={p.hard.grid} />
-                </View>
-              ) : null}
-              {game === 'auction' && p.auction ? <AuctionOff auction={p.auction} /> : null}
+              <PlayerResult game={game} day={p} />
             </TouchableOpacity>
           ))}
         </View>
@@ -210,6 +198,32 @@ export function CarStatsSummary({ stats, highlight, game = 'car' }: {
       </View>
     </View>
   );
+}
+
+/**
+ * How one member did at one game, spoiler-free, at the right of a row: the
+ * results page's guess table, small and without the words (the hint bulb
+ * first if they used it), or how far off the auction guess was. Shared by
+ * the played-today list and the home feed's day panel (SpotDaySummaryModal).
+ */
+export function PlayerResult({ game, day }: { game: DailyGameKind; day: Pick<SpotDayGames, 'car' | 'auction'> & { hard?: SpotDayGames['hard'] } }) {
+  if (game === 'car' && day.car) {
+    return (
+      <View style={styles.playerResult}>
+        {day.car.hint_used ? <SpotHintBadge /> : null}
+        <GuessGrid grid={day.car.grid} />
+      </View>
+    );
+  }
+  if (game === 'hard' && day.hard) {
+    return (
+      <View style={styles.playerResult}>
+        {day.hard.hint_used ? <SpotHintBadge /> : null}
+        <HardGuessGrid grid={day.hard.grid} />
+      </View>
+    );
+  }
+  return game === 'auction' && day.auction ? <AuctionOff auction={day.auction} /> : null;
 }
 
 /**
