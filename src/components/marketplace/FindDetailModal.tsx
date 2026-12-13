@@ -72,7 +72,7 @@ export default function FindDetailModal({ findId, onClose, onViewInMarketplace }
         {photo ? <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" /> : null}
         <View style={styles.text}>
           <Text style={[styles.title, { color: colors.fg }]} numberOfLines={3}>
-            {find.title ?? 'Facebook Marketplace listing'}
+            {find.title ?? (find.source === 'craigslist' ? 'Craigslist listing' : 'Facebook Marketplace listing')}
           </Text>
           {price ? <Text style={[styles.price, { color: colors.fg }]}>{price}</Text> : null}
           {find.location ? <Text style={[styles.meta, { color: colors.grey }]}>{find.location}</Text> : null}
@@ -83,10 +83,10 @@ export default function FindDetailModal({ findId, onClose, onViewInMarketplace }
             onPress={openListing}
             activeOpacity={0.85}
             accessibilityRole="link"
-            accessibilityLabel="Open on Facebook"
+            accessibilityLabel="View listing"
           >
             <ExternalLink size={16} color={COLOR_WHITE} strokeWidth={2.2} />
-            <Text style={styles.facebookText}>Open on Facebook</Text>
+            <Text style={styles.facebookText}>{find.source === 'craigslist' ? 'View on Craigslist' : 'Open on Facebook'}</Text>
           </TouchableOpacity>
         </View>
       </>

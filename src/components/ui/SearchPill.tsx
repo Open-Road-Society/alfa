@@ -8,10 +8,11 @@ import { PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
- * The compact filter pill's edge (FilterSummaryRow's `pill`), so the search
- * and the filter beside it read as a pair.
+ * The search field's edge: gandini's COLOR_FIELD_EDGE, which every filter
+ * button beside it (FilterSummaryRow) has too, so the pair read as one row.
  */
-export const SEARCH_PILL_BORDER = '#3C3C3C';
+import { COLOR_FIELD_EDGE as SEARCH_PILL_BORDER } from 'gandini';
+export { SEARCH_PILL_BORDER };
 
 /**
  * The search field that sits beside a filter pill — Cars, Members, Groups,

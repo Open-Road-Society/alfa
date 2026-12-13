@@ -3476,6 +3476,25 @@ export const apiService = createApi({
       invalidatesTags: ['User'],
     }),
 
+    /**
+     * Save a find to your bookmarks, or take it off (a toggle). The heart and
+     * the count move on the tap, in every list and the pane (patchFind), and
+     * go back if the server says no.
+     */
+    toggleFindBookmark: builder.mutation<{ bookmarked: boolean; bookmark_count: number }, string>({
+      query: (id) => ({ url: `api/finds/${encodeURIComponent(id)}/bookmark`, method: 'POST' }),
+      async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        const undo = patchFind(dispatch, getState, id, (f) => {
+          f.bookmarked = !f.bookmarked;
+          f.bookmark_count = Math.max(0, (f.bookmark_count ?? 0) + (f.bookmarked ? 1 : -1));
+        });
+        try {
+          const { data } = await queryFulfilled;
+          patchFind(dispatch, getState, id, (f) => { f.bookmarked = data.bookmarked; f.bookmark_count = data.bookmark_count; });
+        } catch { undo(); }
+      },
+    }),
+
     /** Admins only — taking one down. */
     deleteMarketplaceFind: builder.mutation<{ ok: boolean }, string>({
       query: (id) => ({ url: `api/finds/${encodeURIComponent(id)}`, method: 'DELETE' }),
@@ -3708,6 +3727,40 @@ type PostListEndpoint = 'getFeed' | 'getPosts';
  *
  * Returns one function that undoes every patch it made.
  */
+/**
+ * Change one find wherever it's cached — every page of every Finds list, the
+ * digest, and its own detail — so a like or a bookmark made in the pane shows
+ * on the card under it without a refetch. Returns the undo.
+ */
+export function patchFind(
+  dispatch: (action: any) => any,
+  getState: () => unknown,
+  id: string,
+  update: (find: MarketplaceFind) => void,
+): () => void {
+  const undos: (() => void)[] = [];
+  const state = getState() as Parameters<typeof apiService.util.selectCachedArgsForQuery>[0];
+  for (const args of apiService.util.selectCachedArgsForQuery(state, 'getMarketplaceFinds')) {
+    const patch = dispatch(apiService.util.updateQueryData('getMarketplaceFinds', args as any, (draft) => {
+      for (const page of draft.pages ?? []) {
+        const f = page.entries?.find((e) => e.internal_id === id);
+        if (f) update(f);
+      }
+    }));
+    undos.push(() => patch.undo());
+  }
+  for (const args of apiService.util.selectCachedArgsForQuery(state, 'getMarketplaceFindDigest')) {
+    const patch = dispatch(apiService.util.updateQueryData('getMarketplaceFindDigest', args as any, (draft) => {
+      const f = draft.entries?.find((e) => e.internal_id === id);
+      if (f) update(f);
+    }));
+    undos.push(() => patch.undo());
+  }
+  const detail = dispatch(apiService.util.updateQueryData('getMarketplaceFind', id, (draft) => { update(draft); }));
+  undos.push(() => detail.undo());
+  return () => undos.forEach((undo) => undo());
+}
+
 function patchPollSummary(
   dispatch: (action: any) => any,
   getState: () => unknown,
@@ -4123,6 +4176,7 @@ export const {
   useSearchProMembersQuery,
   // Marketplace finds
   useGetMarketplaceFindsInfiniteQuery,
+  useToggleFindBookmarkMutation,
   useGetMarketplaceFindQuery,
   useGetMarketplaceFindDigestQuery,
   useSubmitMarketplaceFindMutation,

@@ -1,17 +1,19 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  StyleSheet, FlatList, ActivityIndicator, Alert, Linking,
+  StyleSheet, FlatList, ActivityIndicator, Alert,
   type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
 } from 'react-native';
 import EmptyState from '../ui/EmptyState';
 import { SkeletonGrid } from '../ui/Skeleton';
 import { useColors } from '../../hooks/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
-import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation, useGetLoggedInUserQuery } from '../../api/apiService';
-import { ListingCard, Tap, MenuDots, shortTimeAgo, useLayout } from 'gandini';
+import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation, useGetLoggedInUserQuery, useToggleFindBookmarkMutation } from '../../api/apiService';
+import { ListingCard, Tap, MenuDots, shortTimeAgo } from 'gandini';
 import { toPerson } from '../../utils/person';
 import { imageUrl, originalImageUrl } from '../../utils/image';
 import MasonryGrid from '../ui/MasonryGrid';
+import FindPane, { findPrice, useFindLike } from './FindPane';
+import { useBrandColor } from '../../hooks/useBrandColor';
 import { GUTTER, SURFACE_DARK } from '../../constants/config';
 import type { MarketplaceFind, MarketplaceFindParams } from '../../types/finds';
 
@@ -19,13 +21,14 @@ import type { MarketplaceFind, MarketplaceFindParams } from '../../types/finds';
 const GRID = ['grid'];
 
 /**
- * PRO › Finds — Facebook Marketplace listings shared in from a phone or a
- * script (see horacio's controllers/marketplaceFindController).
+ * PRO › Finds — Facebook Marketplace and Craigslist listings shared in from a
+ * phone or a script (see horacio's controllers/marketplaceFindController).
  *
- * Not ORS listings: there's no summary panel or message thread to open. A
- * card goes straight to the listing on Facebook — the Facebook app, when it's
- * installed — and says who sent it and when, since a find is only as fresh
- * as its share. What we read is a snapshot; the listing may have sold since.
+ * Not ORS listings: there's no message thread. A card opens the find's pane
+ * (FindPane) — its photos, specs, likes and comments, and "View listing" on to
+ * Facebook or Craigslist — and says who sent it and when, since a find is only
+ * as fresh as its share. What we read is a snapshot; the listing may have sold
+ * since. Its likes, comments and bookmarks sit at the photo's foot.
  *
  * Admins take one down with a long press.
  *
@@ -65,9 +68,9 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
     return out;
   }, [list.data]);
 
-  const open = useCallback((f: MarketplaceFind) => {
-    Linking.openURL(f.url).catch(() => Alert.alert('Couldn’t open that listing'));
-  }, []);
+  /** The find whose pane is open. */
+  const [opened, setOpened] = useState<MarketplaceFind | null>(null);
+  const open = useCallback((f: MarketplaceFind) => setOpened(f), []);
 
   const confirmDelete = useCallback((f: MarketplaceFind) => {
     Alert.alert('Remove this find?', f.title ?? f.url, [
@@ -85,6 +88,7 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
   }, [list]);
 
   return (
+    <>
     <FlatList
       style={[styles.fill, { backgroundColor: SURFACE_DARK }]}
       data={finds.length ? GRID : []}
@@ -122,46 +126,52 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
       onEndReached={loadMore}
       onEndReachedThreshold={0.3}
     />
+    <FindPane find={opened} onClose={() => setOpened(null)} />
+    </>
   );
 }
 
-/** "$3,369"; "Free"; Facebook's own text when it isn't a number. */
-const priceLabel = (f: MarketplaceFind) => {
-  if (f.price === 0) return 'Free';
-  if (f.price != null) return `$${f.price.toLocaleString('en-US')}`;
-  return f.price_text;
-};
 
 /** The photo's own shape, within these — a panorama isn't a letter slot, nor a tall one a column. */
 /**
  * One find, as gandini's ListingCard: the photo in its own shape with the
  * price on it (beside the place, on a phone), the title, where it is, the note, and who found it and when.
- * Opens the listing on Facebook. Your own find has a ⋯ to remove it.
+ * The finder's face on the photo, the price a pill at its foot, and a small
+ * row of like, comment and bookmark under where it is; opens its pane. Your
+ * own find has a ⋯ to remove it.
  */
 function FindCard({ find, onPress, onRemove }: {
   find: MarketplaceFind;
   onPress: () => void;
   onRemove?: () => void;
 }) {
-  // On a phone the two columns are narrow: the price goes small beside the place, off the photo.
-  const { isPhone } = useLayout();
   const photo = imageUrl(find.image, 'small');
+  const brand = useBrandColor();
+  const like = useFindLike(find);
+  const [toggleBookmark] = useToggleFindBookmarkMutation();
   const finder = find.found_by?.username ? find.found_by : null;
   const place = [find.location, find.distance_miles != null ? `${Math.round(find.distance_miles)} mi` : null].filter(Boolean).join(' · ');
   return (
     <ListingCard
-      title={find.title ?? 'Facebook Marketplace listing'}
+      title={find.title ?? (find.source === 'craigslist' ? 'Craigslist listing' : 'Facebook Marketplace listing')}
       photoUri={photo ?? null}
       // The original, if the CDN's resize fails — a grid of finds at once can make it.
       photoAlts={find.image ? [originalImageUrl(find.image)!] : undefined}
       photoShape
-      price={priceLabel(find) ?? undefined}
-      priceInline={isPhone}
+      price={findPrice(find) ?? undefined}
+      byOnPhoto
       distance={place || undefined}
       note={find.note ?? undefined}
       seller={finder ? toPerson(finder as any) : null}
       time={find.shared_at ? shortTimeAgo(find.shared_at) : undefined}
       hideActions
+      // Under where it is: like (your own find's heart opens it, to see who),
+      // comment (opens it, the thread at its foot) and bookmark.
+      footActions={[
+        { key: 'like', icon: 'heart', count: like.count, on: like.liked, label: like.liked ? 'Unlike' : 'Like', onPress: () => (like.mine ? onPress() : like.toggle()) },
+        { key: 'comment', icon: 'comment', count: find.comment_count ?? 0, label: 'Comments', onPress: () => onPress() },
+        { key: 'bookmark', icon: 'bookmark', count: find.bookmark_count ?? 0, on: !!find.bookmarked, tint: brand, label: find.bookmarked ? 'Remove bookmark' : 'Bookmark', onPress: () => { toggleBookmark(find.internal_id); } },
+      ]}
       menu={onRemove ? (
         <Tap onPress={onRemove} label="Find options" pad="xs">
           <MenuDots horizontal />

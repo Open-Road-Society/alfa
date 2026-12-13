@@ -261,6 +261,16 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
         ? { name: 'MainTabs', params: { screen: 'FeedTab', params: { screen: 'ProVideo', initial: false, params: { videoId: id } } } }
         : null;
 
+    /** A like or a comment on a marketplace find: PRO › Finds, the find in a panel over it. */
+    case 'marketplacefind':
+      return {
+        name: 'MainTabs',
+        params: {
+          screen: 'FeedTab',
+          params: { screen: 'Feed', params: { tab: 'pro', sub: 'finds', ...(id ? { findId: id } : null), at: Date.now() } },
+        },
+      };
+
     /** A video message from ORS — its list, playing that one. */
     case 'homemessage':
       return { name: 'HomeMessages', params: id ? { messageId: id } : undefined };

@@ -241,11 +241,8 @@ export const COLOR_GRAY_79  = '#4F4F4F';
 export const COLOR_GRAY_74  = '#4A4A4A';
 export const COLOR_GRAY_64  = '#404040';
 export const COLOR_GRAY_60  = '#3C3C3C';
-/**
- * The edge on a search field and the filter button beside it — the same as
- * the shared `borderStrong`, which the filter button reads, so the pair match.
- */
-export const SEARCH_EDGE = COLOR_GRAY_60;
+/** The edge on a search field and the filter button beside it — gandini's COLOR_FIELD_EDGE. */
+export { COLOR_FIELD_EDGE as SEARCH_EDGE } from 'gandini';
 export const COLOR_GRAY_46  = '#2E2E2E';
 export const COLOR_GRAY_40  = '#282828';
 export const COLOR_GRAY_38  = '#262626';

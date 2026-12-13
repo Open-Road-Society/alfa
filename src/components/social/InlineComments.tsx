@@ -46,6 +46,12 @@ interface InlineCommentsProps {
    * happened to end.
    */
   pinComposer?: boolean;
+  /**
+   * The pinned composer's ground, in place of the dark shade — the panel's
+   * own surface, so the box reads as part of the panel rather than a black
+   * band across its foot (PostReactionsSummaryModal).
+   */
+  pinnedBackground?: string;
 }
 
 /** Its shade: dark enough that the words passing beneath don't show through. No blur — it cost frames on tablets. */
@@ -95,7 +101,7 @@ export function CommentsHeading({ title = 'Comments', count, style }: {
  * same-direction VirtualizedList inside one breaks scrolling and warns.
  */
 export default function InlineComments({
-  documentId, entryType, title = 'Comments', backgroundColor, variant = 'inline', pinComposer = false, bare = false,
+  documentId, entryType, title = 'Comments', backgroundColor, variant = 'inline', pinComposer = false, pinnedBackground, bare = false,
 }: InlineCommentsProps) {
   const c = useColors();
   const { userInfo } = useAppSelector((s) => s.auth);
@@ -236,7 +242,7 @@ export default function InlineComments({
       // Over the thread's foot, which scrolls on under it to the panel's edge:
       // a dark shade over what's passing beneath.
       <View style={styles.pinnedComposer}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: PINNED_TINT }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: pinnedBackground ?? PINNED_TINT }]} />
         {composerEl}
       </View>,
     );
@@ -300,7 +306,7 @@ function rowKey(item: { comment: any }): string {
 }
 
 const styles = StyleSheet.create({
-  thread: { paddingHorizontal: 16 },
+  thread: { paddingHorizontal: 20 },
   // Set apart from the shelves above it: more room, and a rule you can see.
   // Comments are the page's conversation, not another row of its content.
   framed:     { marginTop: 28, paddingTop: 20, borderTopWidth: 1 },
@@ -322,8 +328,9 @@ const styles = StyleSheet.create({
   composer:  { paddingBottom: 6 },
   // Pinned to a panel's foot: 8 here plus the bar's own 10 under the field
   // makes 18 — the same as above the panel's tabs (PostReactionsSummaryModal).
-  // Its sides a little further in than the bar's own 12, off the panel's edge.
-  pinnedComposer: { paddingTop: 8, paddingBottom: 8, paddingHorizontal: 6 },
+  // Its sides in line with the thread's (styles.thread), so the box and the
+  // comments above it share one edge.
+  pinnedComposer: { paddingTop: 8, paddingBottom: 8, paddingHorizontal: 20 },
   // Android draws the panel's foot tighter under the bar than iOS does —
   // the Post button sat nearly on the edge — so it gets more room there.
   panelComposer: { paddingBottom: Platform.OS === 'android' ? 16 : 6 },

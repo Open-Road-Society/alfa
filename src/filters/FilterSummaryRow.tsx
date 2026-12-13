@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { Text } from '../theme/Text';
 import { Filter } from 'lucide-react-native';
+import { COLOR_FIELD_EDGE } from 'gandini';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../components/SummaryModal';
 import { useColors, useBrandColor } from '../theme/useColors';
 import { COMMON_RADIUS, PILL_RADIUS } from '../theme/radius';
@@ -117,7 +118,8 @@ export default function FilterSummaryRow<T>({
           // the panel keep the brand colour for what's chosen.
           style={[
             compactVariant === 'pill' ? styles.compactPill : compactVariant === 'icon' ? styles.compactIcon : styles.iconBtn,
-            { backgroundColor: colors.inputBg, borderColor: colors.borderStrong }, style,
+            // The edge is gandini's COLOR_FIELD_EDGE, the search field's own — every filter button's.
+            { backgroundColor: colors.inputBg, borderColor: COLOR_FIELD_EDGE }, style,
           ]}
           onPress={open}
           activeOpacity={0.8}

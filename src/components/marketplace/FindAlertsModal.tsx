@@ -4,7 +4,7 @@ import { Switch, NotifyCadence, type NotifyDelivery } from 'gandini';
 import { Globe } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
-import LocationFilterRow, { locationPill } from '../ui/LocationFilterRow';
+import { locationPill } from '../ui/LocationFilterRow';
 import { isNear } from '../../hooks/useLocationFilter';
 import { useGetFindAlertsQuery, useUpdateFindAlertsMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
@@ -17,13 +17,15 @@ import { FONT_INTER } from '../../constants/fonts';
 export const findAlertArea = (area: string) => (area === 'all' ? 'Anywhere' : locationPill(area).label);
 
 /**
- * "Be notified of new finds": the switch, where, and how often — each find
+ * "Be notified of new finds": the switch and how often — each find
  * right away, or a daily digest at an hour the member picks (gandini's
  * NotifyCadence). A push when a new
  * marketplace find lands there (horacio's helpers/findAlertNotify). The
  * switch is the "New marketplace finds" row in notification settings, so
  * either place changes both.
  *
+ * Where isn't asked here: alerts follow the Finds screen's location filter
+ * (saved as `area` when it changes — FindsScreen), and this says which.
  * Near me is measured from the zip on the member's profile — the phone's
  * position isn't known when a find comes in — so without one it says so.
  */
@@ -37,7 +39,6 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
   const { data } = useGetFindAlertsQuery();
   const [save, { isLoading }] = useUpdateFindAlertsMutation();
   const [enabled, setEnabled] = useState(false);
-  const [area, setArea] = useState('all');
   const [delivery, setDelivery] = useState<NotifyDelivery>('instant');
   const [hour, setHour] = useState(8);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,6 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
   useEffect(() => {
     if (!visible) return;
     setEnabled(!!data?.enabled);
-    setArea(data?.area ?? 'all');
     setDelivery(data?.delivery === 'digest' ? 'digest' : 'instant');
     setHour(data?.digest_hour ?? 8);
     setError(null);
@@ -58,13 +58,14 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
     try {
       // The phone's zone, so the digest's hour is the member's own.
       const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      await save({ enabled, area, delivery, digest_hour: hour, ...(time_zone ? { time_zone } : null) }).unwrap();
+      await save({ enabled, delivery, digest_hour: hour, ...(time_zone ? { time_zone } : null) }).unwrap();
       onClose();
     } catch (err: any) {
       setError(err?.data?.error ?? 'Couldn’t save that. Please try again.');
     }
   };
 
+  const area = data?.area ?? 'all';
   const noZip = enabled && isNear(area) && data?.has_location === false;
 
   return (
@@ -82,14 +83,18 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
         {enabled ? (
           <>
             <View style={styles.where}>
-              <LocationFilterRow
-                choice={area}
-                onChoose={setArea}
-                allLabel="Anywhere"
-                allIcon="globe"
-                note={noZip ? 'Near me uses the zip on your profile, and there isn’t one yet — add it in Settings, or pick a state.' : null}
-              />
+              <Globe size={16} color={colors.grey} strokeWidth={2.2} />
+              <Text style={[styles.whereText, { color: colors.grey }]}>
+                {area === 'all'
+                  ? 'For new finds anywhere — your Finds filter is set to all.'
+                  : `For new finds in your Finds filter: ${findAlertArea(area)}. Change the filter to change this.`}
+              </Text>
             </View>
+            {noZip ? (
+              <Text style={[styles.hint, { color: colors.grey }]}>
+                Near me uses the zip on your profile, and there isn’t one yet — add it in Settings, or pick a state in the filter.
+              </Text>
+            ) : null}
             <NotifyCadence
               delivery={delivery}
               hour={hour}
@@ -130,8 +135,9 @@ const styles = StyleSheet.create({
   // The top padding clears SummaryModal's floating close button.
   body:    { padding: 20, paddingTop: 22, gap: 12 },
   title:   { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3, paddingRight: 36 },
-  // LocationFilterRow pads its own rows by 12; line them up with the body.
-  where:   { marginHorizontal: -12 },
+  // Where alerts listen: the Finds filter, said in a line.
+  where:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  whereText: { flex: 1, fontSize: 13, lineHeight: 18 },
   hint:    { fontSize: 12, lineHeight: 17 },
   error:   { fontSize: 13, color: palette.red },
   buttons: { flexDirection: 'row', gap: 10 },

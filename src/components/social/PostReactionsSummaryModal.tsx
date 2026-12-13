@@ -4,6 +4,7 @@ import { HeartOff } from 'lucide-react-native';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
 import { Tabs } from 'gandini';
 import InlineComments from './InlineComments';
+import { SUMMARY_MODAL_BG } from '../../constants/config';
 import { LikerRow } from './LikersSheet';
 import { useStackedUserSummary } from '../members/useStackedUserSummary';
 import { useGetLikeUsersQuery } from '../../api/apiService';
@@ -105,11 +106,12 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
       <View style={styles.tabs}>
         <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as PostReactionsTab)} fill />
       </View>
-      <View style={styles.body}>
+      <View style={[styles.body, tab === 'comments' && styles.commentsBody]}>
         {tab === 'likes' ? likesBody() : (
           // No heading — the tab says "Comments" and how many — and no
-          // ground of its own; the box follows the last comment, as in gandini's thread.
-          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" />
+          // ground of its own. The box for writing is pinned to the panel's
+          // foot, so it sits at the bottom however few comments there are.
+          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={SUMMARY_MODAL_BG} />
         )}
       </View>
     </SummaryModal>
@@ -121,4 +123,7 @@ const styles = StyleSheet.create({
   // Clear of the tabs: the first liker or comment starts well below them.
   body:     { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
   loader:   { marginTop: 30 },
+  // The thread pads its own sides (InlineComments): none here as well, so it
+  // runs the panel's width rather than sitting in from it twice over.
+  commentsBody: { paddingHorizontal: 0 },
 });

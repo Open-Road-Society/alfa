@@ -25,6 +25,38 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '2.23': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Marketplace finds',
+        items: [
+          'Share Craigslist listings into Finds, as well as Facebook Marketplace ones.',
+          'A Craigslist find brings every photo, the mileage, VIN and the rest of the listing’s specs.',
+          'Tap a find to open it: swipe its photos, read its details and the seller’s description, then View listing to go to it.',
+          'Like, comment on and bookmark finds, from the card or from the find itself.',
+          'Cards show the finder’s face on the photo, the price in a small pill, and how long ago beside the title.',
+          'Finds start on Near me, and remember the place you pick.',
+          'New-find notifications follow that filter: at Near me, 200 miles, you won’t hear about a find 400 miles away.',
+          'Be notified and Submit sit side by side under the search.',
+        ],
+      },
+      {
+        title: 'Comments',
+        items: [
+          'The box for writing a comment sits at the foot of the Comments tab, however few comments there are.',
+          'Comments sit a little closer together, with more room at the sides.',
+          '“No comments yet” reads as a placeholder: larger, in italics.',
+        ],
+      },
+      {
+        title: 'Search',
+        items: [
+          'The filter button beside a search has the same edge as the search.',
+        ],
+      },
+    ],
+  },
   '2.22': {
     date: 'December 2026',
     groups: [

@@ -1,18 +1,18 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Bell, ChevronRight, Plus, Search as SearchIcon } from 'lucide-react-native';
+import { Button as GButton } from 'gandini';
 import { Text } from '../../../theme/Text';
 import FindsFeed from '../../marketplace/FindsFeed';
 import SubmitFindModal from '../../marketplace/SubmitFindModal';
-import FindAlertsModal, { findAlertArea } from '../../marketplace/FindAlertsModal';
-import { useGetFindAlertsQuery } from '../../../api/apiService';
+import FindAlertsModal from '../../marketplace/FindAlertsModal';
 import SearchPill from '../../ui/SearchPill';
 import FilterSummaryRow from '../../ui/FilterSummaryRow';
 import LocationFilterRow, { NO_ZIP_NOTE, locationPill } from '../../ui/LocationFilterRow';
-import { SummaryTouchable, type SummaryOrigin } from '../../ui/SummaryModal';
+import type { SummaryOrigin } from '../../ui/SummaryModal';
 import { useLocationFilter, type LocationChoice } from '../../../hooks/useLocationFilter';
 import { useColors } from '../../../hooks/useColors';
-import { COLOR_BLACK, COLOR_WHITE, GUTTER } from '../../../constants/config';
+import { GUTTER } from '../../../constants/config';
+import { useGetFindAlertsQuery, useUpdateFindAlertsMutation } from '../../../api/apiService';
 import { FONT_INTER } from '../../../constants/fonts';
 import type { SectionScreenProps } from '../types';
 import type { MarketplaceFindParams } from '../../../types/finds';
@@ -20,16 +20,21 @@ import type { MarketplaceFindParams } from '../../../types/finds';
 type FindFilters = { location: LocationChoice };
 
 /**
- * PRO › Finds — Facebook Marketplace listings shared in from outside the app
+ * PRO › Finds — Facebook Marketplace and Craigslist listings shared in from outside the app
  * (see components/marketplace/FindsFeed and horacio's
  * controllers/marketplaceFindController). Its own option rather than a
  * corner of PRO › Marketplace, which is ORS's own listings: these aren't
  * listings anyone here posted, and can't be messaged about here.
  *
- * Over the feed: the heading with a small Submit ("Submit your marketplace
- * find"), and the search and where-to-look row every other browse screen has
- * (SearchPill and LocationFilterRow). All locations to start — the finds are one region's,
- * and near me is a tap away.
+ * Over the feed: the heading, the search and where-to-look row every other
+ * browse screen has (SearchPill and LocationFilterRow), then two buttons —
+ * "Be notified" (FindAlertsModal: the switch and how often) and Submit ("Submit
+ * your marketplace find").
+ *
+ * The location filter is remembered: it's saved to the member's find alerts
+ * (`area`, PUT api/finds/alerts) as they change it, and it's where those
+ * alerts listen — near me at 200 miles here, and a find 400 miles off isn't
+ * pushed. Never set, it's near me (all finds without a zip — NO_ZIP_NOTE).
  */
 export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionScreenProps) {
   const colors = useColors();
@@ -37,13 +42,28 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
     () => ({ paddingTop: headerPad, paddingBottom: bottomPad }),
     [headerPad, bottomPad],
   );
-  const location = useLocationFilter('all');
+  const { data: alerts } = useGetFindAlertsQuery();
+  const [saveAlerts] = useUpdateFindAlertsMutation();
+  const location = useLocationFilter(alerts?.area ?? 'near');
+  // The saved filter, when it arrives after the screen has opened — unless the
+  // member has already picked one themselves.
+  const adopted = useRef(!!alerts);
+  useEffect(() => {
+    if (adopted.current || !alerts) return;
+    adopted.current = true;
+    if (!location.picked && alerts.area !== location.choice) location.choose(alerts.area);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alerts]);
+  /** A pick from the filter: shown, and remembered (and where alerts listen). */
+  const pickLocation = useCallback((choice: LocationChoice) => {
+    adopted.current = true;
+    location.choose(choice);
+    saveAlerts({ area: choice });
+  }, [location, saveAlerts]);
   const [search, setSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [submitting, setSubmitting] = useState<{ origin: SummaryOrigin | null } | null>(null);
-  // "Be notified of new finds": a row here; the switch and where are in its modal.
-  const { data: alerts } = useGetFindAlertsQuery();
-  const alertsOn = !!alerts?.enabled;
+  // "Be notified of new finds": a button here; the switch and where are in its modal.
   const [alerting, setAlerting] = useState<{ origin: SummaryOrigin | null } | null>(null);
 
   const params: MarketplaceFindParams = useMemo(
@@ -56,17 +76,8 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
 
   const header = (
     <>
-      {/* The heading, with a small way in for anyone with a find. */}
       <View style={styles.headingRow}>
         <Text style={[styles.heading, { color: colors.fg }]} numberOfLines={1}>Marketplace finds</Text>
-        <SummaryTouchable
-          style={styles.submitBtn}
-          onPress={(origin) => setSubmitting({ origin })}
-          accessibilityLabel="Submit your marketplace find"
-        >
-          <Plus size={14} color={COLOR_BLACK} strokeWidth={2.8} />
-          <Text style={styles.submitText}>Submit</Text>
-        </SummaryTouchable>
       </View>
       <View style={styles.toolsRow}>
         <SearchPill
@@ -80,7 +91,7 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
         />
         <FilterSummaryRow<FindFilters>
           value={{ location: location.choice }}
-          onApply={(draft) => { if (draft.location !== location.choice) location.choose(draft.location); }}
+          onApply={(draft) => { if (draft.location !== location.choice) pickLocation(draft.location); }}
           pills={[locationPill(location.choice)]}
           compact
         >
@@ -94,20 +105,11 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
           )}
         </FilterSummaryRow>
       </View>
-      <SummaryTouchable
-        style={[styles.alertRow, { backgroundColor: colors.segment }]}
-        onPress={(origin) => setAlerting({ origin })}
-        accessibilityLabel="New find notifications"
-      >
-        <Bell size={18} color={colors.fg} strokeWidth={2.2} />
-        <View style={styles.alertText}>
-          <Text style={[styles.alertLabel, { color: colors.fg }]} numberOfLines={1}>Be notified of new finds</Text>
-          {alertsOn ? (
-            <Text style={[styles.alertSub, { color: colors.grey }]} numberOfLines={1}>{findAlertArea(alerts?.area ?? 'all')}</Text>
-          ) : null}
-        </View>
-        <ChevronRight size={18} color={colors.grey} strokeWidth={2.4} />
-      </SummaryTouchable>
+      {/* Being told of new ones, and a way in for anyone with a find — side by side. */}
+      <View style={styles.buttonRow}>
+        <GButton label="Be notified of new finds" icon="bell" variant="outlined" size="sm" grow onPress={(origin) => setAlerting({ origin })} />
+        <GButton label="Submit" icon="plus" size="sm" onPress={(origin) => setSubmitting({ origin })} />
+      </View>
       {location.fellBack ? <Text style={[styles.note, { color: colors.grey }]}>{NO_ZIP_NOTE}</Text> : null}
     </>
   );
@@ -137,28 +139,12 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
 }
 
 const styles = StyleSheet.create({
-  // "Marketplace finds", and Submit at its right — in the app's gutter.
-  headingRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingHorizontal: GUTTER, paddingTop: 12, paddingBottom: 12,
-  },
-  heading: { flexShrink: 1, fontSize: 24, fontFamily: FONT_INTER.semibold, letterSpacing: -0.3 },
-  // Small and white, as tall as the browse screens' View all.
-  submitBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: COLOR_WHITE,
-  },
-  submitText: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_BLACK },
+  // "Marketplace finds", in the app's gutter.
+  headingRow: { paddingHorizontal: GUTTER, paddingTop: 12, paddingBottom: 12 },
+  heading: { fontSize: 24, fontFamily: FONT_INTER.semibold, letterSpacing: -0.3 },
   // The search and the filter pill, side by side (MarketplaceBrowse's toolsRow).
   toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: GUTTER, marginBottom: 12 },
-  // "Be notified of new finds" — a slab under the search, opening its modal.
-  alertRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    marginHorizontal: GUTTER, marginBottom: 12, paddingLeft: 14, paddingRight: 12, minHeight: 52,
-    borderRadius: 12,
-  },
-  alertText: { flex: 1, gap: 1 },
-  alertLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold },
-  alertSub: { fontSize: 12 },
+  // "Be notified" taking the spare width, Submit at its natural width beside it.
+  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: GUTTER, marginBottom: 12 },
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: GUTTER, marginBottom: 10 },
 });

@@ -9,7 +9,7 @@ import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config'
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
- * "Submit your marketplace find": paste a Facebook Marketplace share link,
+ * "Submit your marketplace find": paste a Facebook Marketplace or Craigslist link,
  * and it goes into PRO › Finds with you as its finder. The server reads the
  * listing the same way it reads a share-menu find (horacio's
  * POST /api/finds/submit). A listing already in Finds isn't added twice —
@@ -40,8 +40,8 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
 
   const send = async () => {
     const url = link.trim();
-    if (!/facebook\.com|fb\.(com|me)/i.test(url)) {
-      setError('Paste a Facebook Marketplace link — the one Share › Copy link gives you.');
+    if (!/facebook\.com|fb\.(com|me)|craigslist\.org/i.test(url)) {
+      setError('Paste a Facebook Marketplace or Craigslist link — the one Share › Copy link gives you.');
       return;
     }
     setError(null);
@@ -77,12 +77,12 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
         ) : (
           <>
             <Text style={[styles.copy, { color: colors.muted }]}>
-              On Facebook, tap Share on the listing, then Copy link, and paste it here.
+              On Facebook Marketplace or Craigslist, tap Share on the listing, then Copy link, and paste it here.
             </Text>
             <TextField
               value={link}
               onChange={(t) => { setLink(t); if (error) setError(null); }}
-              placeholder="https://www.facebook.com/share/…"
+              placeholder="Facebook or Craigslist link"
               autoCapitalize="none"
               autoCorrect={false}
               keyboard="url"
