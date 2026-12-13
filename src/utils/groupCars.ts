@@ -6,8 +6,8 @@ export function groupCarsOf(g: Pick<Group, 'group_cars' | 'group_make' | 'group_
   return g?.group_make ? [{ make: g.group_make, model: g.group_model ?? null }] : [];
 }
 
-/** "Porsche 911" — or just "BMW", for a make-wide one. */
-export const groupCarLabel = (c: GroupCar) => [c.make, c.model].filter(Boolean).join(' ');
+/** "Porsche 911 993", "Porsche 911" — or just "BMW", for a make-wide one. */
+export const groupCarLabel = (c: GroupCar) => [c.make, c.model, c.model ? c.generation : null].filter(Boolean).join(' ');
 
 /**
  * A group's cars in one short line: "Porsche 911", "Porsche 911 +2". With

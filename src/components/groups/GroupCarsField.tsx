@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Plus, X } from 'lucide-react-native';
+import { TextField } from 'gandini';
 import MakeModelFields from '../cars/MakeModelFields';
+import GenerationField from '../cars/GenerationField';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { groupCarLabel } from '../../utils/groupCars';
@@ -13,9 +15,11 @@ import { FONT_INTER } from '../../constants/fonts';
 /**
  * The cars a group is about, as many as it likes — a repeater: each added
  * one a numbered row (× to drop it), and a dashed "Add another car" panel
- * below with the make/model pair for the next. A make with no
- * model is the whole make. Each puts the group on that make's page — and the
- * model's, when there is one.
+ * below with the next — the same year, make, model and generation fields as
+ * a garage car (CarCreateScreen). A make with no model is the whole make.
+ * Each puts the group on that make's page — and the model's, when there is
+ * one. The generation ("993" of a 911) is saved with it; the year isn't —
+ * it's only there to pick the generation, as on a car.
  */
 export default function GroupCarsField({ value, onChange }: {
   value: GroupCar[];
@@ -25,9 +29,15 @@ export default function GroupCarsField({ value, onChange }: {
   const brand = useBrandColor();
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
+  const [year, setYear] = useState('');
+  const [generation, setGeneration] = useState('');
 
-  const key = (c: GroupCar) => `${c.make.trim().toLowerCase()}|${(c.model ?? '').trim().toLowerCase()}`;
-  const draft: GroupCar = { make: make.trim(), model: model.trim() || null };
+  const key = (c: GroupCar) => [c.make, c.model, c.generation].map((s) => (s ?? '').trim().toLowerCase()).join('|');
+  const draft: GroupCar = {
+    make: make.trim(),
+    model: model.trim() || null,
+    generation: (model.trim() && generation.trim()) || null,
+  };
   const canAdd = !!draft.make && !value.some((c) => key(c) === key(draft));
 
   const add = () => {
@@ -35,6 +45,8 @@ export default function GroupCarsField({ value, onChange }: {
     onChange([...value, draft]);
     setMake('');
     setModel('');
+    setYear('');
+    setGeneration('');
   };
 
   return (
@@ -53,7 +65,7 @@ export default function GroupCarsField({ value, onChange }: {
               <View style={styles.rowText}>
                 <Text style={[styles.rowMake, { color: colors.fg }]} numberOfLines={1}>{c.make}</Text>
                 <Text style={[styles.rowModel, { color: colors.grey }]} numberOfLines={1}>
-                  {c.model || 'Any model'}
+                  {c.model ? [c.model, c.generation].filter(Boolean).join(' · ') : 'Any model'}
                 </Text>
               </View>
               <TouchableOpacity
@@ -80,7 +92,20 @@ export default function GroupCarsField({ value, onChange }: {
         <Text style={[styles.adderTitle, { color: colors.fg }]}>
           {value.length ? 'Add another car' : 'Add a car'}
         </Text>
-        <MakeModelFields make={make} model={model} onMakeChange={setMake} onModelChange={setModel} hideMissingLink />
+        {/* As a garage car's: the year (only to pick the generation), the make
+            and model side by side, and the generation under them when the model has them. */}
+        <TextField value={year} onChange={setYear} placeholder="Year (optional)" a11yLabel="Year" keyboard="numeric" />
+        <MakeModelFields
+          columns
+          make={make}
+          model={model}
+          onMakeChange={setMake}
+          onModelChange={setModel}
+          hideMissingLink
+          afterModel={(
+            <GenerationField make={make} model={model} year={year} value={generation} onChange={setGeneration} />
+          )}
+        />
         <TouchableOpacity
           style={[styles.addBtn, { backgroundColor: canAdd ? brand : colors.card, borderColor: canAdd ? brand : colors.border }]}
           onPress={add}

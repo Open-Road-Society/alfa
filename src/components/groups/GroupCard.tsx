@@ -26,7 +26,7 @@ export const isProGroup = (group: Pick<Group, 'title'>) => PRO_GROUP_TITLE.test(
  * position you'd scrolled to, and the panel carries a View Group button for
  * when the answer is yes.
  */
-export default function GroupCard({ group, onPress, role, bannerRatio, fitBanner = false, pro, hideSubtitle = false, style }: {
+export default function GroupCard({ group, onPress, role, bannerRatio, fitBanner = false, pro, fill = false, style }: {
   group: Group;
   onPress: (origin: SummaryOrigin | null) => void;
   /**
@@ -45,20 +45,26 @@ export default function GroupCard({ group, onPress, role, bannerRatio, fitBanner
   fitBanner?: boolean;
   /** Draw it as the Pro group — red bar, black lettering, the wheel. Found by name when not given. */
   pro?: boolean;
-  /** Just the name under the picture. */
-  hideSubtitle?: boolean;
+  /** Stretch to the slot's height — the My Groups shelf, its cards one height. */
+  fill?: boolean;
   /** Over the card's frame — `flex: 0` in a masonry column, say. */
   style?: StyleProp<ViewStyle>;
 }) {
-  const banner = firstGalleryUrl(group.banners) ?? firstGalleryUrl(group.gallery);
+  // The group's own photo, as murray's card shows it — the settings banner is
+  // the detail page's header, not the card's. Only a group without a photo
+  // falls back to its banner.
+  const banner = firstGalleryUrl(group.gallery) ?? firstGalleryUrl(group.banners);
   const region = role ? null : regionLabel(group.region);
-  // gandini's PhotoCard: the picture, name and line on a fade, the member
-  // count beside them, your part in it (or where it is) top left.
+  // gandini's PhotoCard: your part in it top left, the member count and where
+  // it is along the photo's foot over the fade, the name under it on the grey
+  // — up to two lines, as a group's name is often long.
   return (
-    <View style={style}>
+    <View style={[fill && { flex: 1 }, style]}>
       <PhotoCard
         title={group.title ?? 'Group'}
-        subtitle={hideSubtitle ? undefined : group.subtitle}
+        captionBelow
+        titleLines={2}
+        fill={fill}
         photoUri={banner}
         emptyIcon="users"
         variant={(pro ?? isProGroup(group)) ? 'pro' : undefined}

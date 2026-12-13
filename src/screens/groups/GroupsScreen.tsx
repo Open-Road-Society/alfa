@@ -200,7 +200,8 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
     (g) => (g.membership?.status ?? 'active') === 'active',
   );
   // The shelf's cards are one height, each as wide as its picture's shape.
-  const myRatios = usePhotoRatios(userGroups.map((g) => firstGalleryUrl(g.banners) ?? firstGalleryUrl(g.gallery)));
+  // The picture GroupCard shows: the group's photo, its banner only without one.
+  const myRatios = usePhotoRatios(userGroups.map((g) => firstGalleryUrl(g.gallery) ?? firstGalleryUrl(g.banners)));
   const { isPhone, column } = useLayout();
   // A tablet's shelf at about 70%: at the column's full share its cards
   // stood half the screen tall.
@@ -320,12 +321,15 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
                     {/* The grid's GroupCard, with your part in it (admin / member)
                         as its badge — each at its picture's own width, one height. */}
                     {userGroups.map((item, i) => (
+                      // The row stretches each card to the tallest — the Pro
+                      // card's red bar, or a name on two lines — so the shelf
+                      // stays one height with its pictures all the same.
                       <View key={item.internal_id} style={{ width: myWidths[i] }}>
                         <GroupCard
                           group={item}
                           role={item.membership?.member_type === 'admin' ? 'admin' : 'member'}
                           bannerRatio={myWidths[i] / myBannerH}
-                          hideSubtitle
+                          fill
                           onPress={() => goToGroup(item.internal_id)}
                         />
                       </View>

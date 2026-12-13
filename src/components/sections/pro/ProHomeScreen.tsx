@@ -140,7 +140,6 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
       {cardGroup ? (
         <GroupCard
           pro
-          hideSubtitle
           group={cardGroup}
           role={cardGroup.membership?.member_type === 'admin' ? 'admin' : 'member'}
           bannerRatio={2}

@@ -999,6 +999,8 @@ export interface SocietyEvent {
 export interface GroupCar {
   make: string;
   model?: string | null;
+  /** One generation of the model — "993" of a 911. Describes the group; it's still on the model's page. */
+  generation?: string | null;
 }
 
 export interface Group {
