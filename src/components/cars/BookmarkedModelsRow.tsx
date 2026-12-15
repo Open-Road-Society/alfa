@@ -7,7 +7,8 @@ import { useBrandColor } from '../../hooks/useBrandColor';
 import type { ModelBookmark } from '../../types/api';
 import { bookmarkTitle, bookmarkRoute } from '../../utils/modelBookmark';
 import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_WHITE, COLOR_BORDER, COLOR_DARK_GREY } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 
 /**
  * Your bookmarked car models, as a row of pills — in the menu, above the main
@@ -19,6 +20,7 @@ export default function BookmarkedModelsRow({ onOpen }: {
   /** The host navigates — it knows how to close itself first. */
   onOpen: (bookmark: ModelBookmark) => void;
 }) {
+  const styles = useStyles();
   const brand = useBrandColor();
   const { data: me } = useGetLoggedInUserQuery();
   const bookmarks = me?.modelBookmarks ?? [];
@@ -46,14 +48,14 @@ export default function BookmarkedModelsRow({ onOpen }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   wrap: { marginBottom: 10 },
-  heading: { fontSize: 13, fontFamily: FONT_INTER.extrabold, color: 'rgba(255,255,255,0.7)', marginBottom: 8 },
+  heading: { fontSize: 13, fontFamily: FONT_INTER.extrabold, color: withAlpha(p.ink, 0.7), marginBottom: 8 },
   row: { gap: 8, paddingRight: 4 },
   pill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
-    backgroundColor: COLOR_DARK_GREY, borderWidth: 1, borderColor: COLOR_BORDER,
+    backgroundColor: p.card, borderWidth: 1, borderColor: p.edge,
   },
-  pillText: { fontSize: 14, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-});
+  pillText: { fontSize: 14, fontFamily: FONT_INTER.bold, color: p.ink },
+}));

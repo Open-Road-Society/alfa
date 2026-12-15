@@ -6,14 +6,16 @@ import { selectionHaptic } from '../../utils/haptics';
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_DARK_GREY, COLOR_WHITE, TAB_IDLE_FG } from '../../constants/config';
-
-/** `tone="grey"`'s track — the home header's (AppHeader's MainTabs). */
-const GREY_TRACK = 'rgba(0,0,0,0.8)';
+import { COMMON_RADIUS } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { FONT_INTER } from '../../constants/fonts';
 
-/** The track behind the options: solid black, under any ground. */
-const TRACK_BG = COLOR_BLACK;
+/*
+ * The track behind the options is the theme's sunk ground (solid black on the
+ * dark theme), under any ground; `tone="grey"`'s is the same at 80% — the
+ * home header's (AppHeader's MainTabs).
+ */
 
 /** The track's inner padding, and the gap between segments. */
 const SEG_PAD = 3;
@@ -71,14 +73,15 @@ export default function SubTabs<T extends string>({ options, value, onChange, on
   const pad = tall ? TALL_PAD : SEG_PAD;
   const fit = stretch ? 'equal' : 'scroll';
   const colors = useColors();
+  const p = usePalette();
   const brandColor = useBrandColor();
   const header = tone === 'header';
   // `grey` here is "a quiet tone": both grey and header drop the brand fill.
   const grey = tone === 'grey' || header;
-  const brand = grey ? COLOR_DARK_GREY : brandColor;
-  const litText = grey ? COLOR_WHITE : contrastText(brandColor);
-  const unlitText = header ? TAB_IDLE_FG : grey ? COLOR_WHITE : colors.muted;
-  const trackBg = header ? TRACK_BG : grey ? GREY_TRACK : TRACK_BG;
+  const brand = grey ? p.card : brandColor;
+  const litText = grey ? p.ink : contrastText(brandColor);
+  const unlitText = header ? p.tabIdle : grey ? p.ink : colors.muted;
+  const trackBg = header ? p.sunk : grey ? withAlpha(p.sunk, 0.8) : p.sunk;
   const [trackW, setTrackW] = useState(0);
   const [cells, setCells] = useState<Record<string, { x: number; w: number }>>({ });
   const scrollRef = useRef<ScrollView>(null);

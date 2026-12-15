@@ -4,7 +4,9 @@ import { RotateCcw, X, CloudUpload, AlertCircle, WifiOff } from 'lucide-react-na
 import { Text } from '../../theme/Text';
 import ActionSheet from '../ui/ActionSheet';
 import { colors } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_RED, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
+import { makeStyles, usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
+import { COMMON_RADIUS, COLOR_RED } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import {
   useProVideoUploads, describeProgress, retryProVideoUpload, cancelProVideoUpload,
@@ -21,6 +23,7 @@ import {
  * this only draws them.
  */
 export default function ProVideoUploadBanner() {
+  const styles = useStyles();
   const uploads = useProVideoUploads();
   const [confirm, setConfirm] = useState<ProVideoUpload | null>(null);
   if (uploads.length === 0) return null;
@@ -50,6 +53,8 @@ export default function ProVideoUploadBanner() {
 }
 
 function Bar({ upload, onStop }: { upload: ProVideoUpload; onStop: () => void }) {
+  const styles = useStyles();
+  const p = usePalette();
   const failed = upload.phase === 'failed';
   const waiting = upload.phase === 'retrying' || upload.phase === 'offline';
   const progress = upload.phase === 'preparing'
@@ -68,18 +73,18 @@ function Bar({ upload, onStop }: { upload: ProVideoUpload; onStop: () => void })
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <Icon size={20} color={failed ? COLOR_RED : waiting ? 'rgba(255,255,255,0.65)' : colors.pro} />
+        <Icon size={20} color={failed ? COLOR_RED : waiting ? withAlpha(p.ink, 0.65) : colors.pro} />
         <View style={styles.text}>
           <Text style={styles.title} numberOfLines={1}>{upload.title}{pct}</Text>
           <Text style={[styles.sub, failed && styles.subFailed]} numberOfLines={2}>{describeProgress(upload)}</Text>
         </View>
         {failed && upload.canRetry ? (
           <TouchableOpacity style={styles.btn} onPress={() => retryProVideoUpload(upload.key)} hitSlop={6} accessibilityLabel="Retry upload">
-            <RotateCcw size={16} color={COLOR_WHITE} />
+            <RotateCcw size={16} color={p.ink} />
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity style={styles.btn} onPress={onStop} hitSlop={6} accessibilityLabel={failed ? 'Remove upload' : 'Stop upload'}>
-          <X size={16} color={COLOR_WHITE} />
+          <X size={16} color={p.ink} />
         </TouchableOpacity>
       </View>
       <View style={styles.track}>
@@ -89,18 +94,18 @@ function Bar({ upload, onStop }: { upload: ProVideoUpload; onStop: () => void })
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   wrap: { gap: 8, marginBottom: 12 },
-  card: { borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY, overflow: 'hidden' },
+  card: { borderRadius: COMMON_RADIUS, backgroundColor: p.card, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
   text: { flex: 1, gap: 2 },
-  title: { fontSize: 14, lineHeight: 18, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-  sub: { fontSize: 12, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.65)', fontVariant: ['tabular-nums'] },
+  title: { fontSize: 14, lineHeight: 18, fontFamily: FONT_INTER.bold, color: p.ink },
+  sub: { fontSize: 12, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: withAlpha(p.ink, 0.65), fontVariant: ['tabular-nums'] },
   subFailed: { color: COLOR_RED },
   btn: {
     width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: withAlpha(p.ink, 0.12),
   },
-  track: { height: 3, backgroundColor: 'rgba(255,255,255,0.12)' },
+  track: { height: 3, backgroundColor: withAlpha(p.ink, 0.12) },
   bar: { height: 3 },
-});
+}));

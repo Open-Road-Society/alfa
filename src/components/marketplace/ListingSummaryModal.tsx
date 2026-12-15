@@ -4,7 +4,7 @@ import {
   KeyboardAvoidingView, Platform, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from 'gandini';
+import { Button, usePalette } from 'gandini';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import OilSheen, { WARM_SHEEN_FILL } from '../ui/OilSheen';
@@ -39,7 +39,6 @@ import {
   COLOR_DANGER,
   COLOR_WHITE,
   COLOR_GREEN,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import {
   categoryLabel, conditionLabel, distanceLabel, matchLabel, categoryColor, conditionColor,
@@ -89,6 +88,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
 }) {
   void origin;
   const colors = useColors();
+  const p = usePalette();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
@@ -207,7 +207,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
       <View style={styles.sheetHead}>
         <View style={[styles.grabber, { backgroundColor: colors.border }]} />
         <TouchableOpacity style={styles.sheetClose} onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-          <X size={20} color={COLOR_WHITE} />
+          <X size={20} color={p.ink} />
         </TouchableOpacity>
       </View>
       <ScrollView ref={scrollRef} style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -233,7 +233,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
             >
               <Image
                 source={{ uri: photos[0] }}
-                style={[styles.photoSingle, { aspectRatio: Math.max(MIN_SOLO_RATIO, ratios[photos[0]] ?? DEFAULT_RATIO) }]}
+                style={[styles.photoSingle, { backgroundColor: p.card, aspectRatio: Math.max(MIN_SOLO_RATIO, ratios[photos[0]] ?? DEFAULT_RATIO) }]}
                 contentFit="cover"
                 transition={150}
                 onLoad={(e) => {
@@ -255,7 +255,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
                   accessibilityRole="imagebutton"
                   accessibilityLabel={`Photo ${i + 1} of 2`}
                 >
-                  <Image source={{ uri }} style={styles.photoHalfImage} contentFit="cover" transition={150} />
+                  <Image source={{ uri }} style={[styles.photoHalfImage, { backgroundColor: p.card }]} contentFit="cover" transition={150} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -277,7 +277,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
                 >
                   <Image
                     source={{ uri }}
-                    style={[styles.photoTile, { width: TILE_H * (ratios[uri] ?? DEFAULT_RATIO) }]}
+                    style={[styles.photoTile, { backgroundColor: p.card, width: TILE_H * (ratios[uri] ?? DEFAULT_RATIO) }]}
                     contentFit="cover"
                     transition={150}
                     onLoad={(e) => {
@@ -398,7 +398,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
               <View style={styles.specs}>
                 {specs.map((spec) => (
                   <View key={spec.label} style={styles.spec}>
-                    <Text style={styles.specLabel}>{spec.label}</Text>
+                    <Text style={[styles.specLabel, { color: p.dim }]}>{spec.label}</Text>
                     <Text style={[styles.specValue, { color: colors.fg }]} numberOfLines={2}>{spec.value}</Text>
                   </View>
                 ))}
@@ -438,7 +438,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
               onSend={submitComment}
               sending={posting}
               sendLabel="Post"
-              tone={{ surface: COLOR_BLACK, field: COLOR_BLACK, border: colors.border, text: colors.fg }}
+              tone={{ surface: p.sunk, field: p.sunk, border: colors.border, text: colors.fg }}
               barStyle={styles.composer}
             />
           </View>
@@ -483,6 +483,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
 function ListingOwnerCog({ listingId, sold }: { listingId: string; sold: boolean }) {
   const nav = useNavigation<any>();
   const panel = useContext(SheetCtx);
+  const p = usePalette();
   const [menuOpen, setMenuOpen] = useState(false);
   const [markSold, { isLoading: marking }] = useMarkListingSoldMutation();
   const [deleteListing, { isLoading: deleting }] = useDeleteListingMutation();
@@ -523,7 +524,7 @@ function ListingOwnerCog({ listingId, sold }: { listingId: string; sold: boolean
         accessibilityRole="button"
         accessibilityLabel="Listing options"
       >
-        <Settings size={17} color={COLOR_WHITE} strokeWidth={2.2} />
+        <Settings size={17} color={p.ink} strokeWidth={2.2} />
       </TouchableOpacity>
       <ActionSheet
         visible={menuOpen}
@@ -549,6 +550,7 @@ function ListingOwnerCog({ listingId, sold }: { listingId: string; sold: boolean
  */
 function CommentsJump({ count }: { count: number }) {
   const panel = useContext(SheetCtx);
+  const p = usePalette();
   return (
     <TouchableOpacity
       style={styles.commentCount}
@@ -558,8 +560,8 @@ function CommentsJump({ count }: { count: number }) {
       accessibilityRole="button"
       accessibilityLabel={`${count} comment${count === 1 ? '' : 's'} — go to comments`}
     >
-      <MessageCircle size={18} color={COLOR_WHITE} />
-      <Text style={styles.commentCountText}>{count}</Text>
+      <MessageCircle size={18} color={p.ink} />
+      <Text style={[styles.commentCountText, { color: p.ink }]}>{count}</Text>
     </TouchableOpacity>
   );
 }
@@ -583,13 +585,13 @@ const styles = StyleSheet.create({
   photoStrip: { flexGrow: 0 },
   // In line with the body's 18, above it.
   photoRow:   { gap: 8, paddingHorizontal: 18, paddingTop: 18 },
-  photoTile:  { height: TILE_H, borderRadius: 10, backgroundColor: COLOR_DARK_GREY },
+  photoTile:  { height: TILE_H, borderRadius: 10 },
   // One or two photos: inside the body's 18 margins, below the top of the panel.
   photoInset: { marginHorizontal: 18, marginTop: 18 },
-  photoSingle:{ width: '100%', borderRadius: 10, backgroundColor: COLOR_DARK_GREY },
+  photoSingle:{ width: '100%', borderRadius: 10 },
   photoPair:  { flexDirection: 'row', gap: 8 },
   photoHalf:  { flex: 1 },
-  photoHalfImage: { width: '100%', height: TILE_H, borderRadius: 10, backgroundColor: COLOR_DARK_GREY },
+  photoHalfImage: { width: '100%', height: TILE_H, borderRadius: 10 },
   // Beside the title, at its end — the height of the title's first line, so
   // the two sit on one centre. Bare, just the cog, but still 26 square so it's
   // as easy to hit.
@@ -648,13 +650,13 @@ const styles = StyleSheet.create({
   spec:  { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   // Quiet, sentence case, in a column of its own — the value is what you're
   // reading for, and the values line up down the list.
-  specLabel: { width: 76, fontSize: 13, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.45)' },
+  specLabel: { width: 76, fontSize: 13, fontFamily: FONT_INTER.semibold },
   specValue: { flex: 1, fontSize: 13.5, fontFamily: FONT_INTER.semibold },
 
   social:     { flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 0 },
   threadRule: { marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   commentCount: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  commentCountText: { fontSize: 13, fontFamily: FONT_INTER.medium, color: COLOR_WHITE },
+  commentCountText: { fontSize: 13, fontFamily: FONT_INTER.medium },
 
   commentList: { marginTop: 4 },
 

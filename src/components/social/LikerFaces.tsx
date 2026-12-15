@@ -3,12 +3,12 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { FaceStack } from 'gandini';
 import type { Person } from 'gandini';
 import { type SummaryOrigin } from '../ui/SummaryModal';
-import { useGetUserByIdQuery } from '../../api/apiService';
+import { useGetUserCardQuery } from '../../api/apiService';
 import { toPerson } from '../../utils/person';
 
 // One fetcher per member — each is its own query. They draw nothing.
 function Fetch({ id, report }: { id: string; report: (id: string, p: Person | null) => void }) {
-  const { data } = useGetUserByIdQuery(id, { skip: !id });
+  const { data } = useGetUserCardQuery(id, { skip: !id });
   const sig = data ? `${data.username}|${data.gallery?.[0]?.filename ?? ''}` : '';
   useEffect(() => { report(id, toPerson(data)); }, [id, sig]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;

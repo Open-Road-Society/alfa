@@ -4,6 +4,8 @@ import { Text } from '../theme/Text';
 import { useBrandColor, useBrandTextColor } from '../theme/useColors';
 import Shimmer from './Shimmer';
 import { FONT_INTER } from '../theme/fonts';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../theme/colors';
 
 type Variant = 'brand' | 'secondary' | 'outline' | 'destructive' | 'ghost' | 'success';
 type Size = 'sm' | 'default' | 'lg' | 'full';
@@ -37,14 +39,15 @@ export default function Button({
   const s = SIZE_STYLES[size];
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
+  const p = usePalette();
 
   const palette: Record<Variant, { bg: string; fg: string; border?: string }> = {
     brand:       { bg: brand, fg: brandText },
     success:     { bg: '#2FA84F', fg: '#FFFFFF' },
-    secondary:   { bg: '#2A2A2A', fg: '#FFFFFF' },
-    outline:     { bg: 'transparent', fg: '#FFFFFF', border: 'rgba(255,255,255,0.6)' },
+    secondary:   { bg: p.card, fg: p.ink },
+    outline:     { bg: 'transparent', fg: p.ink, border: withAlpha(p.ink, 0.6) },
     destructive: { bg: '#D00000', fg: '#FFFFFF' },
-    ghost:       { bg: 'transparent', fg: '#BBBBBB' },
+    ghost:       { bg: 'transparent', fg: p.muted },
   };
   const v = palette[variant];
 

@@ -159,7 +159,7 @@ export const apiService = createApi({
   baseQuery,
   tagTypes: [
     'CarJournal', 'RallyInterest', 'PostTaxonomy', 'CarTaxonomy',
-    'User', 'Post', 'Cars', 'GarageCar', 'UserEntries', 'Like', 'Comment', 'PostBookmarks', 'CarBookmarks',
+    'User', 'Post', 'Cars', 'GarageCar', 'UserEntries', 'Like', 'Comment', 'PostBookmarks', 'GroupPostBookmarks', 'CarBookmarks',
     'ModelProfile', 'ModelProposals',
     'SocietyEvent', 'EventInterest',
     'Brands', 'Models', 'Articles', 'ArticleBlocks', 'Events', 'Projects',
@@ -209,11 +209,39 @@ export const apiService = createApi({
 
     getLoggedInUser: builder.query<User, void>({
       query: () => 'api/users/loggedInUser',
-      providesTags: ['User'],
+      // 'ME' as well: a change to your own account invalidates just this,
+      // where a bare 'User' also refetched your usage, your stats and every
+      // other member's profile in the cache.
+      providesTags: ['User', { type: 'User', id: 'ME' }],
     }),
 
     getUserById: builder.query<User, string>({
       query: (userId) => `api/users/${userId}`,
+      // A member's profile changes rarely; the default minute refetched it
+      // every time a face scrolled back into view.
+      keepUnusedDataFor: 15 * 60,
+    }),
+
+    /**
+     * A member as a face and a name — what comment rows, liker faces, tags
+     * and cards' owners draw: horacio's `/users/:id/card`, one read and a few
+     * fields, where getUserById costs three queries and the member's whole
+     * follower and garage arrays. An older server without it answers 404, and
+     * then the full profile is asked for instead. Kept 15 minutes, as faces
+     * repeat down a feed.
+     */
+    getUserCard: builder.query<User, string>({
+      async queryFn(userId, _api, _extra, baseQuery) {
+        const card = await baseQuery(`api/users/${encodeURIComponent(userId)}/card`);
+        if (!card.error) return { data: card.data as User };
+        // A server without the route answers 404 with an HTML page, which comes
+        // back as a PARSING_ERROR carrying the 404 as originalStatus.
+        const err = card.error as { status: unknown; originalStatus?: number };
+        if (err.status !== 404 && err.originalStatus !== 404) return { error: card.error };
+        const full = await baseQuery(`api/users/${encodeURIComponent(userId)}`);
+        return full.error ? { error: full.error } : { data: full.data as User };
+      },
+      keepUnusedDataFor: 15 * 60,
     }),
 
     getPublicUser: builder.query<User, string>({
@@ -1720,7 +1748,7 @@ export const apiService = createApi({
       query: () => ({ url: 'api/billing/pro-interest', method: 'POST' }),
       // Refetches the profile, which carries `proInterest` — that's what makes
       // the answer survive closing the sheet and opening it again.
-      invalidatesTags: ['User'],
+      invalidatesTags: [{ type: 'User', id: 'ME' }],
     }),
 
     /**
@@ -2205,6 +2233,12 @@ export const apiService = createApi({
 
     // ── Group Resources ───────────────────────────────────────────────────────
 
+    /** The resource categories a group has something filed under — the Resources tab's filter (horacio's getCategories). */
+    getGroupResourceCategories: builder.query<{ categories: string[] }, string>({
+      query: (groupId) => ({ url: 'api/groupresource/categories', params: { group_id: groupId } }),
+      providesTags: (result, error, groupId) => [{ type: 'GroupResources', id: groupId }],
+    }),
+
     getGroupResources: builder.query<{ entries: GroupResource[] }, { groupId: string; page?: number; limit?: number }>({
       query: ({ groupId, page = 0, limit = 30 }) => ({
         url: `api/groupresource/${page}/none/${limit}`,
@@ -2580,7 +2614,7 @@ export const apiService = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['User'],
+      invalidatesTags: [{ type: 'User', id: 'ME' }],
     }),
 
     /**
@@ -2641,7 +2675,7 @@ export const apiService = createApi({
           undo.undo();
         }
       },
-      invalidatesTags: ['User'],
+      invalidatesTags: [{ type: 'User', id: 'ME' }],
     }),
 
     updateUserSettingImage: builder.mutation<User, { type: string; formData: FormData }>({
@@ -2650,7 +2684,7 @@ export const apiService = createApi({
         method: 'POST',
         body: formData,
       }),
-      invalidatesTags: ['User'],
+      invalidatesTags: [{ type: 'User', id: 'ME' }],
     }),
 
     checkUsername: builder.mutation<{ msg: 'true' | 'false' }, { username: string }>({
@@ -2778,6 +2812,41 @@ export const apiService = createApi({
       query: () => 'api/videos',
       // The server caches for fifteen minutes; asking more often gets the same list.
       keepUnusedDataFor: 900,
+    }),
+
+    /**
+     * Bookmark a group post (a discussion, news or resource), or un-bookmark
+     * it — togglePostBookmark's twin: the profile's list changes in the cache
+     * first, so the icon fills on the tap; undone if the server refuses.
+     */
+    toggleGroupPostBookmark: builder.mutation<
+      { bookmarked: boolean; groupPostBookmarks: string[] },
+      { kind: GroupActivityItem['kind']; item_id: string }
+    >({
+      query: (body) => ({ url: 'api/users/group-post-bookmarks', method: 'POST', body }),
+      invalidatesTags: ['GroupPostBookmarks'],
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        const patch = dispatch(apiService.util.updateQueryData('getLoggedInUser', undefined, (draft) => {
+          const list = draft.groupPostBookmarks ?? [];
+          draft.groupPostBookmarks = list.includes(arg.item_id)
+            ? list.filter((id) => id !== arg.item_id)
+            : [arg.item_id, ...list];
+        }));
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(apiService.util.updateQueryData('getLoggedInUser', undefined, (draft) => {
+            draft.groupPostBookmarks = data.groupPostBookmarks;
+          }));
+        } catch {
+          patch.undo();
+        }
+      },
+    }),
+
+    /** The group posts you've bookmarked, newest bookmark first — Bookmarks › Groups. */
+    getGroupPostBookmarks: builder.query<{ entries: GroupActivityItem[] }, void>({
+      query: () => 'api/users/group-post-bookmarks',
+      providesTags: ['GroupPostBookmarks'],
     }),
 
     /** The posts you've bookmarked, newest bookmark first — the menu's Bookmarks › Posts. */
@@ -3473,7 +3542,7 @@ export const apiService = createApi({
           dispatch(apiService.util.updateQueryData('getFindAlerts', undefined, () => data));
         } catch { undo.undo(); }
       },
-      invalidatesTags: ['User'],
+      invalidatesTags: [{ type: 'User', id: 'ME' }],
     }),
 
     /**
@@ -3842,6 +3911,7 @@ export const {
   useGetPreviouslyTaggedPhotoSpotsQuery,
   useGetLoggedInUserQuery,
   useGetUserByIdQuery,
+  useGetUserCardQuery,
   useGetPublicUserQuery,
   useLazyGetPublicUserQuery,
   useGetPublicUserByIdQuery,
@@ -3908,6 +3978,8 @@ export const {
   useToggleMakeBookmarkMutation,
   useTogglePostBookmarkMutation,
   useGetPostBookmarksQuery,
+  useToggleGroupPostBookmarkMutation,
+  useGetGroupPostBookmarksQuery,
   useToggleCarBookmarkMutation,
   useToggleEventBookmarkMutation,
   useGetCarBookmarksQuery,
@@ -4059,6 +4131,7 @@ export const {
   useGetGroupDiscussionQuery,
   useGetGroupNewsQuery,
   useGetGroupResourcesQuery,
+  useGetGroupResourceCategoriesQuery,
   useGetModelResourcesQuery,
   useGetModelDiscussionQuery,
   useGetGroupsForCarQuery,

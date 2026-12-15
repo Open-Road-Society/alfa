@@ -14,7 +14,7 @@ import { COMMON_RADIUS } from '../theme/radius';
 import { FONT_INTER } from '../theme/fonts';
 
 import { COLOR_BLACK } from 'gandini/tokens';
-import { Button, useLayout } from 'gandini';
+import { Button, useLayout, usePalette } from 'gandini';
 import type { IconName } from 'gandini';
 
 /** The rectangle a summary grows out of, in window coordinates. */
@@ -408,6 +408,14 @@ export default function SummaryModal({
 }) {
   const parentPanel = useSummaryPanel();
   const colors = useColors();
+  const p = usePalette();
+  /**
+   * The defaults when the caller sets none. Dark: the black panel on a dark
+   * grey 92% scrim, as ever. Light: the theme's raised (white) panel on its
+   * scrim — a black slab would be the one dark thing on a light screen.
+   */
+  const defaultSurface = p.name === 'dark' ? COLOR_BLACK : p.raised;
+  const defaultScrim = p.name === 'dark' ? 'rgba(42,42,42,0.92)' : p.scrim;
   const brand = useBrandColor();
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -938,7 +946,7 @@ export default function SummaryModal({
           (`blurIntensity`). The blur rides the same fade as the scrim, as the
           header's notifications panel has it. */}
       <Animated.View style={[StyleSheet.absoluteFill, fadeStyles.reveal]} pointerEvents="none">
-        <View style={[StyleSheet.absoluteFill, styles.scrimOpaque, scrimColor ? { backgroundColor: scrimColor } : null]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor || defaultScrim }]} />
       </Animated.View>
 
       <TouchableOpacity
@@ -982,7 +990,7 @@ export default function SummaryModal({
             style={[
               styles.box,
               { borderColor: PANEL_EDGE },
-              surfaceColor ? { backgroundColor: surfaceColor } : null,
+              { backgroundColor: surfaceColor || defaultSurface },
               { left: 0, top: 0, width: panelW, height: Animated.subtract(heightAnim, shrink), borderRadius: PANEL_RADIUS },
               topLeftRadius != null && { borderTopLeftRadius: topLeftRadius }, topRightRadius != null && { borderTopRightRadius: topRightRadius }, bottomRadius != null && { borderBottomLeftRadius: bottomRadius, borderBottomRightRadius: bottomRadius },
             ]}
@@ -1057,7 +1065,7 @@ const styles = StyleSheet.create({
   // frosted, so the panel stands forward of it rather than sitting on a
   // screen that is still nearly as bright as it is.
   // The dark grey, translucent scrim behind the panel; it fades with `reveal`.
-  scrimOpaque: { backgroundColor: 'rgba(42,42,42,0.92)' },
+  // (Its colour is `defaultScrim`, applied inline, unless the caller sets one.)
 
   /**
    * Stacking, bottom to top: scrim, backdrop press, the box, the content, the
@@ -1069,8 +1077,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: PANEL_BORDER,
     // Opaque: the blurred screen behind must not read through the panel that
-    // is covering it.
-    backgroundColor: COLOR_BLACK,
+    // is covering it. (Its colour is `defaultSurface`, applied inline, unless
+    // the caller sets one.)
     shadowColor: COLOR_BLACK,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.5,

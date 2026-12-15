@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
 import MemberRow from '../members/MemberRow';
 import { useStackedUserSummary } from '../members/useStackedUserSummary';
-import { useGetLikeUsersQuery, useGetUserByIdQuery } from '../../api/apiService';
+import { useGetLikeUsersQuery, useGetUserCardQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -27,7 +27,7 @@ export function LikerRow({ userId, onOpen, last, rule = true, dense = false, tra
   /** What its ⋯ offers — on your own row, Unlike. */
   options?: { label: string; Icon?: any; destructive?: boolean; onPress: () => void }[];
 }) {
-  const { data: user } = useGetUserByIdQuery(userId, { skip: !userId });
+  const { data: user } = useGetUserCardQuery(userId, { skip: !userId });
   if (!user) return null;
   // gandini's member row: face, handle, place and counts, the follow control.
   return (

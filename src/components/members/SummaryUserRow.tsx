@@ -4,7 +4,8 @@ import { Text } from '../../theme/Text';
 import type { AvatarUser } from '../ui/Avatar';
 import UserByline from './UserByline';
 import { measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
-import { COMMON_RADIUS, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -48,6 +49,7 @@ export default function SummaryUserRow({
   /** Pinned at the row's end, after the View button if there is one — an Unlike on your own row, say. */
   trailing?: React.ReactNode;
 }) {
+  const styles = useStyles();
   const rowRef = useRef<View>(null);
   const username = user?.username;
   // Pro members wear their ring and wheel here as they do in MemberRow.
@@ -89,7 +91,7 @@ export default function SummaryUserRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   row:  { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
   who:  { flex: 1 },
   name: { fontFamily: FONT_INTER.semibold },
@@ -98,7 +100,7 @@ const styles = StyleSheet.create({
   viewBtn: {
     paddingHorizontal: 12, paddingVertical: 5,
     borderRadius: COMMON_RADIUS,
-    backgroundColor: COLOR_DARK_GREY,
+    backgroundColor: p.card,
   },
-  viewText: { fontSize: 12, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-});
+  viewText: { fontSize: 12, fontFamily: FONT_INTER.bold, color: p.ink },
+}));

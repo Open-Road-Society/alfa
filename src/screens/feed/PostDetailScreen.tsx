@@ -26,8 +26,9 @@ import CarSummaryModal, { type CarPreview } from '../../components/cars/CarSumma
 import { SummaryOverride } from '../../providers/SummaryProvider';
 import { type SummaryOrigin } from '../../components/ui/SummaryModal';
 import Odometer from '../../components/ui/Odometer';
-import { COMMON_RADIUS, PANE_BG } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
+import { usePalette } from 'gandini';
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
@@ -96,7 +97,8 @@ export function PostDetailPane({ postId, edit = false, onDismissed: dismissed }:
   };
 
   // The pane's own ground — the rows, cards and composer on it share it.
-  const surfaceBg = PANE_BG;
+  const p = usePalette();
+  const surfaceBg = p.page;
 
   const { data: postData, isLoading, refetch } = useGetPostQuery(postId);
   const refreshControl = useRefreshControl(refetch);

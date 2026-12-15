@@ -1,14 +1,19 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { PAGE_EDGE } from '../../components/ui/headerMetrics';
+import { useHeaderScroll } from '../../hooks/useHeaderScroll';
+import { withAlpha } from '../../theme/colors';
 import {
-  View, StyleSheet, FlatList, TouchableOpacity, ScrollView, Alert, Modal, Animated, Easing, Pressable, ActivityIndicator, PanResponder,
+  View, StyleSheet, FlatList, TouchableOpacity, ScrollView, Alert, Modal, Animated, Easing, Pressable, ActivityIndicator, PanResponder, Share, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { Settings, Warehouse, Plus, MoreVertical, X, Camera } from 'lucide-react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField, useLayout } from 'gandini';
+import { useNavigation, useRoute, useIsFocused } from '@react-navigation/native';
+import { setActiveHomeTab, clearActiveHomeTab } from '../../navigation/activeHomeTab';
+import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField, ActionRail, useLayout, usePalette } from 'gandini';
+import FollowsSummaryModal, { type FollowsTab } from '../../components/members/FollowsSummaryModal';
 import { toPerson } from '../../utils/person';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -43,7 +48,7 @@ import GarageCarCard from '../../components/cars/GarageCarCard';
 import FollowButton from '../../components/social/FollowButton';
 import ProfileHelpCard from '../../components/members/ProfileHelpCard';
 import AskForPhotosButton from '../../components/cars/AskForPhotosButton';
-import PhotoSpotShelf from '../../components/photography/PhotoSpotShelf';
+import PhotoSpotShelf, { PHOTO_SPOT_SHELF_COUNT } from '../../components/photography/PhotoSpotShelf';
 import { PhotoSpotSummaryModal, PhotoSpotRow } from '../../photography';
 import { useGetPhotoSpotsQuery } from '../../api/orsApi';
 import type { PhotoSpot } from '../../types/ors';
@@ -62,12 +67,10 @@ import {
   COMMON_RADIUS,
   PILL_RADIUS,
   COLOR_BLACK,
-  PROFILE_BG,
   COLOR_WHITE,
   COLOR_BORDER,
   COLOR_PRO,
   GUTTER,
-  PANE_BG,
   PANE_OPEN_MS,
   PANE_OPEN_OVERSHOOT,
   PANE_SCRIM,
@@ -116,8 +119,10 @@ type Tab = 'posts' | 'followers' | 'following' | 'lists' | 'routes'
   | 'forSale' | 'wants' | 'polls' | 'photoSpots';
 
 /** The page's sections, in order — each a sub tab that scrolls to it. */
-type SectionKey = 'activity' | 'proVideos' | 'garage' | 'polls' | 'routes' | 'lists' | 'photoSpots' | 'events' | 'listings';
+type SectionKey = 'info' | 'activity' | 'proVideos' | 'garage' | 'polls' | 'routes' | 'lists' | 'photoSpots' | 'events' | 'listings';
 const PAGE_SECTIONS: { key: SectionKey; label: string; pro?: boolean }[] = [
+  // The bio, links, followers and the map — first, right under the photo.
+  { key: 'info',       label: 'Info' },
   { key: 'activity',   label: 'Activity' },
   // Pro red with the wheel.
   { key: 'proVideos',  label: 'Pro videos', pro: true },
@@ -130,16 +135,8 @@ const PAGE_SECTIONS: { key: SectionKey; label: string; pro?: boolean }[] = [
   { key: 'listings',   label: 'Listings' },
 ];
 
-// No Posts: the posts carousel right under these is the way in, and its
-// "View all" opens the same section.
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'followers', label: 'Followers' },
-  { key: 'following', label: 'Following' },
-];
-
 /**
- * What the pane's header calls each section. TABS covers the tiled ones; this
- * covers every section there is, tiled or not, so a pane opened from a shelf
+ * What the pane's header calls each section — every one there is, so a pane opened from a shelf
  * isn't left with a blank title.
  */
 const SECTION_LABELS: Record<Tab, string> = {
@@ -199,7 +196,8 @@ const BIO_LINES = 3;
 /** Characters taken off the last kept line to make room for "… more". */
 const BIO_MORE_ROOM = 8;
 
-const GARAGE_GUTTER = 12;
+/** The garage row's inset and the gap between its cards: the page's one left edge. */
+const GARAGE_GUTTER = PAGE_EDGE;
 
 /**
  * A tablet on its side: the person (cover, name, bio) in a left column this
@@ -220,7 +218,8 @@ const SPLIT_LEFT_TOP = 20;
  */
 const SPLIT_SECTIONS = [
   PAGE_SECTIONS.find((sec) => sec.key === 'garage')!,
-  ...PAGE_SECTIONS.filter((sec) => sec.key !== 'garage'),
+  // No Info: split, it's the left column's, under the photo, not a section.
+  ...PAGE_SECTIONS.filter((sec) => sec.key !== 'garage' && sec.key !== 'info'),
 ];
 /** Activity's posts on a phone: three at first, three more per "Load more" (a tablet's grid: two rows at a time). */
 const ACTIVITY_STEP = 3;
@@ -251,11 +250,14 @@ export default function ProfileScreen() {
 
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
+  const pal = usePalette();
   const { userInfo } = useAppSelector((s) => s.auth);
   // The *viewer's* standing. It decides one thing on this page — whether "New
   // list" opens the form or the Pro pitch — and nothing about what they may see.
   const isPro = userInfo?.accountType === 'pro' || userInfo?.accountType === 'admin';
   const [activeSection, setActiveSection] = useState<Tab | null>(paramInitialTab ?? null);
+  // The followers / following summary, opened from the rail by the name.
+  const [follows, setFollows] = useState<{ tab: FollowsTab; origin: SummaryOrigin | null } | null>(null);
   // How many "pages" of Activity are out: a page is three posts on a phone,
   // two rows of the grid on a tablet.
   const [activityPages, setActivityPages] = useState(1);
@@ -271,9 +273,7 @@ export default function ProfileScreen() {
   const garageBtnRef = useRef<View>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const [garageOrigin, setGarageOrigin] = useState<SummaryOrigin | null>(null);
-  const settingsBtnRef = useRef<View>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsOrigin, setSettingsOrigin] = useState<SummaryOrigin | null>(null);
   /** Measures the pressed button first, so the panel grows out of it. */
   const openFrom = (
     ref: React.RefObject<View | null>,
@@ -381,6 +381,13 @@ export default function ProfileScreen() {
   const closePaneThen = (fn: () => void) => { afterPane.current = fn; setActiveSection(null); };
 
   const isOwnProfile = !paramUserId || paramUserId === userInfo?.user_id;
+  // Your own profile lights the bottom bar's Profile (CreateFab).
+  const profileFocused = useIsFocused();
+  useEffect(() => {
+    if (!profileFocused || !isOwnProfile) return undefined;
+    setActiveHomeTab('profile');
+    return () => clearActiveHomeTab('profile');
+  }, [profileFocused, isOwnProfile]);
 
   const { data: loggedInUser, isLoading: loadingOwn, refetch: refetchOwn } = useGetLoggedInUserQuery(undefined, { skip: !isOwnProfile });
   const { data: publicUser, isLoading: loadingOther, refetch: refetchOther } = useGetPublicUserByIdQuery(paramUserId!, { skip: isOwnProfile || !paramUserId });
@@ -451,10 +458,12 @@ export default function ProfileScreen() {
     });
   }, [postsPageData, postsPage]);
   const { data: carsData, isLoading: carsLoading, refetch: refetchCars }  = useGetCarsQuery({ user_id: userId, limit: 24 }, { skip: !userId });
-  // Their photography pins, newest first. The whole set rather than a page:
-  // the endpoint has no count to go with a short page, and it's the map's
-  // query — a member has tens of these, not thousands.
-  const { data: spotsData } = useGetPhotoSpotsQuery({ user_id: userId, limit: 300 }, { skip: !userId });
+  // Their photography pins, newest first: the shelf's few (with the real
+  // total — horacio counts when the page is full), and the whole set only
+  // once the section's opened. It used to fetch up to 300 on every profile.
+  const { data: spotsShelf } = useGetPhotoSpotsQuery({ user_id: userId, limit: PHOTO_SPOT_SHELF_COUNT }, { skip: !userId });
+  const { data: spotsAll } = useGetPhotoSpotsQuery({ user_id: userId, limit: 300 }, { skip: !userId || renderedSection !== 'photoSpots' });
+  const spotsData = spotsAll ?? spotsShelf;
 
   /**
    * The routes this person recorded.
@@ -523,8 +532,14 @@ export default function ProfileScreen() {
    * here would be the garage leaking into the profile.
    */
   const { data: listsData }     = useGetListsQuery({ user_id: userId, car_id: 'none', limit: 50 }, { skip: !userId });
-  const { data: followersData, isLoading: followersLoading } = useGetUserFollowersQuery({ userId, limit: 50 }, { skip: !userId });
-  const { data: followingData, isLoading: followingLoading } = useGetUserFollowingQuery({ userId, limit: 50 }, { skip: !userId });
+  // The pills need only the totals: one each (`total` comes with any page).
+  // The lists themselves load when their pane opens.
+  const { data: followersCount } = useGetUserFollowersQuery({ userId, limit: 1 }, { skip: !userId });
+  const { data: followingCount } = useGetUserFollowingQuery({ userId, limit: 1 }, { skip: !userId });
+  const { data: followersList } = useGetUserFollowersQuery({ userId, limit: 50 }, { skip: !userId || renderedSection !== 'followers' });
+  const { data: followingList } = useGetUserFollowingQuery({ userId, limit: 50 }, { skip: !userId || renderedSection !== 'following' });
+  const followersData = followersList ?? followersCount;
+  const followingData = followingList ?? followingCount;
 
   // ── Section sub tabs — see useSectionTabs ──────────────────────────────
   // Above the loading return: a hook called after it ran on the loaded render
@@ -532,13 +547,21 @@ export default function ProfileScreen() {
   // A tablet's header carries the home page's tabs, a tap going home to that section.
   const homeTabs = useHomeTabs();
   const headerPad = useHeaderPad({ tabs: !isPhone });
+  const onHeaderScroll = useHeaderScroll(headerPad);
+  /**
+   * The cover's height, and whether the page has scrolled past it: the
+   * header's fading ground (AppHeader's `ground`) only from there — at rest
+   * the cover runs up behind the header, and the ground would hide its top.
+   */
+  const [coverH, setCoverH] = useState(0);
+  const [pastCover, setPastCover] = useState(false);
   const sectionTabs = useSectionTabs({ sections: split ? SPLIT_SECTIONS : PAGE_SECTIONS, scrollRef, headerPad });
 
   // The page's shape in grey while the person loads — the banner, the photo,
   // the name, the pills, a card — rather than a spinner in a void.
   if (isLoading || !user) {
     return (
-      <SafeAreaView style={[ss.fill, styles.ground]} edges={[]}>
+      <SafeAreaView style={[ss.fill, { backgroundColor: pal.page }]} edges={[]}>
         <AppHeader />
         <Skeleton style={styles.bannerContainer} radius={0} />
         <View style={styles.skelHead}>
@@ -547,10 +570,6 @@ export default function ProfileScreen() {
             <SkeletonLine width="60%" height={18} />
             <SkeletonLine width="35%" height={12} />
           </View>
-        </View>
-        <View style={styles.tilesRow}>
-          <Skeleton height={32} radius={PILL_RADIUS} style={ss.fill} />
-          <Skeleton height={32} radius={PILL_RADIUS} style={ss.fill} />
         </View>
         <SkeletonCard ratio={1.25} style={styles.skelCard} />
       </SafeAreaView>
@@ -637,8 +656,8 @@ export default function ProfileScreen() {
   const countFor = (key: Tab): number => {
     switch (key) {
       case 'posts':     return postsData?.total ?? posts.length;
-      case 'followers': return followersData?.total ?? followers.length;
-      case 'following': return followingData?.total ?? following.length;
+      case 'followers': return followersCount?.total ?? followers.length;
+      case 'following': return followingCount?.total ?? following.length;
       case 'lists':     return listsData?.total ?? lists.length;
       // No tile of its own — the shelf below is the routes section — but the
       // switch answers for every section so it can't fall through.
@@ -648,13 +667,9 @@ export default function ProfileScreen() {
       // than here — nothing on this page asks for these.
       case 'forSale':      return forSalePane?.total ?? 0;
       case 'wants':        return wantsPane?.total ?? 0;
-      case 'photoSpots':   return photoSpots.length;
+      case 'photoSpots':   return spotsShelf?.total ?? photoSpots.length;
     }
   };
-
-  // Followers and following. Lists has no tile: its shelf further down is the
-  // way in.
-  const visibleTabs = TABS;
 
   /** The form for a Pro member, the pitch for everyone else. Never both. */
   const startNewList = () => {
@@ -665,41 +680,10 @@ export default function ProfileScreen() {
   // ── Top chrome ─────────────────────────────────────────────────────────────
   // Identical chrome whether it's your profile or someone else's — the back
   // chevron is replaced by the header's own navigation (plus swipe-back).
-  const topBar = isPhone ? <AppHeader /> : <AppHeader tabs={homeTabs.tabs} onTabPress={homeTabs.onTabPress} />;
-
-  // ── Section tiles — tap to open a modal with that section's content ───────
-  const tilesEl = (
-    // Small pills, the count and the word on one line — a step down from the
-    // tiles they were: who follows whom is a fact about the person, not a
-    // section heading. Few enough to sit in a row without scrolling.
-    // In the split's left column they stack, each the column's width, under the map.
-    <View style={[styles.tilesRow, split && styles.tilesStack]}>
-      {/* Your own profile: Edit profile first, as murray has it. */}
-      {isOwnProfile ? (
-        <View style={split && styles.tileCell}>
-          <GButton
-            label="Edit profile"
-            icon="penLine"
-            variant="primary"
-            size="sm"
-            grow={split}
-            onPress={() => setSettingsOpen(true)}
-          />
-        </View>
-      ) : null}
-      {visibleTabs.map((t) => (
-        <View key={t.key} style={split && styles.tileCell}>
-          <GButton
-            variant="outlined"
-            size="sm"
-            grow={split}
-            label={`${(t.key === 'followers' ? followersLoading : followingLoading) ? '–' : countFor(t.key)} ${t.label}`}
-            onPress={() => setActiveSection(t.key)}
-          />
-        </View>
-      ))}
-    </View>
-  );
+  // The header collapses on scroll and darkens the page away under it, as on
+  // every other screen (useHeaderScroll; `ground` with no tab row) — once
+  // the cover has scrolled away under it.
+  const topBar = isPhone ? <AppHeader ground={pastCover} /> : <AppHeader tabs={homeTabs.tabs} onTabPress={homeTabs.onTabPress} />;
 
   // ── Garage — lives on the page rather than behind a tile ──────────────────
   // A featured car (if any) leads at full width; the rest sit two-up beneath it.
@@ -737,11 +721,8 @@ export default function ProfileScreen() {
       <SectionHeader
         title="Garage"
         count={carsLoading ? null : carsData?.total ?? cars.length}
-        // At the limit this can't open the form — the server would refuse the save (the dashboard's check).
-        onAdd={isOwnProfile ? () => {
-          if (garageFull(isPro, cars.length)) { if (isPro) showProGarageFull(); else setGarageUpsell(true); }
-          else (navigation as any).navigate('CarCreate', {});
-        } : undefined}
+        // On the page's one left edge, as every section's heading.
+        pad={{ x: { px: PAGE_EDGE } }}
       />
 
       {/* A card's shape in grey until the cars land — not "No cars yet" for a
@@ -756,16 +737,84 @@ export default function ProfileScreen() {
         garageCarousel(featuredCar ? [featuredCar, ...restCars] : cars, splitGarageCardWidth)
       ) : (
         <>
-          {featuredCar && <GarageCarCard car={featuredCar} />}
+          {/* On the page's edge, a clear step under the heading. */}
+          {featuredCar && <View style={styles.garageLead}><GarageCarCard car={featuredCar} /></View>}
           {/* A lone card gets the full width. In the carousel it stopped short
               to hint at a next card that doesn't exist, and the row it sat in
               had nowhere to scroll to. Covers a featured car plus one other,
               too — that carousel would hold the same single card. */}
-          {restCars.length === 1 && <GarageCarCard car={restCars[0]} />}
+          {restCars.length === 1 && <View style={[styles.garageLead, featuredCar && styles.garageNext]}><GarageCarCard car={restCars[0]} /></View>}
           {restCars.length > 1 && garageCarousel(restCars, garageCardWidth)}
         </>
       )}
     </View>
+  );
+
+  // ── Info — the profile's first section: the bio, their links, who follows
+  // whom, and their part of the map. On a phone it's under the section tabs
+  // (Info leads them); split, it stays in the left column under the photo.
+  const infoEl = (
+    <>
+        <View style={styles.info}>
+          {user.bio ? (
+            <View style={styles.bioWrap}>
+              {/* "… more" sits at the end of the third line, not on a line of its
+                  own. RN's own ellipsis can't be followed by anything, so the
+                  clamp is done by hand: laid out once in full to learn where the
+                  lines break, then the first three are kept, with the last one
+                  shortened to leave room for the link. */}
+              <Text
+                style={[styles.bio, { color: pal.ink }]}
+                onTextLayout={bioLines == null ? (e) => setBioLines(e.nativeEvent.lines.map((l) => l.text)) : undefined}
+              >
+                {bioLines && bioLines.length > BIO_LINES && !bioExpanded ? (
+                  <>
+                    {bioLines.slice(0, BIO_LINES - 1).join('')}
+                    {bioLines[BIO_LINES - 1].trimEnd().slice(0, -BIO_MORE_ROOM).trimEnd()}
+                    {'… '}
+                    <Text style={styles.moreLink} onPress={() => setBioExpanded(true)}>More</Text>
+                  </>
+                ) : (
+                  <>
+                    {stripHtml(user.bio)}
+                    {bioLines && bioLines.length > BIO_LINES ? (
+                      <>
+                        {' '}
+                        <Text style={styles.moreLink} onPress={() => setBioExpanded(false)}>Less</Text>
+                      </>
+                    ) : null}
+                  </>
+                )}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* Their socials and website, then their own links, under the bio. */}
+          <ProfileSocials socials={user.socials} />
+          <ProfileLinks links={user.links} />
+
+          {/* Yours: what's still missing — a photo, a bio, a car, anyone to
+              follow — each finished without leaving the page. Nothing once done. */}
+          {isOwnProfile && (
+            <ProfileHelpCard carCount={carsData?.total ?? cars.length} followingCount={countFor('following')} />
+          )}
+          {/* Someone else's, with no photo: ask them for one. */}
+          {!isOwnProfile && !!userInfo && !user.gallery?.length && !(user as any).profilePicture && (
+            <AskForPhotosButton kind="profile" userId={user.user_id} ownerName={user.username} />
+          )}
+        </View>
+
+        {/* Renders nothing until the server has one for them. A picture, not a
+            button — no onPress, so no chevron and nothing to tap. The country
+            tile beside it is lit in their colour, like their member badge. */}
+        <RegionTile
+          filename={(user as any)?.regionMap?.filename}
+          cityState={(user as any)?.cityState}
+          region={regionForCityState((user as any)?.cityState)?.key}
+          regionColor={viewedIsPro ? BADGE_PRO : BADGE_MEMBER}
+          pageWidth={split ? splitLeft : undefined}
+        />
+    </>
   );
 
   // ── Profile header ────────────────────────────────────────────────────────
@@ -774,7 +823,7 @@ export default function ProfileScreen() {
       {/* Shorter without a cover photo: the tall banner exists to show a
           photograph, and given over to the stand-in it was a large grey slab
           above every profile that hasn't set one. */}
-      <View style={[styles.bannerContainer, split && styles.bannerSplit, !bannerUri && [styles.bannerContainerBare, { height: headWidth * 0.4 + 100 }]]}>
+      <View onLayout={(e) => setCoverH(e.nativeEvent.layout.height)} style={[styles.bannerContainer, split && styles.bannerSplit, !bannerUri && [styles.bannerContainerBare, { height: headWidth * 0.4 + 100 }]]}>
         {/* No cover of their own: the profile's stand-in — a car on an open
             road — dimmed under bannerDim. */}
         <Image
@@ -827,16 +876,15 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             )}
             {isOwnProfile && (
-              <View ref={settingsBtnRef} collapsable={false}>
-                <TouchableOpacity
-                  style={styles.bannerIconBtn}
-                  onPress={() => openFrom(settingsBtnRef, setSettingsOrigin, setSettingsOpen)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Settings"
-                >
-                  <Settings size={19} color={COLOR_WHITE} />
-                </TouchableOpacity>
-              </View>
+              // Your settings — the profile's way to edit itself, in a slide-up pane.
+              <TouchableOpacity
+                style={styles.bannerIconBtn}
+                onPress={() => setSettingsOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+              >
+                <Settings size={19} color={COLOR_WHITE} />
+              </TouchableOpacity>
             )}
           </View>
         )}
@@ -865,9 +913,21 @@ export default function ProfileScreen() {
             introduction, and the name had been sitting a block away from the
             face it belongs to. */}
         <View style={[styles.identity, !viewedIsPro && styles.identityBasic]}>
-          <Text style={[styles.name, { color: colors.fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          <Text style={[styles.name, styles.nameGrow, { color: colors.fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
             {user.username}
           </Text>
+          {/* A small rail at the name's end: who follows them (a summary with
+              followers and following, in place of the two pills that sat
+              under the map) and sharing their page. */}
+          <ActionRail small actions={[
+            { key: 'follows', icon: 'users', label: 'Followers and following', onPress: (o) => setFollows({ tab: 'followers', origin: (o as SummaryOrigin | null) ?? null }) },
+            { key: 'share', icon: 'share', label: 'Share profile', onPress: () => {
+              // The website's page, not a deep link — for people without the app.
+              const url = `https://openroadsociety.co/users/${encodeURIComponent(user.username)}`;
+              const title = `@${user.username} on Open Road Society`;
+              Share.share(Platform.OS === 'ios' ? { url, title } : { message: url, title }).catch(() => {});
+            } },
+          ]} />
         </View>
       </View>
 
@@ -901,65 +961,6 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      <View style={styles.info}>
-        {user.bio ? (
-          <View style={styles.bioWrap}>
-            {/* "… more" sits at the end of the third line, not on a line of its
-                own. RN's own ellipsis can't be followed by anything, so the
-                clamp is done by hand: laid out once in full to learn where the
-                lines break, then the first three are kept, with the last one
-                shortened to leave room for the link. */}
-            <Text
-              style={[styles.bio, { color: COLOR_WHITE }]}
-              onTextLayout={bioLines == null ? (e) => setBioLines(e.nativeEvent.lines.map((l) => l.text)) : undefined}
-            >
-              {bioLines && bioLines.length > BIO_LINES && !bioExpanded ? (
-                <>
-                  {bioLines.slice(0, BIO_LINES - 1).join('')}
-                  {bioLines[BIO_LINES - 1].trimEnd().slice(0, -BIO_MORE_ROOM).trimEnd()}
-                  {'… '}
-                  <Text style={styles.moreLink} onPress={() => setBioExpanded(true)}>More</Text>
-                </>
-              ) : (
-                <>
-                  {stripHtml(user.bio)}
-                  {bioLines && bioLines.length > BIO_LINES ? (
-                    <>
-                      {' '}
-                      <Text style={styles.moreLink} onPress={() => setBioExpanded(false)}>Less</Text>
-                    </>
-                  ) : null}
-                </>
-              )}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Their socials and website, then their own links, under the bio. */}
-        <ProfileSocials socials={user.socials} />
-        <ProfileLinks links={user.links} />
-
-        {/* Yours: what's still missing — a photo, a bio, a car, anyone to
-            follow — each finished without leaving the page. Nothing once done. */}
-        {isOwnProfile && (
-          <ProfileHelpCard carCount={carsData?.total ?? cars.length} followingCount={countFor('following')} />
-        )}
-        {/* Someone else's, with no photo: ask them for one. */}
-        {!isOwnProfile && !!userInfo && !user.gallery?.length && !(user as any).profilePicture && (
-          <AskForPhotosButton kind="profile" userId={user.user_id} ownerName={user.username} />
-        )}
-      </View>
-
-      {/* Renders nothing until the server has one for them. A picture, not a
-          button — no onPress, so no chevron and nothing to tap. The country
-          tile beside it is lit in their colour, like their member badge. */}
-      <RegionTile
-        filename={(user as any)?.regionMap?.filename}
-        cityState={(user as any)?.cityState}
-        region={regionForCityState((user as any)?.cityState)?.key}
-        regionColor={viewedIsPro ? BADGE_PRO : BADGE_MEMBER}
-        pageWidth={split ? splitLeft : undefined}
-      />
     </View>
   );
 
@@ -1184,7 +1185,7 @@ export default function ProfileScreen() {
     <>
       {/* Their posts, ahead of the garage — what they've been saying
           first. "View all" opens the same pane the Posts tile does. */}
-      <View onLayout={sectionTabs.measure('activity')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('activity')}>
       {/* Their posts' shapes in grey until they land. */}
       {postsLoading ? (
         <View style={styles.skelStrip}>
@@ -1201,7 +1202,6 @@ export default function ProfileScreen() {
           <SectionHeader
             title="Activity"
             count={postsData?.total ?? posts.length}
-            onAdd={isOwnProfile ? () => (navigation as any).navigate('Create') : undefined}
           />
           {/* gandini's filter: one pill per kind of post they've made. */}
           {activityTypes.length > 1 ? (
@@ -1249,18 +1249,18 @@ export default function ProfileScreen() {
     <>
       {/* A Pro member's videos, and ones they're tagged in — their own tab, as
           gandini's Pro video cards. Locked for a viewer who isn't Pro. */}
-      <View onLayout={sectionTabs.measure('proVideos')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('proVideos')}>
         {userId && viewedIsPro ? <ProfileProVideos userId={userId} /> : null}
       </View>
     </>
   );
-  const garageBlock = <View onLayout={sectionTabs.measure('garage')}>{garageEl}</View>;
+  const garageBlock = <View style={styles.sectionGap} onLayout={sectionTabs.measure('garage')}>{garageEl}</View>;
   const restBlocks = (
     <>
       {/* The questions they've asked, drawn as the feed draws them so the
           choices show and can be picked. Nothing at all when there are
           none — see PollShelf. */}
-      <View onLayout={sectionTabs.measure('polls')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('polls')}>
       <PollShelf
         title="Polls"
         posts={polls.slice(0, POLL_SHELF_PREVIEW_COUNT)}
@@ -1272,7 +1272,7 @@ export default function ProfileScreen() {
       {/* The drives they've recorded, the same shape as the posts shelf
           above it. Renders nothing at all when there are none — see
           RouteStrip. */}
-      <View onLayout={sectionTabs.measure('routes')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('routes')}>
       <RouteStrip
         title="Routes"
         routes={routes}
@@ -1285,30 +1285,29 @@ export default function ProfileScreen() {
           shelf is the invitation. A basic member's way in is the Lists tile,
           which leads to the pitch; a standing "New list" here that only ever
           opened an advert would be the app nagging them on their own page. */}
-      <View onLayout={sectionTabs.measure('lists')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('lists')}>
       <ListShelf
         title="Lists"
         lists={lists.slice(0, LIST_SHELF_PREVIEW_COUNT)}
         total={listsData?.total ?? lists.length}
         onListPress={(l, origin) => setListSummary({ id: l.internal_id, origin })}
         onViewAll={() => setActiveSection('lists')}
-        onAdd={isOwnProfile && isPro ? startNewList : undefined}
         emptyHint="Your top five anything — designers, roads, the cars you'd own tomorrow."
       />
       </View>
       {/* The places they've pinned for photographs. Nothing when there are
           none — see PhotoSpotShelf. */}
-      <View onLayout={sectionTabs.measure('photoSpots')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('photoSpots')}>
       <PhotoSpotShelf
         spots={photoSpots}
-        total={photoSpots.length}
+        total={spotsShelf?.total ?? photoSpots.length}
         onSpotPress={(s) => setSpotSummaryId(s.internal_id)}
         onViewAll={() => setActiveSection('photoSpots')}
       />
       </View>
       {/* The events you've been to. Nothing when there are none, and only
           on your own profile — see AttendedEventsShelf. */}
-      <View onLayout={sectionTabs.measure('events')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('events')}>
       <AttendedEventsShelf
         events={attendedEvents}
         onEventPress={(e) => setEventSummaryId(e.internal_id)}
@@ -1318,7 +1317,7 @@ export default function ProfileScreen() {
           renders nothing when it's empty, so a member with nothing listed
           gets no marketplace section at all rather than two headings over
           two blanks. Sold listings aren't shown. */}
-      <View onLayout={sectionTabs.measure('listings')}>
+      <View style={styles.sectionGap} onLayout={sectionTabs.measure('listings')}>
       <MemberListingsShelf
         userId={userId}
         title="For sale"
@@ -1340,11 +1339,16 @@ export default function ProfileScreen() {
   const activeLabel = renderedSection ? SECTION_LABELS[renderedSection] : '';
 
   return (
-    <SafeAreaView style={[ss.fill, styles.ground]} edges={safeEdges}>
+    <SafeAreaView style={[ss.fill, { backgroundColor: pal.page }]} edges={safeEdges}>
       {topBar}
       <ScrollView
         ref={scrollRef}
-        onScroll={sectionTabs.onScroll}
+        onScroll={(e) => {
+          onHeaderScroll(e);
+          sectionTabs.onScroll(e);
+          const past = coverH > 0 && e.nativeEvent.contentOffset.y > coverH - headerPad;
+          if (past !== pastCover) setPastCover(past);
+        }}
         scrollEventThrottle={16}
         refreshControl={refreshControl}
         contentContainerStyle={[styles.list, { paddingBottom: tabBarClearance + 24 }]}
@@ -1372,10 +1376,13 @@ export default function ProfileScreen() {
         ) : (
           <>
             {profileHeader}
-            {tilesEl}
+            {/* Room between the photo and name and the tabs — a spacer, not a
+                wrapper: the row measures its own place on the page to pin. */}
+            <View style={styles.tabsGap} />
             {/* The sections, as sub tabs: a tap scrolls to one, and the row pins
-                under the header once scrolled up to it. */}
+                under the header once scrolled up to it. Info leads them. */}
             {sectionTabs.row}
+            <View onLayout={sectionTabs.measure('info')}>{infoEl}</View>
             {activityBlock}
             {proVideosBlock}
             {garageBlock}
@@ -1390,7 +1397,7 @@ export default function ProfileScreen() {
         <View style={[styles.splitLeftFixed, { top: headerPad + SPLIT_LEFT_TOP, left: SPLIT_EDGE, width: splitLeft }]}>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabBarClearance + 24 }}>
             {profileHeader}
-            {tilesEl}
+            {infoEl}
           </ScrollView>
         </View>
       ) : null}
@@ -1419,13 +1426,13 @@ export default function ProfileScreen() {
               overshoots — so the screen doesn't show through below it. */}
           <Animated.View
             pointerEvents="none"
-            style={[styles.sheetOvershootFill, { backgroundColor: PANE_BG, opacity: sheetY.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }) }]}
+            style={[styles.sheetOvershootFill, { backgroundColor: pal.page, opacity: sheetY.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }) }]}
           />
           {/* Sheet — slides up, a touch past its place and back */}
-          <Animated.View style={[styles.sheet, { backgroundColor: PANE_BG, transform: [{ translateY: sheetY }] }]}>
+          <Animated.View style={[styles.sheet, { backgroundColor: pal.page, transform: [{ translateY: sheetY }] }]}>
             {/* The panes' grabber (SharedModal's), large and light enough to find. */}
             <View style={styles.sheetHandleHit} {...sheetPan.panHandlers}>
-              <View style={styles.sheetHandle} />
+              <View style={[styles.sheetHandle, { backgroundColor: withAlpha(pal.ink, 0.5) }]} />
             </View>
             {/* The posts pane has no header: the cards say what it is, and the
                 grabber and the backdrop close it. */}
@@ -1445,6 +1452,12 @@ export default function ProfileScreen() {
       {/* The listing panel, shared with the marketplace — including its
           "message the seller" button, which is the marketplace's own
           conversation and not this app's inbox. */}
+      <FollowsSummaryModal
+        userId={user.user_id}
+        tab={follows?.tab ?? null}
+        origin={follows?.origin}
+        onClose={() => setFollows(null)}
+      />
       <ListingSummaryModal
         listingId={listingSummary?.id ?? null}
         origin={listingSummary?.origin}
@@ -1492,15 +1505,13 @@ export default function ProfileScreen() {
         owner={{ user_id: user.user_id, username: user.username }}
       />
       {isOwnProfile && (
-        <SettingsPanel visible={settingsOpen} origin={settingsOrigin} onClose={() => setSettingsOpen(false)} />
+        <SettingsPanel visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
       )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  // Darker than the rest of the app — see PROFILE_BG.
-  ground: { backgroundColor: PROFILE_BG },
   list:            { paddingBottom: 24 },
   // Taller than a classic cover strip because the floating header sits over its
   // top portion — this keeps a usable amount of image visible beneath it.
@@ -1527,14 +1538,17 @@ const styles = StyleSheet.create({
   // the screen for anyone without a cover image.
   bannerScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: '60%' },
   // In a little further than the page's edge, clear of the banner's rounded corner.
-  avatarRow:       { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingLeft: 18, paddingRight: 16, marginTop: -AVATAR_SIZE / 2 },
+  // Everything on the page's one left edge (PAGE_EDGE) — the header's logo, the shelves.
+  avatarRow:       { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingHorizontal: PAGE_EDGE, marginTop: -AVATAR_SIZE / 2 },
   // Sits on the avatar's baseline, with a little lift so it reads level with
   // the photo rather than hanging off its bottom edge.
   // Sits up from the row's foot, nearer the middle of the photo beside it.
-  identity:        { flex: 1, minWidth: 0, paddingBottom: 21, paddingLeft: 3 },
+  identity:        { flex: 1, minWidth: 0, paddingBottom: 21, paddingLeft: 3, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Takes what the rail leaves, shrinking to fit before the rail does.
+  nameGrow:        { flex: 1, minWidth: 0 },
   // Without the Pro ring the photo is shorter, so the name sits a little lower to stay level with it.
   identityBasic:   { paddingBottom: 15 },
-  actionsRow:      { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 12 },
+  actionsRow:      { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: PAGE_EDGE, paddingTop: 12 },
   // Clear of the avatar, which overlaps the banner's bottom-left by half its height.
   bannerActions:   { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', gap: 8 },
   bannerIconBtn:   {
@@ -1576,7 +1590,10 @@ const styles = StyleSheet.create({
   msgBtn:     { borderWidth: 1.5, borderRadius: COMMON_RADIUS, paddingHorizontal: 14, paddingVertical: 6, alignItems: 'center' },
   msgBtnText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   profileMenuBtn: { borderWidth: 1.5, borderRadius: COMMON_RADIUS, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
-  info:       { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 3 },
+  tabsGap:    { height: 16 },
+  // More room above each section's heading on the profile.
+  sectionGap: { paddingTop: 12 },
+  info:       { paddingHorizontal: PAGE_EDGE, paddingTop: 10, paddingBottom: 3 },
   name:       { fontSize: 19, fontFamily: FONT_INTER.semibold },
   // Bottom-left of the photo — the pro wheel owns the bottom-right. A true
   // circle: fixed on both axes rather than stretched by its padding, so a
@@ -1600,22 +1617,19 @@ const styles = StyleSheet.create({
   moreLink:   { textDecorationLine: 'underline' },
   location:   { fontSize: 13, marginTop: 4 },
   // Across the screen, the pills sharing it — and up toward the header.
-  activityCol:   { paddingHorizontal: GUTTER, paddingTop: 16 },
+  activityCol:   { paddingHorizontal: PAGE_EDGE, paddingTop: 16 },
   activityTitle: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
-  activityMore:  { alignItems: 'center', paddingTop: 8 },
+  // A clear step down from the last card.
+  activityMore:  { alignItems: 'center', paddingTop: 20 },
   activityGrid:    { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 8 },
   activityGridCol: { flex: 1, minWidth: 0, gap: 12 },
   followsItem:   { marginBottom: 10 },
   activityFilter: { paddingTop: 8, paddingBottom: 4 },
-  tilesRow:   { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginTop: -6 },
-  tilesStack: { flexDirection: 'column', alignItems: 'stretch' },
-  // A row, so a growing button grows across the column (in a column it would grow down).
-  tileCell:   { flexDirection: 'row' },
   // The loading page's pieces — see the early return.
-  skelHead:     { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingLeft: 18, paddingRight: 16, marginTop: -AVATAR_SIZE / 2, marginBottom: 16 },
+  skelHead:     { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingHorizontal: PAGE_EDGE, marginTop: -AVATAR_SIZE / 2, marginBottom: 16 },
   skelName:     { flex: 1, gap: 8, paddingBottom: 18 },
-  skelCard:     { marginHorizontal: 12, marginTop: 16 },
-  skelStrip:    { paddingTop: 20, paddingHorizontal: 16, gap: 10 },
+  skelCard:     { marginHorizontal: PAGE_EDGE, marginTop: 16 },
+  skelStrip:    { paddingTop: 20, paddingHorizontal: PAGE_EDGE, gap: 10 },
   skelStripRow: { flexDirection: 'row', gap: 10, overflow: 'hidden' },
   // A pill: the count and the word side by side, on the tiles' darker grey.
   tile:       {
@@ -1631,7 +1645,7 @@ const styles = StyleSheet.create({
   sheet:         { height: '85%', borderTopLeftRadius: SHEET_RADIUS, borderTopRightRadius: SHEET_RADIUS, overflow: 'hidden' },
   // A band the width of the sheet to take the drag, not just the bar.
   sheetHandleHit: { alignItems: 'center', paddingTop: 10, paddingBottom: 10 },
-  sheetHandle:   { width: 44, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(255,255,255,0.5)' },
+  sheetHandle:   { width: 44, height: 5, borderRadius: 2.5 },
   postsPaneCard: { paddingHorizontal: GUTTER },
   sheetHeader:   {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -1647,12 +1661,16 @@ const styles = StyleSheet.create({
 
   // Clear of the Activity row above it.
   garageSection: { marginTop: 32 },
+  // A lone or featured car's card: on the page's edge, well clear of the heading.
+  garageLead:    { paddingHorizontal: PAGE_EDGE, marginTop: 14 },
+  // Another under the featured one: the cards' own spacing, not the heading's.
+  garageNext:    { marginTop: 0 },
   // First in the split's right column, straight under the sub tabs.
   garageSectionSplit: { marginTop: 16 },
   // The shelves' heading (PostStrip's), so Garage and Activity read as one set.
   garageHeader:  {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 16, marginBottom: 10,
+    paddingHorizontal: PAGE_EDGE, marginBottom: 10,
   },
   garageTitle:   { fontSize: 17, fontFamily: FONT_INTER.semibold },
   garageCountBadge: {

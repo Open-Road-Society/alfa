@@ -12,7 +12,7 @@ import { imageUrl } from '../../utils/image';
 import LikeButton from '../../components/social/LikeButton';
 import type { AppScreenProps } from '../../navigation/types';
 import type { StoryGroup, Post } from '../../types/api';
-import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_WHITE, COLOR_GRAY_180 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type Props = AppScreenProps<'StoryViewer'>;
@@ -247,6 +247,9 @@ export default function StoryViewerScreen({ route }: Props) {
               initialLiked={story.isLiked ?? false}
               initialCount={story.likeCount ?? 0}
               showCount
+              // The story is on black on every theme.
+              color={COLOR_GRAY_180}
+              litColor={COLOR_WHITE}
             />
           </View>
 

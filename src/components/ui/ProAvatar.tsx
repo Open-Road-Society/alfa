@@ -27,11 +27,12 @@ export default function ProAvatar({ user, size, pro, edge = false }: {
 }) {
   if (!pro) return <Avatar user={user} size={size} edge={edge} />;
   const ring = Math.max(2, Math.round(size * 0.06));
-  const badge = Math.round(size * (size > 56 ? 0.34 : 0.46));
+  // Smaller than it was (0.34 / 0.46), so it marks the photo rather than crowding it.
+  const badge = Math.round(size * (size > 56 ? 0.28 : 0.38));
   return (
     <View style={[styles.ring, { width: size, height: size, borderWidth: ring }]}>
       <Avatar user={user} size={size - ring * 2} edge={false} />
-      <View style={[styles.badge, { width: badge, height: badge, borderRadius: badge / 2, bottom: -badge * 0.18, right: -badge * 0.18 }]}>
+      <View style={[styles.badge, { width: badge, height: badge, borderRadius: badge / 2, bottom: -badge * 0.04, right: -badge * 0.04 }]}>
         <SteeringWheel size={Math.round(badge * 0.78)} color={COLOR_BLACK} strokeWidth={2.5} />
       </View>
     </View>

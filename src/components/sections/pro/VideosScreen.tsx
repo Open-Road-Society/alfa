@@ -15,9 +15,11 @@ import {
   pickProVideo, useProVideoUploads, canRetryProVideo, retryErroredProVideo, cancelProVideo, forgetProVideo,
   type PickedVideo, type ProVideoUpload,
 } from '../../../utils/proVideoUpload';
-import { COLOR_WHITE, GUTTER } from '../../../constants/config';
+import { GUTTER } from '../../../constants/config';
+import { usePalette } from 'gandini';
 import type { ProVideo, ProVideoListParams } from '../../../types/proVideos';
 import type { SectionScreenProps } from '../types';
+import ProScreenHeading from '../../pro/ProScreenHeading';
 
 /**
  * PRO › Videos: long-form video from Pro members.
@@ -29,6 +31,7 @@ import type { SectionScreenProps } from '../types';
  * the Pro screen's videos row does.
  */
 export default function VideosScreen({ headerPad, onScroll, bottomPad }: SectionScreenProps) {
+  const p = usePalette();
   const { data: meta } = useGetProVideoMetaQuery();
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 350);
@@ -111,6 +114,8 @@ export default function VideosScreen({ headerPad, onScroll, bottomPad }: Section
 
   const header = (
     <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+      {/* The page's title, as Finds has it. */}
+      <ProScreenHeading title="Pro videos" />
       <ProVideoFilters
         meta={meta}
         search={search}
@@ -126,7 +131,7 @@ export default function VideosScreen({ headerPad, onScroll, bottomPad }: Section
   );
 
   const empty = list.isLoading ? (
-    <ActivityIndicator style={styles.loading} color={COLOR_WHITE} />
+    <ActivityIndicator style={styles.loading} color={p.ink} />
   ) : list.isError ? (
     <EmptyState title="Couldn't load videos" message="Pull down to try again." />
   ) : (
@@ -142,7 +147,7 @@ export default function VideosScreen({ headerPad, onScroll, bottomPad }: Section
         videos={videos}
         header={header}
         empty={empty}
-        footer={list.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={COLOR_WHITE} /> : null}
+        footer={list.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={p.ink} /> : null}
         headerHeight={headerHeight}
         paddingTop={headerPad + 2}
         paddingBottom={bottomPad}

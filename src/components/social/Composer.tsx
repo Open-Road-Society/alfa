@@ -10,6 +10,7 @@ import { ImagePlus, X, Send, Camera, Images } from 'lucide-react-native';
 import ActionSheet from '../ui/ActionSheet';
 import MentionInput from '../ui/MentionInput';
 import { useColors } from '../../hooks/useColors';
+import { usePalette } from 'gandini';
 import type { ComposerPhotos, PhotoSource } from '../../hooks/useComposerPhotos';
 import { ss } from '../../styles/shared';
 import { COMMON_RADIUS, PILL_RADIUS, COLOR_WHITE, COLOR_BLACK } from '../../constants/config';
@@ -109,14 +110,16 @@ function canSendWith(value: string, photos?: ComposerPhotos | null) {
 
 function useTone(tone?: ComposerTone) {
   const c = useColors();
+  const p = usePalette();
   return {
     surface:  tone?.surface  ?? c.bg,
     field:    tone?.field    ?? c.card,
     border:   tone?.border   ?? c.border,
     text:     tone?.text     ?? c.fg,
-    // Send is white, lettered black, on every surface.
-    accent:   tone?.accent   ?? COLOR_WHITE,
-    onAccent: tone?.onAccent ?? COLOR_BLACK,
+    // Send is the theme's ink, lettered in its opposite, on every surface:
+    // white on black on the dark theme, near-black on white on the light one.
+    accent:   tone?.accent   ?? p.ink,
+    onAccent: tone?.onAccent ?? (p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE),
     grey:     c.grey,
   };
 }

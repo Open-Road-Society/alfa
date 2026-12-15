@@ -5,7 +5,7 @@ import { ListOrdered } from 'lucide-react-native';
 import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
 import type { List } from '../../types/api';
-import { COLOR_DARK_GREY } from '../../constants/config';
+import { usePalette } from 'gandini';
 
 /** The most tiles a preview shows; past three they're too small to read. */
 export const LIST_PREVIEW_MAX = 3;
@@ -50,6 +50,7 @@ export default function ListPreviewMosaic({ list, height, style }: {
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const photos = listPreviewPhotos(list);
 
   // Keyed by slot, not URL: two items can share a photo.
@@ -57,7 +58,7 @@ export default function ListPreviewMosaic({ list, height, style }: {
     <Image
       key={slot}
       source={{ uri }}
-      style={[styles.tile, flexStyle]}
+      style={[{ backgroundColor: p.card }, flexStyle]}
       contentFit="cover"
       transition={150}
     />
@@ -95,7 +96,6 @@ const styles = StyleSheet.create({
   box:   { width: '100%', overflow: 'hidden' },
   blank: { alignItems: 'center', justifyContent: 'center' },
   row:   { flexDirection: 'row', gap: SEAM },
-  tile:  { backgroundColor: COLOR_DARK_GREY },
   fill:  { flex: 1 },
   // Wider than tall on the left so the pair on the right stays near square.
   hero:  { flex: 2 },

@@ -3,7 +3,8 @@ import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from '../../theme/Text';
 import { ChevronRight } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { DailyPlayCard, dailyChips, useLayout } from 'gandini';
+import { DailyPlayCard, dailyChips, useLayout, usePalette, COLOR_BLACK } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { toPerson } from '../../utils/person';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import type { SummaryOrigin } from '../ui/SummaryModal';
@@ -43,6 +44,7 @@ const CARD_GAP = 12;
 export default function SpotTodayRow() {
   const { isPhone } = useLayout();
   const colors = useColors();
+  const p = usePalette();
   const isPro = useIsPro();
   const { data, refetch } = useGetSpotFeedTodayQuery(undefined, { skip: !isPro });
   const myself = useAppSelector((s) => s.auth.userInfo);
@@ -79,19 +81,24 @@ export default function SpotTodayRow() {
     <View style={[styles.wrap, !isPhone && styles.wrapTablet]}>
       {/* The game's name, with the day it's for in a badge beside it — these
           cards are today's only and gone at midnight. */}
-      {/* A tablet: the date and Play straight after the heading, not off at the row's far end. */}
+      {/* A tablet: Play straight after the heading too, not off at the row's far end. */}
       {/* A tablet: in line with the posts' lanes below, not the header's buttons. */}
       <View style={[styles.sectionHead, !isPhone && styles.sectionHeadInline, !isPhone && styles.laneGutter]}>
-        <Text style={[styles.sectionTitle, { color: colors.fg }]} numberOfLines={1}>Daily Games</Text>
-        <View style={styles.headEnd}>
-          <View style={[styles.dateBadge, { borderColor: colors.border }]}>
-            <Text style={[styles.dateText, { color: colors.fg }]}>{todayLabel()}</Text>
+        {/* The title with the date's pill straight after it. */}
+        <View style={styles.headStart}>
+          <Text style={[styles.sectionTitle, { color: colors.fg }]} numberOfLines={1}>Daily Games</Text>
+          {/* No edge: black at 70% under white on dark; on light, a faint wash
+              of the ink, so it still reads as a pill. */}
+          <View style={[styles.dateBadge, styles.datePlain, { backgroundColor: p.name === 'dark' ? withAlpha(COLOR_BLACK, 0.7) : withAlpha(p.ink, 0.08) }]}>
+            <Text style={[styles.dateText, { color: p.ink }]}>{todayLabel()}</Text>
           </View>
+        </View>
+        <View style={styles.headEnd}>
           {/* The date's pill, as a button: today's games, on the PRO tab.
               Gone once you've played. */}
           {cta && (
             <TouchableOpacity
-              style={[styles.dateBadge, styles.ctaBadge, { borderColor: colors.border }]}
+              style={[styles.dateBadge, styles.ctaBadge, { borderColor: colors.border, backgroundColor: withAlpha(p.ink, 0.06) }]}
               onPress={cta.onPress}
               activeOpacity={0.8}
               hitSlop={6}
@@ -131,7 +138,7 @@ const styles = StyleSheet.create({
   // A tablet: a little closer to the lanes of posts under it.
   wrapTablet: { paddingBottom: 8 },
   sectionHead: {
-    // The title on the left, the date pinned to the right edge.
+    // The title and its date on the left, Play pinned to the right edge.
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
     paddingHorizontal: HEADER_GUTTER, paddingBottom: 10,
   },
@@ -142,9 +149,12 @@ const styles = StyleSheet.create({
   dateBadge: {
     height: 26, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   dateText: { fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.bold },
+  // The date alone: no edge.
+  datePlain: { borderWidth: 0 },
+  // The title and the date beside it; the title gives way, never the date.
+  headStart: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0 },
   // Never squeezed — the title gives way instead.
   headEnd:  { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   // The date pill's look, with a chevron after the label to say it goes somewhere.

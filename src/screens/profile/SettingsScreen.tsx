@@ -39,6 +39,7 @@ import { ss } from '../../styles/shared';
 import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { TextField, Switch } from 'gandini';
+import ThemeSetting from '../../components/profile/ThemeSetting';
 
 type SectionKey = 'photos' | 'profile' | 'socials' | 'links' | 'username' | 'email' | 'password';
 type LucideIcon = React.ComponentType<{ size?: number; color?: string }>;
@@ -569,6 +570,9 @@ export default function SettingsScreen() {
                 );
               })}
             </Lanes>
+
+            {/* Dark, light or the phone's — applied as you tap. */}
+            <ThemeSetting style={styles.group} />
 
             {/* A switch needs no page of its own. */}
             <View style={[styles.group, { backgroundColor: colors.bgDark }]}>

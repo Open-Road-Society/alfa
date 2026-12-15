@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
-  useSharedValue, useAnimatedStyle, withRepeat, withTiming, withDelay, Easing, interpolate,
+  useSharedValue, useAnimatedStyle, withRepeat, withTiming, withDelay, Easing, interpolate, cancelAnimation,
 } from 'react-native-reanimated';
 import OilSheen, { useSheenTone, type SheenTone } from './OilSheen';
 import { useBrandColor, useIsPro } from '../theme/useColors';
@@ -50,6 +50,8 @@ export default function Shimmer({
       -1,
       false,
     );
+    // Endless: stopped when the sweep's turned off or the surface goes, not left running.
+    return () => { cancelAnimation(pos); pos.value = -1; };
   }, [sweep, pos]);
 
   /**

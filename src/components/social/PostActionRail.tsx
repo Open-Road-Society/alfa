@@ -9,6 +9,7 @@ import LikerFaces from './LikerFaces';
 import AnimatedHeart from './AnimatedHeart';
 import { measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
 import { COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { formatActionCount } from '../../utils/text';
 import { FONT_INTER } from '../../constants/fonts';
 import type { PostLike } from '../../hooks/usePostLike';
@@ -62,6 +63,9 @@ export default function PostActionRail({
   const heartRef = useRef<View>(null);
   const tagRef = useRef<View>(null);
   const iconSize = vertical ? RAIL_ICON : 20;
+  const p = usePalette();
+  /** White over the photo; the theme's ink in a row on the card. */
+  const glyph = vertical ? COLOR_WHITE : p.ink;
   /** The likes / comments panel, on the tab that was tapped. */
   const [reactions, setReactions] = useState<{ tab: PostReactionsTab; origin: SummaryOrigin | null } | null>(null);
   const openOn = (tab: PostReactionsTab) => (origin: SummaryOrigin | null) => setReactions({ tab, origin });
@@ -87,7 +91,7 @@ export default function PostActionRail({
             count={post.comment_count ?? post.commentCount ?? 0}
             documentId={post.internal_id}
             onPress={() => measureOrigin(commentRef.current, openOn('comments'))}
-            color={COLOR_WHITE}
+            color={glyph}
             vertical={vertical}
           />
         </View>
@@ -107,7 +111,7 @@ export default function PostActionRail({
               accessibilityRole="button"
               accessibilityLabel="See who's tagged"
             >
-              <Tag size={iconSize} color={COLOR_WHITE} strokeWidth={1.8} />
+              <Tag size={iconSize} color={glyph} strokeWidth={1.8} />
             </TouchableOpacity>
           </View>
         )}
@@ -140,8 +144,8 @@ export default function PostActionRail({
               liked={like.liked}
               size={iconSize}
               // Liked: solid white rather than the like red, as on comments.
-              color={COLOR_WHITE}
-              fill={like.liked ? COLOR_WHITE : 'transparent'}
+              color={glyph}
+              fill={like.liked ? glyph : 'transparent'}
               strokeWidth={1.8}
             />
           </TouchableOpacity>

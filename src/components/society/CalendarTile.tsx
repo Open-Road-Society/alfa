@@ -1,12 +1,13 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
-import { COLOR_WHITE, SURFACE_BLACK, SURFACE_DARK } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
- * A day as a little desk calendar, darker than the card it sits on — black,
- * with a dark grey band: a band with the month over the
+ * A day as a little desk calendar, darker than the card it sits on — the
+ * sunk ground (black on the dark theme), with a page-toned band: a band with the month over the
  * day's number, and the year under it when asked — the event and rally cards'
  * date.
  */
@@ -15,6 +16,7 @@ export default function CalendarTile({ date, year = false }: {
   /** The year under the day — for a rally, often booked a year out. */
   year?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.cal}>
       <View style={styles.month}>
@@ -26,13 +28,13 @@ export default function CalendarTile({ date, year = false }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   cal: {
     width: 34, borderRadius: 5, overflow: 'hidden', alignItems: 'center',
-    backgroundColor: SURFACE_BLACK,
+    backgroundColor: p.sunk,
   },
-  month: { alignSelf: 'stretch', backgroundColor: SURFACE_DARK, paddingVertical: 1, alignItems: 'center' },
-  monthText: { fontSize: 8.5, lineHeight: 11, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.5, color: 'rgba(255,255,255,0.85)' },
-  day: { fontSize: 16, lineHeight: 20, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE, fontVariant: ['tabular-nums'] },
-  year: { fontSize: 8.5, lineHeight: 10, marginTop: -1, paddingBottom: 2, fontFamily: FONT_INTER.bold, color: 'rgba(255,255,255,0.6)', fontVariant: ['tabular-nums'] },
-});
+  month: { alignSelf: 'stretch', backgroundColor: p.page, paddingVertical: 1, alignItems: 'center' },
+  monthText: { fontSize: 8.5, lineHeight: 11, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.5, color: withAlpha(p.ink, 0.85) },
+  day: { fontSize: 16, lineHeight: 20, fontFamily: FONT_INTER.extrabold, color: p.ink, fontVariant: ['tabular-nums'] },
+  year: { fontSize: 8.5, lineHeight: 10, marginTop: -1, paddingBottom: 2, fontFamily: FONT_INTER.bold, color: p.muted, fontVariant: ['tabular-nums'] },
+}));

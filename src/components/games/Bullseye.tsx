@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import Svg, { Circle, ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { Text } from '../../theme/Text';
 import { shortPrice } from './PriceMeter';
@@ -21,6 +23,8 @@ const RADII = [0.2, 0.42, 0.62, 0.81, 1];
 /** Bullseye outward: near black at the centre, lightening to grey at the edge — the rings you didn't land in. */
 // The bullseye is always green (HEAT[0]).
 const GREYS = ['#0C0C0C', '#121212', '#191919', '#212121', '#2A2A2A'];
+/** The light theme's rings: darkest at the centre too, paling to the card at the edge. */
+const GREYS_LIGHT = ['#BDB8B0', '#C9C5BE', '#D4D0C9', '#DEDAD4', '#E8E5E0'];
 /**
  * Your guess's dot, by how far off it is: green in the bullseye, then
  * through yellow and orange to red past 60%. (The rings stay grey; only the
@@ -70,6 +74,8 @@ export default function Bullseye({ guess, price, sold = true, bleed = 0 }: {
   /** How far the strip reaches past this view's sides — the card's padding, so it runs edge to edge (square-ended). */
   bleed?: number;
 }) {
+  const p = usePalette();
+  const greys = p.name === 'light' ? GREYS_LIGHT : GREYS;
   const [inner, setInner] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setInner(e.nativeEvent.layout.width);
 
@@ -112,7 +118,7 @@ export default function Bullseye({ guess, price, sold = true, bleed = 0 }: {
                 y={0}
                 width={2 * R * RADII[i]}
                 height={STRIP_H}
-                fill={i === 0 ? HEAT[0] : GREYS[i]}
+                fill={i === 0 ? HEAT[0] : greys[i]}
               />
             ))}
             {/* The axis the guess rides on. */}
@@ -127,7 +133,7 @@ export default function Bullseye({ guess, price, sold = true, bleed = 0 }: {
                   x={x}
                   // Level with the price's pill.
                   y={STRIP_H + PRICE_GAP + PRICE_PILL_H / 2 + 4}
-                  fill="rgba(255,255,255,0.55)"
+                  fill={withAlpha(p.ink, 0.55)}
                   fontSize={10}
                   fontWeight="700"
                   textAnchor="middle"
@@ -165,8 +171,8 @@ export default function Bullseye({ guess, price, sold = true, bleed = 0 }: {
       {/* Which side is which, under the strip at its two ends. */}
       {width > 0 ? (
         <View style={styles.sides}>
-          <View style={styles.side}><Text style={styles.sideText}>Under</Text></View>
-          <View style={styles.side}><Text style={styles.sideText}>Over</Text></View>
+          <View style={[styles.side, { backgroundColor: p.line }]}><Text style={[styles.sideText, { color: p.inkSoft }]}>Under</Text></View>
+          <View style={[styles.side, { backgroundColor: p.line }]}><Text style={[styles.sideText, { color: p.inkSoft }]}>Over</Text></View>
         </View>
       ) : null}
     </View>
@@ -177,6 +183,6 @@ const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch', gap: 8 },
   sides: { flexDirection: 'row', justifyContent: 'space-between' },
   // The result's pills (AuctionGame resultPill).
-  side: { height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', backgroundColor: '#2E2E2E' },
-  sideText: { color: '#E0E0E0', fontSize: 12, fontWeight: '700' },
+  side: { height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center' },
+  sideText: { fontSize: 12, fontWeight: '700' },
 });

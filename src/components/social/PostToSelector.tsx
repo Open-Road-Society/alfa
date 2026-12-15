@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { View, TouchableOpacity, ScrollView, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Check, ChevronDown, ChevronUp, Globe, Users } from 'lucide-react-native';
-import { Checkbox } from 'gandini';
+import { Checkbox, usePalette } from 'gandini';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
 import { useCardWidth } from '../../hooks/useCardWidth';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
-import { COMMON_RADIUS, SURFACE_BLACK } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 export interface PostToGroup { internal_id: string; title?: string }
@@ -61,6 +61,7 @@ export function ChoiceCardRow({ items, bleed = 0, layout = 'row' }: {
   layout?: 'row' | 'grid';
 }) {
   const colors = useColors();
+  const p = usePalette();
   const brand = useBrandColor();
   const [rowWidth, setRowWidth] = useState(0);
   // Before the first layout has reported a width.
@@ -78,7 +79,7 @@ export function ChoiceCardRow({ items, bleed = 0, layout = 'row' }: {
         styles.card,
         // Darker than the block they sit in, with a hairline edge; chosen,
         // the edge and the tint both take the brand colour.
-        { width: cardWidth, height: layout === 'row' ? ROW_CARD_HEIGHT : CARD_HEIGHT, backgroundColor: SURFACE_BLACK, borderColor: colors.borderDark },
+        { width: cardWidth, height: layout === 'row' ? ROW_CARD_HEIGHT : CARD_HEIGHT, backgroundColor: p.sunk, borderColor: colors.borderDark },
         active && { backgroundColor: brand + '1F', borderColor: brand },
       ]}
       onPress={onPress}

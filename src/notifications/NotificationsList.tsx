@@ -5,6 +5,8 @@ import { formatDistanceToNowStrict } from 'date-fns';
 import Avatar from '../components/Avatar';
 import { EmptyState, Spinner } from '../components/Spinner';
 import { useColors, useBrandColor } from '../theme/useColors';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../theme/colors';
 import {
   useGetNotificationsQuery,
   useMarkNotificationReadMutation,
@@ -38,6 +40,7 @@ export default function NotificationsList({
 }) {
   const colors = useColors();
   const brand = useBrandColor();
+  const p = usePalette();
   const { data, isLoading, isFetching, refetch } = useGetNotificationsQuery({ limit: 50 });
   const [markRead] = useMarkNotificationReadMutation();
   const [markAll, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
@@ -78,7 +81,7 @@ export default function NotificationsList({
       }
       renderItem={({ item }) => (
         <TouchableOpacity
-          style={[styles.row, { borderBottomColor: colors.border }, !item.read_status && { backgroundColor: 'rgba(255,255,255,0.03)' }]}
+          style={[styles.row, { borderBottomColor: colors.border }, !item.read_status && { backgroundColor: withAlpha(p.ink, 0.03) }]}
           onPress={() => open(item)}
           activeOpacity={0.75}
         >

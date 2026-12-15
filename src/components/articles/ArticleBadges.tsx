@@ -6,7 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Calendar } from 'lucide-react-native';
 import {
-  useGetPostTagsQuery, useGetUserByIdQuery, useGetCarQuery, useGetEventQuery,
+  useGetPostTagsQuery, useGetUserCardQuery, useGetCarQuery, useGetEventQuery,
 } from '../../api/apiService';
 import Avatar from '../ui/Avatar';
 import { imageUrl, firstGalleryUrl } from '../../utils/image';
@@ -83,7 +83,7 @@ function CarPill({ id, onNavigate }: { id: string; onNavigate: ArticleBadgesProp
 }
 
 function UserPill({ id, onNavigate }: { id: string; onNavigate: ArticleBadgesProps['onNavigate'] }) {
-  const { data: user } = useGetUserByIdQuery(id, { skip: !id });
+  const { data: user } = useGetUserCardQuery(id, { skip: !id });
   if (!user) return null;
 
   return (

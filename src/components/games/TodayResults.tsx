@@ -9,7 +9,8 @@ import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import { DAILY_GAMES } from './game';
-import { COMMON_RADIUS, COLOR_GRAY_160, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { DailyGameKind } from '../../types/games';
 
@@ -24,6 +25,7 @@ const TABS = DAILY_GAMES.map((g) => ({ key: g.value, label: g.value === 'auction
  * auction's score and how far off. A tap opens the player's profile.
  */
 export default function TodayResults() {
+  const styles = useStyles();
   const navigation = useNavigation<any>();
   const [game, setGame] = useState<DailyGameKind>('car');
   const { data, isLoading, refetch } = useGetSpotFeedTodayQuery();
@@ -80,18 +82,18 @@ export default function TodayResults() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   wrap: { gap: 10 },
-  heading: { color: COLOR_WHITE, fontSize: 17, fontFamily: FONT_INTER.bold },
+  heading: { color: p.ink, fontSize: 17, fontFamily: FONT_INTER.bold },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, paddingHorizontal: 12, paddingVertical: 10,
+    backgroundColor: p.card, borderRadius: COMMON_RADIUS, paddingHorizontal: 12, paddingVertical: 10,
   },
   who: { flex: 1, minWidth: 0, gap: 1 },
-  name: { color: COLOR_WHITE, fontSize: 14, fontFamily: FONT_INTER.bold },
-  when: { color: COLOR_GRAY_160, fontSize: 12 },
+  name: { color: p.ink, fontSize: 14, fontFamily: FONT_INTER.bold },
+  when: { color: p.muted, fontSize: 12 },
   result: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   // The score bar flexes — give it room to.
   resultAuction: { width: 150 },
-  empty: { color: COLOR_GRAY_160, fontSize: 13, paddingTop: 4 },
-});
+  empty: { color: p.muted, fontSize: 13, paddingTop: 4 },
+}));

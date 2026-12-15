@@ -2,7 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
-import { COLOR_DARK_GREY, COMMON_RADIUS, GUTTER } from '../../constants/config';
+import { COMMON_RADIUS, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /**
@@ -50,7 +50,7 @@ export default function SuggestionCard({ title, onClose, bare, action, style, ch
   const colors = useColors();
 
   return (
-    <View style={[styles.card, bare && styles.bare, style]}>
+    <View style={[styles.card, { backgroundColor: colors.card }, bare && styles.bare, style]}>
       <View style={[styles.header, bare && styles.headerBare]}>
         <Text style={[styles.heading, { color: colors.fg }]}>{title}</Text>
         <View style={styles.headerEnd}>
@@ -70,7 +70,7 @@ export default function SuggestionCard({ title, onClose, bare, action, style, ch
             // opens the choice to hide the row. A dark grey pill, a step
             // lighter than the card so it reads as a button on it.
             <TouchableOpacity
-              style={styles.close}
+              style={[styles.close, { backgroundColor: colors.card }]}
               onPress={onClose}
               hitSlop={10}
               accessibilityRole="button"
@@ -96,7 +96,6 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 12,
     borderRadius: COMMON_RADIUS,
-    backgroundColor: COLOR_DARK_GREY,
     overflow: 'hidden',
   },
   // With no surface to sit inside, the card's padding was only empty space
@@ -113,7 +112,7 @@ const styles = StyleSheet.create({
   headerBare: { paddingHorizontal: SUGGESTION_BARE_PAD },
   heading: { fontSize: 15, fontFamily: FONT_INTER.bold, letterSpacing: 0.3 },
   headerEnd: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  close: { height: 28, paddingHorizontal: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_DARK_GREY },
+  close: { height: 28, paddingHorizontal: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 12, fontFamily: FONT_INTER.bold },
   action: { fontSize: 12, fontFamily: FONT_INTER.bold },
 });

@@ -9,12 +9,14 @@ import { useColors } from '../../hooks/useColors';
 import { imageUrl } from '../../utils/image';
 import RegionBadge from '../ui/RegionBadge';
 import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
+import { COLOR_WHITE } from '../../constants/config';
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 /** Both tiles' height: a band under the bio, not a panel. */
 const TILE_HEIGHT = 92;
 const TILE_GAP = 8;
-const PAGE_INSET = 12;
+/** The page's one left edge (PAGE_EDGE), as the profile around it. */
+const PAGE_INSET = PAGE_EDGE;
 
 /**
  * Where a member is, as a picture rather than as a string.
@@ -86,7 +88,7 @@ export default function RegionTile({
     <View style={styles.row}>
     <View style={[styles.wrap, region ? styles.wrapBeside : styles.wrapFull, { borderColor: colors.border }]}>
       <TouchableOpacity
-        style={styles.tile}
+        style={[styles.tile, { backgroundColor: colors.card }]}
         onPress={onPress}
         disabled={!onPress}
         activeOpacity={0.9}
@@ -116,7 +118,7 @@ export default function RegionTile({
       </TouchableOpacity>
     </View>
       {region ? (
-        <View style={[styles.wrap, styles.usTile, { borderColor: colors.border }]}>
+        <View style={[styles.wrap, styles.usTile, { borderColor: colors.border, backgroundColor: colors.card }]}>
           <RegionBadge
             region={region}
             size={usMapSize}
@@ -132,7 +134,7 @@ export default function RegionTile({
 const styles = StyleSheet.create({
   plain: {
     flexDirection: 'row', alignItems: 'center', gap: 7,
-    alignSelf: 'flex-start', marginTop: 12, marginHorizontal: 12,
+    alignSelf: 'flex-start', marginTop: 12, marginHorizontal: PAGE_INSET,
     paddingHorizontal: 11, paddingVertical: 7,
     borderRadius: 999, borderWidth: StyleSheet.hairlineWidth,
   },
@@ -152,13 +154,11 @@ const styles = StyleSheet.create({
   wrapBeside: { flex: 3 },
   usTile: {
     flex: 1,
-    // The profile's tile shade — the white outline and lit region carry it.
-    backgroundColor: COLOR_DARK_GREY,
+    // The profile's tile shade (colors.card, inline) — the outline and lit region carry it.
     alignItems: 'center', justifyContent: 'center',
   },
   tile: {
     flex: 1,
-    backgroundColor: COLOR_DARK_GREY,
     justifyContent: 'flex-end',
   },
   // Just enough to carry the label. Any more and it dims the map twice, since

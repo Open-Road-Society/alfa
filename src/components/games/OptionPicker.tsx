@@ -3,24 +3,23 @@ import { View, Modal, FlatList, Pressable, TouchableHighlight, StyleSheet, Activ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, X } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
-import { TextField } from 'gandini';
+import { TextField, makeStyles, usePalette } from 'gandini';
 import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { COLOR_WHITE } from '../../constants/config';
 import ModelLabel from './ModelLabel';
-import { GAME_BG, GAME_CARD, GAME_GUTTER } from './game';
+import { GAME_GUTTER } from './game';
 
 /** Inside the list's card: the room before each name, and where the dividers start. */
 const ROW_PAD = 16;
 /** The list's card corners. */
 const LIST_RADIUS = 14;
 /**
- * A row under a finger: a solid step lighter than the card. The underlay
- * replaces the row's own fill, so a see-through white would show the darker
- * sheet through it and press *darker*.
+ * A row under a finger: a solid step off the card — lighter on dark, the
+ * sunk ground on light. The underlay replaces the row's own fill, so a
+ * see-through wash would show the sheet through it and press the wrong way.
  */
-const ROW_PRESSED = '#333333';
+const ROW_PRESSED_DARK = '#333333';
 
 /**
  * Pick one name from a list, by typing to narrow it: a sheet of its own
@@ -43,6 +42,9 @@ export default function OptionPicker({
   onPick: (v: string) => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
+  const p = usePalette();
+  const rowPressed = p.name === 'light' ? p.sunk : ROW_PRESSED_DARK;
   const colors = useColors();
   const brand = useBrandColor();
   const insets = useSafeAreaInsets();
@@ -91,7 +93,7 @@ export default function OptionPicker({
           <Text style={[styles.title, { color: colors.fg }]} numberOfLines={1}>{title}</Text>
           <View style={[styles.side, styles.sideEnd]}>
             <Pressable onPress={onClose} hitSlop={8} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-              <X size={20} color={COLOR_WHITE} />
+              <X size={20} color={p.ink} />
             </Pressable>
           </View>
         </View>
@@ -137,7 +139,7 @@ export default function OptionPicker({
               // no height, no inset, names jammed against the screen's edge.
               <TouchableHighlight
                 onPress={() => onPick(item)}
-                underlayColor={ROW_PRESSED}
+                underlayColor={rowPressed}
                 style={[
                   styles.row,
                   index === 0 && styles.rowFirst,
@@ -162,8 +164,8 @@ export default function OptionPicker({
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: GAME_BG },
+const useStyles = makeStyles((p) => StyleSheet.create({
+  sheet: { flex: 1, backgroundColor: p.page },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: GAME_GUTTER, paddingTop: 18, paddingBottom: 12 },
   // Equal sides, so the title is centred whatever flanks it.
   side: { flex: 1, flexDirection: 'row' },
@@ -171,14 +173,14 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '800' },
   close: {
     width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: GAME_CARD,
+    backgroundColor: p.card,
   },
   search: { marginHorizontal: GAME_GUTTER, marginBottom: 8 },
   action: { fontSize: 16, fontWeight: '600' },
   list: { flex: 1 },
   // The rows make one rounded card, in from the sheet's edges like the search.
   listContent: { paddingHorizontal: GAME_GUTTER, paddingTop: 4 },
-  row: { backgroundColor: GAME_CARD },
+  row: { backgroundColor: p.card },
   rowFirst: { borderTopLeftRadius: LIST_RADIUS, borderTopRightRadius: LIST_RADIUS },
   rowLast: { borderBottomLeftRadius: LIST_RADIUS, borderBottomRightRadius: LIST_RADIUS },
   rowInner: {
@@ -187,8 +189,8 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, fontSize: 16, fontWeight: '600' },
   rowTextPicked: { fontWeight: '800' },
-  separatorWrap: { backgroundColor: GAME_CARD },
+  separatorWrap: { backgroundColor: p.card },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: ROW_PAD },
   empty: { alignItems: 'center', gap: 12, paddingHorizontal: 24, paddingTop: 40 },
   emptyText: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
-});
+}));

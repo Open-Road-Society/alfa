@@ -12,11 +12,12 @@ import { HEAT, bandOf } from './Bullseye';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { colors } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
+import { makeStyles, usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { MAX_ATTEMPTS, type AuctionStats, type CarStats, type DailyGameKind } from '../../types/games';
 import type { SpotDayGames } from '../../types/api';
-import { GAME_CARD } from './game';
 
 /**
  * A game's record, under a finished game: the car's played, win %, streaks
@@ -37,6 +38,7 @@ function Stat({ value, label, icon, extra, wide = false, inline = false }: {
   wide?: boolean;
   inline?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <View style={[styles.tile, wide && styles.tileWide]}>
       <View style={[styles.valueRow, inline && styles.valueRowInline]}>
@@ -64,6 +66,8 @@ const FACE = 30;
  * "You". A row opens that member's profile once the panel has closed.
  */
 function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
+  const p = usePalette();
+  const styles = useStyles();
   const navigation = useNavigation<any>();
   const { data } = useGetSpotFeedTodayQuery();
   const userInfo = useAppSelector((s) => s.auth.userInfo);
@@ -101,8 +105,8 @@ function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
           max={FACES}
           size={FACE}
           edge={false}
-          moreColor={COLOR_WHITE}
-          moreTextColor={COLOR_BLACK}
+          moreColor={p.ink}
+          moreTextColor={p.sunk}
         />
       </TouchableOpacity>
 
@@ -132,9 +136,6 @@ function TodayPlayers({ game = 'car' }: { game?: DailyGameKind }) {
   );
 }
 
-/** Today's row in the distribution: a light grey, so it reads as "you" without shouting. */
-const LIT = COLOR_LIGHT_GREY;
-
 const ROWS = [...Array.from({ length: MAX_ATTEMPTS }, (_, i) => String(i + 1)), 'X'];
 
 /**
@@ -148,7 +149,11 @@ export function CarStatsSummary({ stats, highlight, game = 'car' }: {
   highlight?: string | null;
   game?: 'car' | 'hard';
 }) {
+  const p = usePalette();
+  const styles = useStyles();
   const dist = stats.distribution ?? {};
+  // Today's row in the distribution: the body copy's grey, so it reads as "you" without shouting.
+  const lit = p.inkSoft;
   const losses = Math.max(0, (stats.played ?? 0) - (stats.won ?? 0));
   const counts = ROWS.map((k) => (k === 'X' ? losses : Number(dist[k]) || 0));
   const most = Math.max(1, ...counts);
@@ -168,13 +173,13 @@ export function CarStatsSummary({ stats, highlight, game = 'car' }: {
         <Stat
           value={stats.current_streak ?? 0}
           label="Streak"
-          icon={<Zap size={17} color={COLOR_WHITE} fill={COLOR_WHITE} strokeWidth={2} />}
+          icon={<Zap size={17} color={p.ink} fill={p.ink} strokeWidth={2} />}
         />
       </View>
       <View style={styles.card}>
         <Pressable onPress={toggle} style={styles.headingRow} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: open }}>
           <Text style={styles.heading}>Guess distribution</Text>
-          <ChevronDown size={16} color={COLOR_GRAY_160} strokeWidth={2.6} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+          <ChevronDown size={16} color={p.muted} strokeWidth={2.6} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
         </Pressable>
         {open && (
           <View style={styles.bars}>
@@ -186,8 +191,8 @@ export function CarStatsSummary({ stats, highlight, game = 'car' }: {
                   <Text style={styles.barKey}>{k}</Text>
                   <View style={styles.barTrack}>
                     {/* A floor width so a zero still shows its count. */}
-                    <View style={[styles.bar, { width: `${Math.max(8, (n / most) * 100)}%`, backgroundColor: on ? LIT : '#3C3C3C' }]}>
-                      <Text style={[styles.barCount, { color: on ? COLOR_BLACK : COLOR_WHITE }]}>{n}</Text>
+                    <View style={[styles.bar, { width: `${Math.max(8, (n / most) * 100)}%`, backgroundColor: on ? lit : p.fieldEdge }]}>
+                      <Text style={[styles.barCount, { color: on ? p.sunk : p.ink }]}>{n}</Text>
                     </View>
                   </View>
                 </View>
@@ -207,6 +212,7 @@ export function CarStatsSummary({ stats, highlight, game = 'car' }: {
  * the played-today list and the home feed's day panel (SpotDaySummaryModal).
  */
 export function PlayerResult({ game, day }: { game: DailyGameKind; day: Pick<SpotDayGames, 'car' | 'auction'> & { hard?: SpotDayGames['hard'] } }) {
+  const styles = useStyles();
   if (game === 'car' && day.car) {
     return (
       <View style={styles.playerResult}>
@@ -231,9 +237,11 @@ export function PlayerResult({ game, day }: { game: DailyGameKind; day: Pick<Spo
  * strip's colours (Bullseye's HEAT) and "8% under" — spoiler-free, no prices.
  */
 function AuctionOff({ auction }: { auction: { off_pct: number | null; bullseye: boolean } }) {
+  const p = usePalette();
+  const styles = useStyles();
   const off = auction.off_pct;
   const pct = off == null ? null : Math.abs(off);
-  const color = pct == null ? '#666666' : HEAT[bandOf(pct)];
+  const color = pct == null ? p.dim : HEAT[bandOf(pct)];
   return (
     <View style={styles.playerResult}>
       <View style={[styles.offDot, { backgroundColor: color }]} />
@@ -249,6 +257,7 @@ function AuctionOff({ auction }: { auction: { off_pct: number | null; bullseye: 
  * average and best score.
  */
 export function AuctionStatsSummary({ stats }: { stats: AuctionStats }) {
+  const styles = useStyles();
   return (
     <View style={styles.tiles}>
       <Stat value={stats.played ?? 0} label="Played" extra={<TodayPlayers game="auction" />} wide inline />
@@ -259,10 +268,11 @@ export function AuctionStatsSummary({ stats }: { stats: AuctionStats }) {
 }
 
 /**
- * The current streak: a flame in the Pro red on black — the same red for
+ * The current streak: a flame in the Pro red on the sunk ground (black on dark) — the same red for
  * everyone, so a streak always reads as heat.
  */
 export function StreakBadge({ streak, small = false }: { streak: number; small?: boolean }) {
+  const styles = useStyles();
   return (
     <View style={[styles.streak, small && styles.streakSmall]} accessibilityLabel={`Current streak ${streak}`}>
       <Flame size={small ? 13 : 16} color={colors.pro} fill={colors.pro} strokeWidth={2} />
@@ -271,25 +281,25 @@ export function StreakBadge({ streak, small = false }: { streak: number; small?:
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   wrap: { gap: 8 },
   tiles: { flexDirection: 'row', gap: 8 },
   tile: {
     flex: 1, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: GAME_CARD, borderRadius: COMMON_RADIUS, paddingVertical: 14, paddingHorizontal: 4,
+    backgroundColor: p.card, borderRadius: COMMON_RADIUS, paddingVertical: 14, paddingHorizontal: 4,
   },
   tileWide: { flex: 2 },
-  card: { backgroundColor: GAME_CARD, borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingBottom: 16 },
+  card: { backgroundColor: p.card, borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingBottom: 16 },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   valueRowInline: { alignItems: 'baseline', gap: 6 },
-  inlineLabel: { color: COLOR_WHITE, fontSize: 15, fontWeight: '600' },
-  statValue: { color: COLOR_WHITE, fontSize: 20, fontWeight: '800' },
-  statLabel: { color: COLOR_GRAY_160, fontSize: 11, fontWeight: '600', textAlign: 'center', marginTop: 2, maxWidth: '100%' },
+  inlineLabel: { color: p.ink, fontSize: 15, fontWeight: '600' },
+  statValue: { color: p.ink, fontSize: 20, fontWeight: '800' },
+  statLabel: { color: p.muted, fontSize: 11, fontWeight: '600', textAlign: 'center', marginTop: 2, maxWidth: '100%' },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16 },
-  heading: { color: COLOR_WHITE, fontSize: 14, fontWeight: '400' },
+  heading: { color: p.ink, fontSize: 14, fontWeight: '400' },
   bars: { gap: 5, marginTop: 8 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  barKey: { width: 12, color: COLOR_GRAY_160, fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  barKey: { width: 12, color: p.muted, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   barTrack: { flex: 1 },
   bar: { minHeight: 20, borderRadius: 4, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 6 },
   barCount: { fontSize: 12, fontWeight: '800' },
@@ -303,20 +313,20 @@ const styles = StyleSheet.create({
   player: {
     alignSelf: 'stretch', width: '100%',
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.15)',
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(p.ink, 0.15),
   },
   playerLast: { borderBottomWidth: 0 },
   playerFace: { alignSelf: 'center' },
-  playerName: { flex: 1, minWidth: 0, alignSelf: 'center', color: COLOR_WHITE, fontSize: 15, lineHeight: 20, fontFamily: FONT_INTER.bold },
+  playerName: { flex: 1, minWidth: 0, alignSelf: 'center', color: p.ink, fontSize: 15, lineHeight: 20, fontFamily: FONT_INTER.bold },
   offDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#000000' },
-  offText: { color: '#E0E0E0', fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  offText: { color: p.inkSoft, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
   playerResult: { alignSelf: 'center', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, flexShrink: 0 },
   streak: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     height: 34, borderRadius: 17, paddingHorizontal: 12,
-    backgroundColor: '#000000', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: p.sunk, borderWidth: 1, borderColor: withAlpha(p.ink, 0.25),
   },
   streakSmall: { height: 24, borderRadius: 12, paddingHorizontal: 8, gap: 4 },
-  streakText: { color: COLOR_WHITE, fontSize: 15 },
+  streakText: { color: p.ink, fontSize: 15 },
   streakTextSmall: { fontSize: 12, fontWeight: '700' },
-});
+}));

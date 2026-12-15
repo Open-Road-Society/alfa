@@ -12,7 +12,8 @@ import RegionBadge from '../ui/RegionBadge';
 import { regionForCityState } from '../../constants/regions';
 import { Skeleton, SkeletonLine, FadeIn } from '../ui/Skeleton';
 import FollowButton from '../social/FollowButton';
-import { Button as GButton, useLayout } from 'gandini';
+import { Button as GButton, useLayout, usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import {
   useGetPublicUserByIdQuery,
   useGetCarsQuery,
@@ -25,7 +26,7 @@ import { imageUrl, firstGalleryUrl } from '../../utils/image';
 import { carDisplayName } from '../../utils/mentions';
 import SummaryMessageButton from './SummaryMessageButton';
 import { FONT_INTER } from '../../constants/fonts'
-import { COLOR_BLACK, COLOR_GRAY_38, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
+import { COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 
 /**
  * Enough of a member to decide whether you want their profile.
@@ -109,6 +110,14 @@ export default function UserSummaryModal({
   const bannerUri = user?.banners?.[0]?.filename ? imageUrl(user.banners[0].filename) : null;
   // The banner's own shape once it loads, kept within BANNER_RATIO's bounds.
   const [bannerRatio, setBannerRatio] = useState(BANNER_RATIO.initial);
+  const p = usePalette();
+  /**
+   * The banner's fade, into black on dark as ever; on light, into the panel's
+   * own ground, so the name over its foot reads in the theme's ink.
+   */
+  const bannerFade: readonly [string, string, ...string[]] = p.name === 'dark'
+    ? BANNER_FADE.colors
+    : [0, 0.08, 0.25, 0.5, 0.75, 0.92, 1].map((a) => withAlpha(p.raised, a)) as unknown as readonly [string, string, ...string[]];
   useEffect(() => { setBannerRatio(BANNER_RATIO.initial); }, [bannerUri]);
 
   return (
@@ -167,7 +176,7 @@ export default function UserSummaryModal({
                 }}
               />
               <LinearGradient
-                colors={BANNER_FADE.colors}
+                colors={bannerFade}
                 locations={BANNER_FADE.locations}
                 style={styles.bannerFade}
                 pointerEvents="none"
@@ -190,7 +199,7 @@ export default function UserSummaryModal({
                     a stranger on its own. */}
                 {user.cityState ? (
                   <View style={styles.placeRow}>
-                    <RegionBadge region={regionForCityState(user.cityState)?.key} size={34} outline={COLOR_DARK_GREY} style={styles.placeMap} />
+                    <RegionBadge region={regionForCityState(user.cityState)?.key} size={34} outline={p.card} style={styles.placeMap} />
                     <Text style={[styles.place, { color: colors.grey }]} numberOfLines={1}>
                       {user.cityState}
                     </Text>
@@ -252,6 +261,7 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
   onOpenGarage: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const more = total - cars.length;
 
   /**
@@ -284,8 +294,8 @@ function GarageCarousel({ cars, total, onOpenCar, onOpenGarage }: {
       <View style={styles.garageHead}>
         <GarageDoor size={18} color={colors.fg} strokeWidth={2.2} />
         <Text style={[styles.garageTitle, { color: colors.fg }]}>Garage</Text>
-        <View style={styles.garageCount}>
-          <Text style={styles.garageCountText}>{total}</Text>
+        <View style={[styles.garageCount, { backgroundColor: p.card }]}>
+          <Text style={[styles.garageCountText, { color: p.muted }]}>{total}</Text>
         </View>
       </View>
       {/* Measured before anything is drawn, so the cards never lay out at a
@@ -443,9 +453,8 @@ const styles = StyleSheet.create({
   garageCount: {
     minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: COLOR_GRAY_38,
   },
-  garageCountText: { fontSize: 11, fontFamily: FONT_INTER.bold, color: 'rgba(255,255,255,0.6)' },
+  garageCountText: { fontSize: 11, fontFamily: FONT_INTER.bold },
   // Out to the panel's edges, with the body's inset carried as padding.
   garageScroller: { marginHorizontal: -BODY_PAD },
   garageRow:   { gap: CAR_CARD_GAP, paddingHorizontal: BODY_PAD },

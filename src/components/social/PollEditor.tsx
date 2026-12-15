@@ -2,11 +2,11 @@ import React, { useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { BarChart3, Plus, X } from 'lucide-react-native';
-import { TextField, Switch } from 'gandini';
+import { TextField, Switch, usePalette } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import type { PollInput, StoredPoll } from '../../types/api';
-import { COMMON_RADIUS, COLOR_GRAY_46, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** What the server accepts — see horacio's helpers/polls. */
@@ -118,6 +118,7 @@ export default function PollEditor({
   fixed?: boolean;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const brand = useBrandColor();
   // Each option's field, so Return on one moves to the next.
   const optionRefs = useRef(new Map<string, any>());
@@ -138,11 +139,11 @@ export default function PollEditor({
     // the Poll tab says what it is, and the fields sit in line with the
     // form's others. As an add-on (the edit sheet), the card and its heading
     // carry the switch that turns it on.
-    <View style={fixed ? styles.bare : [styles.card, { backgroundColor: colors.card, borderColor: COLOR_GRAY_46 }]}>
+    <View style={fixed ? styles.bare : [styles.card, { backgroundColor: colors.card, borderColor: p.line }]}>
       {!fixed && (
       <View style={styles.headRow}>
-        {/* White, like the tag cards' icons — the switch says whether it's on. */}
-        <BarChart3 size={15} color={COLOR_WHITE} />
+        {/* Ink, like the tag cards' icons — the switch says whether it's on. */}
+        <BarChart3 size={15} color={p.ink} />
         <Text style={[styles.headLabel, { color: colors.fg }]}>Add a poll</Text>
         <Switch
           value={draft.enabled}

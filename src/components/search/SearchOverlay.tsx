@@ -3,7 +3,7 @@ import {
   View, TouchableOpacity, StyleSheet, Modal, Pressable, FlatList, Keyboard, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import { TextField } from 'gandini';
+import { TextField, usePalette } from 'gandini';
 import { useNavigation } from '@react-navigation/native';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -24,7 +24,7 @@ import ArticleCard from '../articles/ArticleCard';
 import { priceLabel } from '../marketplace/listingFormat';
 import { stripHtml } from '../../utils/text';
 import type { AppStackParamList } from '../../navigation/types';
-import { COLOR_WHITE } from '../../constants/config';
+import { withAlpha } from '../../theme/colors';
 import { FONT_INTER } from '../../constants/fonts';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -208,6 +208,7 @@ export default function SearchOverlay({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const p = usePalette();
   const navigation = useNavigation<NavProp>();
   const { openGroup } = useGroupSummary();
 
@@ -301,7 +302,9 @@ export default function SearchOverlay({
           expo-blur degrades to a flat wash there and the feed stays legible
           straight through the results. */}
       <Pressable
-        style={[StyleSheet.absoluteFill, styles.scrimAndroid]}
+        // Dark: the card grey (unchanged). Light: the page tone, so the white
+        // result cards still stand off it.
+        style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(p.name === 'dark' ? p.card : p.page, 0.88) }]}
         onPress={() => dismiss()}
       />
 
@@ -324,7 +327,7 @@ export default function SearchOverlay({
             accessibilityRole="button"
             accessibilityLabel="Close search"
           >
-            <X size={22} color={COLOR_WHITE} strokeWidth={2.4} />
+            <X size={22} color={p.ink} strokeWidth={2.4} />
           </TouchableOpacity>
         </View>
 
@@ -373,7 +376,7 @@ export default function SearchOverlay({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
           ListEmptyComponent={
-            <Text style={styles.empty}>
+            <Text style={[styles.empty, { color: p.muted }]}>
               {!ready
                 ? 'Type at least two characters'
                 : isFetching
@@ -431,7 +434,9 @@ const styles = StyleSheet.create({
    * grey at the same weight keeps the rows reading as objects on a surface,
    * and still buries whatever was on screen behind it.
    */
-  scrimAndroid: { backgroundColor: 'rgba(38,38,38,0.88)' },
+  // (The colour itself is applied inline, from the palette.)
+  scrimAndroid: {},
+
   sheet: { flex: 1, paddingHorizontal: SHEET_PAD },
   topBar:   { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 },
   closeBtn: { padding: 4 },
@@ -447,6 +452,7 @@ const styles = StyleSheet.create({
 
   empty: {
     textAlign: 'center', marginTop: 40,
-    fontSize: 14, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.55)',
+    fontSize: 14, fontFamily: FONT_INTER.semibold,
+
   },
 });

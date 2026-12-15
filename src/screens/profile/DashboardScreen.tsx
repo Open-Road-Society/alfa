@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { useLayout } from 'gandini';
+import { withAlpha } from '../../theme/colors';
+import { useLayout, usePalette } from 'gandini';
 import { Lanes } from '../../components/ui/Lanes';
 import DeclinedInvitesSheet from '../../components/groups/DeclinedInvitesSheet';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, Alert } from 'react-native';
@@ -64,7 +65,6 @@ import {
   COLOR_BLACK,
   COLOR_MUTED_ORANGE,
   COLOR_WHITE,
-  PANE_BG,
 } from '../../constants/config';
 import { ProUpsellModal } from '../../components/pro/ProUpsell';
 import type { AppStackParamList } from '../../navigation/types';
@@ -76,10 +76,11 @@ import UsagePanel from '../../components/pro/UsagePanel';
 import { ManageListingsPane } from '../../components/marketplace/ManageListingsEntry';
 import MarketplaceUnreadBadge, { useMarketplaceUnread } from '../../components/marketplace/MarketplaceUnreadBadge';
 import { FONT_INTER } from '../../constants/fonts'
+import ThemeSetting from '../../components/profile/ThemeSetting';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
-/** The rule between rows — the profile card's matches it. */
-const DIVIDER = 'rgba(255,255,255,0.1)';
+/** The rule between rows — the profile card's matches it: ink at 10%. */
+const DIVIDER_ALPHA = 0.1;
 type SheetType = 'cars' | 'posts' | 'videos' | 'blocked' | 'flagged' | 'followedCars' | 'archivedCars' | 'featured' | 'marketplace' | 'transfers' | null;
 type FlaggedContentType = 'post' | 'car' | 'comment' | 'user';
 
@@ -96,9 +97,10 @@ function SheetModal({
   children: React.ReactNode;
   colors: ReturnType<typeof useColors>;
 }) {
+  const pal = usePalette();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={[{ flex: 1, backgroundColor: PANE_BG }]} edges={['top', 'bottom']}>
+      <SafeAreaView style={[{ flex: 1, backgroundColor: pal.page }]} edges={['top', 'bottom']}>
         <View style={[sheetStyles.header, { borderBottomColor: colors.border }]}>
           <Text style={[sheetStyles.title, { color: colors.fg }]}>{title}</Text>
           <TouchableOpacity onPress={onClose} hitSlop={10}><X size={20} color={colors.fg} /></TouchableOpacity>
@@ -431,6 +433,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
   useScrollTopOnBack(scrollRef);
   const navigation = useNavigation<NavProp>();
   const colors = useColors();
+  const pal = usePalette();
   const dispatch = useAppDispatch();
   const { userInfo } = useAppSelector((s) => s.auth);
   const [sheet, setSheet] = useState<SheetType>(null);
@@ -440,13 +443,14 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
     useViewableIds<{ internal_id: string }>((p) => p.internal_id);
   const [listModal, setListModal] = useState<'followers' | 'following' | null>(null);
   const [deleteAccount] = useDeleteAccountMutation();
+  // Only for the list you open — they were fetched, 100 apiece, on every visit.
   const { data: followersData } = useGetUserFollowersQuery(
     { userId: userInfo?.user_id ?? '', limit: 100 },
-    { skip: !userInfo?.user_id },
+    { skip: !userInfo?.user_id || listModal !== 'followers' },
   );
   const { data: followingData } = useGetUserFollowingQuery(
     { userId: userInfo?.user_id ?? '', limit: 100 },
-    { skip: !userInfo?.user_id },
+    { skip: !userInfo?.user_id || listModal !== 'following' },
   );
   const listUsers = (listModal === 'followers' ? followersData?.entries : followingData?.entries) ?? [];
 
@@ -794,7 +798,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
     ]}>
       {rows.map((row, i) => (
         <React.Fragment key={row.label}>
-          {i > 0 && <View style={[styles.actionDivider, tint ? { backgroundColor: tint + '30' } : null]} />}
+          {i > 0 && <View style={[styles.actionDivider, { backgroundColor: withAlpha(pal.ink, DIVIDER_ALPHA) }, tint ? { backgroundColor: tint + '30' } : null]} />}
           {renderRow(row, tint)}
         </React.Fragment>
       ))}
@@ -804,11 +808,11 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
     const ink = tint ?? (row.danger ? colors.red : undefined);
     return (
       <TouchableOpacity style={styles.actionRow} onPress={row.onPress} activeOpacity={0.7}>
-        <row.Icon size={19} color={ink ?? COLOR_WHITE} />
+        <row.Icon size={19} color={ink ?? pal.ink} />
         <Text style={[styles.actionLabel, { color: ink ?? colors.fg }]}>{row.label}</Text>
         <MarketplaceUnreadBadge count={row.badge ?? 0} variant="inline" />
         {row.count != null && (
-          <View style={styles.countPill}>
+          <View style={[styles.countPill, { backgroundColor: pal.name === 'dark' ? 'rgba(0,0,0,0.4)' : pal.faint }]}>
             <Text style={[styles.countPillText, { color: colors.fg }]}>{row.count}</Text>
           </View>
         )}
@@ -831,7 +835,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
             accessibilityRole="button"
             accessibilityLabel="Close"
           >
-            <X size={20} color={COLOR_WHITE} strokeWidth={2.2} />
+            <X size={20} color={pal.ink} strokeWidth={2.2} />
           </TouchableOpacity>
         </View>
       ) : (
@@ -871,6 +875,9 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
           />
         )}
 
+        {/* Dark, light or the phone's — the same picker as Settings. */}
+        <ThemeSetting style={styles.themeCard} />
+
         {/* Groups of rows: the title, then how many and the way in. A tablet
             sets them side by side — two columns upright, three on its side. */}
         <Lanes count={sectionCols} gap={16} rowGap={14}>
@@ -885,7 +892,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
             ['Danger Zone', dangerRows],
           ].map(([title, rows, tint]) => (
             <View key={title as string} style={styles.bucket}>
-              <Text style={[styles.bucketTitle, { color: (tint as string | undefined) ?? COLOR_WHITE }]}>{title as string}</Text>
+              <Text style={[styles.bucketTitle, { color: (tint as string | undefined) ?? pal.ink }]}>{title as string}</Text>
               {renderRows(rows as DashRow[], tint as string | undefined)}
             </View>
           ))}
@@ -1212,6 +1219,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
 }
 
 const styles = StyleSheet.create({
+  themeCard: { marginBottom: 16 },
   content:        { padding: 16, gap: 14, paddingBottom: 160 },
   headingRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   heading:        { fontSize: 22, fontFamily: FONT_INTER.bold, flexShrink: 1 },
@@ -1230,11 +1238,11 @@ const styles = StyleSheet.create({
   actionLabel:    { fontSize: 15, fontFamily: FONT_INTER.semibold, flexShrink: 1 },
   // Pushes the chevron to the row's end, the count staying by its title.
   rowFill:        { flex: 1 },
-  countPill:      { paddingHorizontal: 8, paddingVertical: 2, borderRadius: PILL_RADIUS, backgroundColor: 'rgba(0,0,0,0.4)' },
+  countPill:      { paddingHorizontal: 8, paddingVertical: 2, borderRadius: PILL_RADIUS },
   countPillText:  { fontSize: 12, fontFamily: FONT_INTER.bold },
   // Lighter than the card's edge, so the rows read as separate.
   // Across the whole container, not inset with the text.
-  actionDivider:  { height: 1, backgroundColor: DIVIDER },
+  actionDivider:  { height: 1 },
 });
 
 const blockedStyles = StyleSheet.create({

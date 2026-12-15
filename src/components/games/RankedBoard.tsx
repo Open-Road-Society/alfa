@@ -8,7 +8,8 @@ import { SimpleCrown } from '../feed/SpotResultBody';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { useAppSelector } from '../../store/store';
 import type { GameUserLite as SpotUserLite } from '../../types/games';
-import { GAME_CARD, GAME_GUTTER as GUTTER } from './game';
+import { makeStyles } from 'gandini';
+import { GAME_GUTTER as GUTTER } from './game';
 import { useGameSide } from './useGameSide';
 
 /** Members I've blocked, left off the boards. */
@@ -63,6 +64,7 @@ const ROW_FACE = 44;
 
 /** One step of the podium: the player on top, their number on the step. */
 function Step({ row, place, me, onOpen }: { row: RankedRow; place: number; me: boolean; onOpen: (user: SpotUserLite) => void }) {
+  const styles = useStyles();
   const medal = MEDALS[place];
   return (
     <View style={styles.stepCol}>
@@ -115,6 +117,7 @@ const timeLeft = (ms: number) => {
 
 /** When the board starts over: "Resets Monday · in 4d 12h" — the week's at midnight Monday. */
 function ResetLine({ resetsAt }: { resetsAt: string }) {
+  const styles = useStyles();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60000);
@@ -126,7 +129,7 @@ function ResetLine({ resetsAt }: { resetsAt: string }) {
   const day = at.toLocaleDateString(undefined, { weekday: 'long' });
   return (
     <View style={styles.reset}>
-      <RefreshCw size={13} color="#A0A0A0" />
+      <RefreshCw size={13} color={styles.resetText.color} />
       <Text style={styles.resetText}>{ms > 0 ? `Resets ${day} · in ${timeLeft(ms)}` : 'Resetting now'}</Text>
     </View>
   );
@@ -134,6 +137,7 @@ function ResetLine({ resetsAt }: { resetsAt: string }) {
 
 /** The top three on steps — second, first, third, the way a podium stands. */
 function Podium({ rows, me, onOpen }: { rows: RankedRow[]; me?: string; onOpen: (user: SpotUserLite) => void }) {
+  const styles = useStyles();
   const order = [1, 0, 2].filter((i) => rows[i]);
   return (
     <View style={styles.podium} accessibilityRole="summary">
@@ -153,6 +157,7 @@ function BarRow({ row, rank, scale, me, onOpen }: {
   me: boolean;
   onOpen: (user: SpotUserLite) => void;
 }) {
+  const styles = useStyles();
   const brand = useBrandColor();
   const pct = scale > 0 ? Math.max(0.03, Math.min(1, row.value / scale)) : 0;
   return (
@@ -174,7 +179,7 @@ function BarRow({ row, rank, scale, me, onOpen }: {
           <Text style={styles.value}>{row.valueLabel}</Text>
         </View>
         <View style={styles.track}>
-          <View style={[styles.bar, { width: `${pct * 100}%`, backgroundColor: me ? brand : '#5A5A5A' }]} />
+          <View style={[styles.bar, { width: `${pct * 100}%`, backgroundColor: me ? brand : styles.barIdle.backgroundColor }]} />
         </View>
         {row.detailPills?.length ? (
           <View style={styles.rowPills}>
@@ -222,6 +227,7 @@ export default function RankedBoard({
   /** At most this many rows, podium included — the Games tab's short board. */
   limit?: number;
 }) {
+  const styles = useStyles();
   // Anyone I've blocked is left off; everyone under them moves up a place.
   const blocked = useBlockedIds();
   // A tablet: the content down the middle 60% (useGameSide).
@@ -270,25 +276,27 @@ export default function RankedBoard({
       onScroll={onScroll}
       scrollEventThrottle={16}
       style={stale ? styles.stale : undefined}
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={styles.name.color} /> : undefined}
     />
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => {
+  const dark = p.name === 'dark';
+  return StyleSheet.create({
   list: { paddingHorizontal: GUTTER, flexGrow: 1 },
   stale: { opacity: 0.6 },
   pressed: { opacity: 0.75 },
   head: { gap: 16, marginBottom: 10 },
   reset: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  resetText: { color: '#A0A0A0', fontSize: 13, fontWeight: '500' },
+  resetText: { color: p.muted, fontSize: 13, fontWeight: '500' },
 
   podium: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 8, paddingTop: 8 },
   stepCol: { flex: 1, maxWidth: 120, alignItems: 'stretch' },
   stepWho: { alignItems: 'center', gap: 6, marginBottom: 8 },
   crown: { position: 'absolute', top: -8, left: -6, transform: [{ rotate: '-30deg' }] },
-  stepName: { color: '#E0E0E0', fontSize: 13.5, fontWeight: '600', maxWidth: '100%' },
-  meName: { color: '#FFFFFF', fontWeight: '800' },
+  stepName: { color: p.inkSoft, fontSize: 13.5, fontWeight: '600', maxWidth: '100%' },
+  meName: { color: p.ink, fontWeight: '800' },
   step: {
     borderRadius: 10,
     alignItems: 'center', paddingTop: 10, paddingHorizontal: 6, gap: 2,
@@ -306,23 +314,26 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12,
     // The podium steps' corners.
-    backgroundColor: GAME_CARD, borderRadius: 10, borderWidth: 1.5, borderColor: 'transparent',
+    backgroundColor: p.card, borderRadius: 10, borderWidth: 1.5, borderColor: 'transparent',
   },
   // On the photo's bottom-right, ringed in the row's colour so it sits clear of the face.
   rankBadge: {
     position: 'absolute', right: -4, bottom: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#E0E0E0', borderWidth: 2, borderColor: GAME_CARD,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#E0E0E0', borderWidth: 2, borderColor: p.card,
   },
   rankText: { color: '#000000', fontSize: 10.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
   rowPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   // The podium's pills, darkened for the grey row.
-  rowPill: { height: 18, paddingHorizontal: 6, borderRadius: 9, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' },
-  rowPillText: { color: '#E0E0E0', fontSize: 10.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  rowPill: { height: 18, paddingHorizontal: 6, borderRadius: 9, justifyContent: 'center', backgroundColor: dark ? 'rgba(0,0,0,0.25)' : p.faint },
+  rowPillText: { color: p.inkSoft, fontSize: 10.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rowBody: { flex: 1, minWidth: 0, gap: 5 },
   rowTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  name: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  value: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  track: { height: 8, borderRadius: 4, backgroundColor: '#2A2A2A', overflow: 'hidden' },
+  name: { flex: 1, color: p.ink, fontSize: 15, fontWeight: '600' },
+  value: { color: p.ink, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  track: { height: 8, borderRadius: 4, backgroundColor: dark ? '#2A2A2A' : p.sunk, overflow: 'hidden' },
   bar: { height: 8, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
-  detail: { color: '#A0A0A0', fontSize: 12 },
+  detail: { color: p.muted, fontSize: 12 },
+  // Everyone else's bar: a mid grey on its track.
+  barIdle: { backgroundColor: dark ? '#5A5A5A' : 'rgba(20,20,20,0.28)' },
+  });
 });

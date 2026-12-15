@@ -6,7 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Calendar, MapPin, User as UserIcon, Car as CarIcon } from 'lucide-react-native';
 import {
-  useGetPostTagsQuery, useGetUserByIdQuery, useGetCarQuery, useGetEventQuery,
+  useGetPostTagsQuery, useGetUserCardQuery, useGetCarQuery, useGetEventQuery,
 } from '../../api/apiService';
 import UserByline from '../members/UserByline';
 import BottomSheet from '../ui/SharedModal';
@@ -85,7 +85,7 @@ function CarTagRow({ id, go, stacked, marked }: { id: string; go: Go; stacked?: 
 /** `marked` leads the badge with a person mark — the creator's half of a route's who-and-what row. */
 function UserTagRow({ id, go, stacked, marked }: { id: string; go: Go; stacked?: boolean; marked?: boolean }) {
   const colors = useColors();
-  const { data: user } = useGetUserByIdQuery(id, { skip: !id });
+  const { data: user } = useGetUserCardQuery(id, { skip: !id });
   if (!user) return null;
   return (
     <TouchableOpacity

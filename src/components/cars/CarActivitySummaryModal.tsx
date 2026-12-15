@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { Check, Plus } from 'lucide-react-native';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
-import { Tabs } from 'gandini';
+import { Tabs, usePalette } from 'gandini';
 import CarItemSummaryModal, { type CarItem } from './CarItemSummaryModal';
 import TaggedPostsPane from './TaggedPostsPane';
 import PostSummaryModal from '../social/PostSummaryModal';
@@ -50,6 +50,7 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
   onClose: () => void;
 }) {
   const colors = useColors();
+  const pal = usePalette();
   const visible = openOn != null;
   const [tab, setTab] = useState<CarActivityTab>(openOn ?? only?.[0] ?? 'mods');
   // Each open lands on the tab whose count was tapped — set while rendering,
@@ -99,18 +100,17 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
   // The thread's own count, so one added here shows on the tab straight away.
   const { rows: commentRows } = useCommentThread('garagecar', carId, { skip: !visible });
   const allTabs = [
-    { key: 'mods' as const, label: 'Mods', icon: 'wrench' as const, count: mods.data?.total },
-    { key: 'galleries' as const, label: 'Galleries', icon: 'images' as const, count: albums.data?.total },
-    { key: 'posts' as const, label: 'Tagged', icon: 'tag' as const, count: tagged.data?.total },
-    { key: 'followers' as const, label: 'Followers', icon: 'users' as const, count: followers.data?.total },
-    { key: 'comments' as const, label: 'Comments', icon: 'comment' as const, count: commentRows.length || car.comment_count },
-    { key: 'likes' as const, label: 'Likes', icon: 'heart' as const, count: known?.count ?? likes.data?.total ?? car.like_count },
+    { key: 'mods' as const, label: 'Mods', count: mods.data?.total },
+    { key: 'galleries' as const, label: 'Galleries', count: albums.data?.total },
+    { key: 'posts' as const, label: 'Tagged', count: tagged.data?.total },
+    { key: 'followers' as const, label: 'Followers', count: followers.data?.total },
+    { key: 'comments' as const, label: 'Comments', count: commentRows.length || car.comment_count },
+    { key: 'likes' as const, label: 'Likes', count: known?.count ?? likes.data?.total ?? car.like_count },
   ];
   const picked = only ? only.map((k) => allTabs.find((t) => t.key === k)!) : allTabs;
-  // gandini's tabs, as a post's panel (PostReactionsSummaryModal) has: each
-  // with its word and count when they fit (a feed card's three), just the
-  // icon and count across the car page's six.
-  const tabs = picked.map((t) => ({ ...t, count: t.count || undefined, iconOnly: picked.length > 3 }));
+  // gandini's tabs, as a post's panel (PostReactionsSummaryModal) has: words
+  // and counts, no icons. Three fill the width; six scroll sideways.
+  const tabs = picked.map((t) => ({ ...t, count: t.count || undefined }));
 
   const loading = <ActivityIndicator color={colors.grey} style={styles.loader} />;
   const empty = (text: string) => <PanelEmpty>{text}</PanelEmpty>;
@@ -151,7 +151,9 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
       case 'comments':
         // No heading — the tab already says "Comments" and how many — and no
         // ground of its own; the box follows the last comment, as on a post's panel.
-        return <InlineComments documentId={carId} entryType="garagecar" variant="panel" title="" backgroundColor="transparent" />;
+        // The post panel's thread (PostReactionsSummaryModal): the box for
+        // writing pinned to the panel's foot on its own surface.
+        return <InlineComments documentId={carId} entryType="garagecar" variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={pal.raised} />;
       case 'likes': {
         const ids = likerIds;
         if (likes.isLoading && !ids.length) return loading;
@@ -179,9 +181,9 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
     >
       {/* In from the panel's edges, like the list under it — a post's panel's tabs. */}
       <View style={styles.tabs}>
-        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as CarActivityTab)} fill />
+        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as CarActivityTab)} fill={tabs.length <= 3} />
       </View>
-      <View style={styles.body}>{body()}</View>
+      <View style={[styles.body, tab === 'comments' && styles.commentsBody]}>{body()}</View>
     </SummaryModal>
   );
 }
@@ -272,6 +274,8 @@ const styles = StyleSheet.create({
   // Clear of the tabs, as a post's panel: the first row starts well below them.
   body:    { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
   loader:  { marginTop: 30 },
+  // The thread pads its own sides (InlineComments), as a post's panel.
+  commentsBody: { paddingHorizontal: 0 },
   followBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     paddingVertical: 10, marginTop: 4, marginBottom: 8,

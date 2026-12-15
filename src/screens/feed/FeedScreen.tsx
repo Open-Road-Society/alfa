@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { View, StyleSheet, Animated, Easing, ScrollView, type FlatList } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp, useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import FeedList from '../../components/feed/FeedList';
 import SpotTodayRow from '../../components/feed/SpotTodayRow';
@@ -41,8 +41,10 @@ import { useWarmProHome } from '../../hooks/useWarmProHome';
 import SteeringWheel from '../../components/ui/SteeringWheel';
 import ProPage from '../../components/pro/ProPage';
 import ProHomeScreen from '../../components/sections/pro/ProHomeScreen';
+import ProBackdrop from '../../components/pro/ProBackdrop';
 import { freeProOpen, FREE_PRO_TAB } from '../../components/games/openDailyGames';
-import { FEED_TABS } from '../../navigation/homeTabs';
+import { FEED_TABS, PRO_TABS } from '../../navigation/homeTabs';
+import { setActiveHomeTab, clearActiveHomeTab } from '../../navigation/activeHomeTab';
 import { Text } from '../../theme/Text';
 import { FONT_INTER } from '../../constants/fonts';
 import { resumeProVideoUploads } from '../../utils/proVideoUpload';
@@ -150,8 +152,8 @@ export default function FeedScreen() {
   const headerPad = useHeaderPad({ tabs: true });
   /** A section's panes sit lower: its options open in a row under the tabs. */
   const sectionPad = useHeaderPad({ tabs: true, subTabs: true });
-  /** PRO's panes sit lower still: its options are a contained track, taller than a section's. */
-  const proPad = useHeaderPad({ tabs: true, proSubTabs: true });
+  /** PRO's panes: its options are the main row there (see proRow), with no row beneath. */
+  const proPad = headerPad;
   /**
    * The home message banner's room, when there's one to show: between the
    * header's buttons and its tabs, on the feed only, and only at its top —
@@ -195,16 +197,21 @@ export default function FeedScreen() {
   // FREE PRO only for members without Pro, and only through December — and
   // in its place PRO: its sign-up page is at the foot of FREE PRO's Home.
   const showFreePro = !isPro && freeProOpen();
-  const feedTabs = useMemo(
-    () => FEED_TABS.filter((t) => (showFreePro ? t.key !== 'pro' : t.key !== FREE_PRO_TAB)),
-    [showFreePro],
-  );
+  // PRO isn't in the header's row: it's in the bottom bar (BottomBar).
+  const feedTabs = FEED_TABS;
   // Where you were before a reload — a section, and its sub-screen; the feed if it's gone.
   const [saved] = useState(() => {
     const v = readHomeTab();
-    return v && FEED_TABS.some((t) => t.key === v.tab) ? v : undefined;
+    return v && [...FEED_TABS, ...PRO_TABS].some((t) => t.key === v.tab) ? v : undefined;
   });
   const [tab, setTab] = useState<FeedTab>(() => (saved?.tab as FeedTab) ?? 'feed');
+  // The section on screen, for the bottom bar's PRO — none while another screen is in front.
+  const homeFocused = useIsFocused();
+  useEffect(() => {
+    if (!homeFocused) return undefined;
+    setActiveHomeTab(tab);
+    return () => clearActiveHomeTab(tab);
+  }, [homeFocused, tab]);
   /** Bumped by the logo on the feed tab — FeedList refreshes on each change. */
   const [feedRefresh, setFeedRefresh] = useState(0);
   const [mounted, setMounted] = useState<ReadonlySet<FeedTab>>(() => new Set<FeedTab>(['feed', tab]));
@@ -542,20 +549,36 @@ export default function FeedScreen() {
     }
   }, [blockedData, dispatch]);
 
+  /**
+   * On PRO, its options take the main row's place — a white house (home),
+   * then Pro Home (with the
+   * wheel), Videos, Games…, plain labels in the Pro red — and the sections' row goes: PRO is reached
+   * from the bottom bar, and the logo leads back home. Without Pro (its
+   * pitch) there are no options, and the sections' row stays.
+   */
+  const proRow = isProTab(tab) && !!subTabs?.length;
+  const proRowTabs = useMemo<HeaderTab[] | undefined>(
+    // Its landing is "Pro Home", with PRO's wheel; the rest red, no wheel.
+    // A white house first, the way back to the feed; never lit here.
+    () => (proRow ? [{ key: 'feed', label: 'Home', homeIcon: true }, ...subTabs!.map((t) => (t.key === LANDING
+      ? { key: t.key, label: 'Pro Home', color: colors.pro }
+      : { key: t.key, label: t.label, color: colors.pro, red: true }))] : undefined),
+    [proRow, subTabs],
+  );
+
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
       <AppHeader
-        tabs={feedTabs}
-        activeTab={tab}
-        onTabPress={selectTab}
-        // PRO's options ride in the header like every section's — one row
-        // for all of PRO's screens, so moving between them slides the thumb
-        // instead of redrawing the row — drawn as a contained track.
-        subTabs={subTabs}
-        proSubTabs={isProTab(tab)}
+        tabs={proRowTabs ?? feedTabs}
+        activeTab={proRow ? (sub ?? LANDING) : tab}
+        onTabPress={proRow ? (k) => (k === 'feed' ? selectTab('feed') : onSubTab(k)) : selectTab}
+        subTabs={proRow ? undefined : subTabs}
+        activeSubTab={sub ?? LANDING}
         // The photography map runs up behind the header — no dark ground over it.
         clearGround={tab === 'photography'}
-        activeSubTab={sub ?? LANDING}
+        // PRO: the header's fade in black, 70% at the top to nothing —
+        // PRO's photos (behind the panes) show through it.
+        groundTint={isProTab(tab) ? COLOR_BLACK : undefined}
         onSubTabPress={onSubTab}
         // Events' Add New, after its options rather than on the page.
         // Already home: the logo has nowhere to go, so it does what a pull
@@ -566,6 +589,9 @@ export default function FeedScreen() {
         homeMessage
       />
       <View style={ss.fill}>
+      {/* PRO's photos, once, behind every PRO screen — Pro Home, Videos,
+          Games… — held at the top while each page scrolls over them. */}
+      {isProTab(tab) ? <ProBackdrop /> : null}
       <View style={tab === 'feed' ? paneShown : paneHidden} pointerEvents={tab === 'feed' ? 'auto' : 'none'}>
       <Animated.View style={[ss.fill, paneAnim.feed]}>
         {/* No `onPostPress`: a tap on a card opens its own text in place rather
@@ -709,7 +735,7 @@ export default function FeedScreen() {
           <SubPane
             key={id}
             sub={s}
-            // Clear of the header's options row — PRO's is the taller one.
+            // Clear of the header's options row (PRO has none: its options are the main row).
             headerPad={isProTab(section) ? proPad : sectionPad}
             bottomPad={bottomPad}
             active={tab === section && sub === s.key}

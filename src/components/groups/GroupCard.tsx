@@ -53,7 +53,10 @@ export default function GroupCard({ group, onPress, role, bannerRatio, fitBanner
   // The group's own photo, as murray's card shows it — the settings banner is
   // the detail page's header, not the card's. Only a group without a photo
   // falls back to its banner.
-  const banner = firstGalleryUrl(group.gallery) ?? firstGalleryUrl(group.banners);
+  // The grid (fitBanner) draws it a column wide — half the screen or less —
+  // so the 540 rendition; elsewhere a card can run the screen's width.
+  const size = fitBanner ? 'small' : undefined;
+  const banner = firstGalleryUrl(group.gallery, size) ?? firstGalleryUrl(group.banners, size);
   const region = role ? null : regionLabel(group.region);
   // gandini's PhotoCard: your part in it top left, the member count and where
   // it is along the photo's foot over the fade, the name under it on the grey

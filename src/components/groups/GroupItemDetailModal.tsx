@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Keyboard,
+  View, StyleSheet, TouchableOpacity, Alert,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { carScopeKey } from '../../utils/carScope';
@@ -10,39 +10,29 @@ import { ExternalLink, Pencil, Trash2, ChevronRight, Settings, Images } from 'lu
 import { Linking } from 'react-native';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import {
-  useCreateCommentMutation,
   useDeleteGroupDiscussionPostMutation,
   useDeleteGroupResourceMutation,
 } from '../../api/apiService';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../../hooks/useColors';
-import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
 import GroupItemActions from './GroupItemActions';
-import { useCommentThread } from '../../hooks/useCommentThread';
+import InlineComments from '../social/InlineComments';
 import { useAppSelector } from '../../store/store';
 import UserByline from '../members/UserByline';
-import MentionInput from '../ui/MentionInput';
 import ActionSheet from '../ui/ActionSheet';
 import PostMediaCarousel, { PageDots } from '../media/PostMediaCarousel';
 import { postMediaList, type PostMedia } from '../../utils/postMedia';
-import CommentRow, { type CommentData } from '../social/CommentRow';
 import SharedModal, { PANE_GUTTER, PANE_GRABBER_H } from '../ui/SharedModal';
 import SharedButton from '../ui/SharedButton';
 import GroupCreateSheet from './GroupCreateSheet';
 import { imageUrl } from '../../utils/image';
 import { stripHtml } from '../../utils/text';
 import {
-  COMMON_RADIUS,
   PILL_RADIUS,
   COLOR_BLACK,
-  COLOR_LIGHT_GREY,
-  COLOR_GRAY_180,
-  COLOR_GRAY_236,
-  COLOR_DARK_GREY,
-  COLOR_GRAY_102,
   COLOR_WHITE,
-  SURFACE_BLACK,
 } from '../../constants/config';
+import { makeStyles } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 type Kind = 'news' | 'discussion' | 'resource';
@@ -91,16 +81,13 @@ export default function GroupItemDetailModal({
 }: Props) {
   const { userInfo } = useAppSelector((s) => s.auth);
   const colors = useColors();
+  const styles = useStyles();
   // The Post button in the member's own colour: blue, or Pro red.
-  const brand = useBrandColor();
   const insets = useSafeAreaInsets();
   const [deleteDiscussion, { isLoading: deletingDiscussion }] = useDeleteGroupDiscussionPostMutation();
   const [deleteResource, { isLoading: deletingResource }] = useDeleteGroupResourceMutation();
   const deleting = deletingDiscussion || deletingResource;
   const [editOpen, setEditOpen] = useState(false);
-  const [commentText, setCommentText] = useState('');
-  const [mentionedIds, setMentionedIds] = useState<string[]>([]);
-  const [replyingTo, setReplyingTo] = useState<{ commentId: string; username: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   /**
    * The item as its last edit here saved it. Some callers hold the item they
@@ -112,34 +99,6 @@ export default function GroupItemDetailModal({
 
   const entryType = kind ? ENTRY_TYPE[kind] : '';
   const id = item?.internal_id ?? '';
-
-  const { rows, comments, isFetching } = useCommentThread(entryType, id, {
-    skip: !visible || !id || !entryType,
-    newestFirst: true,
-  });
-  const [createComment, { isLoading: submitting }] = useCreateCommentMutation();
-
-  const handleSubmit = async () => {
-    const body = commentText.trim();
-    if (!body || !id) return;
-    const fd = new FormData();
-    fd.append('document_id', id);
-    fd.append('document_type', entryType);
-    fd.append('body', body);
-    if (replyingTo) fd.append('reply_to', replyingTo.commentId);
-    if (mentionedIds.length) fd.append('mentioned_users', mentionedIds.join(','));
-    try {
-      await createComment(fd as any).unwrap();
-      setCommentText('');
-      setMentionedIds([]);
-      setReplyingTo(null);
-      // The composer is inline here, so there's no pane to close — just get
-      // the keyboard out of the way of the comment you just posted.
-      Keyboard.dismiss();
-    } catch {
-      // no-op
-    }
-  };
 
   if (!item || !kind) {
     return <SharedModal visible={visible} onClose={onClose} title="" >{null as any}</SharedModal>;
@@ -239,7 +198,7 @@ export default function GroupItemDetailModal({
                 accessibilityRole="button"
                 accessibilityLabel={`${kindLabel} options`}
               >
-                <Settings size={18} color={COLOR_LIGHT_GREY} />
+                <Settings size={18} color={styles.cogIcon.color} />
               </TouchableOpacity>
             )}
           </View>
@@ -249,7 +208,7 @@ export default function GroupItemDetailModal({
             </View>
           ) : null}
           {/* The author as the list row shows them — see GroupDetailScreen. */}
-          <UserByline user={d.user} size={22} gap={7} color={COLOR_WHITE} nameStyle={styles.metaText} style={styles.meta}>
+          <UserByline user={d.user} size={22} gap={7} color={styles.title.color} nameStyle={styles.metaText} style={styles.meta}>
             {d.created_at ? <Text style={styles.metaWhen}>{shortTimeAgo(d.created_at)}</Text> : null}
             {/* Like and comment at the row's end, as on the list row. */}
             <GroupItemActions kind={kind} item={d} style={styles.metaActions} />
@@ -265,59 +224,9 @@ export default function GroupItemDetailModal({
           {/* Comments, ruled off from what they're about. */}
           <View style={styles.rule} />
 
-          {replyingTo && (
-            <View style={styles.replyBanner}>
-              <Text style={styles.replyBannerText}>
-                Replying to <Text style={{ fontWeight: '700', color: COLOR_GRAY_236 }}>@{replyingTo.username}</Text>
-              </Text>
-              <TouchableOpacity onPress={() => { setReplyingTo(null); setCommentText(''); }} hitSlop={8}>
-                <Text style={styles.replyCancel}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          <View style={styles.inputRow}>
-            <MentionInput
-              containerStyle={{ flex: 1 }}
-              style={styles.commentInput}
-              value={commentText}
-              onChangeText={(t, ids) => { setCommentText(t); setMentionedIds(ids); }}
-              placeholder={replyingTo ? `Reply to @${replyingTo.username}...` : 'Write a comment...'}
-              multiline
-            />
-            <TouchableOpacity
-              onPress={handleSubmit}
-              disabled={submitting || !commentText.trim()}
-              style={[styles.postBtn, { backgroundColor: brand }, (!commentText.trim() || submitting) && { opacity: 0.4 }]}
-            >
-              <Text style={[styles.postBtnText, { color: contrastText(brand) }]}>Post</Text>
-            </TouchableOpacity>
-          </View>
-
-          {isFetching && comments.length === 0 ? (
-            <ActivityIndicator size="small" color={COLOR_LIGHT_GREY} style={{ marginTop: 16 }} />
-          ) : rows.length === 0 ? (
-            <Text style={styles.empty}>No comments yet. Be the first!</Text>
-          ) : (
-            rows.map(({ comment: cm, isReply, isThreadStart, isThreadEnd, threadId }) => (
-              <CommentRow
-                key={(cm as any).internal_id ?? (cm as any)._id}
-                comment={cm}
-                currentUserId={userInfo?.user_id}
-                isReply={isReply}
-                isThreadStart={isThreadStart}
-                isThreadEnd={isThreadEnd}
-                threadId={threadId}
-                flush
-                compact
-                backgroundColor={SURFACE_BLACK}
-                onReply={(commentId, username) => {
-                  setReplyingTo({ commentId, username });
-                  setCommentText(`@${username} `);
-                }}
-              />
-            ))
-          )}
+          {/* gandini's thread and composer, as on every other comment
+              section — mentions, replies and photos included. */}
+          <InlineComments documentId={id} entryType={entryType} title="" bare backgroundColor="transparent" />
         </View>
       </FormScrollView>
 
@@ -378,7 +287,7 @@ export default function GroupItemDetailModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   viewMore: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     paddingVertical: 15, borderTopWidth: 1,
@@ -395,27 +304,19 @@ const styles = StyleSheet.create({
   // The feed card's gallery pill — see FeedItemCard.
   galleryRow:  { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center' },
   galleryPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 13, paddingVertical: 9, borderRadius: PILL_RADIUS },
-  catChip: { alignSelf: 'flex-start', backgroundColor: COLOR_DARK_GREY, paddingHorizontal: 8, paddingVertical: 3, borderRadius: PILL_RADIUS, marginBottom: 12 },
-  catChipText: { color: COLOR_GRAY_180, fontSize: 10, fontFamily: FONT_INTER.extrabold },
+  catChip: { alignSelf: 'flex-start', backgroundColor: p.card, paddingHorizontal: 8, paddingVertical: 3, borderRadius: PILL_RADIUS, marginBottom: 12 },
+  catChipText: { color: p.muted, fontSize: 10, fontFamily: FONT_INTER.extrabold },
   titleRow:{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 8 },
-  title:   { flex: 1, fontSize: 20, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, lineHeight: 26 },
+  title:   { flex: 1, fontSize: 20, fontFamily: FONT_INTER.bold, color: p.ink, lineHeight: 26 },
   // Centred on the title's first line.
   cog:     { paddingTop: 4 },
+  cogIcon: { color: p.inkSoft },
   meta:    { marginBottom: 16 },
   metaText:{ fontSize: 12, fontFamily: FONT_INTER.semibold },
-  metaWhen:{ fontSize: 12, color: COLOR_GRAY_102, fontFamily: FONT_INTER.regular },
+  metaWhen:{ fontSize: 12, color: p.dim, fontFamily: FONT_INTER.regular },
   metaActions: { marginLeft: 'auto' },
-  text:    { fontSize: 15, lineHeight: 24, color: COLOR_GRAY_236 },
-  // A full point of faint white: a hairline in the theme's border vanished on the pane.
+  text:    { fontSize: 15, lineHeight: 24, color: p.ink },
+  // A full point of the faint wash: a hairline in the theme's border vanished on the pane.
   // Out through the body's padding, edge to edge.
-  rule:    { height: 1, marginTop: 24, marginBottom: 18, marginHorizontal: -PANE_GUTTER, backgroundColor: 'rgba(255,255,255,0.08)' },
-  replyBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 4 },
-  replyBannerText: { color: COLOR_LIGHT_GREY, fontSize: 13 },
-  replyCancel: { color: 'rgb(54, 178, 226)', fontSize: 13, fontFamily: FONT_INTER.bold },
-  inputRow:{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginBottom: 12 },
-  // One line tall to start, growing to a few — not a paragraph field's height.
-  commentInput: { minHeight: 0, maxHeight: 120 },
-  postBtn: { borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 9 },
-  postBtnText: { color: COLOR_BLACK, fontFamily: FONT_INTER.bold, fontSize: 14 },
-  empty:   { color: COLOR_LIGHT_GREY, fontSize: 14, textAlign: 'center', paddingVertical: 20 },
-});
+  rule:    { height: 1, marginTop: 24, marginBottom: 18, marginHorizontal: -PANE_GUTTER, backgroundColor: p.faint },
+}));

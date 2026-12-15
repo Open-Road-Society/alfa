@@ -29,7 +29,6 @@ import {
   PILL_RADIUS,
   COLOR_BLACK,
   COLOR_WHITE,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { uploadFile, normalizePickedAssets } from '../../utils/upload';
 import { imageUrl } from '../../utils/image';
@@ -40,7 +39,7 @@ import {
 } from '../../components/marketplace/listingFormat';
 import type { AppScreenProps } from '../../navigation/types';
 import type { ListingKind, ListingPriceMode, ListingShipping } from '../../types/api';
-import { TextField, Switch } from 'gandini';
+import { TextField, Switch, usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 import { alertPermissionDenied } from '../../utils/permissionAlert';
 
@@ -180,6 +179,7 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
 }) {
   const colors = useColors();
   const brand = useBrandColor();
+  const p = usePalette();
   const isPro = useIsPro();
   const me = useAppSelector((s) => s.auth.userInfo);
   const isEdit = !!listingId;
@@ -630,12 +630,12 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbRow} keyboardShouldPersistTaps="handled">
                 {existingPhotos.map((uri) => (
                   <View key={uri} style={styles.thumbWrap}>
-                    <Image source={{ uri }} style={styles.thumb} contentFit="cover" />
+                    <Image source={{ uri }} style={[styles.thumb, { backgroundColor: p.card }]} contentFit="cover" />
                   </View>
                 ))}
                 {form.images.map((img) => (
                   <View key={img.uri} style={styles.thumbWrap}>
-                    <Image source={{ uri: img.uri }} style={styles.thumb} contentFit="cover" />
+                    <Image source={{ uri: img.uri }} style={[styles.thumb, { backgroundColor: p.card }]} contentFit="cover" />
                     <TouchableOpacity
                       style={styles.thumbX}
                       onPress={() => removeImage(img.uri)}
@@ -975,7 +975,7 @@ const styles = StyleSheet.create({
   thumbWrap: { marginRight: 8, position: 'relative' },
   addTile:     { borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   addTileText: { fontSize: 10, fontFamily: FONT_INTER.bold, textAlign: 'center' },
-  thumb:     { width: 72, height: 72, borderRadius: 8, backgroundColor: COLOR_DARK_GREY },
+  thumb:     { width: 72, height: 72, borderRadius: 8 },
   thumbX: {
     position: 'absolute', top: 4, right: 4,
     width: 20, height: 20, borderRadius: PILL_RADIUS,

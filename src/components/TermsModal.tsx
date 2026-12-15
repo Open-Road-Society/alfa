@@ -6,6 +6,7 @@ import { Text } from '../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { useColors } from '../theme/useColors';
+import { usePalette } from 'gandini';
 import { COMMON_RADIUS } from '../theme/radius';
 import { FONT_INTER } from '../theme/fonts'
 
@@ -22,6 +23,7 @@ type Props = {
  */
 export default function TermsModal({ visible, onClose, onAccept }: Props) {
   const colors = useColors();
+  const p = usePalette();
 
   return (
     <Modal
@@ -30,9 +32,9 @@ export default function TermsModal({ visible, onClose, onAccept }: Props) {
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Terms of Service</Text>
+      <SafeAreaView style={[styles.modal, { backgroundColor: p.page }]} edges={['top', 'bottom']}>
+        <View style={[styles.header, { borderBottomColor: p.line }]}>
+          <Text style={[styles.title, { color: p.ink }]}>Terms of Service</Text>
           <TouchableOpacity onPress={onClose} hitSlop={10}>
             <X size={20} color={colors.fg} />
           </TouchableOpacity>
@@ -129,13 +131,14 @@ export default function TermsModal({ visible, onClose, onAccept }: Props) {
 }
 
 const styles = StyleSheet.create({
-  modal:  { flex: 1, backgroundColor: '#FFFFFF' },
+  // The page ground; the copy is the theme's (useColors), so the sheet follows it too.
+  modal:  { flex: 1 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 20, paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E0E0E0',
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  title:  { fontSize: 17, fontFamily: FONT_INTER.bold, color: '#000' },
+  title:  { fontSize: 17, fontFamily: FONT_INTER.bold },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 20, paddingVertical: 16, paddingBottom: 32 },
   meta:   { fontSize: 13, marginBottom: 16 },

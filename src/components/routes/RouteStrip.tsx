@@ -1,5 +1,5 @@
 import React from 'react';
-import { SectionHeader } from 'gandini';
+import { SectionHeader, usePalette } from 'gandini';
 import {
   View, ScrollView, TouchableOpacity, StyleSheet,
 } from 'react-native';
@@ -10,14 +10,16 @@ import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
 import { useShelfWidths } from '../../hooks/useShelfWidths';
 import type { DrivingRoute } from '../../types/api';
-import { COMMON_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 /** As many as fit before "View all" is the better answer — same as PostStrip. */
 export const ROUTE_STRIP_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
-const ROW_PAD_LEFT = 12;
+/** The row's and title's inset: the page's one left edge (PAGE_EDGE), as PostStrip's. */
+const ROW_PAD_LEFT = PAGE_EDGE;
 
 /**
  * A shelf of recorded drives — a handful of them, sideways, with the rest
@@ -47,6 +49,7 @@ export default function RouteStrip({
   onViewAll: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   // Wide enough for the trace plus a readable column of words beside it, short
   // of full width so the next card peeks out and says the row scrolls — the
   // same bargain the garage carousel strikes. One route alone: the page width,
@@ -84,7 +87,7 @@ export default function RouteStrip({
             <RouteCard
               route={route}
               compact
-              style={[styles.card, { borderColor: colors.borderDark }]}
+              style={[styles.card, { backgroundColor: p.card, borderColor: colors.borderDark }]}
               onPress={onRoutePress ? () => onRoutePress(route) : undefined}
             />
           </View>
@@ -99,7 +102,7 @@ const styles = StyleSheet.create({
   wrap: { paddingTop: 20 },
   head: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 10,
+    paddingHorizontal: PAGE_EDGE, paddingBottom: 10,
   },
   title:       { fontSize: 17, fontFamily: FONT_INTER.bold },
   viewAll:     { flexDirection: 'row', alignItems: 'center', gap: 2 },
@@ -109,9 +112,9 @@ const styles = StyleSheet.create({
   // Drops the feed card's vertical margins — the row supplies the rhythm here.
   card: {
     marginVertical: 0, paddingBottom: 12,
-    // The darker card shade the car page and profile shelves share.
-    backgroundColor: COLOR_DARK_GREY,
-    borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth,
+    // The darker card shade the car page and profile shelves share (p.card, applied inline).
+    borderRadius
+: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
 });

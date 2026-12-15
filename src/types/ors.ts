@@ -34,6 +34,8 @@ export interface User {
   avatarColor?: string;
   gallery?: GalleryItem[];
   accountType?: 'admin' | 'pro' | 'basic';
+  /** The colour theme they picked: dark, light or the device's. Null/absent: never picked (dark). */
+  theme?: 'dark' | 'light' | 'system' | null;
   /**
    * The ORS apps this member has joined. Missing on records that predate the
    * field, which the server treats as `['ors']`.

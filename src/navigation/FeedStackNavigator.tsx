@@ -10,12 +10,15 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
  * off, which they are there anyway, so the warning has nothing to flag.
  */
 const IOS_26 = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
-const GAME_HEADER_SOFTENING = IOS_26
-  ? {}
-  : {
-      headerBlurEffect: 'systemChromeMaterialDark' as const,
-      scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } as const,
-    };
+function gameHeaderSoftening(theme: 'dark' | 'light') {
+  return IOS_26
+    ? {}
+    : {
+        // The blur's material follows the theme, as the ground under it does.
+        headerBlurEffect: theme === 'dark' ? ('systemChromeMaterialDark' as const) : ('systemChromeMaterialLight' as const),
+        scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } as const,
+      };
+}
 import type { FeedStackParamList } from './types';
 import FeedScreen from '../screens/feed/FeedScreen';
 import PostDetailScreen from '../screens/feed/PostDetailScreen';
@@ -38,20 +41,21 @@ import MarketplaceScreen from '../screens/marketplace/MarketplaceScreen';
 import DailyGameScreen from '../screens/games/DailyGameScreen';
 import GameListScreen from '../screens/games/GameListScreen';
 import ProVideoScreen from '../screens/videos/ProVideoScreen';
-import { colors } from '../constants/colors';
 import { FONT_INTER } from '../constants/fonts'
-import { COLOR_WHITE, APP_BG } from '../constants/config';
+import { usePalette } from 'gandini';
 
 const Stack = createNativeStackNavigator<FeedStackParamList>();
 
 export default function FeedStackNavigator() {
-  const headerBg = colors.brgDark;
+  // The native title bar sits on the sunk ground (the old brgDark), in the theme's ink.
+  const p = usePalette();
+  const headerBg = p.sunk;
 
   return (
     <Stack.Navigator
       screenOptions={{
         headerStyle: { backgroundColor: headerBg },
-        headerTintColor: COLOR_WHITE,
+        headerTintColor: p.ink,
         headerTitleStyle: { fontFamily: FONT_INTER.bold },
         animation: 'fade',
         animationDuration: 150,
@@ -94,10 +98,10 @@ export default function FeedStackNavigator() {
           // Transparent, so the game scrolls up under it; DailyGameScreen
           // pads its content down by the header's height. Softened on iOS:
           // by the system's own scroll edge effect from iOS 26, by a blur
-          // before it — never both (see GAME_HEADER_SOFTENING).
+          // before it — never both (see gameHeaderSoftening).
           headerTransparent: true,
-          ...GAME_HEADER_SOFTENING,
-          headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : APP_BG },
+          ...gameHeaderSoftening(p.name),
+          headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : p.page },
           headerShadowVisible: false,
           headerBackButtonDisplayMode: 'minimal',
         }}
@@ -106,13 +110,13 @@ export default function FeedStackNavigator() {
       <Stack.Screen
         name="GameList"
         component={GameListScreen}
-        options={{ title: 'Past Games', headerStyle: { backgroundColor: APP_BG }, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}
+        options={{ title: 'Past Games', headerStyle: { backgroundColor: p.page }, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}
       />
       {/* PRO › Videos' player — titled with the video once it's loaded. */}
       <Stack.Screen
         name="ProVideo"
         component={ProVideoScreen}
-        options={{ title: 'Video', headerStyle: { backgroundColor: APP_BG }, headerShadowVisible: false, headerBackTitle: 'Back' }}
+        options={{ title: 'Video', headerStyle: { backgroundColor: p.page }, headerShadowVisible: false, headerBackTitle: 'Back' }}
       />
     </Stack.Navigator>
   );

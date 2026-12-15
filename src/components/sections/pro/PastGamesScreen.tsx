@@ -12,7 +12,8 @@ import {
   useGetHardGameDaysInfiniteQuery, useGetHardGameStatsQuery,
 } from '../../../api/apiService';
 import { useRefreshControl } from '../../../hooks/useRefreshControl';
-import { GUTTER, COLOR_WHITE } from '../../../constants/config';
+import { GUTTER } from '../../../constants/config';
+import { usePalette } from 'gandini';
 import type { AuctionDay, CarDay, DailyGameKind, HardDay } from '../../../types/games';
 import type { SectionScreenProps } from '../types';
 import { useGameSide } from '../../games/useGameSide';
@@ -54,6 +55,7 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
   onLeave?: (go: () => void) => void;
 }) {
   const navigation = useNavigation<any>();
+  const p = usePalette();
   // A tablet: the content down the middle 60% (useGameSide).
   const side = useGameSide();
   const [picked, setGame] = useState<DailyGameKind>('car');
@@ -118,7 +120,7 @@ export default function PastGamesScreen({ headerPad, onScroll, bottomPad, game: 
       ListEmptyComponent={q.isLoading ? <Spinner />
         : q.isError ? <EmptyState title="Couldn't load past games" actionLabel="Try again" onAction={q.refetch} />
         : <EmptyState title="Nothing yet" />}
-      ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={COLOR_WHITE} /> : null}
+      ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={p.ink} /> : null}
       ItemSeparatorComponent={() => <View style={[styles.sep, fixed && styles.sepPane]} />}
       // In the game's pane the rows run nearly the pane's full width.
       contentContainerStyle={[styles.content, fixed && styles.contentPane, { paddingTop: headerPad + (fixed ? 24 : 12), paddingBottom: bottomPad }, side ? { paddingHorizontal: (fixed ? 12 : GUTTER + 8) + side } : null]}

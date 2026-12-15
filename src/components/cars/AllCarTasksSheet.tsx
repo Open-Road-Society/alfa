@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { PaneScroll } from 'gandini';
 import Reanimated, {
   LinearTransition, Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming,
 } from 'react-native-reanimated';
 import { X } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import EmptyState from '../ui/EmptyState';
 import Spinner from '../ui/Spinner';
@@ -18,11 +18,9 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
 import { carHeroUrl } from '../../utils/image';
 import type { GarageCar } from '../../types/api';
-import { COLOR_BLACK } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts';
 
-/** A car's row — black, well under the pane, so the sections' cards inside it stand out (CarTaskList). */
-const ROW_BG = COLOR_BLACK;
 /** How an opened car's list grows in, and the rows below it move down. */
 const OPEN_MS = 240;
 /** CSS's ease-out, for the row's height and the header moving with it. */
@@ -91,7 +89,6 @@ export function useAllCarTasksTally(enabled = true) {
  * what it is.
  */
 export default function AllCarTasksSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const insets = useSafeAreaInsets();
   const { data, isLoading } = useGetUserGarageQuery(undefined, { skip: !visible });
   const cars = data?.entries ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
@@ -105,24 +102,11 @@ export default function AllCarTasksSheet({ visible, onClose }: { visible: boolea
       onDismissed={() => setOpenId(null)}
       hideHeader
       heightRatio={0.9}
-      // The list runs to the foot of the screen and pads itself clear.
-      edgeToEdge
     >
-      <ScrollView
-        // The task form is a Modal, but in React it's inside this scroller —
-        // and touches go up the React tree. Without this, a tap on its Save
-        // with the keyboard up was caught here and only dropped the keyboard.
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.body,
-          // Clear of the grabber, with no title row to do it.
-          { paddingTop: PANE_GRABBER_H + 4 },
-          // Android's navigation bar can report no inset inside a Modal, so
-          // it gets a floor of its own — as ActionSheet's does.
-          { paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 48 : 12) + 16 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+      {/* gandini's pane body: to the screen's foot, clear of the phone's bar
+          (Android's floor included), taps kept for the task form opened
+          from it. Clear of the grabber at the top, with no title row. */}
+      <PaneScroll gap="md" padX="md" padTop={PANE_GRABBER_H + 4}>
         {isLoading ? (
           <Spinner />
         ) : cars.length === 0 ? (
@@ -132,7 +116,7 @@ export default function AllCarTasksSheet({ visible, onClose }: { visible: boolea
             <CarTasksAccordion key={car.internal_id} car={car} open={openId === car.internal_id} onToggle={() => toggle(car.internal_id)} />
           ))
         )}
-      </ScrollView>
+      </PaneScroll>
     </SharedModal>
   );
 }
@@ -140,6 +124,8 @@ export default function AllCarTasksSheet({ visible, onClose }: { visible: boolea
 /** One car: the header that opens it, and its tasks once it's open. */
 function CarTasksAccordion({ car, open, onToggle }: { car: GarageCar; open: boolean; onToggle: () => void }) {
   const colors = useColors();
+  /** A car's row is `sunk` — black on dark, well under the pane — so the sections' cards inside it stand out (CarTaskList). */
+  const p = usePalette();
   const { data } = useGetCarTasksQuery(car.internal_id);
   const { done, open: left, total } = taskTally(data?.entries ?? []);
   const photo = carHeroUrl(car, 'thumb');
@@ -177,7 +163,7 @@ function CarTasksAccordion({ car, open, onToggle }: { car: GarageCar; open: bool
 
   return (
     // Moves as one when a car above it opens or closes.
-    <Reanimated.View layout={ROW_LAYOUT} style={[styles.car, { backgroundColor: ROW_BG }]}>
+    <Reanimated.View layout={ROW_LAYOUT} style={[styles.car, { backgroundColor: p.sunk }]}>
       <TouchableOpacity
         style={styles.head}
         onPress={onToggle}
@@ -225,7 +211,6 @@ function CarTasksAccordion({ car, open, onToggle }: { car: GarageCar; open: bool
 }
 
 const styles = StyleSheet.create({
-  body:     { paddingHorizontal: 12, gap: 12 },
   car:      { borderRadius: ROW_RADIUS, overflow: 'hidden' },
   // The photo runs flush to the row's top, bottom and left edge, so only the
   // right side pads.

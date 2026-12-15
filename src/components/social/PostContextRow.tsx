@@ -8,7 +8,7 @@ import EventSummaryModal from '../society/EventSummaryModal';
 import { useGetPhotoSpotQuery } from '../../api/orsApi';
 import { PhotoSpotSummaryModal } from '../../photography';
 import {
-  useGetGroupQuery, useGetUserByIdQuery, useGetCarQuery, useGetSocietyEventQuery,
+  useGetGroupQuery, useGetUserCardQuery, useGetCarQuery, useGetSocietyEventQuery,
   useGetPostTagsQuery,
 } from '../../api/apiService';
 import { type SummaryOrigin } from '../ui/SummaryModal';
@@ -48,7 +48,7 @@ function SpotFetch({ id, k, report }: { id: string; k: string; report: Report })
   return null;
 }
 function UserFetch({ id, k, report }: { id: string; k: string; report: Report }) {
-  const { data: u } = useGetUserByIdQuery(id, { skip: !id });
+  const { data: u } = useGetUserCardQuery(id, { skip: !id });
   useReport(k, report, u ? { name: u.username, person: toPerson(u) } : null);
   return null;
 }

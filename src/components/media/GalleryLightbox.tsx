@@ -1,12 +1,12 @@
 import React, { useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Modal, StatusBar, SafeAreaView as RNSafeAreaView, Platform,
+  View, StyleSheet, TouchableOpacity, Modal, StatusBar, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { PortalHost } from '../Portal';
 import { Image } from '../ui/AppImage';
 import { X, MoreHorizontal } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, SafeAreaView as RNSafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView, FlatList as GHFlatList } from 'react-native-gesture-handler';
 import PinchZoom from './PinchZoom';
 import { imageUrl } from '../../utils/image';
@@ -75,7 +75,9 @@ function Lightbox({
       {/* The pinch draws its growing copy into a portal; a Modal is its own
           window, so it needs a host of its own or the copy lands under it. */}
       <PortalHost>
-      <RNSafeAreaView style={styles.lightboxSafe}>
+      {/* safe-area-context's (RN's own is deprecated), padded on iOS only as
+          RN's was — Android's top is handled by hand. */}
+      <RNSafeAreaView style={styles.lightboxSafe} edges={Platform.OS === 'ios' ? ['top', 'bottom', 'left', 'right'] : []}>
         <StatusBar barStyle="light-content" backgroundColor={COLOR_BLACK} />
         <View style={[styles.lightboxHeader, androidTop > 0 && { paddingTop: 12 + androidTop }]}>
           <View style={{ flex: 1 }}>

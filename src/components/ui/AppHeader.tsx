@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, StatusBar, Image, Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, StatusBar, Image, Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text } from '../../theme/Text';
 import { FONT_INTER } from '../../constants/fonts';
 import { type UnderlineTabsAction } from './UnderlineTabs';
 import { LinearGradient } from 'expo-linear-gradient';
+import MaskedView from '@react-native-masked-view/masked-view';
 import * as Haptics from 'expo-haptics';
 import { openHaptic } from '../../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { headerOffset, resetHeader } from '../../hooks/useHeaderScroll';
 import { goBackToTop } from '../../hooks/useScrollTopOnBack';
-import { ChevronLeft, Bookmark, Search } from 'lucide-react-native';
+import { ChevronLeft, Search } from 'lucide-react-native';
 import { useSearch } from '../../providers/SearchProvider';
 import Svg, { Line } from 'react-native-svg';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -18,13 +19,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import NavDrawer from './NavDrawer';
 import NotificationsBell from './NotificationsBell';
 import { setHeaderTabsBox } from './headerTabsBox';
-import { HEADER_TABLET, headerIcon } from './headerMetrics';
+import { HEADER_TABLET, headerIcon, BAR_PAD_H, PAGE_EDGE } from './headerMetrics';
 import GarageDoor from './GarageDoor';
 import GaragePanel from '../cars/GaragePanel';
-import GarageThumbs, { garageThumbsWidth } from '../cars/GarageThumbs';
 import { useAppSelector } from '../../store/store';
 import { useGetUserGarageQuery, useGetLoggedInUserQuery } from '../../api/apiService';
-import BookmarksPanel from '../cars/BookmarksPanel';
 import SharedModal, { PANE_GRABBER_H } from './SharedModal';
 import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
 import MainTabs, { DENSE_TRACK_H, type MainTab } from './MainTabs';
@@ -33,40 +32,12 @@ import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, COLOR_COUNT_BADGE, APP_
 import { colors, withAlpha } from '../../constants/colors';
 import { useCountBadge } from '../../hooks/useCountBadge';
 import HomeMessageBanner, { useHomeMessageInset, collapseLift } from '../homeMessages/HomeMessageBanner';
-import { Tabs, TABS_HEIGHT, Button, Avatar as GAvatar, SPACE, SIZE, AVATAR_SIZE, useLayout } from 'gandini';
-import { toPerson } from '../../utils/person';
+import { Tabs, TABS_HEIGHT, Button, SPACE, SIZE, useLayout, usePalette } from 'gandini';
 import type { TabItem, IconName } from 'gandini';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
 const BTN = HEADER_TABLET ? 54 : 46;          // floating button edge length
-/** How far the garage button runs in under the logo, so it reads as a tab pulled out from behind it. */
-const GARAGE_TUCK = 14;
-/** Each car photo on the garage tab — well inside the button's height. */
-/** The garage's car photos: a step up on a tablet. */
-const GARAGE_THUMB_SIZE = HEADER_TABLET ? 'list' : 'sm';
-const GARAGE_THUMB = AVATAR_SIZE[GARAGE_THUMB_SIZE];
-/** Around the photos: the same at the ends as above and below them. */
-const GARAGE_THUMB_PAD = (BTN - GARAGE_THUMB) / 2;
-/** The garage button's own chrome around its photos: padding either end, and the tucked-under length. */
-const GARAGE_CHROME = GARAGE_THUMB_PAD * 2 + GARAGE_TUCK;
-/** Shown before the room's been measured — what the button always showed. */
-const GARAGE_THUMBS_DEFAULT = 2;
-
-/**
- * As many of your cars' photos as fit in `room`, all of them if they do; when
- * they don't, the most that fit beside a "+N" for the rest.
- */
-function fitGarageThumbs(count: number, room: number | null): number {
-  if (room == null) return GARAGE_THUMBS_DEFAULT;
-  const space = room - GARAGE_CHROME;
-  if (garageThumbsWidth(count, false, GARAGE_THUMB_SIZE) <= space) return count;
-  for (let n = count - 1; n > 1; n--) {
-    if (garageThumbsWidth(n, true, GARAGE_THUMB_SIZE) <= space) return n;
-  }
-  return 1;
-}
-
 /** A bare button's drawn width: narrower than BTN, so the glyphs in the right-hand row sit closer. */
 const BARE_W = HEADER_TABLET ? 46 : 38;
 /** Your photo in the right-hand row: inside a bare button's width. */
@@ -102,10 +73,10 @@ const BACK_W = 30;
 /** Space between the back button and the logo, same as the right-hand row. */
 const BACK_GAP = 7;
 
-/** The bar's side padding: the app's gutter, no extra — the back button's travel has to clear it too. */
-const BAR_PAD_H = HEADER_TABLET ? 18 : GUTTER;
-/** The header buttons' inset from the screen edge — for rows that should line up with them. */
-export const HEADER_GUTTER = BAR_PAD_H;
+/** Where the logo starts — the page's one left edge (headerMetrics' PAGE_EDGE); the main tabs start there too. */
+const LOGO_LEFT = PAGE_EDGE;
+/** The page's one left edge (PAGE_EDGE), for rows that line up with the header — the feed's Daily Games. */
+export const HEADER_GUTTER = PAGE_EDGE;
 /**
  * Where the back button starts: fully past the left edge of the screen, with
  * room for its shadow, so it arrives from outside rather than fading up in
@@ -115,13 +86,14 @@ export const HEADER_GUTTER = BAR_PAD_H;
 const BACK_ENTER_FROM = -(BAR_PAD_H + BACK_W + 8);
 
 
-/** How far the scrim carries on past the buttons before it's gone. */
-const SCRIM_FADE = 18;
 /**
- * Where the bar's own scrim is gone by: short of the button row's foot, so
- * its tail doesn't shade the top of a photo starting just below the bar.
+ * How far the ground's fade carries on past the tab row before it's gone —
+ * a long, soft tail (was 18), since it only shows once the header has
+ * collapsed and the page is running up under the stuck tabs.
  */
-const BAR_SCRIM_SHORT = 12;
+const SCRIM_FADE = 56;
+
+
 
 /**
  * Height the header occupies below the safe-area inset.
@@ -161,17 +133,19 @@ export function useHeaderPad({ tabs = false, subTabs = false, proSubTabs = false
     + (proSubTabs ? PRO_SUB_TABS_HEIGHT : subTabs ? HEADER_SUB_TABS_HEIGHT : 0);
 }
 
-/** gandini's Tabs: the tab and the track's padding round it. */
+/** gandini's main Tabs: just the tab's height — the row has no track now. */
 const TAB_TRACK_H = TABS_HEIGHT.md;
 
-/** The home sections' icons on their tabs, by key. */
 /** PRO's options' icons, by key — murray's ProSubTabs uses the same ones. The landing (PRO Home) is FeedScreen's LANDING. */
 const PRO_TAB_ICONS: Record<string, IconName> = { __landing: 'home', videos: 'video', games: 'gamepad', finds: 'binoculars', routes: 'route', market: 'bag' };
-const TAB_ICONS: Record<string, IconName> = { feed: 'home', events: 'calendar', groups: 'users', cars: 'car', members: 'user', photography: 'camera', spotting: 'eye' };
 
-/** The header's tabs as gandini's: an icon by key, Home icon-only, PRO (coloured) as gandini's Pro tab. */
+/**
+ * The header's tabs as gandini's: words only — the feed's tab spelled out as
+ * "Home" rather than a house icon — with PRO (coloured) as gandini's Pro tab,
+ * which keeps its wheel. The icons went: beside the words they were clutter.
+ */
 function toTabItems(tabs: HeaderTab[]): TabItem[] {
-  return tabs.map((t: any) => ({ key: t.key, label: t.label, icon: TAB_ICONS[t.key], iconOnly: t.iconOnly, pro: !!t.color, count: t.count ?? undefined }));
+  return tabs.map((t: any) => ({ key: t.key, label: t.key === 'feed' ? 'Home' : t.label, pro: !!t.color && !t.red, red: !!t.red, count: t.count ?? undefined, ...(t.homeIcon ? { iconOnly: true, icon: 'home' as const } : null) }));
 }
 
 /** Extra room between the button row and the tab row under it. */
@@ -179,7 +153,7 @@ const TABS_GAP = 3;
 
 /**
  * Height of the tab row under the buttons, on screens that have one: the
- * tabs' track (MainTabs' DENSE_TRACK_H), the room above it (TABS_GAP) and under it (tabsRow's paddingBottom, 4).
+ * tabs (gandini's TABS_HEIGHT.md — bare, no track), the room above it (TABS_GAP) and under it (tabsRow's paddingBottom, 4).
  */
 export const HEADER_TABS_HEIGHT = TAB_TRACK_H + 4 + TABS_GAP;
 
@@ -231,7 +205,8 @@ function MenuBars({ size, color, strokeWidth }: { size: number; color: string; s
  */
 /**
  * The background behind the whole header — status bar, buttons and tabs — on
- * a screen with tabs: a black-tinted blur.
+ * a screen with tabs: the page's colour fading down past the tab row, shown
+ * only once the header has collapsed (none at rest).
  *
  * It rides up with the header for the same distance the tab row does, so
  * once the row sticks it covers the status bar and the row and nothing more.
@@ -240,27 +215,77 @@ function MenuBars({ size, color, strokeWidth }: { size: number; color: string; s
  * as the rest goes up. Moving a blur is fine on iOS where fading one isn't,
  * so nothing here animates but its position.
  */
-function HeaderGround({ height, inset = 0 }: { height: number; inset?: number }) {
+/** The ground's fade, as alphas — its colours and, for `backdrop`, its mask. */
+const GROUND_ALPHAS = [0.96, 0.88, 0] as const;
+const GROUND_STOPS = [0, 0.72, 1] as const;
+
+/**
+ * A tinted ground's fade, at each stop — PRO's: in place of the page's fade,
+ * see-through even at the top (70%), holding most of that past the tabs
+ * before it goes, so what's behind the header (PRO's photos) still shows.
+ * (40% easing evenly read as nothing at all.)
+ */
+const TINT_ALPHAS = [0.7, 0.62, 0] as const;
+
+function HeaderGround({ height, inset = 0, backdrop, tint, rise = TABS_STUCK_RISE }: {
+  height: number; inset?: number; backdrop?: React.ReactNode; tint?: string;
+  /**
+   * How far it rides up with the header. A tab row's screen: as far as the
+   * row does (TABS_STUCK_RISE), so it stays behind the stuck row. With no row
+   * (a profile): the buttons' whole height, so only the status bar's part is
+   * left once they've gone.
+   */
+  rise?: number;
+}) {
+  const p = usePalette();
   const lift = headerOffset.interpolate({
-    inputRange: [-TABS_STUCK_RISE, 0],
-    outputRange: [-TABS_STUCK_RISE, 0],
+    inputRange: [-rise, 0],
+    outputRange: [-rise, 0],
     extrapolate: 'clamp',
   });
   // Up by the home message banner's collapse too, so its foot stays under the tabs.
   const translateY = inset ? Animated.add(lift, collapseLift(inset)) : lift;
+  // Always there, at rest as well as docked.
+  const opacity = 1;
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.ground, { top: -TABS_STUCK_RISE, height: height + TABS_STUCK_RISE + SCRIM_FADE, transform: [{ translateY }] }]}
+      style={[styles.ground, { top: -rise, height: height + rise + SCRIM_FADE, opacity, transform: [{ translateY }] }]}
     >
       {/* A fade rather than a band, as the profile's header has: the feed
           scrolls up behind the buttons and tabs and darkens away under them,
           the page's ground at the top easing to nothing past the tab row. */}
-      <LinearGradient
-        colors={[withAlpha(APP_BG, 0.96), withAlpha(APP_BG, 0.88), withAlpha(APP_BG, 0)]}
-        locations={[0, 0.72, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      {/* A tinted ground (PRO) has only its tint, below. */}
+      {tint ? null : (
+        <LinearGradient
+          colors={GROUND_ALPHAS.map((a) => withAlpha(p.page, a)) as [string, string, string]}
+          locations={[...GROUND_STOPS]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      {/* A screen's backdrop (PRO's photos) over the ground, masked by the
+          ground's own fade: where the ground hides the copy behind the page,
+          this one shows in its place, so the two add up to one image with no
+          seam at the ground's foot. Held at the screen's top: the ground's
+          own top is TABS_STUCK_RISE above it, and its lift is undone. */}
+      {backdrop ? (
+        <MaskedView
+          style={StyleSheet.absoluteFill}
+          maskElement={<LinearGradient colors={GROUND_ALPHAS.map((a) => `rgba(0,0,0,${a})`) as [string, string, string]} locations={[...GROUND_STOPS]} style={StyleSheet.absoluteFill} />}
+        >
+          <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: rise, bottom: 0, transform: [{ translateY: Animated.multiply(translateY, -1) }] }}>
+            {backdrop}
+          </Animated.View>
+        </MaskedView>
+      ) : null}
+      {/* A screen's colour, in the fade's place, easing out as it does. */}
+      {tint ? (
+        <LinearGradient
+          colors={[withAlpha(tint, TINT_ALPHAS[0]), withAlpha(tint, TINT_ALPHAS[1]), withAlpha(tint, TINT_ALPHAS[2])]}
+          locations={[...GROUND_STOPS]}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
     </Animated.View>
   );
 }
@@ -320,7 +345,7 @@ function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubT
       {/* gandini's Tabs — the same row murray's home page draws. */}
       {inline ? null : (
         <View style={styles.tabsRow}>
-          <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} />
+          <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} inset={LOGO_LEFT} />
         </View>
       )}
       {subTabs?.length && proSubTabs ? (
@@ -403,8 +428,19 @@ export type SubTabsAction = UnderlineTabsAction;
 /** An unlit option's lettering — quieter than the main row's white. */
 const SUB_IDLE_FG = TAB_IDLE_FG;
 
+/**
+ * The outlined button's ground and edge: half the sunk ground (black on the
+ * dark theme), and the ink at 25% (COLOR_BORDER on dark) — 25% rather than
+ * solid: at full strength the stroke was the brightest thing in the bar and
+ * read as a focus ring rather than an edge.
+ */
+const outlinedColors = (p: ReturnType<typeof usePalette>) => ({
+  backgroundColor: withAlpha(p.sunk, 0.5),
+  borderColor: withAlpha(p.ink, 0.25),
+});
+
 function FloatingButton({
-  onPress, children, label, tint, wide, bare, outlined, round, style,
+  onPress, children, label, tint, wide, bare, outlined, round, flat, style,
 }: {
   onPress: () => void;
   children: React.ReactNode;
@@ -427,9 +463,12 @@ function FloatingButton({
   outlined?: boolean;
   /** A full circle rather than the rounded square — the profile photo's. */
   round?: boolean;
+  /** No shadow — the logo, search, the garage and the menu. (A bare button's shadow falls from its glyph on iOS.) */
+  flat?: boolean;
   /** Last word on the button's own box — the garage's tab shape. */
   style?: StyleProp<ViewStyle>;
 }) {
+  const p = usePalette();
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -447,8 +486,9 @@ function FloatingButton({
         wide && styles.btnWide,
         round && styles.btnRound,
         bare ? styles.btnBare
-          : outlined ? styles.btnOutlined
+          : outlined ? [styles.btnOutlined, outlinedColors(p)]
           : { backgroundColor: tint },
+        flat && styles.btnFlat,
         style,
       ]}
     >
@@ -501,13 +541,27 @@ interface AppHeaderProps {
   /**
    * No dark ground fading down behind the tabs — for a screen that's a map
    * running up behind the header (Photography), which the ground would hide.
-   * The scrim behind the buttons and status bar stays.
    */
   clearGround?: boolean;
   homeMessage?: boolean;
+  /**
+   * Drawn in the header's ground too — a screen's backdrop that sits at the
+   * screen's top behind its page (PRO's photos, ProBackdrop), so it still
+   * shows under the buttons and tabs rather than stopping at the ground.
+   */
+  groundBackdrop?: React.ReactNode;
+  /** A colour for the ground's fade, in place of the page's and see-through at the top — PRO's black. */
+  groundTint?: string;
+  /**
+   * The fading ground behind the header even with no tab row — a profile's,
+   * so the page darkens away under the buttons and the status bar as the
+   * other screens' do.
+   */
+  ground?: boolean;
 }
 
-export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, onLogoPress, homeMessage = false, clearGround = false }: AppHeaderProps = {}) {
+export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, onLogoPress, homeMessage = false, clearGround = false, groundBackdrop, groundTint, ground = false }: AppHeaderProps = {}) {
+  const p = usePalette();
   /** How much the options row adds under the tabs, when there is one. */
   const subRowH = subTabs?.length ? (proSubTabs ? PRO_SUB_TABS_HEIGHT : HEADER_SUB_TABS_HEIGHT) : 0;
   const inlineTabs = useInlineTabs() && !!tabs?.length;
@@ -526,7 +580,6 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
   const messageInset = useHomeMessageInset(homeMessage);
   const badge = useCountBadge();
   const navigation = useNavigation<NavProp>();
-  const userInfo = useAppSelector((s) => s.auth.userInfo);
   const insets = useSafeAreaInsets();
   const { isLoggedIn } = useAppSelector((s) => s.auth);
   const { openSearch } = useSearch();
@@ -599,30 +652,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
   const garageCars = garageData?.entries ?? [];
   // Only once the garage has loaded — not a dot that flashes on every launch.
   const garageEmpty = !!garageData && garageCars.length === 0;
-  /**
-   * The room the garage button has to grow into: everything between the logo
-   * and the right-hand row. Measured rather than worked out, since that row
-   * changes — the bell is only there with something in it, the bookmarks
-   * only once there's one — and the back button slides in on its own.
-   */
-  const [garageRoom, setGarageRoom] = useState<number | null>(null);
-  const garageThumbMax = fitGarageThumbs(garageCars.length, inlineTabs ? null : garageRoom);
 
-  // Bookmarked models, from the live profile — the button appears with the first.
-  const { data: me } = useGetLoggedInUserQuery(undefined, { skip: !isLoggedIn });
-  // Posts and car models together — the button's panel has a tab for each.
-  const bookmarkCount = (me?.modelBookmarks?.length ?? 0) + (me?.makeBookmarks?.length ?? 0)
-    + (me?.postBookmarks?.length ?? 0) + (me?.carBookmarks?.length ?? 0);
-  const bookmarksRef = useRef<View>(null);
-  /** The bookmarks pane, slid up from the foot of the screen. */
-  const [bookmarksOpen, setBookmarksOpen] = useState(false);
-  const openBookmarks = useCallback(() => setBookmarksOpen(true), []);
-  /** A row's page, opened once the pane has slid away (see onDismissed). */
-  const afterBookmarks = useRef<(() => void) | null>(null);
-  const leaveBookmarks = useCallback((go: () => void) => {
-    afterBookmarks.current = go;
-    setBookmarksOpen(false);
-  }, []);
 
   // Fully faded by the time it's travelled its own height — about where the
   // status bar would start to cut it off.
@@ -638,42 +668,22 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
   return (
     <>
       {/* The bar is transparent, so the status bar shows the screen behind it. */}
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle={p.bars === 'light' ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
 
       {spacer && <View style={{ height: insets.top + APP_HEADER_HEIGHT + messageInset + (tabs?.length ? tabsRowH : 0) + (tabs?.length ? subRowH : 0) }} />}
 
-      {tabs?.length && !clearGround ? (
+      {(tabs?.length || ground) && !clearGround ? (
         <HeaderGround
-          height={insets.top + APP_HEADER_HEIGHT + messageInset + tabsRowH + subRowH}
+          height={insets.top + APP_HEADER_HEIGHT + messageInset + (tabs?.length ? tabsRowH + subRowH : 0)}
+          rise={tabs?.length ? TABS_STUCK_RISE : APP_HEADER_HEIGHT}
           inset={messageInset}
+          backdrop={groundBackdrop}
+          tint={groundTint}
         />
       ) : null}
 
-      {/* A scrim from the very top of the device down past the button row.
-          The bar floats over whatever the screen is showing, and against a
-          photo — which is most of this app — black icons on brand-coloured
-          squares sat on top of the picture with nothing separating them, and
-          the status bar's own clock and battery competed with it. It rides the
-          same offset as the bar, so it leaves with it on scroll. */}
-      <Animated.View
-        style={[
-          styles.scrim,
-          {
-            height: insets.top + APP_HEADER_HEIGHT - BAR_SCRIM_SHORT,
-            transform: [{ translateY: headerOffset }],
-          },
-        ]}
-        pointerEvents="none"
-      >
-        <LinearGradient
-          // The page's own ground (APP_BG) rather than black: over the
-          // page it vanishes, so the header area and the screen read as one
-          // surface, and over a photo it still darkens as before.
-          colors={[withAlpha(APP_BG, 0.86), withAlpha(APP_BG, 0.62), withAlpha(APP_BG, 0)]}
-          locations={[0, 0.6, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      </Animated.View>
+      {/* No scrim behind the buttons: the header's only ground is
+          HeaderGround's fade, there at rest and docked alike. */}
 
       {/* Sits below the status bar, not behind it. Slides up out of view when
           the screen is scrolled down, back in when scrolled up. */}
@@ -711,17 +721,17 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
               hitSlop={{ top: 6, bottom: 6, left: 10, right: 4 }}
               accessibilityRole="button"
               accessibilityLabel="Back"
-              style={[styles.btn, styles.btnOutlined, styles.backBtn]}
+              style={[styles.btn, styles.btnOutlined, outlinedColors(p), styles.backBtn]}
             >
-              <ChevronLeft size={22} color={COLOR_WHITE} strokeWidth={2.4} />
+              <ChevronLeft size={22} color={p.ink} strokeWidth={2.4} />
             </TouchableOpacity>
           </Animated.View>
         </Animated.View>
 
-        {/* Logo returns to the home feed — the Feed tab, at its top. Over the
-            garage button, which tucks in behind it. */}
+        {/* Logo returns to the home feed — the Feed tab, at its top. */}
         <View style={styles.logoOnTop}>
         <FloatingButton
+          flat
           label={isPro ? 'Home feed, Pro member' : 'Home feed'}
           // The brand colour: Pro red for a Pro account, blue otherwise.
           tint={tint}
@@ -741,34 +751,6 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         </FloatingButton>
         </View>
 
-        {/* Garage, a tab pulled out from behind the logo: a garage-door icon
-            in place of the word, and as many of your cars as there's room
-            for. Opens in place rather than navigating to the garage tab. */}
-        <View style={inlineTabs ? styles.garageRoomInline : styles.garageRoom} onLayout={inlineTabs ? undefined : (e) => setGarageRoom(e.nativeEvent.layout.width)}>
-        <View ref={garageRef} collapsable={false}>
-          <FloatingButton
-            label="Garage"
-            // A solid black fill, no border: the same box as the logo's, so
-            // the two read as one pair at the same height.
-            tint={COLOR_BLACK}
-            // Always laid out wide: the tab sizes to what's in it, door alone or not.
-            wide
-            style={[styles.garageTab, garageCars.length > 0 && styles.garageTabCars, garageEmpty && styles.garageTabEmpty]}
-            onPress={openGarage}
-          >
-            {/* Your cars are the button; the door only stands in for an empty garage. */}
-            {garageCars.length > 0 ? (
-              <GarageThumbs cars={garageCars} max={garageThumbMax} size={GARAGE_THUMB_SIZE} />
-            ) : (
-              <View>
-                <GarageDoor size={headerIcon(23)} color={COLOR_WHITE} strokeWidth={2.4} />
-                {/* No cars yet: a notice dot, the nudge to add the first. */}
-                {garageEmpty && <View style={[styles.garageDot, { backgroundColor: badge.bg }]} />}
-              </View>
-            )}
-          </FloatingButton>
-        </View>
-        </View>
         </View>
 
         {/* A tablet on its side: the main tabs here, in the room between. */}
@@ -780,7 +762,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
           </View>
         ) : null}
 
-        {/* Right — notifications unfilled, then bookmarks, search and menu.
+        {/* Right — notifications unfilled, then search, the garage and menu.
             Search moved to the tab bar: it's something you do *while* looking
             at something, and the bar is on screen at all times where this row
             scrolls away with the header. */}
@@ -791,40 +773,31 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
               present — only its count bubble comes and goes. */}
           <NotificationsBell />
 
-          {/* Your bookmarks — only once there's one. Opens in place, like the
-              bell and the garage. */}
-          {bookmarkCount > 0 && (
-            // As tight to the bell as search is to it — one spacing for the three.
-            <View ref={bookmarksRef} collapsable={false} style={styles.bookmarkTight}>
-              <FloatingButton label="Bookmarks" tint={tint} bare round onPress={openBookmarks}>
-                <Bookmark size={headerIcon(21)} color={COLOR_WHITE} strokeWidth={2.4} />
-              </FloatingButton>
-            </View>
-          )}
-
           {/* Search. */}
           <FloatingButton
             label="Search"
             tint={tint}
-            bare round
-            // Tucked a little closer to the bookmark before it.
-            style={bookmarkCount > 0 && styles.searchAfterBookmark}
+            bare round flat
             onPress={openSearch}
           >
-            <Search size={headerIcon(22)} color={COLOR_WHITE} strokeWidth={2.4} />
+            <Search size={headerIcon(22)} color={p.ink} strokeWidth={2.4} />
           </FloatingButton>
 
-          {/* Your profile photo, just left of the menu. */}
-          <FloatingButton
-            label="Your profile"
-            tint={tint}
-            bare round
-            // A little closer to search than the row's spacing.
-            style={styles.profileTight}
-            onPress={() => (navigation as any).navigate('MainTabs', { screen: 'FeedTab', params: { screen: 'Profile' } })}
-          >
-            <GAvatar person={toPerson(userInfo as any)} size="md" />
-          </FloatingButton>
+
+          {/* Your garage. Opens in place, like the bell — measured off its
+              own button. */}
+          <View ref={garageRef} collapsable={false}>
+            <FloatingButton label="Garage" tint={tint} bare round flat onPress={openGarage}>
+              {/* Up a touch: the door's roofline makes it read low when centred. */}
+              <View style={styles.garageDoorNudge}>
+                <GarageDoor size={headerIcon(22)} color={p.ink} strokeWidth={2.4} />
+                {/* No cars yet: a notice dot, the nudge to add the first. */}
+                {garageEmpty && <View style={[styles.garageDot, { backgroundColor: badge.bg, borderColor: p.page }]} />}
+              </View>
+            </FloatingButton>
+          </View>
+
+          {/* Your profile photo is in the bottom bar now (CreateFab), as Profile. */}
 
           {/* No badge. An unread message raises a notice in the bell next to
               this button — a red dot on the menu could only say that something
@@ -834,10 +807,10 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
             <FloatingButton
               label="Menu"
               tint={tint}
-              bare round
+              bare round flat
               onPress={openDrawer}
             >
-              <MenuBars size={headerIcon(24)} color={COLOR_WHITE} strokeWidth={2.2} />
+              <MenuBars size={headerIcon(24)} color={p.ink} strokeWidth={2.2} />
             </FloatingButton>
           </View>
         </View>
@@ -866,21 +839,6 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
 
       <NavDrawer visible={drawerOpen} origin={drawerOrigin} onClose={() => setDrawerOpen(false)} />
       <GaragePanel visible={garageOpen} origin={garageOrigin} onClose={() => setGarageOpen(false)} drop />
-      <SharedModal
-        visible={bookmarksOpen}
-        onClose={() => setBookmarksOpen(false)}
-        // Most of the screen, just the grabber over the tabs: no title row,
-        // no fade.
-        heightRatio={0.9}
-        hideHeader
-        headFade={false}
-        onDismissed={() => { const go = afterBookmarks.current; afterBookmarks.current = null; go?.(); }}
-      >
-        {/* Starts clear of the floating grabber — see PANE_GRABBER_H. */}
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: PANE_GRABBER_H }}>
-          <BookmarksPanel leave={leaveBookmarks} />
-        </ScrollView>
-      </SharedModal>
     </>
   );
 }
@@ -938,16 +896,9 @@ const styles = StyleSheet.create({
     // to, and the room under them parts the row from the page.
     paddingTop: TABS_GAP,
     paddingBottom: 4,
-    paddingHorizontal: GUTTER,
-  },
-
-  // Behind the bar, and starting at the physical top of the screen rather than
-  // below the safe-area inset — the status bar is translucent, so the content
-  // runs underneath it too.
-  scrim: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0,
-    zIndex: 19,
+    // No side padding: the row runs edge to edge and scrolls under both
+    // sides; the room before the first tab is the Tabs' `inset` (LOGO_LEFT),
+    // inside the scroll, so it starts under the logo.
   },
 
   bar: {
@@ -959,55 +910,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: BAR_PAD_H,
     // A touch more on the left, where the logo would otherwise sit tight to the edge.
-    paddingLeft: BAR_PAD_H + 4,
+    paddingLeft: LOGO_LEFT,
   },
 
-  // Takes what the right-hand row leaves, so the garage button can grow into it.
+  // Takes what the right-hand row leaves.
   leftActions:  { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
-  // With the tabs between: only as wide as the logo and garage.
+  // With the tabs between: only as wide as the logo.
   leftActionsInline: { flex: 0, flexShrink: 0 },
-  garageRoomInline: { marginLeft: -GARAGE_TUCK },
   // The tabs' room: what's left between the two ends, the row centred in it.
   // Clipped to its room: a long row of tabs scrolls inside it and never
   // spreads over the buttons either side — the bell, when it appears, has
   // to have its place on the right.
   inlineTabs: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 12, overflow: 'hidden' },
   inlineTabsTrack: { maxWidth: '100%' },
-  // The garage button's room: off the logo by 7, and kept 7 clear of the
-  // right-hand row. The button sits at its start, at its own width.
-  garageRoom:   { flex: 1, minWidth: 0, marginLeft: -GARAGE_TUCK, marginRight: 7, alignItems: 'flex-start' },
-  // Over the garage tab — zIndex for iOS, a higher elevation for Android,
+  // Over what's beside it — zIndex for iOS, a higher elevation for Android,
   // which stacks siblings by elevation.
   logoOnTop:    { zIndex: 2, elevation: 8 },
-  // Square where it disappears under the logo, and padded past it so the door
-  // clears the logo's edge.
-  // The logo's height, set here so nothing inside can grow it.
-  garageTab: {
-    height: BTN,
-    paddingLeft: 12 + GARAGE_TUCK, paddingRight: 12,
-    borderTopLeftRadius: 0, borderBottomLeftRadius: 0,
-  },
-  // Holding photos rather than the door: padded evenly round them.
-  garageTabCars: { paddingLeft: GARAGE_THUMB_PAD + GARAGE_TUCK, paddingRight: GARAGE_THUMB_PAD },
-  // An empty garage: more room on the right, for the door and its dot.
-  garageTabEmpty: { paddingRight: 18 },
-  // The notice dot, on the door's top-right corner, ringed in the tab's black.
+  garageDoorNudge: { marginTop: -2 },
+  // The notice dot, on the door's top-right corner, ringed in the tab's fill (inline).
   garageDot: {
     position: 'absolute', top: -4, right: -6,
     width: 10, height: 10, borderRadius: 5,
     backgroundColor: COLOR_COUNT_BADGE,
-    borderWidth: 1.5, borderColor: COLOR_BLACK,
+    borderWidth: 1.5,
   },
   // A small gap between the unfilled glyphs; each button's hitSlop still
   // reaches its neighbour, so there's no dead space between targets.
   // Never squeezed: on a tablet the tabs between give way instead, so the
   // bell has room to appear when something's waiting.
-  rightActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: HEADER_TABLET ? 14 : 6 },
-  // Bell, bookmark and search sit closer together than the rest of the row.
-  searchAfterBookmark: { marginLeft: HEADER_TABLET ? -4 : -10 },
-  bookmarkTight: { marginLeft: HEADER_TABLET ? -4 : -10 },
+  rightActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: HEADER_TABLET ? 14 : 8 },
   // The full button's width, so the larger photo is a circle, not clipped to the bare 38.
-  profileTight: { marginLeft: -4, width: BTN },
+  // Set off from the glyphs before it by more than they are from each other.
 
   btn: {
     width: BTN, height: BTN,
@@ -1032,17 +965,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   btnRound: { borderRadius: BTN / 2 },
+  // `flat`: the shadow off (iOS) and the elevation that draws it (Android).
+  btnFlat: { shadowOpacity: 0, elevation: 0 },
   btnIconOpen: { overflow: 'visible' },
   // Labelled buttons size to their content instead of the fixed square.
   // Unfilled, and no rounded ground to fill — the radius would only show as a
   // pressed-state artefact on a button that has no surface.
   btnBare: { backgroundColor: 'transparent', width: BARE_W },
+  // Colours from outlinedColors(), per theme.
   btnOutlined: {
-    backgroundColor: 'rgba(0,0,0,0.5)',
     borderWidth: 1,
-    // 40% rather than solid: at full white the stroke was the brightest thing
-    // in the bar and read as a focus ring rather than an edge.
-    borderColor: COLOR_BORDER,
   },
   backBtn:     { width: BACK_W },
   btnWide:     { width: undefined, paddingHorizontal: 11 },

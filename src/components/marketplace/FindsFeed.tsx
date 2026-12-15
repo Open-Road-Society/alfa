@@ -8,13 +8,13 @@ import { SkeletonGrid } from '../ui/Skeleton';
 import { useColors } from '../../hooks/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { useGetMarketplaceFindsInfiniteQuery, useDeleteMarketplaceFindMutation, useGetLoggedInUserQuery, useToggleFindBookmarkMutation } from '../../api/apiService';
-import { ListingCard, Tap, MenuDots, shortTimeAgo } from 'gandini';
+import { ListingCard, Tap, MenuDots, shortTimeAgo, usePalette } from 'gandini';
 import { toPerson } from '../../utils/person';
 import { imageUrl, originalImageUrl } from '../../utils/image';
 import MasonryGrid from '../ui/MasonryGrid';
 import FindPane, { findPrice, useFindLike } from './FindPane';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { GUTTER, SURFACE_DARK } from '../../constants/config';
+import { GUTTER } from '../../constants/config';
 import type { MarketplaceFind, MarketplaceFindParams } from '../../types/finds';
 
 /** The list's one item — the whole masonry grid (see MarketplaceBrowse's mosaic). */
@@ -35,7 +35,7 @@ const GRID = ['grid'];
  * Two columns of variable height — each card its photo's shape and as tall
  * as its words — alternating left and right (MasonryGrid).
  */
-export default function FindsFeed({ header, params, onNearUnavailable, onScroll, contentContainerStyle, refreshOffset }: {
+export default function FindsFeed({ header, params, onNearUnavailable, onScroll, contentContainerStyle, refreshOffset, ground }: {
   /** The search and where to look — see FindsScreen. */
   params?: MarketplaceFindParams;
   /** Near me was asked and the server doesn't know where you are. */
@@ -46,8 +46,11 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
   contentContainerStyle?: StyleProp<ViewStyle>;
   /** Where the pull-to-refresh spinner sits, under a floating header. */
   refreshOffset?: number;
+  /** The list's ground — the theme's page unless the host's shows through (PRO's photos). */
+  ground?: string;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const { data: me } = useGetLoggedInUserQuery();
   const list = useGetMarketplaceFindsInfiniteQuery(params ?? {}, { refetchOnMountOrArgChange: 60 });
   const nearUnavailable = !!list.data?.pages?.[0]?.near_unavailable;
@@ -90,7 +93,7 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
   return (
     <>
     <FlatList
-      style={[styles.fill, { backgroundColor: SURFACE_DARK }]}
+      style={[styles.fill, { backgroundColor: ground ?? p.page }]}
       data={finds.length ? GRID : []}
       keyExtractor={(k) => k}
       renderItem={() => (

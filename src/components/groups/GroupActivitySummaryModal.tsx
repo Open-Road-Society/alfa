@@ -15,6 +15,13 @@ import type { GroupActivityItem } from '../../types/api';
 import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
+/** The group screen each kind of group post lives on — "View in group", from the feed and from Bookmarks. */
+export const GROUP_SECTION_SCREEN: Record<GroupActivityItem['kind'], string> = {
+  discussion: 'GroupDiscussion',
+  news:       'GroupNews',
+  resource:   'GroupResources',
+};
+
 /**
  * A group post, answered in place over the home feed.
  *

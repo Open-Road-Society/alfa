@@ -4,7 +4,7 @@ import { useStore } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bookmark } from 'lucide-react-native';
-import { Button as GButton, Byline, COLOR_GREEN, shortTimeAgo } from 'gandini';
+import { Button as GButton, Byline, COLOR_GREEN, shortTimeAgo, usePalette } from 'gandini';
 import { toPerson } from '../../utils/person';
 import { Text } from '../../theme/Text';
 import SharedModal from '../ui/SharedModal';
@@ -198,7 +198,12 @@ function FindBody({ find }: { find: MarketplaceFind }) {
       ) : null}
 
       <View style={styles.cta}>
-        <GButton label="View listing" icon="arrowUpRight" onPress={openListing} grow />
+        {/* In a row: `grow` takes a row's spare width — straight in this column
+            it took the spare height instead, shrank to nothing and spilled
+            over the title and the finder. */}
+        <View style={styles.ctaRow}>
+          <GButton label="View listing" icon="arrowUpRight" onPress={openListing} grow />
+        </View>
         {/* Who found it: their face and name (gandini's Byline), and when. */}
         {finder ? (
           <Byline
@@ -277,6 +282,9 @@ function Description({ text }: { text: string }) {
 function FindBookmark({ find, horizontal }: { find: MarketplaceFind; horizontal?: boolean }) {
   const brand = useBrandColor();
   const [toggle] = useToggleFindBookmarkMutation();
+  // White over the photo; in the theme's ink in the row that stands in when there's none.
+  const p = usePalette();
+  const ink = horizontal ? p.ink : COLOR_WHITE;
   const on = !!find.bookmarked;
   const n = find.bookmark_count ?? 0;
   return (
@@ -287,8 +295,8 @@ function FindBookmark({ find, horizontal }: { find: MarketplaceFind; horizontal?
       accessibilityRole="button"
       accessibilityLabel={on ? 'Remove bookmark' : 'Bookmark'}
     >
-      <Bookmark size={horizontal ? 20 : 21} color={on ? brand : COLOR_WHITE} fill={on ? brand : 'transparent'} strokeWidth={1.8} />
-      {n > 0 ? <Text style={styles.railCount}>{formatActionCount(n)}</Text> : null}
+      <Bookmark size={horizontal ? 20 : 21} color={on ? brand : ink} fill={on ? brand : 'transparent'} strokeWidth={1.8} />
+      {n > 0 ? <Text style={[styles.railCount, { color: ink }]}>{formatActionCount(n)}</Text> : null}
     </TouchableOpacity>
   );
 }
@@ -312,6 +320,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3 },
   meta: { fontSize: 13 },
   cta: { paddingHorizontal: GUTTER + 10, paddingTop: 16, gap: 8 },
+  ctaRow: { flexDirection: 'row' },
   section: { paddingHorizontal: GUTTER + 10, paddingTop: 22, gap: 10 },
   sectionTitle: { fontSize: 15, fontFamily: FONT_INTER.semibold },
   note: { fontSize: 15, lineHeight: 21, fontStyle: 'italic' },

@@ -5,6 +5,7 @@ import { Image } from '../ui/AppImage';
 import { formatDistanceToNow } from 'date-fns';
 import Avatar from '../ui/Avatar';
 import ImageLightbox from '../ui/ImageLightbox';
+import { usePalette } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { imageUrl } from '../../utils/image';
 import type { GalleryItem, User } from '../../types/api';
@@ -64,6 +65,7 @@ export default function ThreadBubble({ body, gallery, createdAt, isMe, sender, s
   showTime: boolean;
 }) {
   const c = useColors();
+  const p = usePalette();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const photos = (gallery ?? [])
     .map((g) => imageUrl(g.filename))
@@ -103,7 +105,7 @@ export default function ThreadBubble({ body, gallery, createdAt, isMe, sender, s
               : { backgroundColor: c.card, alignSelf: 'flex-start', borderBottomLeftRadius: 4 },
           ]}>
             <Text style={[styles.bubbleText, { color: c.fg }, isMe && styles.bubbleTextMe]}>
-              <Linked text={body} linkStyle={isMe ? styles.linkMe : styles.linkThem} />
+              <Linked text={body} linkStyle={isMe || p.name === 'light' ? styles.linkMe : styles.linkThem} />
             </Text>
           </View>
         )}
@@ -141,7 +143,8 @@ const styles = StyleSheet.create({
   bubbleContentMe: { backgroundColor: ME_BUBBLE, alignSelf: 'flex-end', borderBottomRightRadius: 4 },
   bubbleText:      { fontSize: 15, lineHeight: 21 },
   bubbleTextMe:    { color: COLOR_BLACK },
-  // Links: a deep blue on your light bubble, the bright blue on theirs.
+  // Links: a deep blue on your light bubble (and on theirs on the light theme's
+  // white card), the bright blue on theirs on dark.
   linkMe:          { color: '#0A5A86', textDecorationLine: 'underline' },
   linkThem:        { color: '#5CC8F2', textDecorationLine: 'underline' },
   bubbleTime:      { fontSize: 11, marginTop: 3, paddingHorizontal: 4 },

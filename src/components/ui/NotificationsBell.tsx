@@ -8,16 +8,18 @@ import { PostDetailPane } from '../../screens/feed/PostDetailScreen';
 import SummaryModal, { measureOrigin, useSummaryPanel, type SummaryOrigin } from './SummaryModal';
 import { useGetBadgesQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
-import { CONFIG, PILL_RADIUS, COLOR_BLACK, COLOR_COUNT_BADGE, COLOR_WHITE, COLOR_ON_ALERT } from '../../constants/config';
+import { CONFIG, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
 import { FONT_INTER } from '../../constants/fonts';
-import { useCountBadge } from '../../hooks/useCountBadge';
+import { useIsAppActive } from '../../hooks/useIsAppActive';
 
 /** Matches the other header buttons, so the row stays even. */
 const BTN = HEADER_TABLET ? 50 : 42;
 /** Past this the badge stops counting and starts saying "lots". */
-const BADGE_MAX = 10;
+export const BADGE_MAX = 10;
 
 /**
  * Unread notifications, as a header button that opens into the list.
@@ -50,13 +52,17 @@ export function openNotificationsPanel(): boolean {
 }
 
 export default function NotificationsBell() {
-  const badge = useCountBadge();
+  const p = usePalette();
   const isLoggedIn = useAppSelector((s) => s.auth.isLoggedIn);
 
   // One poll for every badge the chrome draws — see getBadges.
+  // Paused in the background, as the menu's and the marketplace's are: RTK
+  // polls at the fastest any subscriber asks, so this one alone kept it going.
+  // A push refreshes the badges anyway (notifications/push.ts).
+  const appActive = useIsAppActive();
   const { data: badges } = useGetBadgesQuery(undefined, {
     skip: !isLoggedIn,
-    pollingInterval: CONFIG.NOTIFICATION_POLL_INTERVAL,
+    pollingInterval: appActive ? CONFIG.NOTIFICATION_POLL_INTERVAL : 0,
   });
 
   /**
@@ -119,10 +125,11 @@ export default function NotificationsBell() {
         accessibilityRole="button"
         accessibilityLabel={`Notifications, ${count} unread`}
       >
-        <Bell size={headerIcon(24)} color={COLOR_WHITE} strokeWidth={2.2} />
+        {/* Flat, in the theme's ink — white on dark, near-black on light. */}
+        <Bell size={headerIcon(24)} color={p.ink} strokeWidth={2.2} />
         {count > 0 && (
-          <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-            <Text style={[styles.badgeText, { color: badge.fg }]}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>
               {count > BADGE_MAX ? `${BADGE_MAX}+` : count}
             </Text>
           </View>
@@ -152,6 +159,7 @@ function NotificationsPanelBody({ messageCount }: { messageCount: number }) {
   const panel = useSummaryPanel();
   const navigation = useNavigation<any>();
   const tint = useBrandColor();
+  const p = usePalette();
   const dismiss = useCallback((after?: () => void) => panel?.closeThen(after), [panel]);
   /**
    * A post opened from the list: its pane slides up over the panel, and the
@@ -171,7 +179,7 @@ function NotificationsPanelBody({ messageCount }: { messageCount: number }) {
           wearing a notification's clothes. */}
       {messageCount > 0 && (
         <TouchableOpacity
-          style={styles.messagesRow}
+          style={[styles.messagesRow, { backgroundColor: p.faint }]}
           onPress={() => dismiss(() => navigation.navigate('Messages'))}
           activeOpacity={0.8}
           accessibilityRole="button"
@@ -181,12 +189,12 @@ function NotificationsPanelBody({ messageCount }: { messageCount: number }) {
             <Mail size={16} color={contrastText(tint)} strokeWidth={2.4} />
           </View>
           <View style={styles.messagesText}>
-            <Text style={styles.messagesTitle}>
+            <Text style={[styles.messagesTitle, { color: p.ink }]}>
               {messageCount} unread {messageCount === 1 ? 'message' : 'messages'}
             </Text>
-            <Text style={styles.messagesHint}>Open your inbox</Text>
+            <Text style={[styles.messagesHint, { color: withAlpha(p.ink, 0.55) }]}>Open your inbox</Text>
           </View>
-          <ChevronRight size={16} color="rgba(255,255,255,0.5)" />
+          <ChevronRight size={16} color={withAlpha(p.ink, 0.5)} />
         </TouchableOpacity>
       )}
 
@@ -202,17 +210,11 @@ const styles = StyleSheet.create({
    *
    * The other four buttons in the row are destinations, and giving this one
    * the same brand-filled shape made "you have something waiting" read as a
-   * fifth place to go. White on the header's own scrim, with the shadow kept:
-   * the bar floats over content of any brightness, and an unbacked white icon
-   * needs it to stay legible over a pale photo.
+   * fifth place to go. The theme's ink on the header's own scrim, no shadow.
    */
   btn: {
     width: BTN, height: BTN,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: COLOR_BLACK,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
     // The badge hangs off this button's top-right corner, over the menu button
     // next to it. zIndex/elevation on the badge alone can't fix that — a child
     // only stacks within its own parent, and the menu button is a later sibling
@@ -239,10 +241,12 @@ const styles = StyleSheet.create({
     minWidth: 19, height: 19, borderRadius: PILL_RADIUS,
     paddingHorizontal: 4,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: COLOR_COUNT_BADGE,
-    zIndex: 10, elevation: 12,
+    // White with black figures, flat — no shadow under it. Last child of the
+    // button, so it draws over the bell without an elevation of its own.
+    backgroundColor: COLOR_WHITE,
+    zIndex: 10,
   },
-  badgeText: { fontSize: 10.5, fontFamily: FONT_INTER.extrabold, color: COLOR_ON_ALERT },
+  badgeText: { fontSize: 10.5, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
 
   messagesRow: {
     flexDirection: 'row', alignItems: 'center', gap: 11,
@@ -250,13 +254,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 16, marginTop: 18, marginBottom: -6,
     paddingHorizontal: 12, paddingVertical: 11,
     borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   messagesIcon: {
     width: 32, height: 32, borderRadius: 16,
     alignItems: 'center', justifyContent: 'center',
   },
   messagesText:  { flex: 1 },
-  messagesTitle: { fontSize: 14, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-  messagesHint:  { fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 1 },
+  messagesTitle: { fontSize: 14, fontFamily: FONT_INTER.bold },
+  messagesHint:  { fontSize: 12, marginTop: 1 },
 });

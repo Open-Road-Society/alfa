@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CommentRow as GCommentRow } from 'gandini';
+import { CommentRow as GCommentRow, usePalette } from 'gandini';
 import { toPerson } from '../../utils/person';
 import { usePostLike } from '../../hooks/usePostLike';
 import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
@@ -9,7 +9,7 @@ import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import MentionText from '../ui/MentionText';
 import ReportButton from '../ui/ReportButton';
 import ActionSheet from '../ui/ActionSheet';
-import { useGetUserByIdQuery, useDeleteCommentMutation, useGetLikeInfoQuery } from '../../api/apiService';
+import { useGetUserCardQuery, useDeleteCommentMutation, useGetLikeInfoQuery } from '../../api/apiService';
 import LikersSheet from './LikersSheet';
 import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
@@ -18,7 +18,6 @@ import type { SummaryOrigin } from '../ui/SummaryModal';
 import { imageUrl } from '../../utils/image';
 import type { GalleryItem } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_GRAY_208 } from '../../constants/config';
 
 const META_ICON = 14;
 
@@ -109,8 +108,9 @@ export default function CommentRow({
   onDeleted, replyOpen = false, below,
 }: CommentRowProps) {
   const colors = useColors();
+  const p = usePalette();
   const hiddenIds = useAppSelector((s) => (s as any).moderation?.hiddenContentIds ?? []);
-  const { data: user } = useGetUserByIdQuery(comment.user_id, { skip: !comment.user_id });
+  const { data: user } = useGetUserCardQuery(comment.user_id, { skip: !comment.user_id });
   const [deleteComment, { isLoading: deleting }] = useDeleteCommentMutation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -169,7 +169,7 @@ export default function CommentRow({
           id: commentId,
           person: toPerson(user),
           time: comment.created_at ? shortTimeAgo(comment.created_at) : '',
-          body: comment.body ? (isSingleEmoji(comment.body) ? comment.body : <MentionText text={comment.body} style={styles.text} />) : undefined,
+          body: comment.body ? (isSingleEmoji(comment.body) ? comment.body : <MentionText text={comment.body} style={[styles.text, { color: p.inkSoft }]} />) : undefined,
           photos,
           removed: comment.removed,
           isReply,
@@ -205,5 +205,5 @@ export default function CommentRow({
 const styles = StyleSheet.create({
   row: { marginBottom: 16 },
   threadEnd: { marginBottom: 28 },
-  text: { fontSize: 14, lineHeight: 20, fontFamily: FONT_INTER.semibold, color: COLOR_GRAY_208 },
+  text: { fontSize: 14, lineHeight: 20, fontFamily: FONT_INTER.semibold },
 });

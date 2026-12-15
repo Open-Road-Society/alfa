@@ -7,8 +7,7 @@ import { GUTTER } from '../constants/config';
 
 /**
  * The pinned bar's height — what a section lands under when its tab is tapped.
- * gandini's Tabs as drawn: a tab and the track's padding round it. (Was 52,
- * short of the track then, so the centred track spilled above the bar.)
+ * gandini's Tabs as drawn: just a tab, the main row having no track.
  */
 const BAR_H = TABS_HEIGHT.md;
 /** The row's room above its tabs, in the page. */
@@ -90,10 +89,10 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
   };
 
   const tabsEl = tabs.length > 1 && value ? (
-    // In from the edges by the header's own margin, so the row lines up with
-    // the buttons above it.
-    <View style={{ paddingHorizontal: GUTTER }}>
-      <Tabs items={tabs} value={value} onChange={(k) => jumpTo(k as K)} />
+    // Edge to edge, the first tab in by the header's own margin (inside the
+    // scroll), so it lines up with the buttons above it.
+    <View>
+      <Tabs items={tabs} value={value} onChange={(k) => jumpTo(k as K)} inset={GUTTER} />
     </View>
   ) : null;
 
@@ -120,8 +119,9 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
 const styles = StyleSheet.create({
   row: { paddingTop: ROW_PAD_TOP },
   rowHidden: { opacity: 0 },
+  // Over the header's fading ground (AppHeader's, 18), under its buttons (20+).
   pinned: {
-    position: 'absolute', left: 0, right: 0, zIndex: 15,
+    position: 'absolute', left: 0, right: 0, zIndex: 19,
     height: BAR_H, justifyContent: 'center',
   },
 });

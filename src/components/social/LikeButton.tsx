@@ -11,7 +11,7 @@ import { measureOrigin, type SummaryOrigin } from '../ui/SummaryModal';
 import LikersSheet from './LikersSheet';
 import AnimatedHeart from './AnimatedHeart';
 import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 
 interface LikeButtonProps {
   documentId: string;
@@ -25,7 +25,7 @@ interface LikeButtonProps {
    * always used; a caller placing this inside a filled button passes the same
    * ink as the icons beside it, so the row reads as one set of controls.
    *
-   * Liked, the heart fills solid white (`litColor`) — the fill, not a colour,
+   * Liked, the heart fills solid ink (`litColor`) — the fill, not a colour,
    * is what says "you liked this", the same as the feed post's rail.
    */
   color?: string;
@@ -98,11 +98,14 @@ export default function LikeButton({
   style,
   litOnAny = false,
   countFirst = false,
-  litColor = COLOR_WHITE,
+  litColor: litColorProp,
   countStyle,
   hitSlop,
 }: LikeButtonProps) {
   const colors = useColors();
+  const p = usePalette();
+  // Solid ink by default: white on the dark theme, near-black on the light one.
+  const litColor = litColorProp ?? p.ink;
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   const isMine = isOwn || (!!ownerId && !!myId && ownerId === myId);
   // Non-null while the likers panel is open, and the rect it grows out of.

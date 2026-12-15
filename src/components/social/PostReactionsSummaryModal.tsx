@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { HeartOff } from 'lucide-react-native';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
-import { Tabs } from 'gandini';
+import { Tabs, usePalette } from 'gandini';
 import InlineComments from './InlineComments';
-import { SUMMARY_MODAL_BG } from '../../constants/config';
 import { LikerRow } from './LikersSheet';
 import { useStackedUserSummary } from '../members/useStackedUserSummary';
 import { useGetLikeUsersQuery } from '../../api/apiService';
@@ -37,6 +36,7 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
   onClose: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const visible = openOn != null;
   const [tab, setTab] = useState<PostReactionsTab>(openOn ?? 'likes');
   // Each open lands on the tab that was tapped — set while rendering, not
@@ -63,8 +63,8 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
   const { openUser, stacked } = useStackedUserSummary(visible);
 
   const tabs = [
-    { key: 'likes', label: 'Likes', icon: 'heart' as const, count: like.count },
-    { key: 'comments', label: 'Comments', icon: 'comment' as const, count: commentRows.length },
+    { key: 'likes', label: 'Likes', count: like.count },
+    { key: 'comments', label: 'Comments', count: commentRows.length },
   ];
 
   // Your own row's ⋯ — picking it from the menu is the confirmation.
@@ -111,7 +111,7 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
           // No heading — the tab says "Comments" and how many — and no
           // ground of its own. The box for writing is pinned to the panel's
           // foot, so it sits at the bottom however few comments there are.
-          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={SUMMARY_MODAL_BG} />
+          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={p.raised} />
         )}
       </View>
     </SummaryModal>

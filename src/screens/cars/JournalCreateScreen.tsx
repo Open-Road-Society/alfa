@@ -9,7 +9,7 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import * as ImagePicker from 'expo-image-picker';
 import { X, Plus } from 'lucide-react-native';
 import { Image } from '../../components/ui/AppImage';
-import { TextField } from 'gandini';
+import { TextField, usePalette } from 'gandini';
 import PhotoPickerField from '../../components/ui/PhotoPickerField';
 import StickyFormFooter from '../../components/ui/StickyFormFooter';
 import SharedModal, { PANE_GRABBER_H } from '../../components/ui/SharedModal';
@@ -23,7 +23,7 @@ import { uploadFile, normalizePickedAssets } from '../../utils/upload';
 import { imageUrl } from '../../utils/image';
 import type { AppScreenProps } from '../../navigation/types';
 import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS, PANE_BG } from '../../constants/config';
+import { COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS } from '../../constants/config';
 import { alertPermissionDenied } from '../../utils/permissionAlert';
 
 /** As many photos as a post takes. */
@@ -49,6 +49,7 @@ export default function JournalCreateScreen({ navigation, route }: AppScreenProp
   const { carId, entryId } = route.params;
   const c = useColors();
   const brand = useBrandColor();
+  const pal = usePalette();
   const insets = useSafeAreaInsets();
   const keyboardUp = useKeyboardState((st) => st.isVisible);
 
@@ -261,7 +262,7 @@ export default function JournalCreateScreen({ navigation, route }: AppScreenProp
           so this just sits at its foot. */}
       {keyboardUp && (
         <View style={styles.doneDock}>
-          <StickyFormFooter color={PANE_BG} bottomInset={10} style={styles.doneFooter}>
+          <StickyFormFooter color={pal.page} bottomInset={10} style={styles.doneFooter}>
             <View style={styles.footerRow}>
               <TouchableOpacity
                 style={[styles.doneBtn, { backgroundColor: c.inputBg, borderColor: c.inputBorder }]}

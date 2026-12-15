@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Text } from '../../theme/Text';
-import { TextField } from 'gandini';
+import { TextField, usePalette } from 'gandini';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Check, Pencil, X } from 'lucide-react-native';
 import Avatar from '../ui/Avatar';
@@ -28,6 +28,11 @@ type Editing = 'username' | 'bio' | null;
  */
 export default function DashboardProfileCard({ user }: { user: User }) {
   const colors = useColors();
+  const p = usePalette();
+  // The bright buttons: ink, lettered in its opposite (white and black on dark).
+  const onInk = p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE;
+  // The pencils' see-through disc: black on dark, the faint wash on light.
+  const editDisc = { backgroundColor: p.name === 'dark' ? 'rgba(0,0,0,0.4)' : p.faint };
   const [updateSetting] = useUpdateUserSettingMutation();
   const [updateImage, { isLoading: uploading }] = useUpdateUserSettingImageMutation();
   const [checkUsername] = useCheckUsernameMutation();
@@ -105,14 +110,14 @@ export default function DashboardProfileCard({ user }: { user: User }) {
         <X size={16} color={colors.fg} />
       </TouchableOpacity>
       <TouchableOpacity
-        style={[styles.confirmBtn, { backgroundColor: COLOR_WHITE }]}
+        style={[styles.confirmBtn, { backgroundColor: p.ink }]}
         onPress={save}
         disabled={saving}
         hitSlop={6}
         accessibilityRole="button"
         accessibilityLabel="Save"
       >
-        {saving ? <ActivityIndicator size="small" color={COLOR_BLACK} /> : <Check size={16} color={COLOR_BLACK} />}
+        {saving ? <ActivityIndicator size="small" color={onInk} /> : <Check size={16} color={onInk} />}
       </TouchableOpacity>
     </View>
   );
@@ -122,8 +127,8 @@ export default function DashboardProfileCard({ user }: { user: User }) {
       <View style={styles.top}>
         <TouchableOpacity onPress={pickAvatar} disabled={uploading} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Change profile photo">
           <Avatar user={user} size={AVATAR} edge={false} />
-          <View style={[styles.cameraBadge, { backgroundColor: COLOR_WHITE, borderColor: colors.card }]}>
-            <Camera size={12} color={COLOR_BLACK} />
+          <View style={[styles.cameraBadge, { backgroundColor: p.ink, borderColor: colors.card }]}>
+            <Camera size={12} color={onInk} />
           </View>
           {uploading && (
             <View style={styles.uploading}>
@@ -154,7 +159,7 @@ export default function DashboardProfileCard({ user }: { user: User }) {
           ) : (
             <TouchableOpacity style={styles.tapRow} onPress={() => start('username')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Edit username">
               <Text style={[styles.username, { color: colors.fg }]} numberOfLines={1}>{user.username}</Text>
-              <View style={styles.editBtn}><Pencil size={12} color={COLOR_WHITE} /></View>
+              <View style={[styles.editBtn, editDisc]}><Pencil size={12} color={p.ink} /></View>
             </TouchableOpacity>
           )}
           {editing === 'username' && error ? <Text style={[styles.error, { color: colors.red }]}>{error}</Text> : null}
@@ -163,7 +168,7 @@ export default function DashboardProfileCard({ user }: { user: User }) {
       </View>
 
       {/* Photo and username above, the bio below. */}
-      <View style={styles.hr} />
+      <View style={[styles.hr, { backgroundColor: p.faint }]} />
 
       {editing === 'bio' ? (
         <View style={styles.bioEdit}>
@@ -184,7 +189,7 @@ export default function DashboardProfileCard({ user }: { user: User }) {
           ) : (
             <Text style={[styles.bio, { color: colors.primaryAlt }]}>+ Add a bio</Text>
           )}
-          {user.bio ? <View style={styles.editBtn}><Pencil size={12} color={COLOR_WHITE} /></View> : null}
+          {user.bio ? <View style={[styles.editBtn, editDisc]}><Pencil size={12} color={p.ink} /></View> : null}
         </TouchableOpacity>
       )}
     </View>
@@ -204,7 +209,7 @@ const styles = StyleSheet.create({
   },
   main:          { flex: 1, minWidth: 0 },
   // The Dashboard's row rule (its DIVIDER).
-  hr:            { height: 1, marginHorizontal: -16, backgroundColor: 'rgba(255,255,255,0.1)' },
+  hr:            { height: 1, marginHorizontal: -16 },
   tapRow:        { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%' },
   username:      { fontSize: 18, fontFamily: FONT_INTER.bold, flexShrink: 1 },
   editRow:       { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -212,8 +217,8 @@ const styles = StyleSheet.create({
   error:         { fontSize: 12, marginTop: 4 },
   bioTap:        { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   bio:           { flex: 1, fontSize: 13, lineHeight: 18 },
-  // The pencil, in a see-through black circle.
-  editBtn:       { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
+  // The pencil, in a see-through circle (editDisc).
+  editBtn:       { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   bioEdit:       { gap: 8 },
   confirm:       { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
   confirmBtn:    { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

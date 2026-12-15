@@ -8,7 +8,7 @@ import DashboardScreen from '../../screens/profile/DashboardScreen';
 import SettingsScreen from '../../screens/profile/SettingsScreen';
 import { useColors } from '../../hooks/useColors';
 import { FONT_INTER } from '../../constants/fonts';
-import { APP_BG, COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 
 /**
  * Dashboard & Settings, full screen over the menu.
@@ -34,6 +34,7 @@ export default function SettingsPane({ visible, onClose, onLeave }: {
 }) {
   const navigation = useNavigation();
   const colors = useColors();
+  const p = usePalette();
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState<'dashboard' | 'settings'>('dashboard');
 
@@ -52,7 +53,7 @@ export default function SettingsPane({ visible, onClose, onLeave }: {
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={back}>
-      <View style={styles.fill}>
+      <View style={[styles.fill, { backgroundColor: p.page }]}>
         <NavigationContext.Provider value={paneNavigation}>
           {page === 'dashboard' ? (
             <DashboardScreen onClose={onClose} />
@@ -66,9 +67,9 @@ export default function SettingsPane({ visible, onClose, onLeave }: {
                   accessibilityRole="button"
                   accessibilityLabel="Back to dashboard"
                 >
-                  <ArrowLeft size={20} color={COLOR_WHITE} strokeWidth={2.2} />
+                  <ArrowLeft size={20} color={p.ink} strokeWidth={2.2} />
                 </TouchableOpacity>
-                <Text style={styles.title}>Settings</Text>
+                <Text style={[styles.title, { color: p.ink }]}>Settings</Text>
                 <View style={styles.circleSpacer} />
               </View>
               <SettingsScreen />
@@ -81,7 +82,7 @@ export default function SettingsPane({ visible, onClose, onLeave }: {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: APP_BG },
+  fill: { flex: 1 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -91,5 +92,5 @@ const styles = StyleSheet.create({
   },
   circleBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   circleSpacer: { width: 38 },
-  title: { fontSize: 17, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  title: { fontSize: 17, fontFamily: FONT_INTER.bold },
 });

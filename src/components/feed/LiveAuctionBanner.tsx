@@ -15,10 +15,11 @@ import {
   COLOR_RED,
   COLOR_WHITE,
   GUTTER,
-  COLOR_DARK_GREY,
   COLOR_ON_ALERT,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import type { SponsoredAuction, SponsoredAuctionSource } from '../../types/api';
 
 /** How often the live list is re-asked for while the app's open — a new auction turns up within this. */
@@ -135,23 +136,25 @@ export function AuctionCountdown({ endsAt, now, style }: {
   now: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const p = usePalette();
   const left = new Date(endsAt).getTime() - now;
   return (
     <View style={[styles.clock, style]}>
-      <Text style={[styles.clockDigits, left < 3_600_000 && styles.clockUrgent]} numberOfLines={1}>
+      <Text style={[styles.clockDigits, { color: p.ink }, left < 3_600_000 && styles.clockUrgent]} numberOfLines={1}>
         {formatCountdown(left)}
       </Text>
-      <Text style={styles.clockLabel}>left</Text>
+      <Text style={[styles.clockLabel, { color: withAlpha(p.ink, 0.5) }]}>left</Text>
     </View>
   );
 }
 
 function BannerCard({ auction, now }: { auction: SponsoredAuction; now: number }) {
+  const p = usePalette();
   const cover = imageUrl(auction.images?.[0], 'medium');
   const left = new Date(auction.ends_at).getTime() - now;
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[styles.card, { backgroundColor: p.card }]}
       onPress={() => Linking.openURL(auction.url).catch(() => {})}
       activeOpacity={0.85}
       accessibilityRole="link"
@@ -162,7 +165,7 @@ function BannerCard({ auction, now }: { auction: SponsoredAuction; now: number }
           words sit. */}
       {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
       <LinearGradient
-        colors={COVER_FADE.colors}
+        colors={[withAlpha(p.card, 0), p.card] as const}
         locations={COVER_FADE.locations}
         start={{ x: 0, y: 0.5 }}
         end={{ x: 1, y: 0.5 }}
@@ -171,10 +174,10 @@ function BannerCard({ auction, now }: { auction: SponsoredAuction; now: number }
       />
       <LivePill style={styles.badge} />
       <View style={styles.text}>
-        <View style={styles.eyebrow}>
-          <Text style={styles.eyebrowText} numberOfLines={1}>Open Road Society Auction</Text>
+        <View style={[styles.eyebrow, { backgroundColor: p.ink }]}>
+          <Text style={[styles.eyebrowText, { color: p.sunk }]} numberOfLines={1}>Open Road Society Auction</Text>
         </View>
-        <Text style={styles.title} numberOfLines={2}>{auction.title}</Text>
+        <Text style={[styles.title, { color: p.ink }]} numberOfLines={2}>{auction.title}</Text>
         <View style={styles.foot}>
           {/* Time left, in its own pill so it reads over any photo. Red in the last hour. */}
           <View style={styles.timePill}>
@@ -271,11 +274,10 @@ function Reveal({ children }: { children: React.ReactNode }) {
 
 /**
  * Across the whole card: clear over its first 10%, then easing all the way to
- * the card's grey (COLOR_DARK_GREY) at its right edge. The clear end is the same
- * grey at no opacity, so the fade doesn't pass through a muddy darker band.
+ * the card's own ground (the theme's card) at its right edge. The clear end is
+ * the same colour at no opacity, so the fade doesn't pass through a muddy band.
  */
 const COVER_FADE = {
-  colors: ['rgba(38,38,38,0)', COLOR_DARK_GREY] as const,
   locations: [0.1, 1] as const,
 };
 
@@ -288,7 +290,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end',
     minHeight: CARD_MIN_H, padding: CARD_PAD,
-    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY, overflow: 'hidden',
+    borderRadius: COMMON_RADIUS, overflow: 'hidden',
   },
   badge: { position: 'absolute', top: 10, left: 10 },
   // The right half, set against the card's right edge; the photo has the left.
@@ -296,10 +298,10 @@ const styles = StyleSheet.create({
   eyebrow: {
     alignSelf: 'flex-end', maxWidth: '100%',
     paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999,
-    backgroundColor: COLOR_WHITE,
   },
-  eyebrowText: { fontSize: 10, lineHeight: 14, fontFamily: FONT_INTER.bold, color: COLOR_BLACK },
-  title: { fontSize: 14, lineHeight: 18, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE, textAlign: 'right' },
+  // Inverted: ink under the sunk ground's colour (white under black on dark).
+  eyebrowText: { fontSize: 10, lineHeight: 14, fontFamily: FONT_INTER.bold },
+  title: { fontSize: 14, lineHeight: 18, fontFamily: FONT_INTER.extrabold, textAlign: 'right' },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 2 },
   timePill: {
     flexShrink: 1, height: 24, paddingHorizontal: 9, borderRadius: 999, justifyContent: 'center',
@@ -322,9 +324,9 @@ const styles = StyleSheet.create({
 
   clock: { alignItems: 'flex-end', flexShrink: 0 },
   clockDigits: {
-    fontSize: 15, lineHeight: 19, fontFamily: FONT_INTER.bold, color: COLOR_WHITE,
+    fontSize: 15, lineHeight: 19, fontFamily: FONT_INTER.bold,
     fontVariant: ['tabular-nums'],
   },
   clockUrgent: { color: COLOR_RED },
-  clockLabel: { fontSize: 11, lineHeight: 14, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.5)' },
+  clockLabel: { fontSize: 11, lineHeight: 14, fontFamily: FONT_INTER.semibold },
 });

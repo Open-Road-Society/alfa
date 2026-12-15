@@ -25,6 +25,10 @@ export default function MarketplaceScreen({ headerPad, onScroll, bottomPad }: Se
   );
   return (
     <MarketplaceBrowse
+      // The page's title, as every PRO tab has it, with Add listing at its
+      // right; clear, so PRO's photos show behind it (the pinned search too).
+      title="Marketplace"
+      ground="transparent"
       onScroll={onScroll}
       contentContainerStyle={contentStyle}
       stickyTop={stickyTop}

@@ -4,7 +4,9 @@ import { Plus } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { contrastText } from '../../hooks/useBrandColor';
-import { PILL_RADIUS, COLOR_WHITE, COLOR_BLACK } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
+import { PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 type Option = { key: string; label: string };
@@ -29,9 +31,11 @@ export default function LabelPills({ options, value, onChange, onLongPress, onAd
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const isType = tone === 'type';
-  const activeBg = isType ? colors.primaryAlt : COLOR_WHITE;
-  const activeFg = isType ? contrastText(colors.primaryAlt) : COLOR_BLACK;
+  // A picked category is inverted: ink for its fill, the ground below the page for its words.
+  const activeBg = isType ? colors.primaryAlt : p.ink;
+  const activeFg = isType ? contrastText(colors.primaryAlt) : p.sunk;
 
   return (
     <View style={[styles.row, style]}>
@@ -56,7 +60,7 @@ export default function LabelPills({ options, value, onChange, onLongPress, onAd
       })}
       {onAdd ? (
         <TouchableOpacity
-          style={[styles.pill, isType && styles.typePill, styles.add]}
+          style={[styles.pill, isType && styles.typePill, styles.add, { borderColor: withAlpha(p.ink, 0.5) }]}
           onPress={onAdd}
           accessibilityRole="button"
           accessibilityLabel={addLabel}
@@ -82,5 +86,5 @@ const styles = StyleSheet.create({
   strut:    { width: 0 },
   // "+ New": a pill's size, dashed, unfilled — its edge brighter than the
   // options' so it reads as something to tap.
-  add:      { flexDirection: 'row', alignItems: 'center', gap: 0, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.5)' },
+  add:      { flexDirection: 'row', alignItems: 'center', gap: 0, borderStyle: 'dashed' },
 });

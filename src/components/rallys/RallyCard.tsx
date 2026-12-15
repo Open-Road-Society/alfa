@@ -13,7 +13,8 @@ import { RALLY_DATE_TBA, rallyDateRange } from '../../utils/rally';
 import { regionLabel } from '../../constants/regions';
 import CalendarTile from '../society/CalendarTile';
 import RegionBadge from '../ui/RegionBadge';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { COMMON_RADIUS, COLOR_BLACK, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 export const rallyHero = (rally: Rally) =>
@@ -34,6 +35,7 @@ export default function RallyCard({ rally, onPress, style }: {
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const hero = rallyHero(rally);
   // 16/9 until the photo reports its shape, and for rallies without one.
   const { ratio, onAspectRatio } = useNaturalRatio(16 / 9);
@@ -68,9 +70,9 @@ export default function RallyCard({ rally, onPress, style }: {
         {(region || rally.slots_available != null) && (
           <View style={styles.foot}>
             {region ? (
-              <View style={styles.region}>
-                <RegionBadge region={rally.region} size={18} backdrop={false} land="rgba(255,255,255,0.35)" />
-                <Text style={styles.regionText} numberOfLines={1}>{region}</Text>
+              <View style={[styles.region, { backgroundColor: p.faint }]}>
+                <RegionBadge region={rally.region} size={18} backdrop={false} land={p.name === 'dark' ? 'rgba(255,255,255,0.35)' : p.dim} />
+                <Text style={[styles.regionText, { color: p.ink }]} numberOfLines={1}>{region}</Text>
               </View>
             ) : null}
             {rally.slots_available != null && (
@@ -106,7 +108,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingLeft: 8, paddingRight: 10, paddingVertical: 5, borderRadius: PILL_RADIUS,
-    backgroundColor: 'rgba(255,255,255,0.1)',
   },
-  regionText:   { fontSize: 12, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  regionText:   { fontSize: 12, fontFamily: FONT_INTER.bold },
 });

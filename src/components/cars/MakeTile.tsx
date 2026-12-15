@@ -3,16 +3,14 @@ import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } fr
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { Car } from 'lucide-react-native';
+import { makeStyles, usePalette } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { imageUrl } from '../../utils/image';
 import {
   COMMON_RADIUS,
   COLOR_GRAY_38,
   COLOR_GRAY_208,
-  COLOR_GRAY_46,
-  COLOR_GRAY_64,
   COLOR_WHITE,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -63,6 +61,8 @@ export default function MakeTile({ name, subtitle, photos, count, countLabel, on
    */
   compact?: boolean;
 }) {
+  const p = usePalette();
+  const styles = useStyles();
   const colors = useColors();
   const shots = (photos ?? []).slice(0, 3).map((f) => imageUrl(f, 'small')).filter((u): u is string => !!u);
   // The slices are laid out in points, so they wait for the panel's width.
@@ -79,7 +79,7 @@ export default function MakeTile({ name, subtitle, photos, count, countLabel, on
       <View style={[styles.photos, { height: photoHeight }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {shots.length === 0 ? (
           <View style={[styles.photo, styles.blank]}>
-            <Car size={26} color={COLOR_GRAY_64} />
+            <Car size={26} color={p.dim} />
           </View>
         ) : shots.length === 1 ? (
           <Image source={{ uri: shots[0] }} style={styles.photo} contentFit="cover" transition={150} />
@@ -164,12 +164,12 @@ export default function MakeTile({ name, subtitle, photos, count, countLabel, on
 /** The tiles' tint — see the monotone layer. */
 const TILE_TINT = COLOR_GRAY_38;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   card: {
     // No border; a step lighter than the page instead — lighter than the
     // make page's own grey (#1A1A1A) too, so the tile has an edge on it.
     borderRadius: COMMON_RADIUS,
-    backgroundColor: COLOR_GRAY_38,
+    backgroundColor: p.card,
     // No padding: the photos run to the card's edges, and the clip gives them
     // its top corners. The name brings its own.
     gap: 8, overflow: 'hidden',
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     height: PHOTO_H, width: '100%', overflow: 'hidden',
     borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS,
   },
-  photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: COLOR_DARK_GREY },
+  photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: p.card },
   slice: { position: 'absolute', top: 0, height: PHOTO_H, overflow: 'hidden' },
   // Every slice before the last sits above the next (zIndex) and casts a soft
   // shadow forward over it, so the first photo reads as the top of the stack.
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   // photos. At part strength, so a little of each photo's own color survives.
   sliceMono: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, mixBlendMode: 'color', opacity: 0.35, zIndex: 20 },
   sliceTint: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.10)', zIndex: 21 },
-  sliceImage: { position: 'absolute', top: 0, height: PHOTO_H, backgroundColor: COLOR_DARK_GREY },
+  sliceImage: { position: 'absolute', top: 0, height: PHOTO_H, backgroundColor: p.card },
   blank: { alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 8, right: 8, zIndex: 10 },
   badgeLeft: { position: 'absolute', top: 8, left: 8, zIndex: 10 },
@@ -206,10 +206,10 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 11.5, fontFamily: FONT_INTER.semibold, marginTop: 1 },
   countBubble: {
     minWidth: 28, height: 28, borderRadius: 14, paddingHorizontal: 8,
-    backgroundColor: COLOR_GRAY_46,
+    backgroundColor: p.line,
     alignItems: 'center', justifyContent: 'center',
   },
-  countText: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
+  countText: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: p.ink },
   // On the photo: dark enough to read over any picture.
   // The car and the number, a size up from the name row's bubble.
   countOnPhoto: {
@@ -218,5 +218,5 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.6)',
     alignItems: 'center', justifyContent: 'center',
   },
-  countOnPhotoText: { fontSize: 14 },
-});
+  countOnPhotoText: { fontSize: 14, color: COLOR_WHITE },
+}));

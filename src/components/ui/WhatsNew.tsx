@@ -9,12 +9,11 @@ import { latestChangelog, changelogBefore, EARLIEST_SHOWN, type ChangelogEntry }
 import {
   COMMON_RADIUS,
   PILL_RADIUS,
-  COLOR_DARK_GREY,
-  COLOR_GRAY_60,
   COLOR_WHITE,
   SURFACE_BLACK,
-  PANE_BG,
 } from '../../constants/config';
+import { makeStyles, usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { FONT_INTER, FONT_MONO, monoWeight } from '../../constants/fonts';
 
 /**
@@ -33,13 +32,11 @@ export const OUTLINE_W = PixelRatio.roundToNearestPixel(1.5);
 /** The gradient's edge — heavier than a white one, so its colours read at all. */
 const GRADIENT_W = PixelRatio.roundToNearestPixel(2.5);
 
-/** Sheet colours, on SharedModal's pane ground. */
-const TEXT_HI = COLOR_WHITE;
-const TEXT_MID = 'rgba(255,255,255,0.72)';
-const TEXT_FAINT = 'rgba(255,255,255,0.45)';
-/** Rules in solid greys rather than white at low alpha. */
-const DIVIDER = COLOR_DARK_GREY;
-const DIVIDER_STRONG = COLOR_GRAY_60;
+/*
+ * Sheet colours, on SharedModal's pane ground, come from the theme (in
+ * useStyles): the ink at full, 72% and 45%, and rules in the theme's solid
+ * line and field-edge greys rather than ink at low alpha.
+ */
 
 /**
  * "What's new in 1.42", at the foot of the menu, and the panel it opens.
@@ -54,14 +51,21 @@ const DIVIDER_STRONG = COLOR_GRAY_60;
  * the button is at the foot of the menu, the version is in its label, and a
  * dot that everybody sees once and then has to dismiss was a chore, not a cue.
  */
-export default function WhatsNewButton({ outline = false, style }: {
+export default function WhatsNewButton({ outline = false, style, render }: {
   /**
    * Outlined, the app's gradient as its border and white words on the
    * menu's ground — half of the menu's two-up row under Dashboard & Settings.
    */
   outline?: boolean;
   style?: StyleProp<ViewStyle>;
+  /**
+   * Draw the control yourself — a row in the menu's grouped list — given what
+   * opens the notes and the version they're for. The sheet comes with it.
+   */
+  render?: (open: () => void, version: string) => React.ReactNode;
 } = {}) {
+  const styles = useStyles();
+  const p = usePalette();
   const latest = latestChangelog(APP_VERSION);
   const [open, setOpen] = useState(false);
   if (!latest) return null;
@@ -75,6 +79,10 @@ export default function WhatsNewButton({ outline = false, style }: {
       entry={entry}
     />
   );
+
+  if (render) {
+    return <>{render(() => setOpen(true), version)}{sheet}</>;
+  }
 
   if (outline) {
     return (
@@ -90,7 +98,7 @@ export default function WhatsNewButton({ outline = false, style }: {
               border's width — so only a gradient edge shows. */}
           <OrsGradient />
           <View style={styles.outlineInner}>
-            <Sparkles size={16} color={COLOR_WHITE} strokeWidth={2.2} />
+            <Sparkles size={16} color={p.ink} strokeWidth={2.2} />
             <Text style={styles.outlineLabel} numberOfLines={1}>What's new</Text>
           </View>
         </TouchableOpacity>
@@ -132,6 +140,7 @@ export default function WhatsNewButton({ outline = false, style }: {
  * panel's badge and the menu's button read as the same object.
  */
 function VersionPill({ version }: { version: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.versionPill}>
       {/* The app's gradient (ORS_GRADIENT), the version in black over it. */}
@@ -143,6 +152,7 @@ function VersionPill({ version }: { version: string }) {
 
 /** One version's notes — one section per category, in the order the data lists them. */
 function VersionNotes({ entry }: { entry: ChangelogEntry }) {
+  const styles = useStyles();
   return (
     <>
       {entry.groups.map((group, gi) => (
@@ -179,6 +189,7 @@ function WhatsNewSheet({ visible, onClose, version, entry }: {
   version: string;
   entry: ChangelogEntry;
 }) {
+  const styles = useStyles();
   const earlier = changelogBefore(version);
   return (
     <SharedModal
@@ -224,7 +235,13 @@ function WhatsNewSheet({ visible, onClose, version, entry }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => {
+  const TEXT_HI = p.ink;
+  const TEXT_MID = withAlpha(p.ink, 0.72);
+  const TEXT_FAINT = withAlpha(p.ink, 0.45);
+  const DIVIDER = p.line;
+  const DIVIDER_STRONG = p.fieldEdge;
+  return StyleSheet.create({
   btn: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     // The menu's slabs' height (NavDrawer's SLAB_H), so it reads as one of them.
@@ -240,9 +257,9 @@ const styles = StyleSheet.create({
   outlineBtn: { minHeight: 48, borderRadius: COMMON_RADIUS, padding: GRADIENT_W, overflow: 'hidden' },
   outlineInner: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 10, borderRadius: COMMON_RADIUS - GRADIENT_W, backgroundColor: PANE_BG,
+    paddingHorizontal: 10, borderRadius: COMMON_RADIUS - GRADIENT_W, backgroundColor: p.page,
   },
-  outlineLabel: { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  outlineLabel: { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold, color: p.ink },
   btnLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: BTN_FG },
 
   // At the top of the scroll, ahead of the latest release's date and notes.
@@ -284,7 +301,7 @@ const styles = StyleSheet.create({
     // Aligned with the middle of the first line rather than its top, which is
     // where the eye reads a marker as belonging to the line.
     width: 10, height: 1, marginTop: 9,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: withAlpha(p.ink, 0.3),
   },
   itemText: { flex: 1, fontFamily: FONT_MONO, fontWeight: monoWeight(), fontSize: 14, lineHeight: 20, color: TEXT_MID },
 
@@ -311,4 +328,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: DIVIDER,
     fontFamily: FONT_MONO, fontWeight: monoWeight(), fontSize: 12, color: TEXT_FAINT,
   },
+  });
 });

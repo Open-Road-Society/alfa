@@ -25,6 +25,214 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '2.25': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Header',
+        items: [
+          'The tabs run edge to edge, with no box behind them.',
+          'The first tab lines up with the logo.',
+          'The selected tab has a soft outline.',
+          'Tabs show words, not icons. The first tab says Home. PRO keeps its wheel.',
+          'The garage button is a garage door.',
+          'The logo, search, garage and menu buttons have no shadow.',
+          'The grey fade behind the header only shows once you scroll.',
+          'PRO moved to the new bar at the bottom.',
+          'Your photo moved to the bar at the bottom.',
+          'Tapping a tab gives a small buzz.',
+          'The header hides as you scroll on profiles, cars, makes and models.',
+        ],
+      },
+      {
+        title: 'Feed',
+        items: [
+          'Posts, groups and Daily Games line up with the logo.',
+          'More space between cards.',
+          'Post cards have a smaller photo of the poster. The time and ... sit at the top.',
+          'The dark shading on photos is lighter.',
+          'Garage cards show the year, make and model under the photo, with the car\'s labels beside them.',
+          'Card corners are a little smaller.',
+          'The Daily Games date sits next to the title.',
+          'Daily Games cards show scores in small green or yellow pills.',
+          'Hard car games show a 🌶️.',
+          'Daily Games cards have a bigger photo and no username.',
+          "Routes and photo spots show up even if they're older than a month.",
+        ],
+      },
+      {
+        title: 'Pro',
+        items: [
+          'The PRO page has a photo at the top.',
+          'Pro video cards have no red border and a smaller play button.',
+          'The Pro wheel on profile photos is smaller.',
+          'The PRO page has its own tabs. The house goes back to the feed.',
+          'Pro Home is picked when you open PRO.',
+          'Every PRO page shows the photo, with a dark fade at the top.',
+          'Each PRO page has a big title.',
+          'Section titles on Pro Home are white, with no icon.',
+          'In Marketplace, Add listing sits next to the title.',
+          'The For sale and Want ads buttons are gone.',
+        ],
+      },
+      {
+        title: 'Profiles',
+        items: [
+          'The follower buttons are now small icons by the name.',
+          'The people icon opens your Followers and Following.',
+          'The share icon shares the profile.',
+          'The member number is the same size as the Pro wheel.',
+          'Everything lines up on one edge.',
+          'A new Info tab comes first. It has the bio, links, map and followers.',
+          'The tabs sit under the photo.',
+          'Edit profile is gone. The cog on the banner opens Settings.',
+          'Section titles are bigger. View all is grey.',
+          'Sections have no add buttons.',
+        ],
+      },
+      {
+        title: 'Menu',
+        items: [
+          'The menu is grouped into cards, like Settings.',
+          'Messages, Notices, Alerts and My Events sit together in one card.',
+          'Pro members get a Pro section with each Pro page.',
+          'The Notices count stops at 10+.',
+          'Counts in the rows are light grey.',
+        ],
+      },
+      {
+        title: 'Car tasks',
+        items: [
+          'Tasks have a new look.',
+          'Each section has a + Add button.',
+          'Finished tasks stay where they are, greyed out.',
+          'Use the ... on a section to archive its finished tasks.',
+          'Priority tags are softer. Medium is yellow.',
+          'Long task names end in ... instead of pushing the tag off.',
+          'The add task window has a new layout.',
+          'Finishing a task gives a small buzz.',
+        ],
+      },
+      {
+        title: 'Light theme',
+        items: [
+          'The car page banner fades to white.',
+          'Pop-up windows sit on a light grey background.',
+          'Profile and New at the bottom are white.',
+        ],
+      },
+      {
+        title: 'Other',
+        items: [
+          'Likes and comments tabs have no icons.',
+          'The Christmas tree sits closer to Free PRO.',
+        ],
+      },
+      {
+        title: 'Bottom bar',
+        items: [
+          'A new bar at the bottom has PRO, Profile and New.',
+          'PRO is red. Profile shows your photo. New has a +.',
+          'Tapping a button gives a small buzz.',
+        ],
+      },
+      {
+        title: 'Cars',
+        items: [
+          'Cars can have a banner photo.',
+          'Owners add one from the cog menu or the Add banner button.',
+          'Cars with no banner show a blurred photo.',
+          "The tabs sit under the car's name. Info comes first.",
+          'Info has the photos, owners, description and specs.',
+          "Likes, comments and followers sit in a row under the car's labels.",
+          'On your car, Tasks, Add and Options sit together under the photos.',
+          'Sections have no add buttons. View all is grey.',
+          'The comments window looks like the one on posts.',
+        ],
+      },
+    ],
+  },
+  '2.24': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Appearance',
+        items: [
+          'There is a light theme.',
+          'Choose Dark, Light or System in Settings or on the dashboard.',
+          'System follows your phone\'s setting.',
+          'The choice is saved to your account, so the website uses it too.',
+        ],
+      },
+      {
+        title: 'Groups',
+        items: [
+          'Group cards show the title under the photo, up to two lines.',
+          'Group cards show the member count and location at the bottom of the photo.',
+          'Group cards no longer show a description.',
+          'My Groups cards use the group photo instead of the banner.',
+          'My Groups cards are all the same height.',
+          'Discussions and other group items have a comment box.',
+        ],
+      },
+      {
+        title: 'Feed',
+        items: [
+          'Group posts show the group photo at the top and say who posted in which group.',
+          'Group posts no longer show a group tag.',
+          'The feed settings button is aligned right.',
+        ],
+      },
+      {
+        title: 'Likes and comments',
+        items: [
+          'Tapping a liked heart no longer unlikes. Use the ... button next to it.',
+          'More space between the comment icon and its count.',
+          'The bookmark count is to the left of its icon.',
+        ],
+      },
+      {
+        title: 'Bookmarks',
+        items: [
+          'Group posts in the feed can be bookmarked.',
+          'Bookmarks has Spotted, Listings, Groups and Marketplace Finds tabs when you have bookmarks of those.',
+        ],
+      },
+      {
+        title: 'Marketplace finds',
+        items: [
+          'The View listing button no longer overlaps the text around it.',
+        ],
+      },
+      {
+        title: 'Cars',
+        items: [
+          'Cars with a co-owner show both owners.',
+          'Model and generation tiles show the same car count as their pages.',
+        ],
+      },
+      {
+        title: 'Menu',
+        items: [
+          'Added My Groups, My Bookmarks and My Tasks (Pro).',
+          'Removed Groups, Photography and Car Tasks.',
+          'My Groups lists each group as a row.',
+          'Counts are white.',
+          'The PRO badge is red.',
+        ],
+      },
+      {
+        title: 'Other',
+        items: [
+          'The notification count is white.',
+          'Main tabs have larger icons and lighter labels.',
+          'Small tabs and Pro tabs have more space around each tab.',
+          'Photo card titles are smaller and lighter.',
+          'Slide-up panes scroll to the bottom of the screen.',
+        ],
+      },
+    ],
+  },
   '2.23': {
     date: 'December 2026',
     groups: [

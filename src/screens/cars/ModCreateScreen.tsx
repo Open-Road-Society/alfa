@@ -11,7 +11,7 @@ import { uploadFile } from '../../utils/upload';
 import { X, Plus, Car as CarIcon } from 'lucide-react-native';
 import { useCreateModMutation, useGetCarQuery } from '../../api/apiService';
 import SharedButton from '../../components/ui/SharedButton';
-import { TextField } from 'gandini';
+import { TextField, usePalette } from 'gandini';
 import SubTabs from '../../components/ui/SubTabs';
 import { useColors } from '../../hooks/useColors';
 import { MOD_TYPES } from '../../constants/carTypes';
@@ -20,7 +20,7 @@ import type { AppScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import PhotoPickerField from '../../components/ui/PhotoPickerField';
 import { FONT_INTER } from '../../constants/fonts';
-import { COLOR_WHITE, PANE_BG } from '../../constants/config';
+import { COLOR_WHITE } from '../../constants/config';
 import { alertPermissionDenied } from '../../utils/permissionAlert';
 
 type ImageAsset = { uri: string; name: string; type: string };
@@ -28,6 +28,7 @@ type ImageAsset = { uri: string; name: string; type: string };
 export default function ModCreateScreen({ navigation, route }: AppScreenProps<'ModCreate'>) {
   const { carId, carTitle } = route.params;
   const c = useColors();
+  const p = usePalette();
   // For the heading's "for" line: the car's photo, and its name when the
   // caller didn't pass one.
   const { data: car } = useGetCarQuery(carId, { skip: !carId });
@@ -108,7 +109,7 @@ export default function ModCreateScreen({ navigation, route }: AppScreenProps<'M
     // Its own heading rather than the navigator's bar — which centres its
     // title, paints a band of colour, and has no room for which car this is.
     // The panes' grey, a step up from the app's ground: a form laid over it.
-    <SafeAreaView style={[ss.fill, { backgroundColor: PANE_BG }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[ss.fill, { backgroundColor: p.page }]} edges={['top', 'bottom']}>
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text style={[styles.heading, { color: c.fg }]}>Add Mod</Text>

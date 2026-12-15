@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Pressable, Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useLayout } from 'gandini';
-import { PANE_BG, PANE_SCRIM, PANE_OPEN_MS, PANE_OPEN_OVERSHOOT } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { PANE_OPEN_MS, PANE_OPEN_OVERSHOOT } from '../../constants/config';
 
 /** How long the sheet takes to go back down, and the wash to fade. */
 const CLOSE_MS = 240;
@@ -16,7 +17,7 @@ const SCRIM_OUT_MS = 200;
  * and the sheet stays mounted until it has gone.
  *
  * The caller draws the sheet's own content and passes its look as
- * `sheetStyle` — corners, padding, a height; the ground is PANE_BG unless it
+ * `sheetStyle` — corners, padding, a height; the ground is the theme's page (PANE_BG on dark) unless it
  * says otherwise. A tap on the wash calls `onClose`.
  */
 export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, children }: {
@@ -32,6 +33,7 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
   // lifting a little into place.
   const { height: screenH, isPhone, column } = useLayout();
   const modal = !isPhone;
+  const p = usePalette();
   // Live, so it still starts and ends off-screen after a rotation or resize.
   const offscreen = modal ? MODAL_LIFT : screenH;
   const slideY = useRef(new Animated.Value(offscreen)).current;
@@ -63,11 +65,11 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
 
   if (!rendered) return null;
 
-  const ground = (StyleSheet.flatten(sheetStyle)?.backgroundColor as string | undefined) ?? PANE_BG;
+  const ground = (StyleSheet.flatten(sheetStyle)?.backgroundColor as string | undefined) ?? p.page;
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: PANE_SCRIM, opacity: scrim }]} pointerEvents="none" />
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim, opacity: scrim }]} pointerEvents="none" />
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       <View style={[styles.stack, modal && styles.stackModal]} pointerEvents="box-none">
         {/* The sheet's own colour under its foot, shown only while the
@@ -80,7 +82,7 @@ export default function SlideSheet({ visible, onClose, onDismissed, sheetStyle, 
         />
         )}
         <Animated.View style={[
-          { backgroundColor: PANE_BG },
+          { backgroundColor: p.page },
           sheetStyle,
           modal && [styles.sheetModal, { width: Math.min(column, MODAL_MAX_W), opacity: scrim }],
           { transform: [{ translateY: slideY }] },

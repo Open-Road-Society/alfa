@@ -3,10 +3,10 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import { Text } from '../../../theme/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import SharedModal, { PANE_GRABBER_H, PANE_GUTTER } from '../../ui/SharedModal';
-import { Tabs } from 'gandini';
+import { Tabs, usePalette } from 'gandini';
 import EventGridCard from '../../society/EventGridCard';
 import { categoryFor } from '../../../constants/eventTypes';
-import { COLOR_WHITE, PANE_BG } from '../../../constants/config';
+import { withAlpha } from '../../../theme/colors';
 import { FONT_INTER } from '../../../constants/fonts';
 import { ss } from '../../../styles/shared';
 import type { SocietyEvent } from '../../../types/api';
@@ -25,6 +25,7 @@ export default function EventDaySheet({ day, onClose, onOpenEvent }: {
   onClose: () => void;
   onOpenEvent: (event: SocietyEvent) => void;
 }) {
+  const p = usePalette();
   const [pendingEvent, setPendingEvent] = useState<SocietyEvent | null>(null);
   /** The category tab; null is All. */
   const [category, setCategory] = useState<string | null>(null);
@@ -89,12 +90,12 @@ export default function EventDaySheet({ day, onClose, onOpenEvent }: {
         {/* The day and its tabs float over the list, fading to clear below. */}
         <View style={styles.head} onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
           <LinearGradient
-            colors={[PANE_BG, PANE_BG, `${PANE_BG}00`]}
+            colors={[p.page, p.page, withAlpha(p.page, 0)]}
             locations={[0, 0.6, 1]}
             style={styles.headFade}
             pointerEvents="none"
           />
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: p.ink }]} numberOfLines={1}>
             {shownDay ? shownDay.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''}
           </Text>
           {categories.length > 1 && (
@@ -121,5 +122,6 @@ const styles = StyleSheet.create({
   head: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: PANE_GRABBER_H, gap: 10 },
   headFade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: -DAY_HEAD_FADE },
   // The pane title's look (SharedModal's).
-  title: { fontSize: 17, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, paddingHorizontal: PANE_GUTTER },
+  title: { fontSize: 17, fontFamily: FONT_INTER.bold, paddingHorizontal
+: PANE_GUTTER },
 });

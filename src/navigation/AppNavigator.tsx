@@ -4,16 +4,21 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { X } from 'lucide-react-native';
 import type { AppStackParamList } from './types';
 import MainTabNavigator from './MainTabNavigator';
-import { colors } from '../constants/colors';
-import { COLOR_WHITE, COLOR_DARK_GREY, PANE_BG } from '../constants/config';
+import { COLOR_WHITE } from '../constants/config';
+import { usePalette } from 'gandini';
 
-const MODAL_HEADER_BG = COLOR_DARK_GREY;
+/*
+ * A modal's title bar sits on the theme's card (COLOR_DARK_GREY on dark), in
+ * its ink — read from the palette in AppNavigator.
+ */
 
-function CloseButton({ onPress }: { onPress: () => void }) {
+/** `color` overrides the theme's ink — for a bar on a brand fill (Diecast's blue). */
+function CloseButton({ onPress, color }: { onPress: () => void; color?: string }) {
+  const p = usePalette();
   return (
     <TouchableOpacity onPress={onPress} hitSlop={10}>
       <View style={{ width: 30, height: 30, borderRadius: 15, marginLeft: 2, alignItems: 'center', justifyContent: 'center' }}>
-        <X size={22} color={COLOR_WHITE} />
+        <X size={22} color={color ?? p.ink} />
       </View>
     </TouchableOpacity>
   );
@@ -31,8 +36,8 @@ function CloseButton({ onPress }: { onPress: () => void }) {
  * can set `hidesSharedBackground`. It's iOS-only by design; Android ignores it
  * and falls through to `headerRight` below.
  */
-function closeButtonOptions(navigation: { goBack: () => void }) {
-  const element = <CloseButton onPress={() => navigation.goBack()} />;
+function closeButtonOptions(navigation: { goBack: () => void }, color?: string) {
+  const element = <CloseButton onPress={() => navigation.goBack()} color={color} />;
   return {
     headerRight: () => element,
     unstable_headerRightItems: () => [
@@ -106,11 +111,13 @@ import { FONT_INTER } from '../constants/fonts'
 const Stack = createNativeStackNavigator<AppStackParamList>();
 
 export default function AppNavigator() {
-  const headerBg = colors.brgDark;
+  const p = usePalette();
+  // The sunk ground (the old brgDark), in the theme's ink.
+  const headerBg = p.sunk;
 
   const headerOptions = {
     headerStyle: { backgroundColor: headerBg },
-    headerTintColor: COLOR_WHITE as string,
+    headerTintColor: p.ink as string,
     headerTitleStyle: { fontFamily: FONT_INTER.bold },
     headerBackTitle: '',
   };
@@ -127,14 +134,14 @@ export default function AppNavigator() {
       <Stack.Screen
         name="Notifications"
         component={NotificationsScreen}
-        options={({ navigation }) => ({ headerShown: true, title: 'Notifications', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        options={({ navigation }) => ({ headerShown: true, title: 'Notifications', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: p.card }, headerTintColor: p.ink, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
       />
       <Stack.Screen
         name="Messages"
         component={MessagesScreen}
         // The standard pane's look, drawn by the screen: no header, no close X —
         // its grabber closes it, and the sheet swipes down on iOS.
-        options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: PANE_BG } }}
+        options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: p.page } }}
       />
       <Stack.Screen
         name="Create"
@@ -181,12 +188,12 @@ export default function AppNavigator() {
       <Stack.Screen
         name="RouteSave"
         component={RouteSaveScreen}
-        options={{ headerShown: true, title: 'Save Route', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '' }}
+        options={{ headerShown: true, title: 'Save Route', headerStyle: { backgroundColor: p.card }, headerTintColor: p.ink, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '' }}
       />
       <Stack.Screen
         name="DiecastCreate"
         component={DiecastCreateScreen}
-        options={({ navigation }) => ({ headerShown: true, title: 'Diecast Listing', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: DIECAST_BLUE }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        options={({ navigation }) => ({ headerShown: true, title: 'Diecast Listing', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: DIECAST_BLUE }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation, COLOR_WHITE) })}
       />
       <Stack.Screen
         name="CarCreate"
@@ -211,12 +218,12 @@ export default function AppNavigator() {
       <Stack.Screen
         name="CreateList"
         component={CreateListScreen}
-        options={({ navigation }) => ({ headerShown: true, title: 'New List', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        options={({ navigation }) => ({ headerShown: true, title: 'New List', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: p.card }, headerTintColor: p.ink, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
       />
       <Stack.Screen
         name="EventCreate"
         component={EventCreateScreen}
-        options={({ navigation }) => ({ headerShown: true, title: 'Create Event', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        options={({ navigation }) => ({ headerShown: true, title: 'Create Event', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: p.card }, headerTintColor: p.ink, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
       />
 
       {/* ── Full-screen camera/viewer flows ───────────────────────────────── */}
@@ -245,7 +252,7 @@ export default function AppNavigator() {
       <Stack.Screen
         name="MarketplaceMessages"
         component={MarketplaceMessagesScreen}
-        options={({ navigation }) => ({ headerShown: true, title: 'Marketplace', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        options={({ navigation }) => ({ headerShown: true, title: 'Marketplace', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: p.card }, headerTintColor: p.ink, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
       />
       <Stack.Screen
         name="MarketplaceThread"
@@ -344,7 +351,7 @@ export default function AppNavigator() {
       <Stack.Screen
         name="SocietyEventCreate"
         component={SocietyEventCreateScreen}
-        options={({ navigation, route }) => ({ headerShown: true, title: (route.params as any)?.eventId ? 'Edit Event' : 'New Event', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        options={({ navigation, route }) => ({ headerShown: true, title: (route.params as any)?.eventId ? 'Edit Event' : 'New Event', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: p.card }, headerTintColor: p.ink, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
       />
       <Stack.Screen
         name="Shop"
@@ -359,7 +366,7 @@ export default function AppNavigator() {
       <Stack.Screen
         name="PhotoSpotCreate"
         component={PhotoSpotCreateScreen}
-        options={({ navigation }) => ({ headerShown: true, title: 'Pin a Spot', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: MODAL_HEADER_BG }, headerTintColor: COLOR_WHITE, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
+        options={({ navigation }) => ({ headerShown: true, title: 'Pin a Spot', presentation: 'modal', animation: 'slide_from_bottom', headerStyle: { backgroundColor: p.card }, headerTintColor: p.ink, headerTitleStyle: { fontFamily: FONT_INTER.bold }, headerBackTitle: '', ...closeButtonOptions(navigation) })}
       />
       <Stack.Screen
         name="CarTasks"

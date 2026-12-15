@@ -5,11 +5,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
-import { DAILY_GAMES, dayLabel, HARD_ACCENT, HARD_GROUND } from './game';
+import { makeStyles } from 'gandini';
+import { withAlpha } from '../../theme/colors';
+import { DAILY_GAMES, dayLabel, HARD_ACCENT, HARD_GROUND, HARD_GROUND_LIGHT } from './game';
 import { imageUrl } from '../../utils/image';
 import { useGetCarGameTodayQuery, useGetAuctionGameTodayQuery, useGetHardGameTodayQuery } from '../../api/apiService';
 import { colors as palette } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { DailyGameKind } from '../../types/games';
 
@@ -59,6 +61,7 @@ export default function DailyGameTiles({ title, titleNode, stacked = false, exce
    */
   replace?: boolean;
 }) {
+  const styles = useStyles();
   const navigation = useNavigation<any>();
   // The games' own today — shared with their screens and the status hooks.
   const car = useGetCarGameTodayQuery().data;
@@ -126,10 +129,10 @@ export default function DailyGameTiles({ title, titleNode, stacked = false, exce
                   ) : null}
                 </View>
                 <View style={styles.stackedWords}>
-                  <Text style={[styles.label, styles.labelStacked, t.hot && styles.labelHot]} numberOfLines={1}>{t.label}</Text>
+                  <Text style={[styles.label, styles.labelStacked, styles.labelOnCard, t.hot && styles.labelHot]} numberOfLines={1}>{t.label}</Text>
                   <Text style={styles.blurb} numberOfLines={2}>{t.blurb}</Text>
                 </View>
-                <ArrowRight size={22} color={t.hot ? HARD_ACCENT : COLOR_WHITE} strokeWidth={2.4} />
+                <ArrowRight size={22} color={t.hot ? HARD_ACCENT : styles.labelOnCard.color} strokeWidth={2.4} />
               </TouchableOpacity>
             ) : (
             <TouchableOpacity
@@ -158,36 +161,36 @@ export default function DailyGameTiles({ title, titleNode, stacked = false, exce
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   wrap: { gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   // The home shelves' heading (PostStrip's title), so Daily Games reads as one of them.
-  title: { flexShrink: 1, color: COLOR_WHITE, fontSize: 17, fontFamily: FONT_INTER.semibold },
+  title: { flexShrink: 1, color: p.ink, fontSize: 17, fontFamily: FONT_INTER.semibold },
   // The home feed's Played Today date pill.
   datePill: {
     height: 26, paddingHorizontal: 10, borderRadius: PILL_RADIUS, borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: withAlpha(p.ink, 0.2), backgroundColor: withAlpha(p.ink, 0.06),
     alignItems: 'center', justifyContent: 'center',
   },
-  dateText: { color: COLOR_WHITE, fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.bold },
+  dateText: { color: p.ink, fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.bold },
   grid: { flexDirection: 'row', gap: 10 },
   stack: { gap: 10 },
   tile: {
     flex: 1, aspectRatio: 2, borderRadius: COMMON_RADIUS, overflow: 'hidden',
-    backgroundColor: COLOR_DARK_GREY, justifyContent: 'flex-end',
+    backgroundColor: p.card, justifyContent: 'flex-end',
   },
   // Stacked: a full-width row, the picture a square at its left.
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 14, height: ROW_H, paddingRight: 16,
-    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY,
+    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: p.card,
   },
   // Guess the Car Hard: an ember ground.
-  rowHot: { backgroundColor: HARD_GROUND },
+  rowHot: { backgroundColor: p.name === 'light' ? HARD_GROUND_LIGHT : HARD_GROUND },
   tileHot: { borderWidth: 1.5, borderColor: HARD_ACCENT },
   labelHot: { color: HARD_ACCENT },
   // Flush left (the row's corners round it there); its own right corners match the row's.
   square: {
-    width: ROW_H, height: ROW_H, overflow: 'hidden', backgroundColor: COLOR_BLACK,
+    width: ROW_H, height: ROW_H, overflow: 'hidden', backgroundColor: p.sunk,
     borderTopRightRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS,
   },
   // Top left, in the Pro red.
@@ -201,6 +204,8 @@ const styles = StyleSheet.create({
   newTextStacked: { color: COLOR_WHITE },
   label: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold, paddingHorizontal: 10, paddingBottom: 9 },
   labelStacked: { fontSize: 19, paddingHorizontal: 0, paddingBottom: 0 },
+  // The stacked row's words sit on the card, not on a photo.
+  labelOnCard: { color: p.ink },
   stackedWords: { flex: 1, minWidth: 0, gap: 2 },
-  blurb: { color: 'rgba(255,255,255,0.8)', fontSize: 12.5, fontFamily: FONT_INTER.medium },
-});
+  blurb: { color: withAlpha(p.ink, 0.8), fontSize: 12.5, fontFamily: FONT_INTER.medium },
+}));

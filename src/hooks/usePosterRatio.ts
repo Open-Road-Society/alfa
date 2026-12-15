@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { setCapped } from '../utils/cappedMap';
 
 /** Landscape and portrait: the only two shapes a poster card takes. */
 export const LANDSCAPE = 4 / 3;
@@ -68,7 +69,7 @@ export function usePosterRatio(
     if (key) {
       if (settled.current === key) return;
       settled.current = key;
-      if (!SEEN.has(key)) SEEN.set(key, w / h);
+      if (!SEEN.has(key)) setCapped(SEEN, key, w / h);
     }
     const next = shapeOf(key ? SEEN.get(key)! : w / h);
     // A hair's difference isn't a new shape: keep the card where it is.

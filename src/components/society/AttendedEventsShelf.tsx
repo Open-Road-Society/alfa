@@ -1,5 +1,5 @@
 import React from 'react';
-import { SectionHeader } from 'gandini';
+import { SectionHeader, usePalette } from 'gandini';
 import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import RowEndSpacer from '../ui/RowEndSpacer';
@@ -8,16 +8,15 @@ import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
 import { categoryFor, eventCityState, formatEventDate } from '../../constants/eventTypes';
 import type { SocietyEvent } from '../../types/api';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_DARK_GREY } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 const CARD_WIDTH = 168;
 const CARD_GAP = 10;
-const ROW_PAD_LEFT = 16;
+/** The row's and title's inset: the page's one left edge (PAGE_EDGE), as PostStrip's. */
+const ROW_PAD_LEFT = PAGE_EDGE;
 const MEDIA_RATIO = 4 / 3;
-/** The profile shelves' card shade — see PostStrip and PhotoSpotShelf. */
-const CARD_BG = COLOR_DARK_GREY;
-
 /**
  * The events you've been to, as a shelf on your profile — the same shape as
  * the Photo spots shelf beside it: a card per date attended, latest first, each
@@ -32,6 +31,8 @@ export default function AttendedEventsShelf({ events, onEventPress }: {
   onEventPress: (event: SocietyEvent) => void;
 }) {
   const colors = useColors();
+  /** The profile shelves' card shade (p.card) — see PostStrip and PhotoSpotShelf. */
+  const p = usePalette();
   if (events.length === 0) return null;
 
   return (
@@ -54,14 +55,14 @@ export default function AttendedEventsShelf({ events, onEventPress }: {
           return (
             <TouchableOpacity
               key={`${event.internal_id}-${event.day ?? ''}`}
-              style={[styles.card, { borderColor: colors.borderDark }]}
+              style={[styles.card, { backgroundColor: p.card, borderColor: colors.borderDark }]}
               onPress={() => onEventPress(event)}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={event.title}
             >
               <View style={styles.imageWrap}>
-                <EventImage uri={firstGalleryUrl(event.gallery, 'small')} style={styles.image} />
+                <EventImage uri={firstGalleryUrl(event.gallery, 'small')} style={[styles.image, { backgroundColor: p.card }]} />
                 <View style={[styles.typeBadge, { backgroundColor: category.color }]}>
                   <Text style={styles.typeText} numberOfLines={1}>{category.label}</Text>
                 </View>
@@ -83,17 +84,17 @@ export default function AttendedEventsShelf({ events, onEventPress }: {
 
 const styles = StyleSheet.create({
   wrap: { paddingTop: 20 },
-  head: { paddingHorizontal: 16, paddingBottom: 10 },
+  head: { paddingHorizontal: PAGE_EDGE, paddingBottom: 10 },
   title: { fontSize: 17, fontFamily: FONT_INTER.bold },
 
   row:  { paddingLeft: ROW_PAD_LEFT, gap: CARD_GAP },
   card: {
     width: CARD_WIDTH, borderRadius: COMMON_RADIUS, overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth, backgroundColor: CARD_BG,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   // Rounded along its foot too, as the Photo spots cards are.
   imageWrap: { borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
-  image: { width: '100%', aspectRatio: MEDIA_RATIO, backgroundColor: COLOR_DARK_GREY },
+  image: { width: '100%', aspectRatio: MEDIA_RATIO },
   typeBadge: {
     position: 'absolute', left: 8, bottom: 8, maxWidth: CARD_WIDTH - 16,
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,

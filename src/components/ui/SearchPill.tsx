@@ -4,14 +4,16 @@ import { TextInput } from '../../theme/Text';
 import { Search, X } from 'lucide-react-native';
 import { COMPACT_FILTER_HEIGHT } from './FilterSummaryRow';
 import { useColors } from '../../hooks/useColors';
-import { PILL_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
  * The search field's edge: gandini's COLOR_FIELD_EDGE, which every filter
  * button beside it (FilterSummaryRow) has too, so the pair read as one row.
+ * Still exported for callers; the pill itself draws the theme's fieldEdge
+ * (the same #3C3C3C on the dark theme).
  */
-import { COLOR_FIELD_EDGE as SEARCH_PILL_BORDER } from 'gandini';
+import { COLOR_FIELD_EDGE as SEARCH_PILL_BORDER, usePalette } from 'gandini';
 export { SEARCH_PILL_BORDER };
 
 /**
@@ -33,11 +35,12 @@ export default function SearchPill({ value, onChangeText, onClear, style, ...inp
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  const p = usePalette();
   return (
-    <View style={[styles.pill, { backgroundColor: colors.inputBg }, style]}>
-      <Search size={16} color={COLOR_WHITE} strokeWidth={2.6} />
+    <View style={[styles.pill, { backgroundColor: colors.inputBg, borderColor: p.fieldEdge }, style]}>
+      <Search size={16} color={p.ink} strokeWidth={2.6} />
       <TextInput
-        style={styles.input}
+        style={[styles.input, { color: p.ink }]}
         value={value}
         onChangeText={onChangeText}
         placeholderTextColor={colors.placeholder}
@@ -47,7 +50,7 @@ export default function SearchPill({ value, onChangeText, onClear, style, ...inp
       />
       {onClear && value.length > 0 && (
         <TouchableOpacity onPress={onClear} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
-          <X size={15} color={COLOR_WHITE} strokeWidth={2.6} />
+          <X size={15} color={p.ink} strokeWidth={2.6} />
         </TouchableOpacity>
       )}
     </View>
@@ -59,11 +62,11 @@ const styles = StyleSheet.create({
     flex: 1, minWidth: 0, height: COMPACT_FILTER_HEIGHT,
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 14,
-    borderRadius: PILL_RADIUS, borderWidth: 1, borderColor: SEARCH_PILL_BORDER,
+    borderRadius: PILL_RADIUS, borderWidth: 1,
   },
   // The filter pill's words: 14, semibold, white.
   input: {
     flex: 1, padding: 0,
-    fontSize: 14, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE,
+    fontSize: 14, fontFamily: FONT_INTER.semibold,
   },
 });

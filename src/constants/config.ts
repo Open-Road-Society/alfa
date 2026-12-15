@@ -290,8 +290,8 @@ export const SHEET_RADIUS = 32;
  * inside are edged.
  */
 export { FORM_CARD_BG } from 'gandini/tokens';
-/** Its corners — rounder than the fields inside it, so a card reads as holding them. */
-export const FORM_CARD_RADIUS = 18;
+/** Its corners — every card's (COMMON_RADIUS), rounder than the fields inside it. */
+export const FORM_CARD_RADIUS = COMMON_RADIUS;
 /** The light grey wash behind every pane and summary while it's open — one for all of them. */
 export const PANE_SCRIM = 'rgba(100,100,100,0.55)';
 /** Behind the summary modal (SummaryModal): black at 90%. Panes keep PANE_SCRIM. */

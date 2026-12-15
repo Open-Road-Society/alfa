@@ -2,7 +2,7 @@ import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native';
 import MainTabs, { type MainTab } from './MainTabs';
-import { COLOR_BLACK, COLOR_DARK_GREY } from '../../constants/config';
+import { usePalette } from 'gandini';
 
 /** Side inset, matching the panel bodies under the tabs. */
 export const PANEL_TABS_INSET = 16;
@@ -31,14 +31,15 @@ export default function PanelTabs<K extends string>({
   iconOnly?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const p = usePalette();
   return (
     <MainTabs
       tabs={tabs}
       value={value}
       onChange={onChange}
       inset={PANEL_TABS_INSET}
-      trackColor={COLOR_BLACK}
-      thumbColor={COLOR_DARK_GREY}
+      trackColor={p.sunk}
+      thumbColor={p.card}
       iconOnly={iconOnly}
       pill
       plainCounts

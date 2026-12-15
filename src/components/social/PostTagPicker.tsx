@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Text } from '../../theme/Text';
-import { TextField, Dropdown } from 'gandini';
+import { TextField, Dropdown, usePalette } from 'gandini';
 import type { IconName } from 'gandini';
 import { useRoomAbove } from '../../keyboard/FormScrollView';
 import { useGetPhotoSpotsQuery } from '../../api/orsApi';
@@ -19,7 +19,7 @@ import { firstGalleryUrl, imageUrl, carHeroUrl } from '../../utils/image';
 import { useColors } from '../../hooks/useColors';
 import { useAppSelector } from '../../store/store';
 import { contrastText, useBrandColor } from '../../hooks/useBrandColor';
-import { PILL_RADIUS, COLOR_WHITE, COLOR_BLACK, FORM_RADIUS, INPUT_TEXT } from '../../constants/config';
+import { PILL_RADIUS, COLOR_WHITE, FORM_RADIUS, INPUT_TEXT } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { avatarColorFor, initialsFor } from '../../utils/avatarColor';
 
@@ -90,13 +90,14 @@ export function TagCardFrame({ title, Icon, count, accent, children }: {
   children: React.ReactNode;
 }) {
   const colors = useColors();
+  const p = usePalette();
   return (
     // A card per kind rather than three bands divided by hairlines: tagging a
     // person and tagging a car are separate jobs, and stacked rules made them
     // read as one long form you scroll through by accident.
     <View style={styles.row}>
       <View style={styles.rowHeader}>
-        <Icon size={15} color={COLOR_WHITE} />
+        <Icon size={15} color={p.ink} />
         <Text style={[styles.rowTitle, { color: colors.fg }]}>{title}</Text>
         {count > 0 && (
           <View style={[styles.countPill, { backgroundColor: accent }]}>
@@ -117,10 +118,12 @@ export function TagChip({ tag: t, accent, onPress, Icon }: {
   /** Drawn at the chip's left end when the tag has no picture — the location's pin. */
   Icon?: React.ComponentType<{ size?: number; color?: string }>;
 }) {
-  // A member's chip is black with white type; the others keep the accent.
+  // A member's chip is the sunk ground with ink type (black and white on the
+  // dark theme); the others keep the accent.
+  const p = usePalette();
   const isUser = t.kind === 'user';
-  const bg = isUser ? COLOR_BLACK : accent;
-  const onAccent = isUser ? COLOR_WHITE : contrastText(accent);
+  const bg = isUser ? p.sunk : accent;
+  const onAccent = isUser ? p.ink : contrastText(accent);
   return (
     <TouchableOpacity style={[styles.chip, { backgroundColor: bg }]} onPress={onPress} activeOpacity={0.8}>
       {/* The picture from the suggestion, carried onto the chip. */}
@@ -253,6 +256,7 @@ function SpotTagRow({ selected, onToggle, onCreate }: {
   onCreate?: (name: string) => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const accent = useBrandColor();
   const onAccent = contrastText(accent);
   const { data: previous } = useGetPreviouslyTaggedPhotoSpotsQuery();
@@ -278,7 +282,7 @@ function SpotTagRow({ selected, onToggle, onCreate }: {
   return (
     <View style={styles.row}>
       <View style={styles.rowHeader}>
-        <MapPin size={15} color={COLOR_WHITE} />
+        <MapPin size={15} color={p.ink} />
         <Text style={[styles.rowTitle, { color: colors.fg }]}>Tag Photo Spots</Text>
         {selected.length > 0 && (
           <View style={[styles.countPill, { backgroundColor: accent }]}>
@@ -334,6 +338,7 @@ function SpotTagRow({ selected, onToggle, onCreate }: {
 
 export default function PostTagPicker({ users, cars, events, groups, spots, onCreateSpot, showGarage = true, onToggle }: Props) {
   const colors = useColors();
+  const p = usePalette();
   // One colour for every kind of tag: the chips name the kind by their
   // picture and their row, not by a colour each.
   const brand = useBrandColor();
@@ -373,7 +378,7 @@ export default function PostTagPicker({ users, cars, events, groups, spots, onCr
     image: imageUrl(u.gallery?.[0]?.filename ?? u.profilePicture, 'thumb'),
     // No photo: the tile is their colour, their initials white on it — the
     // whole tile, rather than an avatar's disc sat in a black one.
-    fallback: <Text style={styles.tileInitials}>{initialsFor({ firstName: u.firstName, lastName: u.lastName, username: u.username })}</Text>,
+    fallback: <Text style={[styles.tileInitials, { color: p.ink }]}>{initialsFor({ firstName: u.firstName, lastName: u.lastName, username: u.username })}</Text>,
     fallbackBg: u.avatarColor || avatarColorFor(u.user_id ?? u.username),
   }));
 
@@ -381,7 +386,7 @@ export default function PostTagPicker({ users, cars, events, groups, spots, onCr
 
   return (
     <View>
-      <View style={styles.hr} />
+      <View style={[styles.hr, { backgroundColor: p.edge }]} />
       <TagRow
         title="Tag People" placeholder="Search members…" Icon={UserIcon} accent={brand}
         query={userQ} onQuery={setUserQ} selected={users}
@@ -389,7 +394,7 @@ export default function PostTagPicker({ users, cars, events, groups, spots, onCr
         onToggle={onToggle}
         above={<TagCardStrip cards={userCards} selectedIds={users.map((t) => t.id)} onToggle={onToggle} bleed={ROW_PAD} />}
       />
-      <View style={styles.hr} />
+      <View style={[styles.hr, { backgroundColor: p.edge }]} />
       <TagRow
         title="Tag Cars"
         // The field is for cars that aren't yours; yours are the row above it.
@@ -402,14 +407,14 @@ export default function PostTagPicker({ users, cars, events, groups, spots, onCr
           ? <GarageCarStrip selectedIds={cars.map((c) => c.id)} onToggle={onToggle} bleed={ROW_PAD} />
           : undefined}
       />
-      <View style={styles.hr} />
+      <View style={[styles.hr, { backgroundColor: p.edge }]} />
       <TagRow
         title="Tag Events" placeholder="Search events…" Icon={Flag} accent={brand}
         query={eventQ} onQuery={setEventQ} selected={events}
         suggestions={(eventSearch?.events ?? []).map(toEvent)}
         onToggle={onToggle}
       />
-      <View style={styles.hr} />
+      <View style={[styles.hr, { backgroundColor: p.edge }]} />
       {groups && (
         <TagRow
           title="Tag Groups" placeholder="Search groups…" Icon={UsersIcon} accent={brand}
@@ -433,7 +438,7 @@ export const ROW_PAD = 12;
 const styles = StyleSheet.create({
   // A grey rule between the sections, edge to edge.
   // Pulls the next section up a little: less room between the rule and its title.
-  hr: { height: 1, marginTop: 12, marginBottom: -10, backgroundColor: 'rgba(255,255,255,0.22)' },
+  hr: { height: 1, marginTop: 12, marginBottom: -10 },
   // Full width, straight on the form's ground: no card, no margin of its own.
   row: {
     marginTop: 12,
@@ -468,5 +473,5 @@ const styles = StyleSheet.create({
   searchWrap:   { zIndex: 20, elevation: 20 },
   suggestHeader:{ fontSize: 11, fontFamily: FONT_INTER.bold, textTransform: 'uppercase', letterSpacing: 0.4, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
 
-  tileInitials: { fontSize: 24, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, letterSpacing: 0.5 },
+  tileInitials: { fontSize: 24, fontFamily: FONT_INTER.bold, letterSpacing: 0.5 },
 });

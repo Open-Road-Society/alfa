@@ -9,7 +9,7 @@ import SummaryModal, { summaryWideWidths, type SummaryOrigin } from '../ui/Summa
 import { Skeleton, SkeletonLine, FadeIn } from '../ui/Skeleton';
 import {
   useGetCarWithUserQuery,
-  useGetUserByIdQuery,
+  useGetUserCardQuery,
   useGetCarFollowerCountQuery,
   useGetCarFollowStatusQuery,
   useFollowCarMutation,
@@ -20,7 +20,7 @@ import { useColors } from '../../hooks/useColors';
 import { usePosterRatio } from '../../hooks/usePosterRatio';
 import type { CarPreview } from '../../utils/carPreview';
 import { stripHtml } from '../../utils/text';
-import { COMMON_RADIUS, COLOR_WHITE, COLOR_DARK_GREY, GUTTER } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_WHITE, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import CarActivitySummaryModal, { type CarActivityTab } from './CarActivitySummaryModal';
 import { GandiniGarageCarCard } from '../gandini/feedCards';
@@ -105,7 +105,7 @@ export default function CarSummaryModal({
   // A car can be shared. The payload carries the owner, but only an id for the
   // second person, so they need their own lookup — cached, and skipped
   // entirely on the cars that have nobody.
-  const { data: coowner } = useGetUserByIdQuery(car?.coowner_id ?? '', { skip: !car?.coowner_id });
+  const { data: coowner } = useGetUserCardQuery(car?.coowner_id ?? '', { skip: !car?.coowner_id });
   // A count tapped on the photo: the car's activity, opened over this panel
   // rather than after it — a second modal presented while the first is still
   // fading out freezes iOS. Forgotten when this panel closes.
@@ -208,7 +208,7 @@ export default function CarSummaryModal({
             accessibilityRole="button"
             accessibilityLabel={`Open ${title || preview?.title || 'the car'}`}
           >
-            <Image source={{ uri: heroUri! }} style={[StyleSheet.absoluteFill, styles.wideHero]} contentFit="cover" contentPosition="center" transition={0} />
+            <Image source={{ uri: heroUri! }} style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} contentFit="cover" contentPosition="center" transition={0} />
           </TouchableOpacity>
         ),
       } : undefined}
@@ -291,7 +291,7 @@ export default function CarSummaryModal({
         <View style={styles.scroll}>
           <View style={styles.heroWrap}>
             {preview?.hero ? (
-              <Image source={{ uri: preview.hero }} style={[styles.hero, { aspectRatio: heroRatio }]} contentFit="cover" contentPosition="center" transition={0} onLoad={onHeroLoad} />
+              <Image source={{ uri: preview.hero }} style={[styles.hero, { aspectRatio: heroRatio, backgroundColor: colors.card }]} contentFit="cover" contentPosition="center" transition={0} onLoad={onHeroLoad} />
             ) : (
               <Skeleton style={{ width: '100%', aspectRatio: heroRatio }} radius={0} />
             )}
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   heroWrap: { position: 'relative', borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
   // The ratio comes from the photo — see usePosterRatio. A fixed 16:9 cropped
   // a portrait shot down to a letterbox, which on a car is usually the car.
-  hero:     { width: '100%', backgroundColor: COLOR_DARK_GREY },
+  hero:     { width: '100%' },
   // A little further in from the left than the panel's inset.
   // Clear of the counts down the photo's right.
   heroText: { position: 'absolute', left: 12, right: 12, bottom: 12, alignItems: 'flex-start', gap: 4 },
@@ -423,7 +423,6 @@ const styles = StyleSheet.create({
   body: { fontSize: 13, lineHeight: 19, paddingHorizontal: 16, paddingTop: 16 },
 
   // The tablet two-column layout.
-  wideHero: { backgroundColor: COLOR_DARK_GREY },
   wideHead: { paddingHorizontal: 16, paddingTop: 20, gap: 4 },
   wideTitle: { fontSize: 22, fontFamily: FONT_INTER.bold, letterSpacing: -0.3 },
   wideSub: { fontSize: 13, fontFamily: FONT_INTER.semibold },

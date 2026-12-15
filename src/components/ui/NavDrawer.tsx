@@ -5,11 +5,14 @@ import {
 import { Text } from '../../theme/Text';
 import { Image } from './AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
+import { makeStyles, usePalette, type Palette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import {
-  Car, Users, BookOpen, X, Calendar, ChevronRight, Store, UserRound, Bell, BellRing, Info, CalendarCheck, CheckSquare, Mail, LifeBuoy, Camera, UserPlus, Settings, Bug,
+  Car, Users, X, Calendar, ChevronRight, UserRound, Bell, BellRing, CalendarCheck, CheckSquare, Mail, Settings, Bookmark, Sparkles,
 
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LogOut } from 'lucide-react-native';
 import type { GrowOrigin } from './GrowPanel';
@@ -18,18 +21,20 @@ import { useAppSelector, useAppDispatch } from '../../store/store';
 import { useGetBadgesQuery, useGetMyEventsCountQuery } from '../../api/apiService';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import MyEventsSheet from '../society/MyEventsSheet';
+import MyGroupsSheet, { useMyGroupsCount } from '../groups/MyGroupsSheet';
+import BookmarksSheet, { useBookmarkCount } from '../cars/BookmarksSheet';
 import AllCarTasksSheet, { useAllCarTasksTally } from '../cars/AllCarTasksSheet';
-import { openNotificationsPanel } from './NotificationsBell';
+import { openNotificationsPanel, BADGE_MAX } from './NotificationsBell';
 import { useEventSheet } from '../../providers/EventSheetProvider';
 import { colors } from '../../constants/colors';
 import { InstagramIcon, DiscordIcon, YouTubeIcon } from './BrandIcons';
 import {
   CONFIG,
   COMMON_RADIUS,
-  PILL_RADIUS,
   COLOR_BLACK,
   COLOR_LOGO_CREAM,
-  COLOR_WHITE, SURFACE_BLACK, COLOR_ON_ALERT
+  COLOR_WHITE,
+  COLOR_LIGHT_GREY,
 } from '../../constants/config';
 import ProPage from '../pro/ProPage';
 import SharedModal, { PANE_GUTTER } from './SharedModal';
@@ -39,24 +44,35 @@ import ProfileSetupCard from '../members/ProfileSetupCard';
 import { CarCreateSheet } from '../../screens/garage/CarCreateScreen';
 import { SummaryTouchable, type SummaryOrigin } from './SummaryModal';
 import SteeringWheel from './SteeringWheel';
-import WhatsNewButton, { OUTLINE_W } from './WhatsNew';
+import WhatsNewButton from './WhatsNew';
 import FeedbackModal from './FeedbackModal';
-import OilSheen, { WARM_SHEEN_FILL } from './OilSheen';
 import { logout } from '../../store/authSlice';
 import { useIsPro } from '../../hooks/useBrandColor';
 import { ss } from '../../styles/shared';
 import type { AppStackParamList } from '../../navigation/types';
 import { FONT_INTER } from '../../constants/fonts'
-import { useCountBadge } from '../../hooks/useCountBadge';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
 /** How far the header's fade runs below its logo row. */
 const HEADER_FADE_H = 10;
-/** The header's fade: the panel's colour (PANE_BG, #121212) to clear. */
-const HEADER_FADE = ['rgba(18,18,18,0.96)', 'rgba(18,18,18,0.8)', 'rgba(18,18,18,0)'] as const;
-/** The inbox circles' diameter. */
-const CIRCLE = 52;
+/** The header's fade: the panel's colour (the theme's page — PANE_BG, #121212, on dark) to clear. */
+const headerFade = (page: string) =>
+  [withAlpha(page, 0.96), withAlpha(page, 0.8), withAlpha(page, 0)] as const;
+/**
+ * PRO's screens for the menu's Pro section: its landing, then PRO_SUBS
+ * (components/sections/pro) in the header's order. Listed here rather than
+ * imported — that module pulls in every PRO screen, which import the header,
+ * which imports this.
+ */
+const PRO_MENU: { label: string; sub?: string }[] = [
+  { label: 'Home' },
+  { label: 'Videos', sub: 'videos' },
+  { label: 'Games', sub: 'games' },
+  { label: 'Finds', sub: 'finds' },
+  { label: 'Marketplace', sub: 'market' },
+];
+
 
 /**
  * My Events — the events you've said you're interested in. Home went for good:
@@ -87,13 +103,18 @@ const SHOW_SHOP = true;
  * reading as a flat black box.
  */
 const PRO_GOLD  = colors.pro;
-const TEXT_HI   = COLOR_WHITE;
-const TEXT_MID  = 'rgba(255,255,255,0.6)';
-const TEXT_FAINT= 'rgba(255,255,255,0.45)';
-const TILE_BG   = 'rgba(255,255,255,0.07)';
-const CHIP_BG   = 'rgba(255,255,255,0.1)';
-/** The inbox circles and the main buttons — a well in the panel, darker than it. */
-const CIRCLE_BG = 'rgba(0,0,0,0.6)';
+/**
+ * The drawer's ink and washes, from the theme: on dark exactly the white and
+ * white-at-alpha they always were; on light the same steps of the dark ink.
+ */
+const drawerTones = (p: Palette) => ({
+  TEXT_HI:    p.ink,
+  TEXT_MID:   p.muted,
+  TEXT_FAINT: withAlpha(p.ink, 0.45),
+  CHIP_BG:    withAlpha(p.ink, 0.1),
+  /** The inbox circles and the main buttons — a well in the panel, darker than it. */
+  CIRCLE_BG:  withAlpha(p.sunk, 0.6),
+});
 /**
  * The wheel's own off-white, sampled from assets/logo.png.
  *
@@ -102,68 +123,78 @@ const CIRCLE_BG = 'rgba(0,0,0,0.6)';
  */
 const LOGO_CREAM = COLOR_LOGO_CREAM;
 
-/** Half-width tile — two per row, so the menu fits without scrolling. */
-function NavTile({ label, Icon, onPress, count, wide, flex, row, fill, color = COLOR_WHITE, bg }: {
-  label: string;
-  /** The tile's own fill, over the well's — the Pro red on the PRO tile. */
-  bg?: string;
-  /** The icon and label's colour — white, or black on the PRO tile's red. */
-  color?: string;
-  Icon: React.ComponentType<{ size: number; color: string }>;
-  onPress: () => void;
-  /** Unread count — a bubble in the corner when above zero (see useCountBadge). */
-  count?: number;
-  /** Fill the row instead of taking half of it. */
-  wide?: boolean;
-  /**
-   * Share of the row, for pairs that shouldn't split it evenly — 1 against 2
-   * gives a third and two thirds. Replaces the fixed half-width, so every tile
-   * in the row needs one.
-   */
-  flex?: number;
-  /** A tile in one of the sideways rows (NavSection): a fixed width. */
-  row?: boolean;
-  /** Half of a wrapping row, growing to the row's full width — the section grid. */
-  fill?: boolean;
+/**
+ * A titled group of rows on one rounded card — the Settings list's shape
+ * (SettingsScreen), so the menu reads as a calm list rather than a wall of
+ * tiles and outlined buttons in four different styles.
+ */
+function MenuGroup({ title, pro, children }: {
+  title?: string;
+  /** PRO's own heading: Pro red, bold, after the wheel. */
+  pro?: boolean;
+  children: React.ReactNode;
 }) {
-  const badge = useCountBadge();
+  const styles = useStyles();
+  // Each row after the first ruled off from the one above, as in Settings.
+  const rows = React.Children.toArray(children).filter(Boolean);
   return (
-    <TouchableOpacity
-      style={[
-        styles.navTile,
-        row && styles.navTileRow,
-        wide && styles.navTileWide,
-        flex != null && { width: undefined, flex },
-        fill && styles.navTileFill,
-        bg ? { backgroundColor: bg } : null,
-      ]}
-      onPress={onPress}
-      activeOpacity={0.75}
-    >
-      {/* Larger and white: the mark is how a tile is found at a glance, and at
-          mid grey it sat behind its own label. */}
-      <Icon size={row ? 17 : 24} color={color} />
-      <Text style={[styles.navTileLabel, row && styles.navTileLabelRow, { color }]} numberOfLines={1}>{label}</Text>
-      {/* Stacked, pinned to the corner — there's no end of the line for it.
-          Inline in a row tile, after the label. */}
-      {count != null && count > 0 && (
-        <View style={[styles.unreadPill, !row && styles.unreadPillCorner, { backgroundColor: badge.bg }]}>
-          <Text style={[styles.unreadPillText, { color: badge.fg }]}>
-            {count > 99 ? '99+' : count}
-          </Text>
+    <View style={styles.group}>
+      {title && pro ? (
+        <View style={styles.groupTitlePro}>
+          <SteeringWheel size={15} color={colors.pro} strokeWidth={2.4} />
+          <Text style={[styles.groupTitle, styles.groupTitleProText]}>{title}</Text>
         </View>
-      )}
-    </TouchableOpacity>
+      ) : title ? <Text style={styles.groupTitle}>{title}</Text> : null}
+      <View style={styles.groupCard}>
+        {rows.map((row, i) => (
+          <View key={i} style={i > 0 && styles.groupRule}>{row}</View>
+        ))}
+      </View>
+    </View>
   );
 }
 
-/** A titled group of small tiles, wrapping onto as many lines as they need — nothing runs off the edge. */
-function NavSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      <View style={styles.sectionRow}>{children}</View>
-    </View>
+/**
+ * One row of a MenuGroup: the icon, the label, a count when something's
+ * waiting, and the chevron. `onPressOrigin` for the rows that open a panel
+ * grown from where they were tapped (invite, bugs & requests).
+ */
+function MenuRow({ label, Icon, iconColor, bg, ink, count, onPress, onPressOrigin, a11y }: {
+  label: string;
+  /** None for a plain list of pages — The Society's. */
+  Icon?: React.ComponentType<{ size: number; color: string; strokeWidth?: number }>;
+  /** The icon's own colour, when it isn't the ink. */
+  iconColor?: string;
+  /** The row's own fill and words — PRO, Pro red lettered black. */
+  bg?: string;
+  ink?: string;
+  count?: number;
+  onPress?: () => void;
+  onPressOrigin?: (origin: SummaryOrigin | null) => void;
+  a11y?: string;
+}) {
+  const styles = useStyles();
+  const p = usePalette();
+  const inner = (
+    <>
+      {Icon ? <Icon size={19} color={iconColor ?? ink ?? p.ink} strokeWidth={2} /> : null}
+      <Text style={[styles.rowTitle, ink ? { color: ink } : null]} numberOfLines={1}>{label}</Text>
+      {count != null && count > 0 && (
+        <View style={[styles.unreadPill, styles.rowCount]}>
+          <Text style={styles.unreadPillText}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      )}
+      <ChevronRight size={18} color={ink ? withAlpha(ink, 0.55) : p.muted} />
+    </>
+  );
+  const rowStyle = [styles.row, bg ? { backgroundColor: bg } : null];
+  const label11y = a11y ?? (count ? `${label}, ${count}` : label);
+  return onPressOrigin ? (
+    <SummaryTouchable style={rowStyle} onPress={onPressOrigin} accessibilityLabel={label11y}>{inner}</SummaryTouchable>
+  ) : (
+    <TouchableOpacity style={rowStyle} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={label11y}>
+      {inner}
+    </TouchableOpacity>
   );
 }
 
@@ -171,27 +202,32 @@ function NavSection({ title, children }: { title: string; children: React.ReactN
  * One inbox shortcut: a circle with its label under it. Five share a row, so
  * the inbox costs one row's height rather than three.
  */
-function InboxCircle({ label, Icon, count, onPress }: {
+function InboxCircle({ label, Icon, count, cap = 99, onPress, first }: {
   label: string;
   Icon: React.ComponentType<{ size: number; color: string }>;
   /** Unread count — a bubble on the circle's corner when above zero (see useCountBadge). */
   count?: number;
   onPress: () => void;
+  /** Past this it reads "N+" — Notices caps where the header's bell does (BADGE_MAX). */
+  cap?: number;
+  /** The leftmost column — no rule before it. */
+  first?: boolean;
 }) {
-  const badge = useCountBadge();
+  const styles = useStyles();
+  const p = usePalette();
   return (
     <TouchableOpacity
-      style={styles.circleBtn}
+      style={[styles.circleBtn, !first && styles.circleRule]}
       onPress={onPress}
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={count ? `${label}, ${count}` : label}
     >
       <View style={styles.circle}>
-        <Icon size={21} color={COLOR_WHITE} />
+        <Icon size={23} color={p.ink} />
         {count != null && count > 0 && (
-          <View style={[styles.unreadPill, styles.circleCount, { backgroundColor: badge.bg }]}>
-            <Text style={[styles.unreadPillText, { color: badge.fg }]}>{count > 99 ? '99+' : count}</Text>
+          <View style={[styles.unreadPill, styles.circleCount]}>
+            <Text style={styles.unreadPillText}>{count > cap ? `${cap}+` : count}</Text>
           </View>
         )}
       </View>
@@ -214,6 +250,12 @@ const BTN_RADIUS = 14;
 
 export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) {
   const navigation = useNavigation<NavProp>();
+  const styles = useStyles();
+  const p = usePalette();
+  const { TEXT_HI } = drawerTones(p);
+  // The panel runs behind the system's bars (fullBleed), so the list scrolls
+  // to the screen's very foot; the header and the list's end clear the bars here.
+  const insets = useSafeAreaInsets();
   // Measured rather than assumed: the header carries the status-bar inset on
   // top of its own row, and the list has to start below whatever that adds up
   // to on this device.
@@ -248,6 +290,11 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
   const myEventsCount = myEventsData?.count ?? 0;
   const [myEventsOpen, setMyEventsOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
+  const [myGroupsOpen, setMyGroupsOpen] = useState(false);
+  const myGroupsCount = useMyGroupsCount();
+  // The header's bookmarks pane, from here too — its tabs and its count.
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const bookmarkCount = useBookmarkCount();
   // Every car's tasks, for the All Car Tasks pill — how many open, and the pie.
   const taskTotals = useAllCarTasksTally(isLoggedIn && isPro);
   const [proOpen, setProOpen] = useState(false);
@@ -294,9 +341,9 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
   }, [closeThen, dispatch]);
 
   /** Home, on one of its header sections — the menu's section grid. */
-  const openHomeTab = (tab: string) => closeThen(() => navigation.navigate('MainTabs', {
+  const openHomeTab = (tab: string, sub?: string) => closeThen(() => navigation.navigate('MainTabs', {
     screen: 'FeedTab',
-    params: { screen: 'Feed', params: { tab, at: Date.now() } },
+    params: { screen: 'Feed', params: { tab, sub, at: Date.now() } },
   } as any));
   const goFeed = useCallback((screen: 'Feed' | 'Groups' | 'Articles' | 'Podcasts' | 'Search' | 'Dashboard' | 'Members' | 'Marketplace' | 'Brands') => {
     closeThen(() => navigation.navigate('MainTabs', {
@@ -310,7 +357,7 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
     // A full-height pane in from the right, the app pushed left beside it —
     // see SlidePanel. (`origin` is kept for callers but no longer used: it
     // doesn't grow out of the button any more.)
-    <SlidePanel visible={visible} onClose={onClose}>
+    <SlidePanel visible={visible} onClose={onClose} fullBleed>
       {({ closeThen: panelClose }) => {
         leave.current = panelClose;
         return (
@@ -322,7 +369,7 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                 styles.scrollContent,
                 // Below the whole header, fade included, so at rest nothing
                 // sits under the gradient — only what's scrolled up does.
-                { paddingTop: headerH, paddingBottom: 24 },
+                { paddingTop: headerH, paddingBottom: 24 + insets.bottom },
               ]}
               showsVerticalScrollIndicator={false}
             >
@@ -368,12 +415,11 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                 </TouchableOpacity>
               )}
 
-              {/* Your inbox — a row of circles rather than pills: the things
-                  that might be waiting for you, ahead of the places you browse
-                  to, in a single row's height. Car Tasks is a Pro tool, so
-                  it's only here for Pro. */}
+              {/* Your inbox — the things that might be waiting for you, ahead
+                  of the places you browse to: one dark card, four columns. */}
               <View style={styles.circleRow}>
                 <InboxCircle
+                  first
                   label="Messages"
                   Icon={Mail}
                   onPress={() => closeThen(() => navigation.navigate('Messages'))}
@@ -382,6 +428,7 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                   label="Notices"
                   Icon={Bell}
                   count={notifCount}
+                  cap={BADGE_MAX}
                   // The header's own panel, grown from its bell, as if it had
                   // been tapped there — a couple of frames on, once the menu's
                   // Modal has gone (iOS won't present one over another). The
@@ -403,130 +450,71 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                     onPress={() => setMyEventsOpen(true)}
                   />
                 )}
+              </View>
+
+              {/* Under the circles, the Settings list's shape: titled groups of
+                  rows on rounded cards. Yours first, then the places to
+                  browse, then the society's pages, then help and the app. */}
+              <MenuGroup>
+                <MenuRow label="My Groups" Icon={Users} count={myGroupsCount} onPress={() => setMyGroupsOpen(true)} />
+                <MenuRow label="My Bookmarks" Icon={Bookmark} count={bookmarkCount} onPress={() => setBookmarksOpen(true)} />
                 {isPro && (
-                  <InboxCircle
-                    label="Car Tasks"
-                    Icon={CheckSquare}
-                    count={taskTotals.open}
-                    onPress={() => setTasksOpen(true)}
-                  />
+                  <MenuRow label="My Tasks" Icon={CheckSquare} count={taskTotals.open} onPress={() => setTasksOpen(true)} />
                 )}
-              </View>
+                {userInfo && (
+                  <MenuRow label="Dashboard & Settings" Icon={Settings} onPress={() => setSettingsOpen(true)} />
+                )}
+              </MenuGroup>
 
-              {/* The home sections — the header's own tab list — as a fixed
-                  grid, nothing to scroll: two to a row across the full width.
-                  Each opens home on that section. */}
-              <View style={styles.sectionGrid}>
-                {/* PRO first, a Pro-red tile lettered black, as it leads the header's tabs. */}
-                <NavTile fill label="PRO" Icon={SteeringWheel} bg={colors.pro} color={COLOR_BLACK} onPress={() => openHomeTab('pro')} />
-                <NavTile fill label="Events" Icon={Calendar} onPress={() => openHomeTab('events')} />
-                <NavTile fill label="Groups" Icon={Users} onPress={() => openHomeTab('groups')} />
-                <NavTile fill label="Photography" Icon={Camera} onPress={() => openHomeTab('photography')} />
-                <NavTile fill label="Cars" Icon={Car} onPress={() => openHomeTab('cars')} />
-                <NavTile fill label="Members" Icon={UserRound} onPress={() => openHomeTab('members')} />
-              </View>
+              {/* A Pro member's own section: PRO's screens (its header row —
+                  PRO_SUBS), each a row in Pro red words, no icons. */}
+              {isPro && (
+                <MenuGroup title="Pro" pro>
+                  {PRO_MENU.map((r) => (
+                    <MenuRow key={r.label} label={r.label} ink={colors.pro} onPress={() => openHomeTab('pro', r.sub)} />
+                  ))}
+                </MenuGroup>
+              )}
 
+              {/* The home sections — the header's own tabs. Without Pro, PRO
+                  leads them in Pro red, lettered black; a Pro member has the
+                  section above instead. */}
+              <MenuGroup title="Explore">
+                {!isPro && (
+                  <MenuRow label="PRO" Icon={SteeringWheel} bg={colors.pro} ink={COLOR_BLACK} onPress={() => openHomeTab('pro')} />
+                )}
+                <MenuRow label="Events" Icon={Calendar} onPress={() => openHomeTab('events')} />
+                <MenuRow label="Cars" Icon={Car} onPress={() => openHomeTab('cars')} />
+                <MenuRow label="Members" Icon={UserRound} onPress={() => openHomeTab('members')} />
+              </MenuGroup>
 
-              <NavSection title="The Society">
-                <NavTile row label="About" Icon={Info}
-                  onPress={() => closeThen(() => navigation.navigate('About'))} />
-                <NavTile row label="Concierge" Icon={Car}
-                  onPress={() => closeThen(() => navigation.navigate('Concierge'))} />
-                <NavTile row label="Articles" Icon={BookOpen} onPress={() => goFeed('Articles')} />
+              <MenuGroup title="The Society">
+                <MenuRow label="About" onPress={() => closeThen(() => navigation.navigate('About'))} />
+                <MenuRow label="Concierge" onPress={() => closeThen(() => navigation.navigate('Concierge'))} />
+                <MenuRow label="Articles" onPress={() => goFeed('Articles')} />
                 {/* The society's YouTube channel, watched in the app. */}
-                <NavTile row label="ORS Videos" Icon={YouTubeIcon}
+                <MenuRow label="ORS Videos"
                   onPress={() => closeThen(() => navigation.navigate('MainTabs', {
                     screen: 'FeedTab',
                     params: { screen: 'Videos' },
                   } as any))} />
                 {SHOW_SHOP && (
-                  <NavTile row label="Shop" Icon={Store}
-                    onPress={() => closeThen(() => navigation.navigate('Shop'))} />
+                  <MenuRow label="Shop" onPress={() => closeThen(() => navigation.navigate('Shop'))} />
                 )}
-              </NavSection>
+              </MenuGroup>
 
-              {/* At the foot of the menu, above the small print. Your own account. Dashboard and Settings are where you go to
-                  change anything about yourself, and as a grey tile a third of
-                  the way down it read as one more row among the destinations.
-                  Cream, the wheel's own colour, is the one light surface in a
-                  dark drawer, so it's found early whether or not the gold sits
-                  above it; the cog says "settings" before the label does.
-
-                  In the list rather than pinned above it: pinned, it and the
-                  footer were eating fixed height at both ends and squeezing
-                  the tiles into the band left over. */}
-              {userInfo && (
-                <TouchableOpacity
-                  style={styles.userCard}
-                  onPress={() => setSettingsOpen(true)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Dashboard & Settings"
-                >
-                  {/* What's New's button, under it, without the gradient: the
-                      same slab and chevron. */}
-                  <Settings size={17} color={SURFACE_BLACK} strokeWidth={2.2} />
-                  <View style={styles.userCardText}>
-                    <Text style={styles.userCardName} numberOfLines={1}>Dashboard & Settings</Text>
-                  </View>
-                  <ChevronRight size={16} color="rgba(0,0,0,0.55)" strokeWidth={2.5} />
-                </TouchableOpacity>
-              )}
+              {/* Help and the app itself. What's New brings its own sheet
+                  (WhatsNewButton), drawn here as a row. */}
+              <MenuGroup title="Help">
+                <WhatsNewButton render={(open, version) => (
+                  <MenuRow label={`What's new in ${version}`} Icon={Sparkles} onPress={open} />
+                )} />
+                <MenuRow label="Bugs & requests" onPressOrigin={(origin) => setFeedback({ origin })} a11y="Submit bugs and feature requests" />
+                <MenuRow label="Support" onPress={() => closeThen(() => navigation.navigate('Support'))} />
+                <MenuRow label="Invite a friend" onPressOrigin={(origin) => setInvite({ origin })} />
+              </MenuGroup>
 
               <View style={styles.footer}>
-                {/* Leads the small print, above the version pill it's about.
-                    Always shown: with no notes yet for this version it offers
-                    the latest that has some — see WhatsNew. Its own modal
-                    lives inside it. */}
-                {/* Two up, outlined, white words: What's New edged in the
-                    app's gradient, bugs and requests in white. */}
-                {/* Each in a bare half-width cell, so the halves match exactly —
-                    split directly, the buttons' different borders and padding
-                    were counted before the space was shared, and came out
-                    uneven. */}
-                <View style={styles.footPair}>
-                  <View style={styles.footCell}>
-                    <WhatsNewButton outline style={styles.footCellBtn} />
-                  </View>
-                  <View style={styles.footCell}>
-                  <SummaryTouchable
-                    style={[styles.feedbackBtn, styles.footCellBtn]}
-                    onPress={(origin) => setFeedback({ origin })}
-                    accessibilityLabel="Submit bugs and feature requests"
-                  >
-                    <Bug size={16} color={COLOR_WHITE} strokeWidth={2.2} />
-                    <Text style={styles.feedbackText} numberOfLines={1}>Bugs & requests</Text>
-                  </SummaryTouchable>
-                  </View>
-                </View>
-
-                {/* Support and Invite, as plain links under the release notes:
-                    ways to reach a person, not places to browse to, so they
-                    sit with the small print rather than among the slabs. */}
-                <View style={styles.footPair}>
-                  <View style={styles.footCell}>
-                  <TouchableOpacity
-                    style={[styles.footBtn, styles.footCellBtn]}
-                    onPress={() => closeThen(() => navigation.navigate('Support'))}
-                    activeOpacity={0.75}
-                    accessibilityRole="button"
-                  >
-                    <LifeBuoy size={16} color={COLOR_WHITE} strokeWidth={2.2} />
-                    <Text style={styles.footBtnText} numberOfLines={1}>Support</Text>
-                  </TouchableOpacity>
-                  </View>
-                  <View style={styles.footCell}>
-                  <SummaryTouchable
-                    style={[styles.footBtn, styles.footCellBtn]}
-                    onPress={(origin) => setInvite({ origin })}
-                    accessibilityLabel="Invite a friend"
-                  >
-                    <UserPlus size={16} color={COLOR_WHITE} strokeWidth={2.2} />
-                    <Text style={styles.footBtnText} numberOfLines={1}>Invite a friend</Text>
-                  </SummaryTouchable>
-                  </View>
-                </View>
-
                 {/* The society's rooms elsewhere — above the small print,
                     below everything you can do in the app. As marks rather
                     than labelled tiles, since a logo names the place better
@@ -610,12 +598,12 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                 list so it paints on top; box-none so only its buttons take
                 touches. */}
             <View
-              style={styles.panelHeader}
+              style={[styles.panelHeader, { paddingTop: insets.top + 6 }]}
               pointerEvents="box-none"
               onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}
             >
               <LinearGradient
-                colors={HEADER_FADE}
+                colors={headerFade(p.page)}
                 locations={[0, 0.55, 1]}
                 style={StyleSheet.absoluteFill}
                 pointerEvents="none"
@@ -636,14 +624,12 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                   Open Road Society
                 </Text>
                 {/* A qualifier on the wordmark, not a second badge — hence
-                    tight against it rather than out at the edge, and gold
-                    because that is what Pro is everywhere else in the app.
-                    The header's own PRO mark is turned on its side to fit
-                    beside a small logo; there's room for a pill here. */}
-                {/* Gold with the oil-slick film, as the header's Pro button is. */}
+                    tight against it rather than out at the edge. The header's
+                    own PRO mark is turned on its side to fit beside a small
+                    logo; there's room for a pill here. In the Pro red,
+                    lettered black, as murray's menu has it. */}
                 {isPro && (
-                  <View style={styles.proPill}>
-                    <OilSheen tone="warm" radius={999} />
+                  <View style={[styles.proPill, { backgroundColor: colors.pro }]}>
                     <Text style={styles.proPillText}>PRO</Text>
                   </View>
                 )}
@@ -704,6 +690,19 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
 
       <AllCarTasksSheet visible={tasksOpen} onClose={() => setTasksOpen(false)} />
 
+      <MyGroupsSheet
+        visible={myGroupsOpen}
+        onClose={() => setMyGroupsOpen(false)}
+        onSelectGroup={(groupId) => {
+          setMyGroupsOpen(false);
+          // Close the drawer first, so the group opens on top rather than behind it.
+          closeThen(() => navigation.navigate('GroupDetail', { groupId }));
+        }}
+      />
+
+      {/* A row's page opens once the pane has gone — and the drawer with it, so it's on top. */}
+      <BookmarksSheet visible={bookmarksOpen} onClose={() => setBookmarksOpen(false)} then={closeThen} />
+
       <MyEventsSheet
         visible={myEventsOpen}
         onClose={() => setMyEventsOpen(false)}
@@ -721,7 +720,9 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => {
+  const { TEXT_HI, TEXT_MID, TEXT_FAINT, CHIP_BG, CIRCLE_BG } = drawerTones(p);
+  return StyleSheet.create({
   // The Pro sheet: clear of its floating grabber, inset like the PRO tab.
   proSheet: { paddingTop: 40, paddingBottom: 40, paddingHorizontal: PANE_GUTTER + 12 },
   // The pane, its push and its wash are SlidePanel's; only what's drawn
@@ -736,7 +737,7 @@ const styles = StyleSheet.create({
   // A semi-transparent black disc behind the X.
   closeBtn: {
     width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: withAlpha(p.sunk, 0.5),
     alignItems: 'center', justifyContent: 'center',
   },
   // A little air above it, clear of the panel's rounded top corners.
@@ -756,122 +757,57 @@ const styles = StyleSheet.create({
   proPill: {
     paddingHorizontal: 7, paddingVertical: 2,
     borderRadius: 999,
-    // The sheen's own fill, the old Pro gold — not PRO_GOLD, now the red.
-    backgroundColor: WARM_SHEEN_FILL,
     overflow: 'hidden',
   },
   proPillText: {
     fontSize: 10, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK,
     letterSpacing: 0.8,
   },
-  // What's New's button (WhatsNew's `btn`), minus its gradient film.
-  userCard:   {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    marginTop: 24, minHeight: 48,
-    paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: COMMON_RADIUS, backgroundColor: COLOR_WHITE,
-  },
-  // What's New and bugs & requests, side by side.
-  footPair:     { flexDirection: 'row', gap: 10 },
-  // A bare half of the row — no border or padding of its own to skew the split.
-  footCell:     { flex: 1, minWidth: 0 },
-  // The button fills its cell.
-  footCellBtn:  { flexGrow: 1, alignSelf: 'stretch' },
-  // Outlined in white, as What's New is in the gradient — the same 1.5 edge.
-  feedbackBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    minHeight: 48, paddingHorizontal: 10,
-    borderRadius: COMMON_RADIUS, borderWidth: OUTLINE_W, borderColor: COLOR_WHITE,
-  },
-  feedbackText: { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
-  userCardText: { flex: 1, minWidth: 0 },
-  userCardName: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: SURFACE_BLACK },
   scroll:        { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20 },
   // The inbox circles, spread evenly across the row.
   // Ruled off above and below, with room inside, so the inbox reads as its
   // own band between the account cards and the tiles.
+  // The inbox: one dark card (the old circles' well), laid out as the groups
+  // below are but in columns — an icon over its label, ruled off side by side.
   circleRow:   {
-    flexDirection: 'row', justifyContent: 'space-between',
-    // Out to the panel's edges, so the rules run edge to edge; the padding
-    // keeps the circles on the gutter.
-    marginTop: 4, marginBottom: 4, marginHorizontal: -16,
-    paddingVertical: 16, paddingHorizontal: 16,
-    borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.14)',
-  },
-  circleBtn:   { flex: 1, alignItems: 'center', gap: 6 },
-  circle: {
-    width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2,
-    // Darker than the panel, no outline.
+    flexDirection: 'row', marginTop: 4,
+    borderRadius: COMMON_RADIUS, overflow: 'hidden',
     backgroundColor: CIRCLE_BG,
-    alignItems: 'center', justifyContent: 'center',
   },
-  // On the circle's top-right edge.
-  circleCount: { position: 'absolute', top: -4, right: -6 },
-  circleLabel: { fontSize: 11, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  circleBtn:   { flex: 1, alignItems: 'center', gap: 7, paddingVertical: 14 },
+  circleRule:  { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: p.edge },
+  // Just the icon now, holding the count on its corner.
+  circle:      { alignItems: 'center', justifyContent: 'center' },
+  circleCount: { position: 'absolute', top: -8, right: -14 },
+  circleLabel: { fontSize: 11, fontFamily: FONT_INTER.semibold, color: p.ink },
 
-  // A group of tiles: its name, then the sideways row.
-  section:       { marginTop: 18 },
-  sectionTitle:  {
-    fontSize: 13, fontFamily: FONT_INTER.medium,
-    color: COLOR_WHITE, marginBottom: 8,
-  },
-  // Wraps rather than scrolling sideways, so every tile is in view.
-  sectionRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  // The home sections: tiles two to a row, filling the pane's width.
-  sectionGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
-
-  // No width of its own: every tile is sized by its row (fill, row, flex or
-  // wide), so it follows the pane on any screen.
-  navTile:  {
-    // Stacked, not inline. An icon beside a label is a list row wearing a
-    // background; an icon over a label is a card. The height that costs is the
-    // point of it — these were squeezed flat to keep the menu off a scroll,
-    // and the menu scrolls now, which is the cheaper thing to give up.
-    alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 10, paddingVertical: 16, borderRadius: 12,
-    backgroundColor: TILE_BG,
-  },
-  navTileWide:  { width: '100%' },
-  // Two to a row, sharing it edge to edge whatever the pane's width.
-  navTileFill:  { width: undefined, flexGrow: 1, flexBasis: '40%' },
-  // Inline and short: the icon beside the label, and as wide as the two need.
-  navTileRow:   {
-    // Two to a line, each half the row — wider than its label alone.
-    width: undefined, flexGrow: 1, flexBasis: '40%',
-    flexDirection: 'row', justifyContent: 'flex-start', gap: 7,
-    // The inbox circles' dark well.
-    backgroundColor: CIRCLE_BG,
-    // Small: these are the society's pages, a step down from the sections above.
-    paddingHorizontal: 11, paddingVertical: 9, borderRadius: 10,
-  },
-  navTileLabel: {
-    fontSize: 12.5, fontFamily: FONT_INTER.bold, color: TEXT_HI,
-    textAlign: 'center', flexShrink: 1,
-  },
-  navTileLabelRow: { fontSize: 13, textAlign: 'left', flexShrink: 0 },
-  rowGap:       { marginTop: 8 },
   // Every count in the menu is the app's "waiting for you" red — the bell's
   // bubble — a circle for one digit, stretching to a pill for more.
   unreadPill:   {
     minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6,
-    backgroundColor: colors.countBadge,
+    // White with black figures on a soft shadow — the header bell's count,
+    // a chip laid over what it counts.
+    backgroundColor: COLOR_WHITE,
+    shadowColor: COLOR_BLACK, shadowOpacity: 0.35, shadowRadius: 5, shadowOffset: { width: 0, height: 2 },
+    elevation: 6,
     alignItems: 'center', justifyContent: 'center',
   },
-  // On a tile, pinned in the corner — far enough in that it sits on the tile
-  // rather than on its edge. In an inbox pill it's inline, after the label.
-  unreadPillCorner: { position: 'absolute', top: 11, right: 11 },
-  unreadPillText: { fontSize: 11.5, fontFamily: FONT_INTER.extrabold, color: COLOR_ON_ALERT },
+  unreadPillText: { fontSize: 11.5, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
+  // A row's count (bookmarks, tasks…): flat light grey — it sits in its row,
+  // not laid over it, so no shadow.
+  rowCount: { backgroundColor: COLOR_LIGHT_GREY, shadowOpacity: 0, elevation: 0 },
 
-  // Two outlined buttons sharing the row evenly.
-  // Bugs & requests' outline: a white 1.5 edge, white words, half the row each.
-  footBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    minHeight: 48, paddingHorizontal: 10,
-    borderRadius: COMMON_RADIUS, borderWidth: OUTLINE_W, borderColor: COLOR_WHITE,
-  },
-  footBtnText:  { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  // The Settings list's shape (SettingsScreen's group and row): a rounded
+  // card of rows, each ruled off from the one above.
+  group:      { marginTop: 20 },
+  groupTitle: { fontSize: 13, fontFamily: FONT_INTER.medium, color: p.muted, marginBottom: 8, paddingHorizontal: 4 },
+  groupTitlePro:     { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, paddingHorizontal: 4 },
+  groupTitleProText: { marginBottom: 0, paddingHorizontal: 0, color: colors.pro, fontFamily: FONT_INTER.bold },
+  groupCard:  { borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: p.card },
+  groupRule:  { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.edge },
+  row:        { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13 },
+  rowTitle:   { flex: 1, minWidth: 0, fontSize: 15, fontFamily: FONT_INTER.semibold, color: p.ink },
 
   socialRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Circles, the Log out circle's size.
@@ -890,11 +826,9 @@ const styles = StyleSheet.create({
     backgroundColor: CHIP_BG,
     alignItems: 'center', justifyContent: 'center',
   },
-  footer:        {
-    // Last thing in the list, under the dashboard card — the footer's own
-    // gap, so it and What's New read as a pair.
-    marginTop: 12, gap: 12,
-  },
+  // Last thing in the list, under the groups: the society's marks, Log out
+  // and the small print.
+  footer:        { marginTop: 24, gap: 12 },
   footerBottom:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
   footerLinks:   { flexDirection: 'row', gap: 12 },
   footerLink:    { fontSize: 12, color: TEXT_MID },
@@ -920,4 +854,5 @@ const styles = StyleSheet.create({
   proCalloutTitle: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
   proCalloutSub:   { fontSize: 11.5, color: 'rgba(0,0,0,0.65)', marginTop: 1 },
 
+  });
 });

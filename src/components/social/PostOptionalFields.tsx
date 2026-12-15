@@ -5,7 +5,8 @@ import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import MakeModelFields from '../cars/MakeModelFields';
 import { TextField } from 'gandini';
 import { useColors } from '../../hooks/useColors';
-import { FORM_CARD_BG, FORM_CARD_RADIUS } from '../../constants/config';
+import { FORM_CARD_RADIUS } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** Every optional field a post can carry. */
@@ -51,6 +52,7 @@ export default function PostOptionalFields({
   defaultOpen?: boolean;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const [open, setOpen] = useState(defaultOpen);
 
   const filled = Object.values(values).filter((v) => v.trim().length > 0).length;
@@ -76,7 +78,7 @@ export default function PostOptionalFields({
 
   return (
     // A step darker than the form, no edge — as the tag cards below it.
-    <View style={[styles.card, { backgroundColor: FORM_CARD_BG }]}>
+    <View style={[styles.card, { backgroundColor: p.sunk }]}>
       <TouchableOpacity
         style={styles.header}
         onPress={() => setOpen((v) => !v)}

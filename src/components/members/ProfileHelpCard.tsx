@@ -11,7 +11,8 @@ import { useGetLoggedInUserQuery, useGetUsersQuery, useGetFollowStatusesQuery } 
 import { useColors } from '../../hooks/useColors';
 import { useFeedPreferences } from '../../hooks/useFeedPreferences';
 import { colors as palette } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type Step = 'photo' | 'bio' | 'car' | 'follow';
@@ -40,6 +41,7 @@ export default function ProfileHelpCard({ carCount, followingCount }: {
   carCount: number;
   followingCount: number;
 }) {
+  const styles = useStyles();
   // The live profile rather than the page's copy, so a photo or bio saved in
   // a sheet clears its step the moment the profile refetches.
   const { data: me } = useGetLoggedInUserQuery();
@@ -110,6 +112,7 @@ export default function ProfileHelpCard({ carCount, followingCount }: {
  * and the foot goes to everyone.
  */
 function FollowSuggestions({ myId }: { myId: string }) {
+  const styles = useStyles();
   const colors = useColors();
   const nav = useNavigation<any>();
   const panel = useSummaryPanel();
@@ -149,23 +152,22 @@ function FollowSuggestions({ myId }: { myId: string }) {
 }
 
 /** The help prompts' ground — shared look with CarSetupCard. */
-// Solid black, as every setup prompt is, so it reads as a card on the page.
-const HELP_BG = COLOR_BLACK;
-
-const styles = StyleSheet.create({
+// Solid black on dark, as every setup prompt is, so it reads as a card on the
+// page — the theme's sunk ground, a step below the page, on light.
+const useStyles = makeStyles((p) => StyleSheet.create({
   // CarSetupCard's look, which is the menu checklist's.
   card: {
     marginVertical: 20,
     paddingHorizontal: 13, paddingTop: 12, paddingBottom: 4,
     borderRadius: COMMON_RADIUS,
-    backgroundColor: HELP_BG,
+    backgroundColor: p.sunk,
   },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 },
   headingInRow: { flexShrink: 1, marginBottom: 0 },
-  dismiss: { fontSize: 12, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.55)' },
-  heading: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE, marginBottom: 4 },
+  dismiss: { fontSize: 12, fontFamily: FONT_INTER.semibold, color: p.muted },
+  heading: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: p.ink, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10 },
-  rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.1)' },
+  rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.faint },
   bubble: {
     width: 22, height: 22, borderRadius: 11,
     backgroundColor: palette.red,
@@ -173,7 +175,7 @@ const styles = StyleSheet.create({
   },
   bubbleText: { fontSize: 11.5, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 13.5, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  rowTitle: { fontSize: 13.5, fontFamily: FONT_INTER.bold, color: p.ink },
 
   follow: { paddingTop: 18, paddingBottom: 8 },
   followHead: { paddingHorizontal: 16, paddingBottom: 8, gap: 4 },
@@ -181,4 +183,4 @@ const styles = StyleSheet.create({
   followHint: { fontSize: 13, lineHeight: 18 },
   allBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 14 },
   allText: { fontSize: 14, fontFamily: FONT_INTER.bold },
-});
+}));

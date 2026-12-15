@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CalendarX } from 'lucide-react-native';
-import { Button as GButton } from 'gandini';
+import { Button as GButton, usePalette } from 'gandini';
 import { Text } from '../../theme/Text';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
@@ -19,7 +19,7 @@ import GameListPane, { type GameList } from '../../components/games/GameListPane
 import { CarStatsSummary, AuctionStatsSummary } from '../../components/games/GameStats';
 import { useDayTurnover } from '../../components/games/useDayTurnover';
 import {
-  GAME_BG, GAME_CARD, GAME_GUTTER, dayLabel, gameLabel, isNoGame, nextLabel,
+  GAME_CARD, GAME_GUTTER, dayLabel, gameLabel, isNoGame, nextLabel,
 } from '../../components/games/game';
 import {
   apiService,
@@ -60,11 +60,12 @@ function NoGame({ game, nextAt, onRetry }: { game: DailyGameKind; nextAt?: strin
   const { bottom } = useSafeAreaInsets();
   // A tablet: down the middle 60%, as the game itself (useGameSide).
   const side = useGameSide();
+  const p = usePalette();
   return (
     <View style={[styles.noGame, { paddingTop: useHeaderHeight(), paddingBottom: bottom + 24 }, side ? { paddingHorizontal: GAME_GUTTER + 24 + side } : null]}>
-      <CalendarX size={36} color={COLOR_GRAY_160} strokeWidth={1.8} />
-      <Text style={styles.noGameTitle}>No game today</Text>
-      <Text style={styles.noGameText}>
+      <CalendarX size={36} color={p.muted} strokeWidth={1.8} />
+      <Text style={[styles.noGameTitle, { color: p.ink }]}>No game today</Text>
+      <Text style={[styles.noGameText, { color: p.muted }]}>
         {`There's no ${game === 'auction' ? 'auction' : 'car'} lined up for today. Past Games are still there to catch up on.`}
       </Text>
       {nextAt ? <Countdown nextAt={nextAt} label={nextLabel(game)} /> : null}
@@ -321,9 +322,10 @@ export default function DailyGameScreen({ route, navigation }: Props) {
   useLayoutEffect(() => {
     navigation.setOptions({ title: dayTitle(game, date) });
   }, [navigation, game, date]);
+  const p = usePalette();
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: p.page }]}>
       {game === 'car'
         ? (date ? <CarPastDay date={date} /> : <CarToday />)
         : game === 'hard'
@@ -334,17 +336,17 @@ export default function DailyGameScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: GAME_BG },
+  screen: { flex: 1 },
   under: { flex: 1 },
   // A muted red — a note that this one doesn't count, not an alarm — centred, with room either side.
   // Edge to edge under the header — out past the games' gutter, square-cornered.
   note: { backgroundColor: 'rgba(255,95,106,0.16)', marginHorizontal: -GAME_GUTTER, paddingHorizontal: 44, paddingVertical: 10 },
   noteText: { color: '#FF9AA1', fontSize: 13, fontWeight: '600', lineHeight: 18, textAlign: 'center' },
   noGame: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: GAME_GUTTER + 24 },
-  noGameTitle: { color: COLOR_WHITE, fontSize: 20, fontWeight: '800' },
+  noGameTitle: { fontSize: 20, fontWeight: '800' },
   // Over the photo: the game pulls `above` onto the photo by its gap, so this keeps 12 between them.
   links: { flexDirection: 'row', gap: 8, marginBottom: 28 },
   link: { flex: 1, flexDirection: 'row' },
   noGameLinks: { alignSelf: 'stretch' },
-  noGameText: { color: COLOR_GRAY_160, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  noGameText: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
 });

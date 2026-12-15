@@ -12,7 +12,7 @@ import ListSummaryContent from '../../components/lists/ListSummaryContent';
 import type { AppStackParamList } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
-import { COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 
 type RouteType = RouteProp<AppStackParamList, 'ListDetail'>;
 
@@ -43,6 +43,7 @@ export default function ListDetailScreen() {
   const refreshControl = useRefreshControl(refetch);
 
   const isOwner = !!(myId && list && myId === list.user_id);
+  const p = usePalette();
 
   useLayoutEffect(() => {
     if (!isOwner) return;
@@ -55,11 +56,11 @@ export default function ListDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel="Edit list"
         >
-          <Pencil size={18} color={COLOR_WHITE} />
+          <Pencil size={18} color={p.ink} />
         </TouchableOpacity>
       ),
     });
-  }, [isOwner, listId, navigation]);
+  }, [isOwner, listId, navigation, p.ink]);
 
   if (isLoading) return <Spinner fullScreen />;
   if (!list) {

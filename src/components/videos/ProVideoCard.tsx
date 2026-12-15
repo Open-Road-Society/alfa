@@ -123,7 +123,7 @@ export default React.memo(function ProVideoCard({
       {playable && ready ? (
         <View style={styles.playWrap} pointerEvents="none">
           <View style={styles.play}>
-            <Play size={24} color={COLOR_WHITE} fill={COLOR_WHITE} style={styles.playIcon} />
+            <Play size={18} color={COLOR_WHITE} fill={COLOR_WHITE} style={styles.playIcon} />
           </View>
         </View>
       ) : null}
@@ -201,11 +201,13 @@ const styles = StyleSheet.create({
   actionText: { color: COLOR_WHITE, fontSize: 13, fontFamily: FONT_INTER.semibold },
   veil: { backgroundColor: 'rgba(0,0,0,0.6)' },
   playWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: CARD_PEEK, alignItems: 'center', justifyContent: 'center' },
+  // Smaller than it was (64), and in the length badge's colours — its black
+  // and white, no rim — so the two read as one set.
   play: {
-    width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
+    width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
   },
-  playIcon: { marginLeft: 4 },
+  playIcon: { marginLeft: 3 },
   strip: {
     position: 'absolute', left: 0, right: 0, bottom: 0, height: CARD_PEEK + 40,
     paddingHorizontal: 14, paddingBottom: 12, justifyContent: 'flex-end', gap: 7,

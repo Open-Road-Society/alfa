@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Animated, Alert } from 'react-native';
-import { Clapperboard } from 'lucide-react-native';
 import ProSectionTitle from '../pro/ProSectionTitle';
 import { Text } from '../../theme/Text';
 import RowEndSpacer from '../ui/RowEndSpacer';
@@ -15,6 +14,7 @@ import { useColors } from '../../hooks/useColors';
 import { navigateFromOutside } from '../../navigation/navigationRef';
 import { type ProVideo } from '../../types/proVideos';
 import { FONT_INTER } from '../../constants/fonts';
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 /** How many of the newest videos the shelf holds. */
 const COUNT = 8;
@@ -26,7 +26,8 @@ const OVERLAP = 44;
 /** The cards under the top one, a tenth smaller. */
 const UNDER_SCALE = 0.9;
 /** PostStrip's left inset and its head's padding, so the shelves line up. */
-const ROW_PAD_LEFT = 16;
+/** The row's and title's inset: the page's one left edge, in line with the header's logo. */
+const ROW_PAD_LEFT = PAGE_EDGE;
 
 /** PRO › Videos, from anywhere — see sections/pro.tsx. */
 function openVideosTab() {
@@ -74,7 +75,7 @@ export default function NewProVideosShelf() {
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
-        <ProSectionTitle title="New Pro Videos" Icon={Clapperboard} />
+        <ProSectionTitle title="New Pro Videos" />
         <View style={styles.headActions}>
         {/* Add New: pick a video from the phone and fill in its details — the Videos tab's Upload. */}
         {isPro ? (

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Modal, Pressable, Animated, Easing } from 'react-native';
 import { useLayout } from 'gandini';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLOR_BLACK, PANE_BG, PANE_SCRIM } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { COLOR_BLACK } from '../../constants/config';
 
 /**
  * A full-height pane that wipes in from the right edge, pushing the whole app
@@ -66,6 +67,7 @@ export default function SlidePanel({ visible, onClose, side = 'right', fullBleed
   const open = side === 'right' ? 1 : -1;
   const { width, drawer } = useLayout();
   const insets = useSafeAreaInsets();
+  const p = usePalette();
   // Nearly the phone's width; on a tablet no wider than a drawer (480), like murray's.
   const paneW = Math.round(Math.min(width * SLIDE_PANEL_RATIO, drawer));
   /** Touchable once it's on its way in, not before — a pane still arriving mustn't eat a tap. */
@@ -118,11 +120,11 @@ export default function SlidePanel({ visible, onClose, side = 'right', fullBleed
       <View style={styles.fill}>
         {/* The app, pushed away and greyed — the strip beside the pane is it,
             and a tap there brings it back. */}
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: PANE_SCRIM, opacity: wash }]} pointerEvents="none" />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim, opacity: wash }]} pointerEvents="none" />
         <Pressable style={StyleSheet.absoluteFill} onPress={() => closeThen()} accessibilityLabel="Close menu" />
 
         <Animated.View
-          style={[styles.pane, side === 'right' ? styles.paneRight : styles.paneLeft, { width: paneW, transform: [{ translateX: paneX }] }]}
+          style={[styles.pane, side === 'right' ? styles.paneRight : styles.paneLeft, { backgroundColor: p.page, width: paneW, transform: [{ translateX: paneX }] }]}
           pointerEvents={ready ? 'auto' : 'none'}
         >
           {/* Inside the system's bars, top and bottom: the pane's ground runs
@@ -140,7 +142,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   pane: {
     position: 'absolute', top: 0, bottom: 0,
-    backgroundColor: PANE_BG,
     // A shadow off its leading edge, onto the app it pushed aside.
     shadowColor: COLOR_BLACK, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.45, shadowRadius: 16,
     elevation: 24,

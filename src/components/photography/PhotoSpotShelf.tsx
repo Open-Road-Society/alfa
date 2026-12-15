@@ -15,11 +15,13 @@ import {
   COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 /** As many as fit before "View all" is the better answer — same as PostStrip. */
 export const PHOTO_SPOT_SHELF_COUNT = 6;
 const CARD_GAP = 10;
-const ROW_PAD_LEFT = 16;
+/** The row's and title's inset: the page's one left edge (PAGE_EDGE), as PostStrip's. */
+const ROW_PAD_LEFT = PAGE_EDGE;
 const MEDIA_RATIO = 4 / 3;
 /** The profile shelves' card shade — see PostStrip and ListShelf. */
 const CARD_BG = COLOR_DARK_GREY;
@@ -83,7 +85,7 @@ const styles = StyleSheet.create({
   wrap: { paddingTop: 20 },
   head: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 10,
+    paddingHorizontal: PAGE_EDGE, paddingBottom: 10,
   },
   title:       { fontSize: 17, fontFamily: FONT_INTER.bold },
   viewAll:     { flexDirection: 'row', alignItems: 'center', gap: 2 },

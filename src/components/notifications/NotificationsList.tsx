@@ -41,12 +41,10 @@ import { ss } from '../../styles/shared';
 import {
   COMMON_RADIUS,
   COLOR_BLACK,
-  COLOR_GRAY_136,
-  COLOR_GRAY_236,
-  COLOR_DARK_GREY,
   COLOR_SUCCESS,
   COLOR_WHITE,
 } from '../../constants/config';
+import { makeStyles } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts';
 import PanelEmpty from '../ui/PanelEmpty';
 
@@ -170,6 +168,7 @@ function NotificationRow({
     : notification.type === 'car_transfer' ? CAR_TRANSFER
     : null;
   const colors = useColors();
+  const t = useRowTheme();
 
   // Which button is mid-flight, and how the request ended up. The outcome is
   // held locally so the row settles the instant the call returns, but the
@@ -302,7 +301,7 @@ function NotificationRow({
       overshootLeft
     >
     <TouchableOpacity
-      style={[styles.card, styles.cardRead]}
+      style={[styles.card, t.cardRead]}
       onLayout={(e) => setRowW(e.nativeEvent.layout.width)}
       onPress={onRead}
       activeOpacity={0.8}
@@ -318,27 +317,27 @@ function NotificationRow({
             size={38}
           />
           {isPro ? (
-            <View style={styles.proMark} accessibilityLabel="Pro">
+            <View style={[styles.proMark, t.proMark]} accessibilityLabel="Pro">
               <SteeringWheel size={11} color={COLOR_BLACK} strokeWidth={2.6} />
             </View>
           ) : null}
         </View>
       )}
       <View style={styles.rowContent}>
-        <Text style={[styles.message, isUnread ? styles.messageUnread : styles.messageRead]} numberOfLines={fromApp ? undefined : 2}>
+        <Text style={[styles.message, isUnread ? t.messageUnread : t.messageRead]} numberOfLines={fromApp ? undefined : 2}>
           {senderName ? <Text style={[styles.senderName, { color: colors.fg }]}>{senderName} </Text> : null}
           <Text style={styles.action}>{action}</Text>
         </Text>
         {subject ? (
-          <Text style={[styles.subject, { color: isUnread ? colors.fg : 'rgba(255,255,255,0.78)' }]} numberOfLines={2}>
+          <Text style={[styles.subject, { color: isUnread ? colors.fg : t.subjectRead.color }]} numberOfLines={2}>
             {subject}
           </Text>
         ) : null}
         {/* A liked comment: what it said, quoted. */}
         {commentPreview ? (
-          <Text style={styles.commentPreview} numberOfLines={2}>{commentPreview}</Text>
+          <Text style={[styles.commentPreview, t.commentPreview]} numberOfLines={2}>{commentPreview}</Text>
         ) : null}
-        <Text style={styles.time}>{timeAgo}</Text>
+        <Text style={[styles.time, t.time]}>{timeAgo}</Text>
         {decision && (resolution ? (
           // Settled: the row says what happened instead of offering the choice
           // again. Muted, because it's a record rather than something to press.
@@ -372,18 +371,18 @@ function NotificationRow({
               )}
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.denyBtn, busy && styles.btnDisabled]}
+              style={[styles.denyBtn, t.denyBtn, busy && styles.btnDisabled]}
               onPress={() => resolve(decision.noResolution)}
               disabled={!!busy}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityState={{ disabled: !!busy, busy: busy === decision.noResolution }}
             >
-              <Text style={[styles.denyText, busy === decision.noResolution && styles.labelHidden]}>
+              <Text style={[styles.denyText, t.denyText, busy === decision.noResolution && styles.labelHidden]}>
                 {decision.no}
               </Text>
               {busy === decision.noResolution && (
-                <ActivityIndicator size="small" color={COLOR_GRAY_236} style={StyleSheet.absoluteFill} />
+                <ActivityIndicator size="small" color={t.denyText.color} style={StyleSheet.absoluteFill} />
               )}
             </TouchableOpacity>
           </View>
@@ -789,7 +788,6 @@ const styles = StyleSheet.create({
     borderRadius: COMMON_RADIUS,
     overflow: 'hidden',
   },
-  cardRead:   { backgroundColor: COLOR_DARK_GREY, borderColor: 'rgba(255,255,255,0.07)' },
   swipeAction: { width: 80, paddingLeft: 8 },
   // The panel behind the card; the run behind it covers a long swipe.
   swipeArchiveSide: { width: 80, marginRight: 8 },
@@ -819,28 +817,40 @@ const styles = StyleSheet.create({
     position: 'absolute', right: -4, bottom: -4,
     width: 20, height: 20, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.pro, borderWidth: 2, borderColor: COLOR_DARK_GREY,
+    backgroundColor: colors.pro, borderWidth: 2,
   },
   message:     { fontSize: 13, lineHeight: 18 },
-  // The action's ink: a step back from the name either way, further on read rows.
-  messageUnread: { color: 'rgba(255,255,255,0.82)' },
-  messageRead:   { color: 'rgba(255,255,255,0.6)' },
   senderName:  { fontFamily: FONT_INTER.extrabold },
   action:      { fontFamily: FONT_INTER.medium },
   // What it was done to, on its own line: the title is what you scan for.
   subject:     { fontSize: 13, lineHeight: 18, fontFamily: FONT_INTER.semibold, marginTop: 1 },
   commentPreview: {
-    fontSize: 13, lineHeight: 18, fontStyle: 'italic', color: 'rgba(255,255,255,0.6)', marginTop: 4,
-    borderLeftWidth: 2, borderLeftColor: 'rgba(255,255,255,0.2)', paddingLeft: 8,
+    fontSize: 13, lineHeight: 18, fontStyle: 'italic', marginTop: 4,
+    borderLeftWidth: 2, paddingLeft: 8,
   },
-  time:        { fontSize: 11, marginTop: 3, color: COLOR_GRAY_136 },
+  time:        { fontSize: 11, marginTop: 3 },
   joinReqActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   approveBtn:  { backgroundColor: 'rgb(54, 178, 226)', borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 7, justifyContent: 'center' },
   approveText: { color: COLOR_BLACK, fontSize: 13, fontFamily: FONT_INTER.extrabold },
-  denyBtn:     { backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 7, justifyContent: 'center' },
-  denyText:    { color: COLOR_GRAY_236, fontSize: 13, fontFamily: FONT_INTER.bold },
+  denyBtn:     { borderRadius: COMMON_RADIUS, paddingHorizontal: 16, paddingVertical: 7, justifyContent: 'center' },
+  denyText:    { fontSize: 13, fontFamily: FONT_INTER.bold },
   btnDisabled: { opacity: 0.55 },
   labelHidden: { opacity: 0 },
   resolvedChip: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
   resolvedText: { fontSize: 13, fontFamily: FONT_INTER.bold },
 });
+
+/** A row's theme-dependent colours, laid over the static layout above. */
+const useRowTheme = makeStyles((p) => StyleSheet.create({
+  cardRead:      { backgroundColor: p.card, borderColor: p.faint },
+  // The Pro wheel's ring: the card's own ground.
+  proMark:       { borderColor: p.card },
+  // The action's ink: a step back from the name either way, further on read rows.
+  messageUnread: { color: p.inkSoft },
+  messageRead:   { color: p.muted },
+  subjectRead:   { color: p.inkSoft },
+  commentPreview: { color: p.muted, borderLeftColor: p.edge },
+  time:          { color: p.dim },
+  denyBtn:       { backgroundColor: p.card },
+  denyText:      { color: p.ink },
+}));

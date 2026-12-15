@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
-import { Clapperboard } from 'lucide-react-native';
 import ProSectionTitle from '../pro/ProSectionTitle';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import ProVideoOverlay from './ProVideoOverlay';
@@ -44,7 +43,7 @@ export default function TaggedProVideosShelf({ params, title = 'Pro Videos', ins
 
   return (
     <View style={[styles.wrap, ruled && [styles.ruled, { borderTopColor: colors.border }]]}>
-      <ProSectionTitle title={title} Icon={Clapperboard} style={{ paddingHorizontal: inset }} />
+      <ProSectionTitle title={title} style={{ paddingHorizontal: inset }} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

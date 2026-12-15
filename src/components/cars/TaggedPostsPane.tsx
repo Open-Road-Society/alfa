@@ -9,6 +9,7 @@ import EmptyState from '../ui/EmptyState';
 import Spinner from '../ui/Spinner';
 import { useGetCarTaggedPostsQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
+import { usePalette } from 'gandini';
 import type { Post } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts';
 
@@ -29,6 +30,7 @@ export default function TaggedPostsPane({
   onPostPress: (post: Post) => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const [page, setPage] = useState(0);
   const [all, setAll] = useState<Post[]>([]);
 
@@ -62,7 +64,7 @@ export default function TaggedPostsPane({
         items={all}
         keyOf={(p) => p.internal_id}
         renderItem={(post, width) => (
-          <PostCard post={post} width={width} onPress={() => onPostPress(post)} naturalRatio {...TAGGED_LOOK} />
+          <PostCard post={post} width={width} onPress={() => onPostPress(post)} naturalRatio {...TAGGED_LOOK} cardBackground={p.card} />
         )}
       />
 

@@ -103,6 +103,8 @@ export interface User {
   subscription?: MemberSubscription;
   standing?: string;
   displayMode?: 'light' | 'dark';
+  /** The colour theme they picked: dark, light or the device's. Null/absent: never picked (dark). */
+  theme?: 'dark' | 'light' | 'system' | null;
   followersCount?: number;
   followingCount?: number;
   emailSettings?: EmailSettings;
@@ -113,6 +115,8 @@ export interface User {
   makeBookmarks?: MakeBookmark[];
   /** internal_ids of the posts you've bookmarked, newest first — your own profile only. */
   postBookmarks?: string[];
+  /** internal_ids of the group posts (discussions, news, resources) you've bookmarked — your own profile only. */
+  groupPostBookmarks?: string[];
   /** internal_ids of other members' cars you've bookmarked, newest first — your own profile only. */
   carBookmarks?: string[];
   allowEmail?: boolean;
@@ -287,6 +291,8 @@ export interface GarageCar {
   _id?: string;
   internal_id: string;
   user_id: string;
+  /** The page's banner — the wide photo across its top, as a group's and a model's. Set by its owner. */
+  banners?: GalleryItem[] | null;
   title?: string;
   year?: string;
   make?: string;

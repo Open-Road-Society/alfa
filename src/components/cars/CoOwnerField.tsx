@@ -8,7 +8,7 @@ import { useSearchUsersQuery, useGetUserByIdQuery } from '../../api/apiService';
 import { useDebounced } from '../../hooks/useDebounced';
 import { useColors } from '../../hooks/useColors';
 import { useAppSelector } from '../../store/store';
-import { COMMON_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { toPerson } from '../../utils/person';
 import type { User } from '../../types/api';
@@ -60,7 +60,7 @@ export default function CoOwnerField({ value, onChange, initial }: {
     return (
       <View style={styles.wrap}>
         <Text style={[styles.label, { color: c.fg }]}>Co-owner</Text>
-        <View style={[styles.chosen, { borderColor: c.borderDark }]}>
+        <View style={[styles.chosen, { backgroundColor: c.card, borderColor: c.borderDark }]}>
           {person ? (
             <UserByline user={person} size={30} gap={10} fill nameStyle={styles.name} />
           ) : (
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   chosen: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, borderWidth: 1,
+    borderRadius: COMMON_RADIUS, borderWidth: 1,
     paddingHorizontal: 12, height: 50,
   },
 });

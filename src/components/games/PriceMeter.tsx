@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
-import { GAME_BG } from './game';
+import { usePalette } from 'gandini';
 
 /**
  * How far either side of the price the meter reaches: the ratio at which a
@@ -66,10 +66,11 @@ const WORD_GAP = 4;
  * it, with its word stacked on it — "You" above, "Sold" below — and the pair
  * slid along to stay inside the meter at either end. `y` is the badge's middle.
  */
-function BadgeLabel({ x, y, word, wordAt, value, fill, textFill, wordFill = '#FFFFFF', min, max }: {
+function BadgeLabel({ x, y, word, wordAt, value, fill, textFill, wordFill, min, max }: {
   x: number; y: number; word: string; wordAt: 'above' | 'below'; value: string;
   fill: string; textFill: string; wordFill?: string; min: number; max: number;
 }) {
+  const p = usePalette();
   const badgeW = textWidth(value, BADGE_FONT) + BADGE_PAD * 2;
   const half = Math.max(badgeW, textWidth(word, WORD_FONT)) / 2;
   const cx = Math.max(min + half, Math.min(max - half, x));
@@ -81,7 +82,7 @@ function BadgeLabel({ x, y, word, wordAt, value, fill, textFill, wordFill = '#FF
     <>
       <Rect x={cx - badgeW / 2} y={y - BADGE_H / 2} width={badgeW} height={BADGE_H} rx={BADGE_H / 2} fill={fill} />
       <SvgText x={cx} y={baseline} fontSize={BADGE_FONT} fontWeight="800" fill={textFill} textAnchor="middle">{value}</SvgText>
-      <SvgText x={cx} y={wordY} fontSize={WORD_FONT} fontWeight="700" fill={wordFill} textAnchor="middle">{word}</SvgText>
+      <SvgText x={cx} y={wordY} fontSize={WORD_FONT} fontWeight="700" fill={wordFill ?? p.ink} textAnchor="middle">{word}</SvgText>
     </>
   );
 }
@@ -102,6 +103,7 @@ export default function PriceMeter({ guess, price, grade, sold = true }: {
 }) {
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
+  const p = usePalette();
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
 
@@ -141,7 +143,7 @@ export default function PriceMeter({ guess, price, grade, sold = true }: {
           {/* The price, down the middle, and labelled under the meter. */}
           {/* From just above the track to just short of its badge, below. */}
           {/* In the price's colour, edged dark so it still shows on a lit bullseye. */}
-          <Line x1={mid} y1={TRACK_Y - 5} x2={mid} y2={TRACK_Y + TRACK_H + 8} stroke={GAME_BG} strokeWidth={TICK + 3} strokeLinecap="round" />
+          <Line x1={mid} y1={TRACK_Y - 5} x2={mid} y2={TRACK_Y + TRACK_H + 8} stroke={p.page} strokeWidth={TICK + 3} strokeLinecap="round" />
           <Line x1={mid} y1={TRACK_Y - 5} x2={mid} y2={TRACK_Y + TRACK_H + 8} stroke={brand} strokeWidth={TICK} strokeLinecap="round" />
           <BadgeLabel
             x={mid}
@@ -157,15 +159,16 @@ export default function PriceMeter({ guess, price, grade, sold = true }: {
           />
 
           {/* Your guess: a tick through the meter, its badge just above. */}
-          <Line x1={gx} y1={TRACK_Y - 8} x2={gx} y2={TRACK_Y + TRACK_H + 5} stroke="#FFFFFF" strokeWidth={TICK} strokeLinecap="round" />
+          <Line x1={gx} y1={TRACK_Y - 8} x2={gx} y2={TRACK_Y + TRACK_H + 5} stroke={p.ink} strokeWidth={TICK} strokeLinecap="round" />
           <BadgeLabel
             x={gx}
             y={TRACK_Y - 8 - LABEL_GAP - BADGE_H / 2}
             word="You"
             wordAt="above"
             value={`${shortPrice(guess)}${offScale ? (t < 0 ? ' ◀' : ' ▶') : ''}`}
-            fill="#FFFFFF"
-            textFill="#000000"
+            fill={p.ink}
+            // The ink badge's figure in the opposite of ink: black on dark, white on light.
+            textFill={p.name === 'dark' ? '#000000' : '#FFFFFF'}
             min={left}
             max={right}
           />

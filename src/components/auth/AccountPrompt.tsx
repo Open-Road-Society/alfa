@@ -13,13 +13,14 @@ import {
 import { useFeedPreferences } from '../../hooks/useFeedPreferences';
 import { pickProfilePhoto, useSaveProfilePhoto } from '../members/ProfileSetupSheets';
 import Avatar from '../ui/Avatar';
-import { TextField } from 'gandini';
+import { TextField, makeStyles, usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { validateZip, sanitizeZip } from '../../utils/zip';
 import { validateUsername, sanitizeUsername } from '../../utils/username';
 import type { User } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts';
 import {
-  COLOR_BLACK, COLOR_ERROR_TEXT_LIGHT, COLOR_GREEN, COLOR_WHITE,
+  COLOR_ERROR_TEXT_LIGHT, COLOR_GREEN, COLOR_GUARDS_RED, COLOR_WHITE,
 } from '../../constants/config';
 
 /** An account this young, with no zip, is one Google or Apple just made. */
@@ -56,6 +57,8 @@ type Section = 'photo' | 'username' | 'zip';
  * hold on every device (and the menu's setup card reads the same 'photo').
  */
 export default function AccountPrompt() {
+  const p = usePalette();
+  const styles = useStyles();
   const { data: user } = useGetLoggedInUserQuery();
   const { dismissedSetupPrompts, dismissSetupPrompt } = useFeedPreferences();
   const [sections, setSections] = useState<Section[] | null>(null);
@@ -111,7 +114,7 @@ export default function AccountPrompt() {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => !zipRequired && close()}>
       <KeyboardAvoidingView style={styles.backdrop}>
-        <BlurView intensity={40} tint="dark" style={styles.card}>
+        <BlurView intensity={40} tint={p.name} style={styles.card}>
           <ScrollView
             bounces={false}
             keyboardShouldPersistTaps="handled"
@@ -144,6 +147,8 @@ export default function AccountPrompt() {
 
 /** Picking a photo uploads it — there's no separate save. */
 function PhotoSection({ user, done, onDone }: { user: User; done: boolean; onDone: () => void }) {
+  const p = usePalette();
+  const styles = useStyles();
   const { save, uploading } = useSaveProfilePhoto();
   const [photo, setPhoto] = useState<string | null>(null);
 
@@ -172,11 +177,11 @@ function PhotoSection({ user, done, onDone }: { user: User; done: boolean; onDon
             <Text style={styles.hint}>Add a profile photo so members know who they're talking to.</Text>
             <View style={styles.pickRow}>
               <TouchableOpacity style={styles.pickBtn} onPress={() => pick('library')} disabled={uploading} activeOpacity={0.75}>
-                <ImageIcon size={15} color={COLOR_WHITE} />
+                <ImageIcon size={15} color={p.ink} />
                 <Text style={styles.pickText}>{photo ? 'Choose another' : 'Choose a photo'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.pickBtn} onPress={() => pick('camera')} disabled={uploading} activeOpacity={0.75}>
-                <Camera size={15} color={COLOR_WHITE} />
+                <Camera size={15} color={p.ink} />
                 <Text style={styles.pickText}>Take one</Text>
               </TouchableOpacity>
             </View>
@@ -188,6 +193,7 @@ function PhotoSection({ user, done, onDone }: { user: User; done: boolean; onDon
 }
 
 function UsernameSection({ user, done, onDone }: { user: User; done: boolean; onDone: () => void }) {
+  const styles = useStyles();
   const [checkUsername] = useCheckUsernameMutation();
   const [updateSetting, { isLoading }] = useUpdateUserSettingMutation();
   const [username, setUsername] = useState('');
@@ -262,6 +268,7 @@ function UsernameSection({ user, done, onDone }: { user: User; done: boolean; on
 }
 
 function ZipSection({ done, onDone }: { done: boolean; onDone: () => void }) {
+  const styles = useStyles();
   const [updateSetting, { isLoading }] = useUpdateUserSettingMutation();
   const [zip, setZip] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -311,6 +318,8 @@ function ZipSection({ done, onDone }: { done: boolean; onDone: () => void }) {
 function SetButton({ label, onPress, disabled, loading }: {
   label: string; onPress: () => void; disabled: boolean; loading: boolean;
 }) {
+  const p = usePalette();
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.setBtn, disabled && styles.setBtnDisabled]}
@@ -318,12 +327,13 @@ function SetButton({ label, onPress, disabled, loading }: {
       disabled={disabled}
       activeOpacity={0.8}
     >
-      {loading ? <ActivityIndicator size="small" color={COLOR_BLACK} /> : <Text style={styles.setText}>{label}</Text>}
+      {loading ? <ActivityIndicator size="small" color={p.sunk} /> : <Text style={styles.setText}>{label}</Text>}
     </TouchableOpacity>
   );
 }
 
 function Success({ text }: { text: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.success}>
       <Check size={16} color={COLOR_GREEN} strokeWidth={3} />
@@ -332,7 +342,7 @@ function Success({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'center',
@@ -344,27 +354,27 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: withAlpha(p.sunk, 0.35),
   },
   content: { padding: 18 },
-  title: { fontSize: 18, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, marginBottom: 4 },
+  title: { fontSize: 18, fontFamily: FONT_INTER.bold, color: p.ink, marginBottom: 4 },
   section: { marginTop: 16 },
-  label: { fontSize: 12, fontFamily: FONT_INTER.semibold, marginBottom: 4, color: COLOR_WHITE },
-  hint: { fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)', marginBottom: 10 },
-  error: { fontSize: 11, marginTop: 5, lineHeight: 15, color: COLOR_ERROR_TEXT_LIGHT, fontFamily: FONT_INTER.semibold },
-  available: { fontSize: 11, marginTop: 5, lineHeight: 15, color: 'rgba(255,255,255,0.7)', fontFamily: FONT_INTER.semibold },
+  label: { fontSize: 12, fontFamily: FONT_INTER.semibold, marginBottom: 4, color: p.ink },
+  hint: { fontSize: 13, lineHeight: 19, color: withAlpha(p.ink, 0.75), marginBottom: 10 },
+  error: { fontSize: 11, marginTop: 5, lineHeight: 15, color: p.name === 'light' ? COLOR_GUARDS_RED : COLOR_ERROR_TEXT_LIGHT, fontFamily: FONT_INTER.semibold },
+  available: { fontSize: 11, marginTop: 5, lineHeight: 15, color: withAlpha(p.ink, 0.7), fontFamily: FONT_INTER.semibold },
 
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   inlineInput: { flex: 1 },
   setBtn: {
     minWidth: 64, height: 44, paddingHorizontal: 14, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: COLOR_WHITE,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: p.ink,
   },
   setBtnDisabled: { opacity: 0.4 },
-  setText: { fontSize: 14, fontFamily: FONT_INTER.bold, color: COLOR_BLACK },
+  setText: { fontSize: 14, fontFamily: FONT_INTER.bold, color: p.sunk },
 
   success: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
-  successText: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  successText: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: p.ink },
 
   photo: { alignItems: 'center', gap: 10 },
   preview: { width: PREVIEW, height: PREVIEW, borderRadius: PREVIEW / 2 },
@@ -376,10 +386,10 @@ const styles = StyleSheet.create({
   pickBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
+    borderWidth: 1, borderColor: withAlpha(p.ink, 0.35),
   },
-  pickText: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  pickText: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: p.ink },
 
   later: { alignSelf: 'center', marginTop: 16, paddingVertical: 6, paddingHorizontal: 16 },
-  laterLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.7)' },
-});
+  laterLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: withAlpha(p.ink, 0.7) },
+}));

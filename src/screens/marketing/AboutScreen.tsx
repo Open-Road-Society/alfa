@@ -1,11 +1,11 @@
 import React, { useState, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, StatusBar, SafeAreaView as RNSafeAreaView, type ImageSourcePropType,
+  View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, StatusBar, Platform, type ImageSourcePropType,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, SafeAreaView as RNSafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { X, ChevronRight } from 'lucide-react-native';
 import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
@@ -18,7 +18,7 @@ import { ss } from '../../styles/shared';
 import { HISTORY_IMAGES } from './historyImages';
 import { FONT_INTER } from '../../constants/fonts'
 import { COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
-import { useLayout } from 'gandini';
+import { useLayout, usePalette } from 'gandini';
 import { usePagerWidth } from '../../hooks/usePagerWidth';
 
 // Two-column mosaic — the gutter is applied on both sides and between columns.
@@ -57,6 +57,7 @@ const FOUNDERS: {
 
 function FounderBlock({ founder, flipped }: { founder: (typeof FOUNDERS)[number]; flipped: boolean }) {
   const colors = useColors();
+  const pal = usePalette();
   const brand = useBrandColor();
   const nav = useNavigation();
   // Profiles are addressed by user_id, so the username has to be resolved first.
@@ -88,7 +89,7 @@ function FounderBlock({ founder, flipped }: { founder: (typeof FOUNDERS)[number]
           <ChevronRight size={14} color={brand} />
         </TouchableOpacity>
       )}
-      <Text style={[styles.body, { color: COLOR_WHITE }]}>{founder.bio}</Text>
+      <Text style={[styles.body, { color: pal.ink }]}>{founder.bio}</Text>
       <Text style={[styles.blankCheck, { color: colors.grey }]}>
         Blank Check Cars: <Text style={{ color: colors.fg, fontWeight: '800' }}>{founder.blankCheck}</Text>
       </Text>
@@ -113,7 +114,9 @@ function Lightbox({ index, onClose }: { index: number; onClose: () => void }) {
 
   return (
     <Modal visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <RNSafeAreaView style={styles.lightboxSafe}>
+      {/* safe-area-context's (RN's own is deprecated), padded on iOS only as
+          RN's was — Android's top is handled by hand. */}
+      <RNSafeAreaView style={styles.lightboxSafe} edges={Platform.OS === 'ios' ? ['top', 'bottom', 'left', 'right'] : []}>
         <StatusBar barStyle="light-content" backgroundColor={COLOR_BLACK} />
         <View style={styles.lightboxHeader}>
           <Text style={styles.lightboxCount}>{current + 1} / {HISTORY_IMAGES.length}</Text>
@@ -198,6 +201,7 @@ export default function AboutScreen() {
   const scrollRef = useRef<ScrollView>(null);
   useScrollTopOnBack(scrollRef);
   const colors = useColors();
+  const pal = usePalette();
   const headerPad = useHeaderPad();
   const onScroll = useHeaderScroll(headerPad);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -230,7 +234,7 @@ export default function AboutScreen() {
         <View style={styles.intro}>
           <Text style={[styles.title, { color: colors.fg }]}>About the Open Road Society</Text>
           {PARAGRAPHS.map((p, i) => (
-            <Text key={i} style={[styles.body, { color: COLOR_WHITE }]}>{p}</Text>
+            <Text key={i} style={[styles.body, { color: pal.ink }]}>{p}</Text>
           ))}
           <Text style={[styles.quote, { color: colors.fg }]}>{PULL_QUOTE}</Text>
         </View>

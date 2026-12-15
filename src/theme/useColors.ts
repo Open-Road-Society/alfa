@@ -1,5 +1,7 @@
 import { useOrsSelector } from '../store/createStore';
-import { colors, perceivedBrightness, type ThemeColors } from './colors';
+import { useMemo } from 'react';
+import { useThemeName } from 'gandini';
+import { colors, lightColors, perceivedBrightness, type ThemeColors } from './colors';
 
 /** Pro and admin members get the gold; everyone else the blue. */
 export function useIsPro(): boolean {
@@ -12,12 +14,16 @@ export function useIsAdmin(): boolean {
 }
 
 /**
- * The palette for this member. For Pro, `primaryAlt` is remapped to the gold so
+ * The palette for this member and the theme in effect. For Pro, `primaryAlt` is remapped to the gold so
  * every screen written against it follows the account without asking.
  */
 export function useColors(): ThemeColors {
   const isPro = useIsPro();
-  return isPro ? { ...colors, primaryAlt: colors.pro } : colors;
+  const theme = useThemeName();
+  return useMemo(() => {
+    const base = theme === 'light' ? lightColors : colors;
+    return isPro ? { ...base, primaryAlt: colors.pro } : base;
+  }, [isPro, theme]);
 }
 
 /** The active brand colour — gold for Pro/admin, blue otherwise. */

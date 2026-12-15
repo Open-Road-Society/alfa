@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { Switch, NotifyCadence, type NotifyDelivery } from 'gandini';
+import { Switch, NotifyCadence, type NotifyDelivery, makeStyles } from 'gandini';
 import { Globe } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
@@ -34,6 +34,7 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
   origin?: SummaryOrigin | null;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const colors = useColors();
   const brand = useBrandColor();
   const { data } = useGetFindAlertsQuery();
@@ -114,7 +115,7 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.buttons}>
           <TouchableOpacity style={[styles.button, styles.cancel]} onPress={onClose} activeOpacity={0.85} accessibilityRole="button">
-            <Text style={[styles.buttonText, { color: COLOR_WHITE }]}>Cancel</Text>
+            <Text style={[styles.buttonText, styles.cancelText]}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.button, styles.submit, isLoading && styles.disabled]}
@@ -123,7 +124,7 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
             activeOpacity={0.85}
             accessibilityRole="button"
           >
-            {isLoading ? <ActivityIndicator color={COLOR_BLACK} /> : <Text style={styles.buttonText}>Save</Text>}
+            {isLoading ? <ActivityIndicator color={styles.buttonText.color} /> : <Text style={styles.buttonText}>Save</Text>}
           </TouchableOpacity>
         </View>
       </View>
@@ -131,7 +132,8 @@ export default function FindAlertsModal({ visible, origin, onClose }: {
   );
 }
 
-const styles = StyleSheet.create({
+/** Cancel quiet on the theme's line grey; the main button in ink, lettered in its opposite. */
+const useStyles = makeStyles((p) => StyleSheet.create({
   // The top padding clears SummaryModal's floating close button.
   body:    { padding: 20, paddingTop: 22, gap: 12 },
   title:   { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3, paddingRight: 36 },
@@ -142,8 +144,9 @@ const styles = StyleSheet.create({
   error:   { fontSize: 13, color: palette.red },
   buttons: { flexDirection: 'row', gap: 10 },
   button:  { flex: 1, minHeight: 48, borderRadius: COMMON_RADIUS, alignItems: 'center', justifyContent: 'center' },
-  cancel:  { backgroundColor: '#2E2E2E' },
-  submit:  { backgroundColor: COLOR_WHITE },
+  cancel:  { backgroundColor: p.line },
+  cancelText: { color: p.ink },
+  submit:  { backgroundColor: p.ink },
   disabled: { opacity: 0.5 },
-  buttonText: { fontSize: 15, fontFamily: FONT_INTER.semibold, color: COLOR_BLACK },
-});
+  buttonText: { fontSize: 15, fontFamily: FONT_INTER.semibold, color: p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE },
+}));

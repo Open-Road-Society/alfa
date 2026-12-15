@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { CarFeedCard, shortTimeAgo } from 'gandini';
-import { useGetUserByIdQuery, useGetLikeUsersQuery, useGetLoggedInUserQuery, useToggleCarBookmarkMutation } from '../../api/apiService';
+import { useGetUserCardQuery, useGetLikeUsersQuery, useGetLoggedInUserQuery, useToggleCarBookmarkMutation } from '../../api/apiService';
 import { usePostLike } from '../../hooks/usePostLike';
 import { useLikeState } from '../../hooks/useLikeState';
 import { useBrandColor } from '../../hooks/useBrandColor';
@@ -36,7 +36,7 @@ export default function CarActivityCard({ item }: { item: CarActivityItem }) {
   // The byline's person: whoever added it — a co-owner's gallery is theirs,
   // not the primary owner's. Older items don't say, and fall back to the owner.
   const posterId = item.user_id || car?.user_id;
-  const { data: poster } = useGetUserByIdQuery(posterId ?? '', { skip: !posterId });
+  const { data: poster } = useGetUserCardQuery(posterId ?? '', { skip: !posterId });
 
   const isMod = item.kind === 'mod';
   // What likes and comments attach to: the stored type, else the same values derived.

@@ -1,4 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { withAlpha } from '../../theme/colors';
+import { usePalette } from 'gandini';
 import { StackActions } from '@react-navigation/native';
 import {
   View, StyleSheet, FlatList, useWindowDimensions, TouchableOpacity, Alert,
@@ -41,6 +43,7 @@ const THREAD_HEIGHT_RATIO = 0.68;
 export default function MessageThreadScreen({ route, navigation }: AppScreenProps<'MessageThread'>) {
   const { threadId, recipientId: routeRecipientId, subject } = route.params;
   const colors = useColors();
+  const p = usePalette();
   const { userInfo } = useAppSelector((s) => s.auth);
   const myId = userInfo?.user_id ?? '';
 
@@ -165,7 +168,7 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
       fallback=""
       gap={8}
       pro={otherIsPro}
-      color={COLOR_WHITE}
+      color={p.ink}
       nameStyle={styles.headerTitleText}
       style={styles.header}
       disabled={!otherUser?.user_id}
@@ -188,7 +191,7 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
         accessibilityRole="button"
         accessibilityLabel={`Options for conversation with ${name}`}
       >
-        <MoreHorizontal size={20} color={COLOR_WHITE} />
+        <MoreHorizontal size={20} color={p.ink} />
       </TouchableOpacity>
     </View>
   );
@@ -298,7 +301,7 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
       {/* Reply bar. The panel rises for the keyboard, so the bar needs no
           keyboard handling of its own; the list stays on the newest message
           (its onLayout). On the panel's ground rather than a card of its own. */}
-      <View style={styles.foot} onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
+      <View style={[styles.foot, { backgroundColor: p.name === 'dark' ? FOOT_DARK : withAlpha(p.raised, 0.8) }]} onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
       <ThreadFoot listRef={listRef}>{(onOpenChange) => (
       <Composer
         value={body}
@@ -312,7 +315,13 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
         sendIcon
         maxLength={2000}
         // Almost-black field; a white send button with a black arrow. No rule over the bar.
-        tone={{ surface: 'transparent', field: '#0C0C0C', border: '#2A2A2A', text: colors.fg, accent: COLOR_WHITE, onAccent: COLOR_BLACK }}
+        // On the light theme: a sunk field, and the button in ink with a pale arrow.
+        tone={{
+          surface: 'transparent',
+          field: p.name === 'dark' ? '#0C0C0C' : p.sunk,
+          border: p.name === 'dark' ? '#2A2A2A' : p.line,
+          text: colors.fg, accent: p.ink, onAccent: p.sunk,
+        }}
       />
       )}</ThreadFoot>
       </View>
@@ -340,12 +349,15 @@ function ThreadFoot({ listRef, children }: {
   return <>{children(useScrollToNewestOnType(toEnd))}</>;
 }
 
+/** The reply bar's ground on the dark theme: the pane's grey at 80%. */
+const FOOT_DARK = 'rgba(22,22,22,0.8)';
+
 const styles = StyleSheet.create({
   // The conversation's box — its height set at render (THREAD_HEIGHT_RATIO).
   thread:   { width: '100%' },
   list:     { paddingHorizontal: 12, paddingTop: 12, flexGrow: 1 },
   // Over the conversation's foot, on the pane's grey at 80% — the messages show faintly under it.
-  foot:     { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(22,22,22,0.8)' },
+  foot:     { position: 'absolute', left: 0, right: 0, bottom: 0 },
 
   // Clear of the panel's close button in the top-right corner — the "…" sits just left of it.
   headerRow: { flexDirection: 'row', alignItems: 'center', paddingRight: 52 },

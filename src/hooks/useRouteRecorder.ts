@@ -101,6 +101,15 @@ export function useRouteRecorder() {
   const backgroundRef = useRef<boolean>(false);
   const [backgroundActive, setBackgroundActive] = useState(false);
 
+  /**
+   * Set once the screen has gone. start() and subscribe() wait on the OS
+   * several times; leaving the screen mid-wait ran the unmount cleanup before
+   * the watch, the background task or the wake lock existed, so whatever came
+   * after it was never undone — GPS at navigation accuracy until the app died.
+   * They check this after every wait and undo what they've just begun.
+   */
+  const unmounted = useRef(false);
+
   const stopSubscription = useCallback(() => {
     subRef.current?.remove();
     subRef.current = null;
@@ -189,7 +198,7 @@ export function useRouteRecorder() {
 
   const subscribe = useCallback(async () => {
     stopSubscription();
-    subRef.current = await Location.watchPositionAsync(
+    const sub = await Location.watchPositionAsync(
       {
         // Navigation-grade accuracy is the point of the feature; anything
         // coarser produces a track too ragged to compute cornering from.
@@ -199,6 +208,9 @@ export function useRouteRecorder() {
       },
       ingest,
     );
+    // The screen went while the watch was starting: nothing would stop it.
+    if (unmounted.current) { sub.remove(); return; }
+    subRef.current = sub;
   }, [ingest, stopSubscription]);
 
   const start = useCallback(async () => {
@@ -218,6 +230,7 @@ export function useRouteRecorder() {
       setError('Turn on location services to record a route.');
       return false;
     }
+    if (unmounted.current) return false;
 
     samplesRef.current = [];
     pitStopsRef.current = [];
@@ -239,6 +252,7 @@ export function useRouteRecorder() {
       setError('Could not start location updates.');
       return false;
     }
+    if (unmounted.current) return false;
 
     // Seed the draft so the background task has something to append to — it
     // bails out when no recording is in progress.
@@ -254,6 +268,13 @@ export function useRouteRecorder() {
     // records perfectly while the app is open, so we fall back rather than
     // refusing to start.
     const bg = await startBackgroundUpdates();
+    if (unmounted.current) {
+      // Gone while asking: the task would outlive the screen recording nothing anyone started.
+      stopSubscription();
+      if (bg) stopBackgroundUpdates();
+      clearDraft();
+      return false;
+    }
     backgroundRef.current = bg;
     setBackgroundActive(bg);
 
@@ -334,6 +355,8 @@ export function useRouteRecorder() {
       setError('Could not restart location updates.');
       return false;
     }
+    // Gone while the watch started (subscribe() dropped it): no wake lock either.
+    if (unmounted.current) return false;
 
     activateKeepAwakeAsync('route-recorder').catch(() => {});
     setStatus('recording');
@@ -452,6 +475,7 @@ export function useRouteRecorder() {
 
   // Never leave a subscription or a wake lock behind.
   useEffect(() => () => {
+    unmounted.current = true;
     subRef.current?.remove();
     subRef.current = null;
     deactivateKeepAwake('route-recorder');

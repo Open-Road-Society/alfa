@@ -3,9 +3,9 @@ import { Alert, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-na
 import { UserPlus, UserMinus, MoreHorizontal } from 'lucide-react-native';
 import ActionSheet from '../ui/ActionSheet';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
-import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { useFollowUserMutation, useUnfollowUserMutation, useGetFollowStatusQuery } from '../../api/apiService';
-import { Button as GButton } from 'gandini';
+import { Button as GButton, usePalette } from 'gandini';
 
 interface FollowButtonProps {
   username: string;
@@ -55,6 +55,7 @@ interface FollowButtonProps {
  * so a rejected follow looked exactly like a successful one.
  */
 export default function FollowButton({ username, isFollowing: known, iconOnly, grow, outlined }: FollowButtonProps) {
+  const p = usePalette();
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
   // A caller that already has the answer doesn't need us to ask again.
@@ -118,7 +119,7 @@ export default function FollowButton({ username, isFollowing: known, iconOnly, g
             accessibilityRole="button"
             accessibilityLabel={`Options for @${username}`}
           >
-            {busy ? <ActivityIndicator size="small" color={COLOR_WHITE} /> : <MoreHorizontal size={20} color={COLOR_WHITE} />}
+            {busy ? <ActivityIndicator size="small" color={p.ink} /> : <MoreHorizontal size={20} color={p.ink} />}
           </TouchableOpacity>
           <ActionSheet
             visible={menuOpen}

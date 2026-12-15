@@ -9,6 +9,7 @@ import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { groupCarLabel } from '../../utils/groupCars';
 import type { GroupCar } from '../../types/api';
+import { usePalette } from 'gandini';
 import { COLOR_BLACK, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
@@ -26,6 +27,9 @@ export default function GroupCarsField({ value, onChange }: {
   onChange: (cars: GroupCar[]) => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
+  // On light, a black wash muddies the form: the ink's own faint wash does the same job.
+  const repeaterBg = p.name === 'dark' ? REPEATER_BG : p.faint;
   const brand = useBrandColor();
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
@@ -53,7 +57,7 @@ export default function GroupCarsField({ value, onChange }: {
     <View style={styles.wrap}>
       {/* The list so far: one numbered row per car, each removable. */}
       {value.length > 0 ? (
-        <View style={[styles.list, { borderColor: colors.border }]}>
+        <View style={[styles.list, { borderColor: colors.border, backgroundColor: repeaterBg }]}>
           {value.map((c, i) => (
             <View
               key={key(c)}
@@ -88,7 +92,7 @@ export default function GroupCarsField({ value, onChange }: {
 
       {/* The next one to add: its own dashed panel, so it reads as "another
           row" rather than as the fields of the ones above. */}
-      <View style={[styles.adder, { borderColor: colors.border }]}>
+      <View style={[styles.adder, { borderColor: colors.border, backgroundColor: repeaterBg }]}>
         <Text style={[styles.adderTitle, { color: colors.fg }]}>
           {value.length ? 'Add another car' : 'Add a car'}
         </Text>
@@ -131,7 +135,7 @@ const REPEATER_BG = 'rgba(0,0,0,0.35)';
 const styles = StyleSheet.create({
   wrap:     { gap: 12 },
   // A shade darker than the form around it, so the repeater stands apart.
-  list:     { borderRadius: 14, borderWidth: 1, overflow: 'hidden', backgroundColor: REPEATER_BG },
+  list:     { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
   row:      { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   index: {
     width: 24, height: 24, borderRadius: 12,
@@ -149,7 +153,6 @@ const styles = StyleSheet.create({
   adder: {
     gap: 10, padding: 12,
     borderRadius: 14, borderWidth: 1, borderStyle: 'dashed',
-    backgroundColor: REPEATER_BG,
   },
   adderTitle: { fontSize: 13, fontFamily: FONT_INTER.bold },
   // Full width in the panel — the one action it has.

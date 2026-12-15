@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { usePalette } from 'gandini';
 import { View, FlatList, TouchableOpacity, StyleSheet, RefreshControl, Linking } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../theme/Text';
@@ -43,11 +44,12 @@ const playerHtml = (id: string) => `<!doctype html><html><head>
  */
 function VideoCard({ video, playing, onPlay }: { video: ChannelVideo; playing: boolean; onPlay: () => void }) {
   const colors = useColors();
+  const pal = usePalette();
   const when = video.published_at
     ? formatDistanceToNow(new Date(video.published_at), { addSuffix: true })
     : '';
   return (
-    <View style={[styles.card, { borderColor: colors.border }]}>
+    <View style={[styles.card, { borderColor: colors.border, backgroundColor: pal.name === 'dark' ? COLOR_GRAY_40 : pal.card }]}>
       <View style={styles.media}>
         {playing ? (
           <WebView
@@ -163,7 +165,7 @@ const styles = StyleSheet.create({
   channelText: { fontSize: 13, fontFamily: FONT_INTER.semibold },
   empty: { fontSize: 14, textAlign: 'center', paddingTop: 40 },
 
-  card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden', backgroundColor: COLOR_GRAY_40 },
+  card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
   // Rounded at the foot too, where it meets the words — the card's radius, as
   // the listing and event cards' pictures are.
   media: {

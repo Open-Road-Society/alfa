@@ -36,9 +36,10 @@ import { openInMaps } from '../../utils/openInMaps';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import TaggedProVideosShelf from '../videos/TaggedProVideosShelf';
 import type { SocietyEvent, User, EventAttendee } from '../../types/api';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, PILL_RADIUS, PANE_BG } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, PILL_RADIUS } from '../../constants/config';
+import { withAlpha } from '../../theme/colors';
 import { FONT_INTER } from '../../constants/fonts'
-import { useLayout } from 'gandini';
+import { useLayout, usePalette, makeStyles } from 'gandini';
 
 /** The poster's width in the head, beside the title. */
 const HEAD_PHOTO_W = 112;
@@ -54,6 +55,7 @@ function MembersAttending({ users, onPressUser, onPressCar }: {
   onPressCar: (carId: string) => void;
 }) {
   const colors = useColors();
+  const styles = useStyles();
   const withCars = users.filter((u) => u.car);
   return (
     <View style={styles.membersBlock}>
@@ -112,6 +114,7 @@ function MembersAttending({ users, onPressUser, onPressCar }: {
 
 /** Your own car for this date, with the way to change it — only once you're going. */
 function MyBringing({ event, shownDate }: { event: SocietyEvent; shownDate?: string | null }) {
+  const styles = useStyles();
   const { interested, myCar, canChooseCar, changeCar, sheet } = useEventInterest(event, shownDate);
   if (!interested) return null;
   return (
@@ -147,6 +150,8 @@ export function EventDetailBody({
   onNavigateAway?: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
+  const styles = useStyles();
   const nav = useNavigation();
   const { column } = useLayout();
   // Three tiles across the padded section, so a fourth peeks from the slider.
@@ -253,7 +258,7 @@ export function EventDetailBody({
             accessibilityRole="button"
             accessibilityLabel="Event options"
           >
-            <Settings size={19} color={COLOR_WHITE} strokeWidth={2.2} />
+            <Settings size={19} color={p.ink} strokeWidth={2.2} />
           </TouchableOpacity>
           <ActionSheet
             visible={menuOpen}
@@ -288,7 +293,7 @@ export function EventDetailBody({
               <Text style={styles.categoryText}>{category.label}</Text>
             </View>
           </View>
-          <Text style={[styles.heroTitle, { color: COLOR_WHITE }]} numberOfLines={4}>{event.title}</Text>
+          <Text style={[styles.heroTitle, { color: p.ink }]} numberOfLines={4}>{event.title}</Text>
         </View>
       </View>
 
@@ -308,7 +313,7 @@ export function EventDetailBody({
       <View style={styles.infoCard}>
         {when ? (
           <View style={styles.infoRow}>
-            <View style={styles.infoIcon}><CalendarDays size={17} color={COLOR_WHITE} strokeWidth={2.2} /></View>
+            <View style={styles.infoIcon}><CalendarDays size={17} color={p.ink} strokeWidth={2.2} /></View>
             <View style={styles.infoText}>
               <Text style={styles.infoMain}>{format(when, 'EEEE, MMMM d')}</Text>
               {timeLine ? <Text style={styles.infoSub}>{timeLine}</Text> : null}
@@ -320,7 +325,7 @@ export function EventDetailBody({
           <>
             {when ? <View style={styles.infoDivider} /> : null}
             <View style={styles.infoRow}>
-              <View style={styles.infoIcon}><Repeat size={16} color={COLOR_WHITE} strokeWidth={2.2} /></View>
+              <View style={styles.infoIcon}><Repeat size={16} color={p.ink} strokeWidth={2.2} /></View>
               <View style={styles.infoText}>
                 <Text style={styles.infoMain}>{event.schedule_label}</Text>
               </View>
@@ -332,13 +337,13 @@ export function EventDetailBody({
           <>
             {(when || event.schedule_label) ? <View style={styles.infoDivider} /> : null}
             <TouchableOpacity style={styles.infoRow} onPress={openMap} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={`Directions to ${event.location}`}>
-              <View style={styles.infoIcon}><MapPin size={17} color={COLOR_WHITE} strokeWidth={2.2} /></View>
+              <View style={styles.infoIcon}><MapPin size={17} color={p.ink} strokeWidth={2.2} /></View>
               <View style={styles.infoText}>
                 <Text style={styles.infoMain} numberOfLines={2}>{place.name}</Text>
                 {place.rest ? <Text style={styles.infoSub} numberOfLines={2}>{place.rest}</Text> : null}
               </View>
               <View style={styles.directions}>
-                <Navigation size={13} color={COLOR_WHITE} strokeWidth={2.4} />
+                <Navigation size={13} color={p.ink} strokeWidth={2.4} />
                 <Text style={styles.directionsText}>Directions</Text>
               </View>
             </TouchableOpacity>
@@ -441,7 +446,7 @@ export function EventDetailBody({
             entryType="society_event"
             // No rule above, and the pane's own ground rather than the page's.
             bare
-            backgroundColor={fullBleed ? PANE_BG : undefined}
+            backgroundColor={fullBleed ? p.page : undefined}
           />
         </View>
       </View>
@@ -479,6 +484,7 @@ export function EventPill({ Icon, label, accessibilityLabel, onPress }: {
   onPress: () => void;
 }) {
   const colors = useColors();
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.footPill, { backgroundColor: colors.card }]}
@@ -495,6 +501,7 @@ export function EventPill({ Icon, label, accessibilityLabel, onPress }: {
 
 /** Just the row of pills, for a host with no Attend to offer — see EventSummaryModal. */
 export function EventPillRow({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.footRow}>{children}</View>;
 }
 
@@ -505,6 +512,7 @@ function EventFoot({ event, clickedDate, colors, calendarLabel = 'Add to Calenda
   calendarLabel?: string;
   after?: React.ReactNode;
 }) {
+  const styles = useStyles();
   const brand = useBrandColor();
   const shownDate = clickedDate || occurrenceDate(event);
   const { interested, onToggle, busy, sheet } = useEventInterest(event, shownDate);
@@ -548,7 +556,11 @@ function EventFoot({ event, clickedDate, colors, calendarLabel = 'Add to Calenda
   );
 }
 
-const styles = StyleSheet.create({
+/**
+ * Themed: the facts card's washes and type are the theme's ink at the old
+ * white alphas, so the dark theme is unchanged.
+ */
+const useStyles = makeStyles((p) => StyleSheet.create({
   myBringing: {},
   carsRow: { gap: 10, paddingRight: 16 },
   carTile: { width: 150, borderRadius: COMMON_RADIUS, overflow: 'hidden' },
@@ -586,32 +598,32 @@ const styles = StyleSheet.create({
   // The facts card: rows of icon + words, hairlines between, the map at its foot.
   infoCard: {
     marginHorizontal: 16, marginTop: 20, borderRadius: 14, overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: withAlpha(p.ink, 0.06),
   },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   infoIcon: {
     width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: withAlpha(p.ink, 0.1),
   },
   infoText: { flex: 1, minWidth: 0, gap: 2 },
-  infoMain: { fontSize: 15, lineHeight: 20, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-  infoSub: { fontSize: 13.5, lineHeight: 18, fontFamily: FONT_INTER.medium, color: 'rgba(255,255,255,0.72)' },
+  infoMain: { fontSize: 15, lineHeight: 20, fontFamily: FONT_INTER.bold, color: p.ink },
+  infoSub: { fontSize: 13.5, lineHeight: 18, fontFamily: FONT_INTER.medium, color: withAlpha(p.ink, 0.72) },
   // Lines up with the words, not the icons.
-  infoDivider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.12)', marginLeft: 14 + 34 + 12 },
+  infoDivider: { height: StyleSheet.hairlineWidth, backgroundColor: withAlpha(p.ink, 0.12), marginLeft: 14 + 34 + 12 },
   directions: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: PILL_RADIUS,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: withAlpha(p.ink, 0.12),
   },
-  directionsText: { fontSize: 12, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-  mapEmbed: { height: 150, marginHorizontal: 10, marginBottom: 10, borderRadius: 10, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
+  directionsText: { fontSize: 12, fontFamily: FONT_INTER.bold, color: p.ink },
+  mapEmbed: { height: 150, marginHorizontal: 10, marginBottom: 10, borderRadius: 10, overflow: 'hidden', backgroundColor: withAlpha(p.ink, 0.06) },
 
   // Every section the same distance from the last, its heading the same
   // distance from what it heads.
   section: { paddingHorizontal: 16, paddingTop: 4 },
   block: { marginTop: 26, gap: 10 },
-  body:      { fontSize: 15, lineHeight: 23, color: 'rgba(255,255,255,0.88)' },
-  sectionTitle: { fontSize: 17, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  body:      { fontSize: 15, lineHeight: 23, color: withAlpha(p.ink, 0.88) },
+  sectionTitle: { fontSize: 17, fontFamily: FONT_INTER.bold, color: p.ink },
   membersBlock: { gap: 10 },
   avatarRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   carsTitle: { marginTop: 16 },
@@ -630,4 +642,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
   },
   footText: { fontSize: 14.5, fontFamily: FONT_INTER.extrabold },
-});
+}));

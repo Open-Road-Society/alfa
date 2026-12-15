@@ -7,6 +7,7 @@ import type { Post } from '../../types/api';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { WindowGate } from '../ui/ScrollWindow';
 import type { ScrollWindow } from '../ui/ScrollWindow';
+import { setCapped } from '../../utils/cappedMap';
 
 /** A photo's shape before (or without) knowing it: a little taller than wide. */
 const FALLBACK_RATIO = 4 / 5;
@@ -27,10 +28,10 @@ async function readRatio(uri: string | null): Promise<number> {
     const ref = await Image.loadAsync(uri, { maxWidth: 64 });
     const r = ref.width > 0 && ref.height > 0 ? ref.width / ref.height : FALLBACK_RATIO;
     ref.release?.();
-    ratios.set(uri, r);
+    setCapped(ratios, uri, r);
     return r;
   } catch {
-    ratios.set(uri, FALLBACK_RATIO);
+    setCapped(ratios, uri, FALLBACK_RATIO);
     return FALLBACK_RATIO;
   }
 }

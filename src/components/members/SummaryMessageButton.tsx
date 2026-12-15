@@ -1,11 +1,11 @@
 import React from 'react';
 import { TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { Button as GButton } from 'gandini';
+import { Button as GButton, makeStyles } from 'gandini';
 import { Text } from '../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
 import { Mail } from 'lucide-react-native';
 import { useSummaryPanel } from '../ui/SummaryModal';
-import { COMMON_RADIUS, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -31,6 +31,7 @@ export default function SummaryMessageButton({
   /** Onto the button — a host matching it to a neighbour's height. */
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const nav = useNavigation<any>();
   const panel = useSummaryPanel();
 
@@ -46,13 +47,13 @@ export default function SummaryMessageButton({
       activeOpacity={0.85}
       accessibilityRole="button"
     >
-      <Mail size={14} color={COLOR_WHITE} />
+      <Mail size={14} color={styles.text.color} />
       <Text style={styles.text}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   // Matched to Button's `secondary` at size `sm`, which is what Follow beside
   // it renders as — same fill, radius, padding, size and weight. Two buttons
   // that do the same kind of thing shouldn't be two different shapes.
@@ -60,7 +61,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, paddingVertical: 6,
     borderRadius: COMMON_RADIUS,
-    backgroundColor: COLOR_DARK_GREY,
+    backgroundColor: p.card,
   },
-  text: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
-});
+  text: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: p.ink },
+}));

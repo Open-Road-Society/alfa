@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { Car as CarIcon, Wrench, Settings, Users, Plus, PenSquare, Trash2, MessageSquarePlus, Images, ArrowRightLeft, Check, SquareCheck } from 'lucide-react-native';
 import {
-  useGetUserByIdQuery, useGetCarFollowerCountQuery } from '../../api/apiService';
+  useGetUserCardQuery, useGetCarFollowerCountQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
@@ -36,7 +36,6 @@ import {
   COLOR_BLACK,
   COLOR_GRAY_180,
   COLOR_WHITE,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -192,7 +191,7 @@ export default function CarPosterCard({
 
   const needOwner = showOwner;
   // Lists now carry the owner; the lookup is only for a car that arrived without one.
-  const { data: fetchedOwner } = useGetUserByIdQuery(car.user_id, { skip: !car.user_id || !needOwner || !!car.user?.username });
+  const { data: fetchedOwner } = useGetUserCardQuery(car.user_id, { skip: !car.user_id || !needOwner || !!car.user?.username });
   const owner = car.user?.username ? car.user : fetchedOwner;
   // Follower count — prefer a value already on the payload, else fetch a lightweight count.
   const inlineFollowerCount = (car as any).followersCount as number | undefined;
@@ -301,7 +300,7 @@ export default function CarPosterCard({
         ref={cardRef}
         style={[
           styles.card,
-          { aspectRatio: square ? 1 : fixedRatio ?? ratio },
+          { backgroundColor: c.card, aspectRatio: square ? 1 : fixedRatio ?? ratio },
         ]}
         onPress={summaryOnPress ? openSummary : handlePress}
         activeOpacity={0.92}
@@ -601,7 +600,6 @@ const styles = StyleSheet.create({
   card: {
     position: 'relative',
     borderRadius: COMMON_RADIUS, overflow: 'hidden',
-    backgroundColor: COLOR_DARK_GREY,
   },
   // In the feed: the icon closer to the name, and the name in the body face,
   // a size down — a line about the car, not a headline over it.

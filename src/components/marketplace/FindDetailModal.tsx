@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Alert, Linking } from 'react-native';
 import { ExternalLink } from 'lucide-react-native';
-import { shortTimeAgo } from 'gandini';
+import { shortTimeAgo, usePalette } from 'gandini';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import Spinner from '../ui/Spinner';
@@ -9,7 +9,7 @@ import SummaryModal from '../ui/SummaryModal';
 import { useGetMarketplaceFindQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import { imageUrl } from '../../utils/image';
-import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { MarketplaceFind } from '../../types/finds';
 
@@ -40,6 +40,7 @@ export default function FindDetailModal({ findId, onClose, onViewInMarketplace }
   onViewInMarketplace: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const { data: find, isLoading, error } = useGetMarketplaceFindQuery(findId ?? '', { skip: !findId });
   const err = error as { status?: number; data?: { error?: string; removed?: boolean } } | undefined;
 
@@ -85,8 +86,8 @@ export default function FindDetailModal({ findId, onClose, onViewInMarketplace }
             accessibilityRole="link"
             accessibilityLabel="View listing"
           >
-            <ExternalLink size={16} color={COLOR_WHITE} strokeWidth={2.2} />
-            <Text style={styles.facebookText}>{find.source === 'craigslist' ? 'View on Craigslist' : 'Open on Facebook'}</Text>
+            <ExternalLink size={16} color={p.ink} strokeWidth={2.2} />
+            <Text style={[styles.facebookText, { color: p.ink }]}>{find.source === 'craigslist' ? 'View on Craigslist' : 'Open on Facebook'}</Text>
           </TouchableOpacity>
         </View>
       </>
@@ -121,5 +122,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     marginTop: 10, minHeight: 44, borderRadius: COMMON_RADIUS,
   },
-  facebookText: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  facebookText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
 });

@@ -3,8 +3,8 @@ import { View, StyleSheet } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { Timer } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
-import { COLOR_GRAY_160, COLOR_LIGHT_GREY } from '../../constants/config';
-import { formatElapsed, GAME_INSET } from './game';
+import { makeStyles } from 'gandini';
+import { formatElapsed } from './game';
 
 const seenKey = (day: string) => `daily_game_seen_${day}`;
 
@@ -45,6 +45,7 @@ export function useStopwatchStart(day: string, running: boolean, _fresh?: boolea
  * sent with a guess is worked out from the same start when it's sent.
  */
 export default function Stopwatch({ start }: { start: number | null }) {
+  const styles = useStyles();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (start == null) return;
@@ -53,17 +54,18 @@ export default function Stopwatch({ start }: { start: number | null }) {
   }, [start]);
   return (
     <View style={styles.wrap} accessibilityLabel={start == null ? 'Timer' : `Time ${formatElapsed(now - start)}`}>
-      <Timer size={14} color={COLOR_GRAY_160} />
+      <Timer size={14} color={styles.icon.color} />
       <Text style={styles.text}>{start == null ? '0:00' : formatElapsed(now - start)}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   // A pill on the attempt bar's height, so the two read as one row.
   wrap: {
-    height: 28, borderRadius: 14, backgroundColor: GAME_INSET,
+    height: 28, borderRadius: 14, backgroundColor: p.sunk,
     flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10,
   },
-  text: { color: COLOR_LIGHT_GREY, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 34 },
-});
+  text: { color: p.inkSoft, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 34 },
+  icon: { color: p.muted },
+}));

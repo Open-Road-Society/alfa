@@ -8,20 +8,21 @@ import ProfileScreen from '../screens/profile/ProfileScreen';
 import BrandsScreen from '../screens/cars/BrandsScreen';
 import BrandDetailScreen from '../screens/cars/BrandDetailScreen';
 import ModelDetailScreen, { modelPageTitle } from '../screens/cars/ModelDetailScreen';
-import { colors } from '../constants/colors';
 import { FONT_INTER } from '../constants/fonts'
-import { COLOR_WHITE } from '../constants/config';
+import { usePalette } from 'gandini';
 
 const Stack = createNativeStackNavigator<CarsStackParamList>();
 
 export default function CarsStackNavigator() {
-  const headerBg = colors.brgDark;
+  // The native title bar sits on the sunk ground (the old brgDark), in the theme's ink.
+  const p = usePalette();
+  const headerBg = p.sunk;
 
   return (
     <Stack.Navigator
       screenOptions={{
         headerStyle: { backgroundColor: headerBg },
-        headerTintColor: COLOR_WHITE,
+        headerTintColor: p.ink,
         headerTitleStyle: { fontFamily: FONT_INTER.bold },
         // Just the arrow on iOS — no "Cars" or "Brands" beside it.
         headerBackButtonDisplayMode: 'minimal',

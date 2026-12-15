@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, AppState } from 'react-native';
-import { NavigationContainer, DarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { PALETTES, useThemeName } from 'gandini';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { useAppDispatch, useAppSelector } from '../store/store';
@@ -27,7 +28,20 @@ import { APP_BG } from '../constants/config';
  * The app's one ground. Every stack and tab scene paints the theme's
  * background, so screens leave theirs unset and this is the only place it lives.
  */
-const NAV_THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: APP_BG } };
+/** The navigator's ground and bars, per theme: every screen's ground is painted here, not by the screen. */
+const NAV_THEMES = {
+  dark: { ...DarkTheme, colors: { ...DarkTheme.colors, background: APP_BG } },
+  light: {
+    ...DefaultTheme,
+    colors: {
+      ...DefaultTheme.colors,
+      background: PALETTES.light.page,
+      card: PALETTES.light.page,
+      text: PALETTES.light.ink,
+      border: PALETTES.light.line,
+    },
+  },
+};
 import { readNavState, writeNavState, clearNavState, confirmNavState } from './navPersistence';
 import { startScreenViews, recordScreen } from '../utils/screenViews';
 import { notificationTarget } from '../utils/notificationTarget';
@@ -338,12 +352,13 @@ export default function RootNavigator() {
     };
   }, [dispatch]);
 
+  const themeName = useThemeName();
   if (!navReady) return <Spinner fullScreen />;
 
   return (
     <NavigationContainer
       ref={navigationRef}
-      theme={NAV_THEME}
+      theme={NAV_THEMES[themeName]}
       linking={linking as any}
       initialState={initialNavState}
       // Where the app opened, for the dashboard's Screens tab — see utils/screenViews.

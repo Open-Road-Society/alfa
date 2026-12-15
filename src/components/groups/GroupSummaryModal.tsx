@@ -20,7 +20,8 @@ import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
 import { stripHtml } from '../../utils/text';
 import { regionLabel } from '../../constants/regions';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_DARK_GREY, COLOR_PRO_DARK } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_PRO_DARK } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 /**
@@ -51,6 +52,7 @@ export default function GroupSummaryModal({
   onClose: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const brand = useBrandColor();
   const nav = useNavigation<any>();
   const myId = useAppSelector((st) => st.auth.userInfo?.user_id);
@@ -109,6 +111,13 @@ export default function GroupSummaryModal({
   const inkSoft = proPanel ? 'rgba(0,0,0,0.72)' : colors.muted;
   const inkFaint = proPanel ? 'rgba(0,0,0,0.65)' : colors.grey;
   const chip = proPanel ? 'rgba(0,0,0,0.14)' : colors.segment;
+  /**
+   * The "+N" bubble's and the Admin pill's fill and lettering: the theme's
+   * ink with the opposite on it — white and black on dark, as ever — and
+   * white on the Pro red, which is red on either theme.
+   */
+  const bright = proPanel ? COLOR_WHITE : p.ink;
+  const onBright = proPanel || p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE;
 
   const requestToJoin = async () => {
     if (!groupId) return;
@@ -301,7 +310,7 @@ export default function GroupSummaryModal({
                     </>
                   ) : (
                     // Larger faces, with no ring or edge around them.
-                    <AvatarStack users={roster.map((m) => m.user)} size={faceSize(membersW)} overlap={FACE_OVERLAP} edge={false} moreColor={COLOR_WHITE} moreTextColor={COLOR_BLACK} />
+                    <AvatarStack users={roster.map((m) => m.user)} size={faceSize(membersW)} overlap={FACE_OVERLAP} edge={false} moreColor={bright} moreTextColor={onBright} />
                   )}
                 </TouchableOpacity>
 
@@ -325,8 +334,8 @@ export default function GroupSummaryModal({
                         style={styles.memberRow}
                         badge={m.member_type === 'admin' ? (
                           // White, like the "+N" — bright enough to spot in the list.
-                          <View style={[styles.adminPill, { backgroundColor: COLOR_WHITE }]}>
-                            <Text style={[styles.adminPillText, { color: COLOR_BLACK }]}>Admin</Text>
+                          <View style={[styles.adminPill, { backgroundColor: bright }]}>
+                            <Text style={[styles.adminPillText, { color: onBright }]}>Admin</Text>
                           </View>
                         ) : null}
                       />
@@ -362,13 +371,14 @@ const LIST_MIN = 160;
  */
 function MemberListBox({ above, below, children }: { above: number; below: number; children: React.ReactNode }) {
   const panel = useSummaryPanel();
+  const p = usePalette();
   const fit = panel ? panel.room - above - below : LIST_MAX;
   const maxHeight = Math.max(LIST_MIN, Math.min(LIST_MAX, fit));
   return (
     // `nestedScrollEnabled` is what lets it scroll at all inside the panel's
     // scroller on Android; iOS nests without it.
     <ScrollView
-      style={[styles.memberList, { maxHeight, backgroundColor: COLOR_DARK_GREY }]}
+      style={[styles.memberList, { maxHeight, backgroundColor: p.card }]}
       contentContainerStyle={styles.memberListContent}
       nestedScrollEnabled
       showsVerticalScrollIndicator

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { usePalette } from 'gandini';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator,
 } from 'react-native';
@@ -388,7 +389,7 @@ function ContributorsRow({ users, onPress }: {
       accessibilityRole="button"
       accessibilityLabel={`Photos from ${users.length} ${users.length === 1 ? 'member' : 'members'}`}
     >
-      <AvatarStack users={users} size={30} ringColor="#000000" />
+      <AvatarStack users={users} size={30} ringColor={usePalette().sunk} />
       <Text style={[styles.contributorsText, { color: colors.grey }]}>
         Photos from {users.length} {users.length === 1 ? 'member' : 'members'}
       </Text>

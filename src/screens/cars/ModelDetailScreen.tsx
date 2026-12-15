@@ -1,5 +1,6 @@
+import { useHeaderScroll } from '../../hooks/useHeaderScroll';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import PageBanner, { usePageBannerOverlap } from '../../components/cars/PageBanner';
+import PageBanner, { usePageBannerHeight, usePageBannerOverlap } from '../../components/cars/PageBanner';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
@@ -24,7 +25,7 @@ import { firstGalleryUrl, imageUrl } from '../../utils/image';
 import type { CarsScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import { FONT_INTER } from '../../constants/fonts';
-import { Tabs, StatCard, useLayout } from 'gandini';
+import { Tabs, StatCard, useLayout, usePalette } from 'gandini';
 import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
 import { COLOR_BLACK, COLOR_GREEN, COLOR_WHITE, GUTTER, PILL_RADIUS } from '../../constants/config';
 
@@ -82,15 +83,27 @@ export function modelShortTitle(p: { model: string; generation?: string; standal
  */
 export default function ModelDetailScreen({ route, navigation }: CarsScreenProps<'ModelDetail'>) {
   const headerPad = useHeaderPad();
+  // The header collapses on scroll, as everywhere else, and its fading ground
+  // comes in once the banner has gone under it (as a car's page).
+  const onHeaderScroll = useHeaderScroll(headerPad);
+  const bannerH = usePageBannerHeight(true);
+  const [pastBanner, setPastBanner] = useState(false);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    onHeaderScroll(e);
+    const past = e.nativeEvent.contentOffset.y > bannerH - headerPad;
+    if (past !== pastBanner) setPastBanner(past);
+  };
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
       <ModelDetailView
+        onScroll={onScroll}
         params={route.params}
         onOpenBrand={(brand) => navigation.navigate('BrandDetail', { brand })}
         // A jump to a section stops below the floating header, not under it.
         scrollClearance={headerPad}
       />
-      <AppHeader />
+      {/* The app's header, none of the home screen's tabs. */}
+      <AppHeader ground={pastBanner} />
     </SafeAreaView>
   );
 }
@@ -120,6 +133,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
   const { height: screenHeight } = useLayout();
   const title = modelPageTitle(params);
   const colors = useColors();
+  const pal = usePalette();
   // The content rides up over the banner's lower half.
   const bannerOverlap = usePageBannerOverlap(true);
   const [tab, setTab] = useState<Tab>('cars');
@@ -290,7 +304,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
           </View>
           <View style={styles.titleEnd}>
             {total != null && (
-              <View style={styles.count} accessibilityLabel={`${total} ${total === 1 ? 'car' : 'cars'}`}>
+              <View style={[styles.count, { backgroundColor: pal.name === 'dark' ? 'rgba(0,0,0,0.3)' : pal.faint }]} accessibilityLabel={`${total} ${total === 1 ? 'car' : 'cars'}`}>
                 <Car size={15} color={colors.fg} strokeWidth={2.2} />
                 <Text style={[styles.countText, { color: colors.fg }]}>{total}</Text>
               </View>
@@ -479,11 +493,10 @@ const styles = StyleSheet.create({
   },
   backPillText: { fontSize: 13, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, maxWidth: 220 },
   title: { flexShrink: 1, fontSize: 28, fontFamily: FONT_INTER.bold, letterSpacing: -0.5 },
-  // The make page's count: a bubble on a 30% black.
+  // The make page's count: a bubble on a 30% black (a faint wash on the light theme).
   count: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 11, paddingVertical: 6, borderRadius: PILL_RADIUS,
-    backgroundColor: 'rgba(0,0,0,0.3)',
   },
   countText: { fontSize: 14, fontFamily: FONT_INTER.extrabold },
 

@@ -17,6 +17,8 @@ import { useComposerPhotos } from '../../hooks/useComposerPhotos';
 import UserSummaryModal from '../members/UserSummaryModal';
 import { type SummaryOrigin, useSummaryPanel } from '../ui/SummaryModal';
 import { useColors } from '../../hooks/useColors';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
@@ -54,8 +56,8 @@ interface InlineCommentsProps {
   pinnedBackground?: string;
 }
 
-/** Its shade: dark enough that the words passing beneath don't show through. No blur — it cost frames on tablets. */
-const PINNED_TINT = 'rgba(0,0,0,0.85)';
+/** Its shade's weight: dense enough that the words passing beneath don't show through. No blur — it cost frames on tablets. */
+const PINNED_TINT_ALPHA = 0.85;
 
 /** Long enough for the keyboard, and the panel's move for it, to be done. */
 const KEYBOARD_SETTLE_MS = 400;
@@ -104,6 +106,7 @@ export default function InlineComments({
   documentId, entryType, title = 'Comments', backgroundColor, variant = 'inline', pinComposer = false, pinnedBackground, bare = false,
 }: InlineCommentsProps) {
   const c = useColors();
+  const p = usePalette();
   const { userInfo } = useAppSelector((s) => s.auth);
   const [commentText, setCommentText] = useState('');
   const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
@@ -242,7 +245,7 @@ export default function InlineComments({
       // Over the thread's foot, which scrolls on under it to the panel's edge:
       // a dark shade over what's passing beneath.
       <View style={styles.pinnedComposer}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: pinnedBackground ?? PINNED_TINT }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: pinnedBackground ?? withAlpha(p.sunk, PINNED_TINT_ALPHA) }]} />
         {composerEl}
       </View>,
     );

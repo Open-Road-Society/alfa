@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ShopifyCheckoutSheetProvider, ColorScheme } from '@shopify/checkout-sheet-kit';
 import { ProPurchaseProvider } from './src/providers/ProPurchaseProvider';
-import { StatusBar } from 'expo-status-bar';
+import { ThemeRoot } from './src/theme/ThemeRoot';
 import { PortalHost } from './src/components/Portal';
 import { enableAppFonts } from './src/theme/Text';
 import { FONT_FILES } from './src/constants/fonts';
@@ -47,9 +47,8 @@ export default function App() {
    */
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   if (fontsLoaded) enableAppFonts();
-  React.useEffect(() => {
-    if (fontsLoaded || fontError) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsLoaded, fontError]);
+  // The splash lifts in ThemeRoot, once the theme is known as well — so the
+  // first screen is drawn in the member's theme, not dark and then switched.
   if (!fontsLoaded && !fontError) return null;
 
   return (
@@ -62,7 +61,8 @@ export default function App() {
         {/* Shopify's native checkout sheet, for the shop. The URL to present
             comes from horacio per product; see screens/shop/ProductDetailScreen. */}
         <ShopifyCheckoutSheetProvider configuration={{ colorScheme: ColorScheme.automatic, preloading: true, title: 'Checkout' }}>
-          <StatusBar style="light" />
+          {/* The member's light or dark theme, and the status bar to match — see theme/ThemeRoot. */}
+          <ThemeRoot>
           {/* Floating lists (autocompletes) draw here, over the screens; each
               Modal has a host of its own. */}
           {/* In-app purchase of Pro — off until horacio's iap config says
@@ -83,6 +83,7 @@ export default function App() {
               by it — an outage has to be answerable from whatever screen the
               app happens to be on. */}
           <OfflineOverlay />
+          </ThemeRoot>
         </ShopifyCheckoutSheetProvider>
         </Provider>
         </KeyboardProvider>

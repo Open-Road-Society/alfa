@@ -10,7 +10,8 @@ import { useFollowUserMutation, useUnfollowUserMutation, useSearchProMembersQuer
 import { useDebounced } from '../../hooks/useDebounced';
 import { useColors } from '../../hooks/useColors';
 import { colors as palette } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { User } from '../../types/api';
 import ProSectionTitle from './ProSectionTitle';
@@ -29,6 +30,7 @@ const MIN_QUERY = 2;
  * it back), and a tap anywhere else opens them.
  */
 export default function ProMembersRow({ members, inset }: { members: User[]; inset: number }) {
+  const styles = useStyles();
   const c = useColors();
   const [query, setQuery] = useState('');
   const settled = useDebounced(query.trim());
@@ -39,7 +41,7 @@ export default function ProMembersRow({ members, inset }: { members: User[]; ins
   return (
     <View style={styles.wrap}>
       <View style={{ paddingHorizontal: inset, paddingBottom: 10 }}>
-        <ProSectionTitle title="Find Pro Members" Icon={Users} />
+        <ProSectionTitle title="Find Pro Members" />
       </View>
 
       {/* The search, over the row while its matches are open. */}
@@ -60,7 +62,7 @@ export default function ProMembersRow({ members, inset }: { members: User[]; ins
         {searching ? (
           <View style={[styles.results, { left: inset, right: inset, borderColor: c.borderDark }]}>
             {isFetching && !matches.length ? (
-              <ActivityIndicator color={COLOR_GRAY_160} style={styles.loading} />
+              <ActivityIndicator color={styles.none.color} style={styles.loading} />
             ) : matches.length ? (
               matches.map((m, i) => (
                 <ResultRow key={m.user_id} user={m} first={i === 0} />
@@ -110,13 +112,14 @@ function useFollowToggle(user: User, initial = false) {
   return { following, busy, toggle };
 }
 
-/** The + (or tick): Pro red, its icon black; white once you follow. */
+/** The + (or tick): Pro red, its icon black; the theme's ink once you follow (white on dark). */
 function FollowButton({ user, following, busy, onPress, style }: {
   user: User; following: boolean; busy: boolean; onPress: () => void; style?: object;
 }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
-      style={[styles.follow, { backgroundColor: following ? COLOR_WHITE : palette.pro }, style]}
+      style={[styles.follow, { backgroundColor: following ? styles.username.color : palette.pro }, style]}
       onPress={onPress}
       disabled={busy}
       hitSlop={8}
@@ -124,13 +127,14 @@ function FollowButton({ user, following, busy, onPress, style }: {
       accessibilityLabel={following ? `Unfollow @${user.username}` : `Follow @${user.username}`}
     >
       {following
-        ? <Check size={15} color={COLOR_BLACK} strokeWidth={3} />
+        ? <Check size={15} color={styles.onInk.color} strokeWidth={3} />
         : <UserPlus size={15} color={COLOR_BLACK} strokeWidth={2.4} />}
     </TouchableOpacity>
   );
 }
 
 function MemberCard({ user }: { user: User }) {
+  const styles = useStyles();
   const navigation = useNavigation<any>();
   const { following, busy, toggle } = useFollowToggle(user);
   return (
@@ -150,6 +154,7 @@ function MemberCard({ user }: { user: User }) {
 }
 
 function ResultRow({ user, first }: { user: User & { following?: boolean }; first: boolean }) {
+  const styles = useStyles();
   const navigation = useNavigation<any>();
   const c = useColors();
   const { following, busy, toggle } = useFollowToggle(user, !!user.following);
@@ -167,7 +172,7 @@ function ResultRow({ user, first }: { user: User & { following?: boolean }; firs
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   wrap: { paddingTop: 30 },
   heading: { fontSize: 17, fontFamily: FONT_INTER.bold, paddingBottom: 10 },
   searchWrap: { marginBottom: 12 },
@@ -176,21 +181,23 @@ const styles = StyleSheet.create({
   // Opens under the field, over the row below it.
   results: {
     position: 'absolute', top: '100%', marginTop: 6,
-    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, borderWidth: 1, overflow: 'hidden',
+    backgroundColor: p.card, borderRadius: COMMON_RADIUS, borderWidth: 1, overflow: 'hidden',
     boxShadow: '0px 8px 24px rgba(0,0,0,0.5)',
   },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 9 },
-  resultName: { flex: 1, color: COLOR_WHITE, fontSize: 14, fontFamily: FONT_INTER.semibold },
+  resultName: { flex: 1, color: p.ink, fontSize: 14, fontFamily: FONT_INTER.semibold },
   loading: { marginVertical: 14 },
-  none: { color: COLOR_GRAY_160, fontSize: 13, padding: 12 },
+  none: { color: p.muted, fontSize: 13, padding: 12 },
   row: { gap: GAP, paddingBottom: 4 },
-  allFollowed: { color: COLOR_GRAY_160, fontSize: 13 },
+  allFollowed: { color: p.muted, fontSize: 13 },
   card: {
     width: CARD_W, alignItems: 'center',
-    backgroundColor: COLOR_DARK_GREY, borderRadius: COMMON_RADIUS, paddingVertical: 16, paddingHorizontal: 8,
+    backgroundColor: p.card, borderRadius: COMMON_RADIUS, paddingVertical: 16, paddingHorizontal: 8,
   },
   follow: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   // On the avatar's lower right.
   followOnAvatar: { position: 'absolute', right: -4, bottom: -4 },
-  username: { color: COLOR_WHITE, fontSize: 13.5, fontFamily: FONT_INTER.bold, marginTop: 10, maxWidth: '100%' },
-});
+  username: { color: p.ink, fontSize: 13.5, fontFamily: FONT_INTER.bold, marginTop: 10, maxWidth: '100%' },
+  // The tick on the ink-filled follow: the opposite of ink.
+  onInk: { color: p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE },
+}));

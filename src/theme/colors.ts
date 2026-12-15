@@ -1,9 +1,9 @@
-import { COLOR_BLACK, COLOR_GLOBAL_BG, COLOR_DARK_GREY, COLOR_LIGHT_GREY, BRAND_BASIC, BRAND_PRO, TINT } from 'gandini/tokens';
+import { COLOR_BLACK, COLOR_GLOBAL_BG, COLOR_DARK_GREY, COLOR_LIGHT_GREY, BRAND_BASIC, BRAND_PRO, TINT, PALETTES } from 'gandini/tokens';
 
 /**
  * The Open Road Society palette, as alfa ships it.
  *
- * Dark only. `primaryAlt` is the basic member's blue and `pro` the Pro red;
+ * Dark here, `lightColors` below for the light theme. `primaryAlt` is the basic member's blue and `pro` the Pro red;
  * `useColors` swaps one for the other so a screen written against `primaryAlt`
  * follows the account without asking. Hex throughout — a dozen places tint
  * these by appending an alpha pair (`primaryAlt + '22'`), which only works on a
@@ -54,6 +54,28 @@ export const colors = {
 } as const;
 
 export type ThemeColors = { [K in keyof typeof colors]: string };
+
+/** The same names on the light theme: grounds, cards, type and lines change; brand and status don't. */
+export const lightColors: ThemeColors = {
+  ...colors,
+  brg:       PALETTES.light.card,
+  brgDark:   PALETTES.light.sunk,
+  brgLight:  PALETTES.light.card,
+  cream:     PALETTES.light.page,
+  bg:        PALETTES.light.page,
+  segment:   PALETTES.light.card,
+  secondary: PALETTES.light.sunk,
+  card:      PALETTES.light.card,
+  fg:        PALETTES.light.inkSoft,
+  muted:     PALETTES.light.muted,
+  border:    PALETTES.light.faint,
+  borderStrong: PALETTES.light.edge,
+  inputBg:   PALETTES.light.card,
+  inputBorder: PALETTES.light.fieldEdge,
+  grey:      '#5C5852',
+  greyDark:  PALETTES.light.muted,
+  greyLight: '#5C5852',
+};
 
 /**
  * A palette colour at a given alpha. Gradients have to fade to a transparent

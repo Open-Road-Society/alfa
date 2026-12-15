@@ -27,7 +27,10 @@ export const orsApi = createApi({
   endpoints: (builder) => ({
     getLoggedInUser: builder.query<User, void>({
       query: () => 'api/users/loggedInUser',
-      providesTags: ['User'],
+      // 'ME' as well: a change to your own account invalidates just this,
+      // where a bare 'User' also refetched your usage, your stats and every
+      // other member's profile in the cache.
+      providesTags: ['User', { type: 'User', id: 'ME' }],
     }),
 
     /** Another member, as anyone may see them — what a profile preview is built from. */
@@ -59,7 +62,16 @@ export const orsApi = createApi({
     /** The signed-in member's zip. Refetches the profile, which flips `hasZip`. */
     updateZip: builder.mutation<{ success: boolean; cityState: string }, { zip: string }>({
       query: (body) => ({ url: 'api/users/settings/update/zip', method: 'POST', body }),
-      invalidatesTags: ['User'],
+      invalidatesTags: [{ type: 'User', id: 'ME' }],
+    }),
+
+    /**
+     * The member's colour theme. Not patched into the profile: ThemeRoot keeps
+     * the phone's copy as the truth here, and the profile's value only matters
+     * when it changes on the server (a pick made elsewhere).
+     */
+    updateTheme: builder.mutation<{ success: boolean; theme: string }, { theme: 'dark' | 'light' | 'system' }>({
+      query: (body) => ({ url: 'api/users/settings/update/theme', method: 'POST', body }),
     }),
 
     // ── Address lookup ──────────────────────────────────────────────────────
@@ -139,6 +151,7 @@ export const {
   useGetCarModelOptionsQuery,
   useRequestCarModelMutation,
   useUpdateZipMutation,
+  useUpdateThemeMutation,
   useLazySearchPlacesQuery,
   useLazyGetPlaceDetailsQuery,
   useGetNearbyPlacesQuery,

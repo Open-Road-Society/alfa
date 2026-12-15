@@ -6,7 +6,8 @@ import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute, useIsFocused } from '@react-navigation/native';
+import { useIsAppActive } from '../../hooks/useIsAppActive';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ChevronLeft, ChevronRight, MessageSquare, MessageCircle, Newspaper,
@@ -24,6 +25,7 @@ import {
   useGetGroupNewsFeedInfiniteQuery,
   useGetGroupResourcesFeedInfiniteQuery,
   useGetGroupResourcesQuery,
+  useGetGroupResourceCategoriesQuery,
   useGetGroupPostsFeedInfiniteQuery,
   useGetGroupCarsFeedInfiniteQuery,
   useGetGroupEventsFeedInfiniteQuery,
@@ -35,7 +37,7 @@ import GroupSettingsSheet from '../../components/groups/GroupSettingsSheet';
 import FollowButton from '../../components/social/FollowButton';
 import { useAppSelector } from '../../store/store';
 import UserByline from '../../components/members/UserByline';
-import { Tabs, SearchBar, TitleActions, useLayout } from 'gandini';
+import { Tabs, SearchBar, TitleActions, useLayout, usePalette } from 'gandini';
 import AppHeader, { useHeaderPad, APP_HEADER_HEIGHT } from '../../components/ui/AppHeader';
 import { headerOffset, hideHeader, holdHeader, useHeaderScroll } from '../../hooks/useHeaderScroll';
 import CarGridItem from '../../components/cars/CarGridItem';
@@ -79,12 +81,7 @@ import {
   COLOR_GRAY_102,
   COLOR_COUNT_BADGE,
   COLOR_WHITE,
-  APP_BG,
-  GROUP_GROUND,
-  GROUP_LISTING_CARD,
-  PANE_BG,
   SHEET_RADIUS,
-  COLOR_DARK_GREY,
   COLOR_ON_ALERT,
 } from '../../constants/config';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
@@ -104,12 +101,11 @@ type AppNav = NativeStackNavigationProp<AppStackParamList>;
  * that whole block back from the content beneath it. The banner's bottom fade
  * has to land on exactly this value or the seam it exists to hide comes back.
  *
- * The app's own ground, so the banner fades into the same black as every
- * other screen rather than the group pages' lighter grey.
+ * The app's own ground (the theme's page), so the banner fades into the same
+ * colour as every other screen rather than the group pages' lighter grey.
+ * Set in the component as `heroSurface`; the controls sitting on the banner
+ * are one step up, the theme's card (`heroControl`), so they read as raised.
  */
-const HERO_SURFACE = APP_BG;
-/** Controls sitting on the banner — one step up, so they read as raised. */
-const HERO_CONTROL = COLOR_DARK_GREY;
 /**
  * Border for the back and options buttons on the banner. A translucent white
  * rather than a fixed grey: the buttons sit on a photo, and a dark rule
@@ -180,6 +176,9 @@ export default function GroupDetailScreen() {
   const { groupId } = route.params;
   const navigation = useNavigation<AppNav>();
   const c = useColors();
+  const pal = usePalette();
+  const heroSurface = pal.page;
+  const heroControl = pal.card;
   const brand = useBrandColor();
   const { userInfo } = useAppSelector((s) => s.auth);
   // Up here with the other hooks, never below the loading return further
@@ -314,18 +313,27 @@ export default function GroupDetailScreen() {
     return () => clearTimeout(t);
   }, [feedQuery]);
   const feedArg = { groupId, ...(feedSearch ? { q: feedSearch } : {}) };
-  const feedOpts = (key: TabKey) => ({ skip: tab !== key, pollingInterval: 30_000 });
+  // Polled only while you can see it: each poll refetches every page loaded
+  // so far, and it ran on under a screen opened from the group and with the
+  // app in the background. It picks up again, on its 30s, once you're back.
+  const appActive = useIsAppActive();
+  const focused = useIsFocused();
+  const feedOpts = (key: TabKey) => ({ skip: tab !== key, pollingInterval: appActive && focused ? 30_000 : 0 });
   const discussionFeed = useGetGroupDiscussionFeedInfiniteQuery(feedArg, feedOpts('discussion'));
   const postsFeed = useGetGroupPostsFeedInfiniteQuery(feedArg, feedOpts('posts'));
   const newsFeed = useGetGroupNewsFeedInfiniteQuery(feedArg, feedOpts('news'));
   // Resources narrowed to a category — '' for all. Only the categories something is filed under are offered.
   const [resourceCategory, setResourceCategory] = useState('');
   const resourcesFeed = useGetGroupResourcesFeedInfiniteQuery({ ...feedArg, ...(resourceCategory ? { category: resourceCategory } : {}) }, feedOpts('resources'));
-  const { data: allResources } = useGetGroupResourcesQuery({ groupId, limit: 500 }, { skip: tab !== 'resources' || !groupId });
+  // The categories in use, from horacio in one small answer. Before that
+  // endpoint is live (an older server), up to 500 whole resources to work it
+  // out from, as it always did.
+  const { data: catData, isError: catsUnavailable } = useGetGroupResourceCategoriesQuery(groupId, { skip: tab !== 'resources' || !groupId });
+  const { data: allResources } = useGetGroupResourcesQuery({ groupId, limit: 500 }, { skip: tab !== 'resources' || !groupId || !catsUnavailable });
   const resourceCats = useMemo(() => {
-    const used = new Set((allResources?.entries ?? []).map((r: any) => r.category || 'general'));
+    const used = new Set(catData?.categories ?? (allResources?.entries ?? []).map((r: any) => r.category || 'general'));
     return RESOURCE_CATEGORIES.filter((cat) => used.has(cat.key));
-  }, [allResources]);
+  }, [catData, allResources]);
   const eventsFeed = useGetGroupEventsFeedInfiniteQuery(feedArg, feedOpts('events'));
   const routesFeed = useGetGroupRoutesFeedInfiniteQuery(feedArg, feedOpts('routes'));
   // Cars page the same way, without a search.
@@ -572,7 +580,7 @@ export default function GroupDetailScreen() {
           stops rather than two, since a straight linear ramp reads as a band
           starting mid-image where an eased one doesn't. */}
       <LinearGradient
-        colors={[withAlpha(HERO_SURFACE, 0), withAlpha(HERO_SURFACE, 0.72), HERO_SURFACE]}
+        colors={[withAlpha(heroSurface, 0), withAlpha(heroSurface, 0.72), heroSurface]}
         locations={[0, 0.55, 1]}
         style={styles.bannerFade}
         pointerEvents="none"
@@ -615,7 +623,7 @@ export default function GroupDetailScreen() {
   // lettering, the rest grey. The thumb slides to the picked tab and keeps it in view.
   // Two of them — the one in the page and the docked copy — on the same value.
   const tabBar = (
-    <View style={[styles.tabBar, { backgroundColor: HERO_SURFACE }]}>
+    <View style={[styles.tabBar, { backgroundColor: heroSurface }]}>
       {/* gandini's main tabs. Marketplace is every member's, so not Pro red. */}
       <Tabs
         items={TABS.map(({ key, label }) => ({ key, label }))}
@@ -685,7 +693,7 @@ export default function GroupDetailScreen() {
               omitGroupId={groupId}
               // The page's ground is the feed card's own, so the card steps up
               // to stand off it — as far as the listing cards do.
-              background={GROUP_LISTING_CARD}
+              background={pal.card}
               onPress={() => (navigation as any).navigate('PostDetailModal', { postId: d.internal_id })}
             />
           </View>
@@ -824,15 +832,15 @@ export default function GroupDetailScreen() {
             the admins' to write. */}
         {createNew && !isFeed && (
           <TouchableOpacity
-            style={isFeed ? styles.newBtnOutline : [styles.newBtn, { backgroundColor: c.primaryAlt }]}
+            style={isFeed ? [styles.newBtnOutline, { borderColor: pal.ink }] : [styles.newBtn, { backgroundColor: c.primaryAlt }]}
             onPress={createNew}
             activeOpacity={0.85}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={`New ${activeTab.label.toLowerCase()}`}
           >
-            <Plus size={13} color={isFeed ? COLOR_WHITE : COLOR_BLACK} strokeWidth={3} />
-            <Text style={[styles.newBtnText, isFeed && styles.newBtnOutlineText]}>New</Text>
+            <Plus size={13} color={isFeed ? pal.ink : COLOR_BLACK} strokeWidth={3} />
+            <Text style={[styles.newBtnText, isFeed && [styles.newBtnOutlineText, { color: pal.ink }]]}>New</Text>
           </TouchableOpacity>
         )}
         {/* The whole section — not on a feed tab, which is the whole of it already. */}
@@ -887,7 +895,7 @@ export default function GroupDetailScreen() {
         // The main marketplace's browse — for sale or wanted, categories,
         // search, filter and the mosaic — narrowed to this group. It fetches
         // for itself.
-        <MarketplaceBrowse groupId={groupId} embedded ground="transparent" cardBackground={GROUP_LISTING_CARD} />
+        <MarketplaceBrowse groupId={groupId} embedded ground="transparent" cardBackground={pal.card} />
       ) : fetching ? (
         <ActivityIndicator size="large" color={c.primaryAlt} style={styles.loader} />
       ) : items.length === 0 ? (
@@ -910,7 +918,7 @@ export default function GroupDetailScreen() {
   // notification, which is easy to clear without acting on.
   if (isAdmin && pendingRequests.length > 0) rows.push({ key: 'requests', node: (
     <SummaryTouchable
-      style={[styles.requestsBar, { backgroundColor: HERO_SURFACE, borderBottomColor: c.borderDark }]}
+      style={[styles.requestsBar, { backgroundColor: heroSurface, borderBottomColor: c.borderDark }]}
       onPress={(origin) => setRequestsOrigin(origin)}
       activeOpacity={0.8}
       accessibilityLabel={`Review ${pendingRequests.length} join request${pendingRequests.length === 1 ? '' : 's'}`}
@@ -928,10 +936,10 @@ export default function GroupDetailScreen() {
   // Description — on the hero surface the banner fades to, so it runs
   // seamlessly out of the masthead rather than starting a new card.
   if (group.body || group.subtitle) rows.push({ key: 'body', node: (
-    <View style={[styles.bodyBlock, { backgroundColor: HERO_SURFACE }]}>
+    <View style={[styles.bodyBlock, { backgroundColor: heroSurface }]}>
       {/* The tagline leads the description rather than sitting on the banner. */}
       {group.subtitle ? (
-        <View style={[styles.taglinePill, { backgroundColor: HERO_CONTROL, borderColor: c.borderDark }]}>
+        <View style={[styles.taglinePill, { backgroundColor: heroControl, borderColor: c.borderDark }]}>
           <Text style={[styles.taglineText, { color: c.fg }]} numberOfLines={1}>{group.subtitle}</Text>
         </View>
       ) : null}
@@ -982,7 +990,7 @@ export default function GroupDetailScreen() {
           layer, so its buttons stay on top and take their taps. */}
       {tabsStuck && (
         <Animated.View
-          style={[styles.tabsOverlay, { paddingTop: headerPad, backgroundColor: HERO_SURFACE, transform: [{ translateY: overlayLift }] }]}
+          style={[styles.tabsOverlay, { paddingTop: headerPad, backgroundColor: heroSurface, transform: [{ translateY: overlayLift }] }]}
           pointerEvents="box-none"
         >
           <Text style={[styles.dockTitle, { color: c.fg }]} numberOfLines={1}>{group.title}</Text>
@@ -995,7 +1003,7 @@ export default function GroupDetailScreen() {
 
       {/* Add car modal. Slides up over the panes' fading wash, as every
           pane does (SlideSheet). */}
-      <SlideSheet visible={carModalOpen} onClose={() => setCarModalOpen(false)} sheetStyle={[styles.sheet, { backgroundColor: PANE_BG }]}>
+      <SlideSheet visible={carModalOpen} onClose={() => setCarModalOpen(false)} sheetStyle={[styles.sheet, { backgroundColor: pal.page }]}>
         <View style={[styles.sheetHeader, { borderBottomColor: c.border }]}>
           <Text style={[styles.sheetTitle, { color: c.fg }]}>Add car</Text>
           <TouchableOpacity onPress={() => setCarModalOpen(false)} hitSlop={8}>
@@ -1333,9 +1341,9 @@ const styles = StyleSheet.create({
   newBtnOutline: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     height: COMPACT_FILTER_HEIGHT, paddingLeft: 12, paddingRight: 14,
-    borderRadius: COMPACT_FILTER_HEIGHT / 2, borderWidth: 1.5, borderColor: COLOR_WHITE,
+    borderRadius: COMPACT_FILTER_HEIGHT / 2, borderWidth: 1.5,
   },
-  newBtnOutlineText: { color: COLOR_WHITE, fontSize: 13 },
+  newBtnOutlineText: { fontSize: 13 },
   moreLoader:   { paddingVertical: 18 },
   // Where the head would be on the other tabs: a little room above the cars.
   carsTop:      { height: 12 },

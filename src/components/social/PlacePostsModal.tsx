@@ -14,6 +14,7 @@ import { PostSheet } from './PostSummaryModal';
 import { CurrentPlaceContext } from './PostPlaceLine';
 import { useGetPostsQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
+import { usePalette } from 'gandini';
 import { postThumb } from '../../utils/postMedia';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import { stripHtml } from '../../utils/text';
@@ -54,6 +55,7 @@ export function PlacePostRow({ post, onPress, style }: {
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const { url, isVideo } = postThumb(post);
   const body = post.body ? stripHtml(post.body).trim() : '';
   const lead = post.title?.trim() || body || 'Post';
@@ -92,7 +94,7 @@ export function PlacePostRow({ post, onPress, style }: {
             {author ? (
               <>
                 <Avatar user={authorUser} size={AUTHOR_AVATAR} edge={false} />
-                <Text style={[styles.authorName, { color: COLOR_WHITE }]} numberOfLines={1}>{author}</Text>
+                <Text style={[styles.authorName, { color: p.ink }]} numberOfLines={1}>{author}</Text>
               </>
             ) : null}
             {when ? <Text style={[styles.when, { color: colors.greyDark }]}>{when}</Text> : null}
@@ -246,12 +248,14 @@ export default function PlacePostsModal({ place, onClose, origin }: {
  * with "Open in Maps" at its end.
  */
 function PlaceMap({ place }: { place: PostPlace }) {
+  const p = usePalette();
   const camera = { coordinates: { latitude: place.lat, longitude: place.lng }, zoom: 15 };
   const lines = place.address ? addressLines(place.address, place.name) : [];
   return (
     <View style={styles.header}>
       <TouchableOpacity
-        style={styles.map}
+        // A quiet wash on the panel until the map draws.
+        style={[styles.map, { backgroundColor: p.faint }]}
         onPress={() => openInMaps(place)}
         activeOpacity={0.9}
         accessibilityRole="button"
@@ -301,7 +305,7 @@ const styles = StyleSheet.create({
   // The map runs edge to edge across the panel's top.
   header:   {},
   // Rounded at its foot only; the panel's own corners shape the top.
-  map:      { height: MAP_H, borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
+  map:      { height: MAP_H, borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
   // See-through, across the map's foot.
   banner:   {
     position: 'absolute', left: 0, right: 0, bottom: 0,

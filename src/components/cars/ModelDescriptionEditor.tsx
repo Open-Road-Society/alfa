@@ -8,7 +8,7 @@ import { useProposeModelDescriptionMutation } from '../../api/apiService';
 import { TextField } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { COLOR_BLACK, GUTTER, PILL_RADIUS, PANE_BG } from '../../constants/config';
+import { COLOR_BLACK, GUTTER, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 const MIN_CHARS = 20;
@@ -62,7 +62,7 @@ export default function ModelDescriptionEditor({ visible, onClose, page, current
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.fill, { backgroundColor: PANE_BG }]} edges={['top', 'bottom']}>
+      <SafeAreaView style={[styles.fill, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.bar}>
             <TouchableOpacity onPress={onClose} hitSlop={8}>

@@ -13,7 +13,7 @@ import LikersSheet from '../social/LikersSheet';
 import { useSummary } from '../../providers/SummaryProvider';
 import { userPreview } from '../members/UserSummaryModal';
 import {
-  useGetUserByIdQuery, useGetLikeUsersQuery, useGetPostTagsQuery,
+  useGetUserCardQuery, useGetLikeUsersQuery, useGetPostTagsQuery,
   useGetLoggedInUserQuery, useTogglePostBookmarkMutation,
 } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
@@ -75,7 +75,7 @@ export default function FeedItemCard({
 
   // Who posted it.
   const fedUser = post.user ?? post.user_objectid;
-  const { data: fetchedUser } = useGetUserByIdQuery(post.user_id, { skip: !post.user_id || !!fedUser?.username });
+  const { data: fetchedUser } = useGetUserCardQuery(post.user_id, { skip: !post.user_id || !!fedUser?.username });
   const user = fetchedUser ?? fedUser;
   const mineToo = !!userInfo?.user_id && userInfo.user_id === post.user_id;
 

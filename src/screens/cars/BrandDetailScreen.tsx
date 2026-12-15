@@ -1,7 +1,9 @@
+import { useHeaderScroll } from '../../hooks/useHeaderScroll';
 import React, { useRef, useState } from 'react';
-import { SURFACE_DARK, COLOR_WHITE } from '../../constants/config';
-import { Tabs, useLayout } from 'gandini';
-import PageBanner, { usePageBannerOverlap } from '../../components/cars/PageBanner';
+import { withAlpha } from '../../theme/colors';
+import { COLOR_WHITE } from '../../constants/config';
+import { Tabs, useLayout, usePalette } from 'gandini';
+import PageBanner, { usePageBannerHeight, usePageBannerOverlap } from '../../components/cars/PageBanner';
 import { imageUrl, firstGalleryUrl } from '../../utils/image';
 import { View, StyleSheet, ScrollView, TouchableOpacity, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../../theme/Text';
@@ -24,7 +26,6 @@ import { FONT_INTER } from '../../constants/fonts'
 
 
 /** The colour the make page's banner fades into. */
-const MAKE_GROUND = SURFACE_DARK;
 
 /** The "All" sub tab's key — no filter. */
 const ALL = '__all';
@@ -52,9 +53,20 @@ export type ModelPageParams = {
  */
 export default function BrandDetailScreen({ route, navigation }: CarsScreenProps<'BrandDetail'>) {
   const headerPad = useHeaderPad();
+  // The header collapses on scroll, as everywhere else, and its fading ground
+  // comes in once the banner has gone under it (as a car's page).
+  const onHeaderScroll = useHeaderScroll(headerPad);
+  const bannerH = usePageBannerHeight(true);
+  const [pastBanner, setPastBanner] = useState(false);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    onHeaderScroll(e);
+    const past = e.nativeEvent.contentOffset.y > bannerH - headerPad;
+    if (past !== pastBanner) setPastBanner(past);
+  };
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
       <BrandDetailView
+        onScroll={onScroll}
         brand={route.params.brand}
         onOpenModel={(p) => navigation.navigate('ModelDetail', p)}
         onBackToBrands={() => {
@@ -68,7 +80,8 @@ export default function BrandDetailScreen({ route, navigation }: CarsScreenProps
         // A jump to the cars stops below the floating header, not under it.
         scrollClearance={headerPad}
       />
-      <AppHeader />
+      {/* The app's header, none of the home screen's tabs. */}
+      <AppHeader ground={pastBanner} />
     </SafeAreaView>
   );
 }
@@ -98,6 +111,7 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
   const colors = useColors();
+  const pal = usePalette();
   // The content rides up over the banner's lower half.
   const bannerOverlap = usePageBannerOverlap(true);
   const { height: screenHeight } = useLayout();
@@ -158,7 +172,7 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
       {/* Back to every make, just under the floating header. */}
       <PageBanner
         photo={bannerPhoto}
-        ground={MAKE_GROUND}
+        ground={pal.page}
         tall
         overlay={(
           <View style={[styles.backRow, { paddingTop: scrollClearance + 8 }]}>
@@ -189,7 +203,7 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
         </View>
         {total != null && (
           <View
-            style={styles.brandCount}
+            style={[styles.brandCount, { backgroundColor: pal.name === 'dark' ? 'rgba(0,0,0,0.3)' : pal.faint }]}
             accessibilityLabel={`${total} ${total === 1 ? 'car' : 'cars'}`}
           >
             <Car size={15} color={colors.fg} strokeWidth={2.2} />
@@ -251,7 +265,7 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
 
       {/* Every group of this make — model groups and make-wide ones alike. */}
       {/* Between the models and the cars. */}
-      <View style={styles.divider} />
+      <View style={[styles.divider, { backgroundColor: withAlpha(pal.ink, 0.15) }]} />
 
       {/* The heading and its sub tabs, measured so picking one can bring
           them to the top of the screen, the grid it narrows right under. */}
@@ -302,7 +316,7 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
 const styles = StyleSheet.create({
   // The name and the filter, pulled up over the banner's faded foot — the
   // model page's intro does the same.
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 16, marginTop: 14 },
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 16, marginTop: 14 },
   backRow: { paddingHorizontal: PAGE_GUTTER, gap: 8, alignItems: 'flex-start' },
   // Back to every make: a small pill over the banner, above the name.
   backPill: {
@@ -318,7 +332,6 @@ const styles = StyleSheet.create({
   brandTitle:  { fontSize: 26, fontFamily: FONT_INTER.bold, flexShrink: 1 },
   brandName:   { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   brandCount:  {
-    backgroundColor: 'rgba(0,0,0,0.3)',
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999,
   },

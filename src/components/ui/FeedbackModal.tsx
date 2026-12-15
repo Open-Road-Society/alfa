@@ -6,7 +6,8 @@ import { TextField } from 'gandini';
 import { useSendFeedbackMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import { APP_VERSION } from '../../utils/appVersion';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -21,6 +22,7 @@ export default function FeedbackModal({ visible, origin, onClose }: {
   onClose: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const [send, { isLoading }] = useSendFeedbackMutation();
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -80,23 +82,23 @@ export default function FeedbackModal({ visible, origin, onClose }: {
             />
             <View style={styles.buttons}>
               <TouchableOpacity
-                style={[styles.button, styles.cancel]}
+                style={[styles.button, { backgroundColor: p.line }]}
                 onPress={close}
                 activeOpacity={0.85}
                 accessibilityRole="button"
               >
-                <Text style={[styles.buttonText, { color: COLOR_WHITE }]}>Cancel</Text>
+                <Text style={[styles.buttonText, { color: p.ink }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.button, styles.submit, !canSend && styles.disabled]}
+                style={[styles.button, { backgroundColor: p.ink }, !canSend && styles.disabled]}
                 onPress={submit}
                 disabled={!canSend}
                 activeOpacity={0.85}
                 accessibilityRole="button"
               >
                 {isLoading
-                  ? <ActivityIndicator color={COLOR_BLACK} />
-                  : <Text style={styles.buttonText}>Submit</Text>}
+                  ? <ActivityIndicator color={p.sunk} />
+                  : <Text style={[styles.buttonText, { color: p.sunk }]}>Submit</Text>}
               </TouchableOpacity>
             </View>
           </>
@@ -116,8 +118,7 @@ const styles = StyleSheet.create({
     flex: 1, minHeight: 48, borderRadius: COMMON_RADIUS,
     alignItems: 'center', justifyContent: 'center',
   },
-  cancel:  { backgroundColor: '#2E2E2E' },
-  submit:  { backgroundColor: COLOR_WHITE },
+  // Cancel on the line grey, Submit inverted (ink fill, sunk type) — set inline from the palette.
   disabled: { opacity: 0.5 },
-  buttonText: { fontSize: 15, fontFamily: FONT_INTER.semibold, color: COLOR_BLACK },
+  buttonText: { fontSize: 15, fontFamily: FONT_INTER.semibold },
 });

@@ -3,7 +3,7 @@ import { TouchableOpacity, StyleSheet } from 'react-native';
 import { Bookmark } from 'lucide-react-native';
 import { useGetLoggedInUserQuery, useToggleMakeBookmarkMutation } from '../../api/apiService';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 
 /**
  * Bookmark this make — a large bookmark beside the make's name, filled in
@@ -12,12 +12,13 @@ import { COLOR_WHITE } from '../../constants/config';
  */
 export default function MakeBookmarkButton({ make, size = 26 }: { make: string; size?: number }) {
   const brand = useBrandColor();
+  const p = usePalette();
   const { data: me } = useGetLoggedInUserQuery();
   const [toggle] = useToggleMakeBookmarkMutation();
   if (!me) return null;
 
   const saved = (me.makeBookmarks ?? []).some((b) => b.make.toLowerCase() === make.toLowerCase());
-  const color = saved ? brand : COLOR_WHITE;
+  const color = saved ? brand : p.ink;
 
   return (
     <TouchableOpacity

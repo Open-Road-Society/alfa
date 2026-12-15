@@ -7,7 +7,8 @@ import { useFeedPreferences } from '../../hooks/useFeedPreferences';
 import { ProfilePhotoSheet, BioSheet } from './ProfileSetupSheets';
 import { colors } from '../../constants/colors';
 import type { SetupPrompt } from '../../types/api';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_ON_ALERT } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { COMMON_RADIUS, COLOR_ON_ALERT } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { useCountBadge } from '../../hooks/useCountBadge';
 
@@ -43,6 +44,7 @@ export default function ProfileSetupCard({ onGo }: {
    */
   onGo: (step: 'car' | 'post') => void;
 }) {
+  const styles = useStyles();
   const badge = useCountBadge();
   const [sheet, setSheet] = useState<'photo' | 'bio' | null>(null);
   // The live profile rather than the auth slice's copy, which is written at
@@ -123,7 +125,7 @@ export default function ProfileSetupCard({ onGo }: {
             accessibilityRole="button"
             accessibilityLabel={`Dismiss: ${step.title}`}
           >
-            <X size={12} color="rgba(255,255,255,0.75)" strokeWidth={2.6} />
+            <X size={12} color={styles.dismissText.color} strokeWidth={2.6} />
           </TouchableOpacity>
         </View>
       ))}
@@ -133,7 +135,7 @@ export default function ProfileSetupCard({ onGo }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   // The drawer's own tile grey, so it sits with the rest of the menu rather
   // than competing with the gold callout above it.
   card: {
@@ -141,16 +143,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13, paddingTop: 12, paddingBottom: 4,
     borderRadius: COMMON_RADIUS,
     // Darker, matching the page prompts (CarSetupCard, ProfileHelpCard).
-    // Solid black, as every setup prompt is.
-    backgroundColor: COLOR_BLACK,
+    // Solid black on dark, as every setup prompt is: the theme's sunk ground.
+    backgroundColor: p.sunk,
   },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 },
   headingInRow: { flexShrink: 1, marginBottom: 0 },
-  dismissText: { fontSize: 12, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.55)' },
-  heading: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE, marginBottom: 4 },
+  dismissText: { fontSize: 12, fontFamily: FONT_INTER.semibold, color: p.muted },
+  heading: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: p.ink, marginBottom: 4 },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.1)' },
+  rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.faint },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10 },
   bubble: {
     width: 22, height: 22, borderRadius: 11,
@@ -159,10 +161,10 @@ const styles = StyleSheet.create({
   },
   bubbleText: { fontSize: 11.5, fontFamily: FONT_INTER.extrabold, color: COLOR_ON_ALERT },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 13.5, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  rowTitle: { fontSize: 13.5, fontFamily: FONT_INTER.bold, color: p.ink },
   dismiss: {
     width: 24, height: 24, borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: p.faint,
     alignItems: 'center', justifyContent: 'center',
   },
-});
+}));

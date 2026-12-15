@@ -46,7 +46,7 @@ import { postThumb } from '../../utils/postMedia';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import type { AppStackParamList } from '../../navigation/types';
 import { stripHtml } from '../../utils/text';
-import { RouteTrace, TextField } from 'gandini';
+import { RouteTrace, TextField, usePalette } from 'gandini';
 import { formatDistance, curvinessLabel } from '../../utils/routeGeometry';
 import { ss } from '../../styles/shared';
 import { calendarDate } from '../../utils/calendarDate';
@@ -56,7 +56,7 @@ import CarSummaryModal from '../../components/cars/CarSummaryModal';
 import UserSummaryModal from '../../components/members/UserSummaryModal';
 import GroupInviteModal from '../../components/groups/GroupInviteModal';
 import { SummaryTouchable, type SummaryOrigin } from '../../components/ui/SummaryModal';
-import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, GROUP_GROUND, GROUP_LISTING_CARD, PANE_BG, GUTTER } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { isProGroup } from '../../components/groups/GroupCard';
 import { useIsPro } from '../../hooks/useBrandColor';
@@ -161,6 +161,7 @@ export default function GroupSectionScreen() {
   const { groupId, groupTitle, initialTab } = route.params;
   const navigation = useNavigation<AppNav>();
   const c = useColors();
+  const pal = usePalette();
   const insets = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const { userInfo } = useAppSelector((s) => s.auth);
@@ -940,8 +941,8 @@ export default function GroupSectionScreen() {
             groupId={groupId}
             onScroll={onScroll}
             // The group page's own ground, not the marketplace tab's.
-            ground={GROUP_GROUND}
-            cardBackground={GROUP_LISTING_CARD}
+            ground={pal.page}
+            cardBackground={pal.card}
             style={ss.fill}
             contentContainerStyle={styles.list}
           />
@@ -968,7 +969,7 @@ export default function GroupSectionScreen() {
 
       {/* Add cars to group modal */}
       <Modal visible={showCarModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowCarModal(false)}>
-        <SafeAreaView style={[ss.fill, { backgroundColor: PANE_BG }]} edges={['top', 'bottom']}>
+        <SafeAreaView style={[ss.fill, { backgroundColor: pal.page }]} edges={['top', 'bottom']}>
           <View style={[styles.modalHeader, { borderBottomColor: c.border }]}>
             <Text style={[styles.modalTitle, { color: c.fg }]}>Your Cars</Text>
             <TouchableOpacity onPress={() => setShowCarModal(false)} hitSlop={10}>

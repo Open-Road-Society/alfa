@@ -16,6 +16,7 @@ import { useGetFindAlertsQuery, useUpdateFindAlertsMutation } from '../../../api
 import { FONT_INTER } from '../../../constants/fonts';
 import type { SectionScreenProps } from '../types';
 import type { MarketplaceFindParams } from '../../../types/finds';
+import ProScreenHeading from '../../pro/ProScreenHeading';
 
 type FindFilters = { location: LocationChoice };
 
@@ -76,9 +77,7 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
 
   const header = (
     <>
-      <View style={styles.headingRow}>
-        <Text style={[styles.heading, { color: colors.fg }]} numberOfLines={1}>Marketplace finds</Text>
-      </View>
+      <ProScreenHeading title="Marketplace finds" />
       <View style={styles.toolsRow}>
         <SearchPill
           value={search}
@@ -122,6 +121,8 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
         onScroll={onScroll}
         contentContainerStyle={contentStyle}
         refreshOffset={headerPad}
+        // Clear, so PRO's photos show behind it, as on every PRO tab.
+        ground="transparent"
         header={header}
       />
       <FindAlertsModal
@@ -139,9 +140,6 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
 }
 
 const styles = StyleSheet.create({
-  // "Marketplace finds", in the app's gutter.
-  headingRow: { paddingHorizontal: GUTTER, paddingTop: 12, paddingBottom: 12 },
-  heading: { fontSize: 24, fontFamily: FONT_INTER.semibold, letterSpacing: -0.3 },
   // The search and the filter pill, side by side (MarketplaceBrowse's toolsRow).
   toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: GUTTER, marginBottom: 12 },
   // "Be notified" taking the spare width, Submit at its natural width beside it.

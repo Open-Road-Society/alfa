@@ -10,7 +10,8 @@ import { useBrandColor } from '../../hooks/useBrandColor';
 import { parseDayKey, toDayKey, formatTime } from '../../constants/eventTypes';
 import { FONT_INTER } from '../../constants/fonts'
 import SlideSheet from './SlideSheet';
-import { PANE_BG, SHEET_RADIUS } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { SHEET_RADIUS } from '../../constants/config';
 
 /**
  * Native date and time fields for the event forms.
@@ -122,10 +123,11 @@ function IOSPickerSheet({
 }) {
   const colors = useColors();
   const brand = useBrandColor();
+  const p = usePalette();
 
   return (
     // Slides up over the panes' fading wash, as every pane does (SlideSheet).
-    <SlideSheet visible={visible} onClose={onCancel} sheetStyle={[styles.sheet, { backgroundColor: PANE_BG }]}>
+    <SlideSheet visible={visible} onClose={onCancel} sheetStyle={[styles.sheet, { backgroundColor: p.page }]}>
       <View style={[styles.sheetBar, { borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={onCancel} hitSlop={8}>
           <Text style={[styles.sheetAction, { color: colors.grey }]}>Cancel</Text>
@@ -144,6 +146,7 @@ export function DateField({
   label, value, onChange, placeholder = 'Pick a date', clearable, minimumDate, maximumDate,
 }: FieldProps) {
   const [open, setOpen] = useState(false);
+  const p = usePalette();
   // iOS edits a buffer so Cancel really cancels; Android commits from its dialog.
   const [draft, setDraft] = useState<Date>(() => dateFromDayKey(value));
 
@@ -176,7 +179,7 @@ export function DateField({
             display="inline"
             minimumDate={minimumDate}
             maximumDate={maximumDate}
-            themeVariant="dark"
+            themeVariant={p.name}
             onChange={(_, picked) => picked && setDraft(picked)}
           />
         </IOSPickerSheet>
@@ -199,6 +202,7 @@ export function DateField({
 
 export function TimeField({ label, value, onChange, placeholder = 'Pick a time', clearable }: FieldProps) {
   const [open, setOpen] = useState(false);
+  const p = usePalette();
   const [draft, setDraft] = useState<Date>(() => dateFromTime(value));
 
   const openPicker = () => {
@@ -228,7 +232,7 @@ export function TimeField({ label, value, onChange, placeholder = 'Pick a time',
             value={draft}
             mode="time"
             display="spinner"
-            themeVariant="dark"
+            themeVariant={p.name}
             onChange={(_, picked) => picked && setDraft(picked)}
           />
         </IOSPickerSheet>

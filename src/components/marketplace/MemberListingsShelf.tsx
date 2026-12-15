@@ -12,12 +12,14 @@ import { useColors } from '../../hooks/useColors';
 import { useCardWidth } from '../../hooks/useCardWidth';
 import type { Listing, ListingKind } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 /** As many as fit before "View all" is the better answer — as PostStrip has it. */
 export const LISTING_STRIP_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
-const ROW_PAD_LEFT = 12;
+/** The row's and title's inset: the page's one left edge (PAGE_EDGE), as PostStrip's. */
+const ROW_PAD_LEFT = PAGE_EDGE;
 
 /**
  * What a member has on the marketplace, as a shelf on their profile.
@@ -104,7 +106,7 @@ const styles = StyleSheet.create({
   wrap: { paddingTop: 20 },
   head: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 10,
+    paddingHorizontal: PAGE_EDGE, paddingBottom: 10,
   },
   heading:     { fontSize: 17, fontFamily: FONT_INTER.bold },
   viewAll:     { flexDirection: 'row', alignItems: 'center', gap: 2 },

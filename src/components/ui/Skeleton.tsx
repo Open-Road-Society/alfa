@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { COLOR_DARK_GREY, COMMON_RADIUS } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { COMMON_RADIUS } from '../../constants/config';
 
 /**
  * Dark grey stand-ins for content that hasn't arrived.
@@ -13,19 +14,34 @@ import { COLOR_DARK_GREY, COMMON_RADIUS } from '../../constants/config';
  */
 const PULSE_MS = 900;
 
-/** One shared pulse, so every box on a screen breathes together. */
-let pulse: Animated.Value | null = null;
-const sharedPulse = () => {
-  if (pulse) return pulse;
-  pulse = new Animated.Value(0);
-  Animated.loop(
-    Animated.sequence([
-      Animated.timing(pulse, { toValue: 1, duration: PULSE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(pulse, { toValue: 0, duration: PULSE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-    ]),
-  ).start();
-  return pulse;
-};
+/**
+ * One shared pulse, so every box on a screen breathes together. It runs only
+ * while a box is drawn: it used to start with the first one and run for the
+ * rest of the session, on screen or not. Each box holds it (holdPulse) and
+ * lets go when it goes; the last to go stops it.
+ */
+const pulse = new Animated.Value(0);
+let pulseLoop: Animated.CompositeAnimation | null = null;
+let holders = 0;
+function holdPulse(): () => void {
+  holders += 1;
+  if (!pulseLoop) {
+    pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: PULSE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: PULSE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    pulseLoop.start();
+  }
+  return () => {
+    holders -= 1;
+    if (holders === 0 && pulseLoop) {
+      pulseLoop.stop();
+      pulseLoop = null;
+    }
+  };
+}
 
 export function Skeleton({
   width,
@@ -38,11 +54,12 @@ export function Skeleton({
   radius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const p = useRef(sharedPulse()).current;
-  const opacity = useRef(p.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] })).current;
+  useEffect(holdPulse, []);
+  const p = usePalette();
+  const opacity = useRef(pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] })).current;
   return (
     <Animated.View
-      style={[styles.box, { width, height, borderRadius: radius, opacity }, style]}
+      style={[{ backgroundColor: p.card, width, height, borderRadius: radius, opacity }, style]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     />
@@ -146,7 +163,6 @@ export function FadeIn({ children, duration = 220, style }: { children: React.Re
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: COLOR_DARK_GREY },
   card: { marginBottom: 16 },
   lines: { paddingHorizontal: 4, paddingTop: 10, gap: 8 },
   row: { flexDirection: 'row', gap: 12 },

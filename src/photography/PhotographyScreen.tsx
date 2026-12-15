@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePalette } from 'gandini';
 import {
   View, StyleSheet, Platform, TouchableOpacity, FlatList, Alert, type LayoutChangeEvent,
 } from 'react-native';
@@ -175,6 +176,10 @@ export default function PhotographyScreen({
 }: PhotographyScreenProps) {
   const modes: ViewMode[] = renderMine ? ['map', 'list', 'mine'] : ['map', 'list'];
   const colors = useColors();
+  const pal = usePalette();
+  // The toggle's lit option: light grey with black words on the dark theme, a card with ink on the light.
+  const toggleOn = pal.name === 'dark' ? TOGGLE_ON : pal.card;
+  const toggleOnInk = pal.name === 'dark' ? TOGGLE_ON_INK : pal.ink;
   const brand = useBrandColor();
 
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -812,22 +817,22 @@ export default function PhotographyScreen({
           {intro
             ? <Text style={[styles.intro, { color: colors.grey }]}>{intro}</Text>
             : title ? <Text style={[styles.title, { color: colors.fg }]}>{title}</Text> : null}
-          <View style={styles.toggle} accessibilityRole="tablist">
+          <View style={[styles.toggle, { backgroundColor: pal.sunk }]} accessibilityRole="tablist">
             {modes.map((m) => {
               const active = mode === m;
               const Icon = m === 'map' ? MapIcon : m === 'list' ? ListIcon : MapPin;
               return (
                 <TouchableOpacity
                   key={m}
-                  style={[styles.toggleBtn, active && styles.toggleOn]}
+                  style={[styles.toggleBtn, active && { backgroundColor: toggleOn }]}
                   onPress={() => setMode(m)}
                   activeOpacity={0.8}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={m === 'map' ? 'Map view' : m === 'list' ? 'List view' : 'My spots'}
                 >
-                  <Icon size={14} color={active ? TOGGLE_ON_INK : colors.grey} strokeWidth={2.4} />
-                  <Text style={[styles.toggleText, { color: active ? TOGGLE_ON_INK : colors.grey }]}>
+                  <Icon size={14} color={active ? toggleOnInk : colors.grey} strokeWidth={2.4} />
+                  <Text style={[styles.toggleText, { color: active ? toggleOnInk : colors.grey }]}>
                     {m === 'map' ? 'Map' : m === 'list' ? 'List' : 'My Spots'}
                   </Text>
                 </TouchableOpacity>
@@ -866,7 +871,7 @@ export default function PhotographyScreen({
   );
 }
 
-/** The picked view in the Map / List / My Spots toggle: light grey, black words. */
+/** The picked view in the Map / List / My Spots toggle on the dark theme: light grey, black words. */
 const TOGGLE_ON = '#D4D4D4';
 const TOGGLE_ON_INK = '#000000';
 
@@ -935,13 +940,11 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     flexDirection: 'row', alignItems: 'stretch', padding: 3, flexShrink: 0,
     height: COMPACT_FILTER_HEIGHT, borderRadius: COMPACT_FILTER_HEIGHT / 2,
-    backgroundColor: '#000000',
   },
   toggleBtn:  {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 12, borderRadius: COMPACT_FILTER_HEIGHT / 2 - 3,
   },
-  toggleOn: { backgroundColor: TOGGLE_ON },
   toggleText: { fontSize: 12.5, fontFamily: FONT_INTER.bold },
 
   // The header and toggle, floating over the full-screen map.

@@ -13,12 +13,14 @@ import { useShelfWidths } from '../../hooks/useShelfWidths';
 import type { List } from '../../types/api';
 import { COMMON_RADIUS, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 /** As many as fit before "View all" is the better answer — same as PostStrip. */
 export const LIST_SHELF_PREVIEW_COUNT = 6;
 
 const CARD_GAP = 12;
-const ROW_PAD_LEFT = 12;
+/** The row's and title's inset: the page's one left edge (PAGE_EDGE), as PostStrip's. */
+const ROW_PAD_LEFT = PAGE_EDGE;
 /** The car page's shelves' card width — see `carShelf`. */
 const CAR_CARD_WIDTH = 232;
 /** Tall enough that the three-up mosaic's small tiles are still pictures, not swatches. */
@@ -157,7 +159,7 @@ const styles = StyleSheet.create({
   wrap: { paddingTop: 20 },
   head: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 10, gap: 12,
+    paddingHorizontal: PAGE_EDGE, paddingBottom: 10, gap: 12,
   },
   title:       { fontSize: 17, fontFamily: FONT_INTER.bold, flexShrink: 1 },
   headActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },

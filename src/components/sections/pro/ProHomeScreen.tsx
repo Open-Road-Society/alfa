@@ -9,7 +9,6 @@ import { useIsPro } from '../../../hooks/useBrandColor';
 import ProMembersRow from '../../pro/ProMembersRow';
 import ProSectionTitle from '../../pro/ProSectionTitle';
 import ProViewAllPane from '../../pro/ProViewAllPane';
-import { Gamepad2, MessageSquare, Car } from 'lucide-react-native';
 import CarPosterCard from '../../cards/CarPosterCard';
 import FeedItemCard from '../../cards/FeedItemCard';
 import UserByline from '../../members/UserByline';
@@ -31,16 +30,14 @@ import { DISCUSSION_CATEGORIES } from '../../../constants/groupCategories';
 import {
   COMMON_RADIUS,
   GUTTER,
-  COLOR_GRAY_102,
-  GROUP_LISTING_CARD,
-  COLOR_DARK_GREY,
 } from '../../../constants/config';
 import { FONT_INTER } from '../../../constants/fonts';
 import type { Post, Group, GroupDiscussionPost } from '../../../types/api';
 import type { SectionScreenProps } from '../types';
 import { useCardWidth } from '../../../hooks/useCardWidth';
-import { useLayout } from 'gandini';
+import { useLayout, usePalette } from 'gandini';
 import { Lanes } from '../../ui/Lanes';
+import { PAGE_EDGE } from '../../ui/headerMetrics';
 
 /** How many of the group's latest go on Home before "See all". */
 const GROUP_PREVIEW = 5;
@@ -49,8 +46,12 @@ const CAR_FRACTION = 0.72;
 const CAR_GAP = 10;
 /** A Pro Updates card's width while it loads — about PostStrip's. */
 const POST_SKELETON_FRACTION = 0.62;
-/** The side inset the shelves' headings keep (PostStrip's). */
-const HEAD_PAD = 16;
+/**
+ * Every side inset on Home — headings, shelves, the games card, the group and
+ * post cards — is the page's one left edge (PAGE_EDGE), in line with the
+ * header's logo and tabs, rather than five near-misses (6, 10, 14, 16).
+ */
+const HEAD_PAD = PAGE_EDGE;
 /** Tablet: between Home's two columns — each section keeps its own inset too. */
 const LANE_GAP = 8;
 /** A tablet's room between PRO's options row and the page under it. */
@@ -74,6 +75,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   /** Under everything — FREE PRO's "what you get" and the way in. */
   footer?: React.ReactNode;
 }) {
+  const p = usePalette();
   const navigation = useNavigation<any>();
   const carWidth = useCardWidth(CAR_FRACTION);
   const { isPhone, width } = useLayout();
@@ -160,7 +162,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
         post={item as Post}
         isLiked={(item as Post).isLiked}
         omitGroupId={groupId}
-        background={GROUP_LISTING_CARD}
+        background={p.card}
         onPress={() => openPost(item as Post)}
       />
     </View>
@@ -171,7 +173,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   /* 3. Pro members' latest posts. Hides itself when there are none. */
   const postsEl = (
     <PostStrip
-      titleNode={<ProSectionTitle title="Pro Member Updates" Icon={MessageSquare} />}
+      titleNode={<ProSectionTitle title="Pro Member Updates" />}
       posts={home.data?.posts ?? []}
       // The author's photo top-left on each card (a text post or a poll:
       // under its words), as on the video cards above; no name or time.
@@ -188,15 +190,15 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   const carsEl = cars.length ? (
     <View style={styles.carsWrap}>
       <View style={[styles.shelfHead, styles.shelfHeading]}>
-        <ProSectionTitle title="Pro Member Cars" Icon={Car} />
+        <ProSectionTitle title="Pro Member Cars" />
         <TouchableOpacity
-          style={styles.viewAllBtn}
+          style={[styles.viewAllBtn, { borderColor: p.edge }]}
           onPress={() => setViewAll('cars')}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="View all Pro member cars"
         >
-          <Text style={styles.viewAllText}>View all</Text>
+          <Text style={[styles.viewAllText, { color: p.ink }]}>View all</Text>
         </TouchableOpacity>
       </View>
       <ScrollView
@@ -326,7 +328,7 @@ function DailyGamesCard({ statuses }: { statuses: Status[] }) {
 
   return (
     <View style={styles.gamesCard}>
-      <DailyGameTiles stacked titleNode={<ProSectionTitle title="Daily Games" Icon={Gamepad2} />} />
+      <DailyGameTiles stacked titleNode={<ProSectionTitle title="Daily Games" />} />
 
       {nextAt ? (
         <Countdown nextAt={nextAt} label="Resets in" small />
@@ -382,9 +384,10 @@ function HomeSkeleton({ part, laneW }: {
 /** A group thread, as the group page's Discussion tab draws it. */
 function DiscussionCard({ item, onPress }: { item: GroupDiscussionPost; onPress: () => void }) {
   const c = useColors();
+  const p = usePalette();
   return (
     <TouchableOpacity
-      style={[styles.itemCard, { backgroundColor: COLOR_DARK_GREY, borderColor: c.borderDark }]}
+      style={[styles.itemCard, { backgroundColor: p.card, borderColor: c.borderDark }]}
       onPress={onPress}
       activeOpacity={0.8}
     >
@@ -392,7 +395,7 @@ function DiscussionCard({ item, onPress }: { item: GroupDiscussionPost; onPress:
       {item.body ? <Text style={[styles.itemBody, { color: c.muted }]} numberOfLines={2}>{stripHtml(item.body)}</Text> : null}
       <View style={styles.itemFoot}>
         <UserByline user={item.user} size={22} gap={7} nameStyle={styles.itemAuthorName} style={styles.itemAuthor}>
-          {item.created_at ? <Text style={[styles.itemAuthorName, styles.itemWhen]}>{shortTimeAgo(item.created_at)}</Text> : null}
+          {item.created_at ? <Text style={[styles.itemAuthorName, styles.itemWhen, { color: p.dim }]}>{shortTimeAgo(item.created_at)}</Text> : null}
         </UserByline>
         <GroupItemActions kind="discussion" item={item} />
       </View>
@@ -401,7 +404,7 @@ function DiscussionCard({ item, onPress }: { item: GroupDiscussionPost; onPress:
 }
 
 const styles = StyleSheet.create({
-  notice: { paddingHorizontal: GUTTER, paddingTop: 10, paddingBottom: 6 },
+  notice: { paddingHorizontal: PAGE_EDGE, paddingTop: 10, paddingBottom: 6 },
   // ProPane's inset, so the page reads as it does on the PRO tab.
   footer: { paddingHorizontal: GUTTER + 16, paddingTop: 36 },
   pressed: { opacity: 0.8 },
@@ -411,18 +414,19 @@ const styles = StyleSheet.create({
   empty: { fontSize: 13, paddingHorizontal: HEAD_PAD, paddingTop: 6 },
 
   // ── Daily Games ──
-  gamesCard: { marginHorizontal: GUTTER + 8, gap: 12 },
+  // A clear step down from the header's row before the first heading.
+  gamesCard: { marginHorizontal: PAGE_EDGE, marginTop: 16, gap: 12 },
 
   // ── The group ──
   // The Daily Games' side inset, so the two line up.
-  groupSkeleton: { paddingHorizontal: GUTTER, marginTop: 10 },
+  groupSkeleton: { paddingHorizontal: PAGE_EDGE, marginTop: 10 },
   skeletonHeading: { marginHorizontal: HEAD_PAD, marginBottom: 12 },
   skeletonShelf: { flexDirection: 'row', gap: CAR_GAP, paddingLeft: HEAD_PAD, overflow: 'hidden' },
-  groupCard: { paddingHorizontal: GUTTER + 8, marginBottom: 4 },
-  feedCard: { paddingHorizontal: GUTTER, marginTop: 10 },
+  groupCard: { paddingHorizontal: PAGE_EDGE, marginBottom: 4 },
+  feedCard: { paddingHorizontal: PAGE_EDGE, marginTop: 10 },
   // The group page's discussion card (GroupDetailScreen's itemCard).
   itemCard: {
-    marginHorizontal: GUTTER, marginTop: 10,
+    marginHorizontal: PAGE_EDGE, marginTop: 10,
     borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
     paddingHorizontal: 14, paddingVertical: 12, gap: 5,
   },
@@ -431,15 +435,15 @@ const styles = StyleSheet.create({
   itemFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 2 },
   itemAuthor: { flexShrink: 1 },
   itemAuthorName: { fontSize: 12, fontFamily: FONT_INTER.semibold },
-  itemWhen: { color: COLOR_GRAY_102, fontFamily: FONT_INTER.regular },
+  itemWhen: { fontFamily: FONT_INTER.regular },
 
   // ── Garage cars ──
   carsWrap: { paddingTop: 30 },
   shelfHeading: { paddingHorizontal: HEAD_PAD, paddingBottom: 10 },
   // A title with its View all at the other end — PostStrip's head.
   shelfHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 10 },
-  viewAllBtn: { height: 28, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  viewAllText: { fontSize: 12.5, fontFamily: FONT_INTER.semibold, color: '#FFFFFF' },
+  viewAllBtn: { height: 28, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  viewAllText: { fontSize: 12.5, fontFamily: FONT_INTER.semibold },
   carRow: { gap: CAR_GAP, paddingLeft: HEAD_PAD, paddingBottom: 4 },
   carCard: { marginHorizontal: 0, marginVertical: 0 },
 

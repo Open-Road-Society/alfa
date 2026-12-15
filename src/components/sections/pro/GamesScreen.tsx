@@ -7,5 +7,5 @@ import type { SectionScreenProps } from '../types';
  * (DailyGameScreen › GameListScreen).
  */
 export default function GamesScreen({ headerPad, onScroll, bottomPad }: SectionScreenProps) {
-  return <DailyGamesLanding headerPad={headerPad} bottomPad={bottomPad} onScroll={onScroll} />;
+  return <DailyGamesLanding title="Daily Games" headerPad={headerPad} bottomPad={bottomPad} onScroll={onScroll} />;
 }

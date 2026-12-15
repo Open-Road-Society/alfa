@@ -4,6 +4,7 @@ import { Text } from '../../theme/Text';
 import { Car, CarFront, ChevronRight, Gavel, Target } from 'lucide-react-native';
 import SummaryModal, { useSummaryPanel, type SummaryOrigin } from '../ui/SummaryModal';
 import Avatar from '../ui/Avatar';
+import { usePalette } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { colors as palette } from '../../constants/colors';
 import { openDailyGames } from '../games/openDailyGames';
@@ -12,10 +13,7 @@ import { useAppSelector } from '../../store/store';
 import { GuessDots, HardGuessDots, HIT, MISS, MAX_ATTEMPTS, SimpleCrown, SpotHintBadge, winnerOf } from './SpotResultBody';
 import {
   COMMON_RADIUS,
-  COLOR_GRAY_38,
   COLOR_SHEEN_GOLD,
-  SURFACE_BLACK,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type {
@@ -70,6 +68,7 @@ const carGame = (c: SpotDayCar | SpotDayHard) => ({ won: c.won, attempts: c.atte
 
 /** "Play today's auction" — the PRO tab's Daily Games. */
 function PlayButton({ game }: { game: (typeof SPOT_GAMES)[number] }) {
+  const p = usePalette();
   const colors = useColors();
   // The panel is a Modal over the whole app: it closes, and the games open
   // once it's gone — switching tabs under a Modal still on its way down is
@@ -81,9 +80,9 @@ function PlayButton({ game }: { game: (typeof SPOT_GAMES)[number] }) {
       onPress={onPlay}
       activeOpacity={0.8}
       accessibilityRole="link"
-      style={[styles.playBtn, { borderColor: colors.borderDark }]}
+      style={[styles.playBtn, { borderColor: colors.borderDark, backgroundColor: colors.card }]}
     >
-      <View style={styles.playIcon}>
+      <View style={[styles.playIcon, { backgroundColor: p.sunk }]}>
         <game.Icon size={14} color={palette.pro} strokeWidth={2.4} />
       </View>
       <Text style={[styles.playText, { color: colors.fg }]} numberOfLines={1}>Play today's {game.noun}</Text>
@@ -145,7 +144,7 @@ export function AuctionResult({ auction }: { auction: SpotDayAuction }) {
   return (
     <>
       <View style={styles.auctionCol}>
-        <View style={[styles.scoreTrack, { backgroundColor: COLOR_GRAY_38 }]}>
+        <View style={[styles.scoreTrack, { backgroundColor: colors.card }]}>
           <View style={[styles.scoreFill, { width: `${Math.max(2, auction.score)}%`, backgroundColor: auction.bullseye ? HIT : COLOR_SHEEN_GOLD }]} />
         </View>
         {off ? <Text style={[styles.offText, { color: auction.bullseye ? HIT : colors.muted }]}>{off}</Text> : null}
@@ -164,6 +163,7 @@ function GameCard({ game, them, me, theirUser, myUser, theirName, self = false }
   /** Your own day: one line per game, nobody to beat. */
   self?: boolean;
 }) {
+  const p = usePalette();
   const colors = useColors();
   const k = game.key;
 
@@ -176,7 +176,7 @@ function GameCard({ game, them, me, theirUser, myUser, theirName, self = false }
   const iPlayed = fillOf(k, me) != null;
 
   return (
-    <View style={[styles.game, { borderColor: colors.borderDark }]}>
+    <View style={[styles.game, { borderColor: colors.borderDark, backgroundColor: p.sunk }]}>
       <View style={styles.gameHead}>
         <game.Icon size={19} color={colors.fg} strokeWidth={2.2} />
         <Text style={[styles.gameTitle, { color: colors.fg }]}>{game.label}</Text>
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
 
 
   game: {
-    borderWidth: StyleSheet.hairlineWidth, borderRadius: COMMON_RADIUS, backgroundColor: SURFACE_BLACK,
+    borderWidth: StyleSheet.hairlineWidth, borderRadius: COMMON_RADIUS,
     paddingHorizontal: 12, paddingVertical: 10, gap: 8,
   },
   gameHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -280,9 +280,9 @@ const styles = StyleSheet.create({
   playBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingLeft: 6, paddingRight: 10, paddingVertical: 6,
-    borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, backgroundColor: COLOR_DARK_GREY, maxWidth: '100%',
+    borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, maxWidth: '100%',
   },
-  playIcon: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: SURFACE_BLACK },
+  playIcon: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   playText: { flexShrink: 1, fontSize: 12.5, fontFamily: FONT_INTER.bold },
 });
 

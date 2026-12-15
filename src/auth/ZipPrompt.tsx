@@ -3,13 +3,14 @@ import {
   View, StyleSheet, TouchableOpacity, Modal, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { Text } from '../theme/Text';
-import { TextField } from 'gandini';
+import { TextField, usePalette } from 'gandini';
 import { BlurView } from 'expo-blur';
 import { useOrsSelector } from '../store/createStore';
 import { useUpdateZipMutation } from '../api/orsApi';
 import Button from '../components/Button';
 import { validateZip, sanitizeZip } from '../utils/zip';
 import { FONT_INTER } from '../theme/fonts'
+import { withAlpha } from '../theme/colors';
 
 /** An account this young, with no zip, is one Google or Apple just made. */
 const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
@@ -30,6 +31,7 @@ const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
  * older one that simply never had a zip gets "Not now", for this session.
  */
 export default function ZipPrompt() {
+  const p = usePalette();
   const userInfo = useOrsSelector((s) => s.auth.userInfo);
   const [updateZip, { isLoading }] = useUpdateZipMutation();
   const [zip, setZip] = useState('');
@@ -61,11 +63,11 @@ export default function ZipPrompt() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.backdrop}
       >
-        <BlurView intensity={40} tint="dark" style={styles.card}>
-          <Text style={styles.title}>
+        <BlurView intensity={40} tint={p.name} style={[styles.card, { backgroundColor: withAlpha(p.sunk, 0.35) }]}>
+          <Text style={[styles.title, { color: p.ink }]}>
             {isNew ? 'Add your zip code to finish registering' : 'Add your zip code'}
           </Text>
-          <Text style={styles.body}>
+          <Text style={[styles.body, { color: withAlpha(p.ink, 0.75) }]}>
             This is used to find members, events, and marketplace items near you.
             Your zip code is never shown to anyone.
           </Text>
@@ -95,7 +97,7 @@ export default function ZipPrompt() {
 
           {!isNew && (
             <TouchableOpacity style={styles.later} onPress={() => setDismissed(true)} activeOpacity={0.7}>
-              <Text style={styles.laterLabel}>Not now</Text>
+              <Text style={[styles.laterLabel, { color: withAlpha(p.ink, 0.7) }]}>Not now</Text>
             </TouchableOpacity>
           )}
         </BlurView>
@@ -115,11 +117,10 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: 18,
     overflow: 'hidden',
-    backgroundColor: 'rgba(0,0,0,0.35)',
   },
-  title: { fontSize: 18, fontFamily: FONT_INTER.bold, color: '#FFFFFF', marginBottom: 8 },
-  body: { fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)', marginBottom: 16 },
+  title: { fontSize: 18, fontFamily: FONT_INTER.bold, marginBottom: 8 },
+  body: { fontSize: 13, lineHeight: 19, marginBottom: 16 },
   gap: { height: 16 },
   later: { alignSelf: 'center', marginTop: 12, paddingVertical: 6, paddingHorizontal: 16 },
-  laterLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.7)' },
+  laterLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold },
 });

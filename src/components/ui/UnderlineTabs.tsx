@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Plus } from 'lucide-react-native';
 import { selectionHaptic } from '../../utils/haptics';
-import { COLOR_DARK_GREY, COLOR_WHITE, TAB_IDLE_FG } from '../../constants/config';
+import { makeStyles, usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts';
 
 /** One option in an UnderlineTabs row. */
@@ -46,6 +46,8 @@ export default function UnderlineTabs<K extends string = string>({ tabs, value, 
   action?: UnderlineTabsAction;
   inset: number;
 }) {
+  const styles = useStyles();
+  const p = usePalette();
   return (
     <ScrollView
       horizontal
@@ -72,35 +74,47 @@ export default function UnderlineTabs<K extends string = string>({ tabs, value, 
           </TouchableOpacity>
         );
       })}
-      {action ? (
-        <TouchableOpacity
-          onPress={action.onPress}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel={action.accessibilityLabel ?? action.label}
-          style={styles.action}
-        >
-          <Plus size={13} color={COLOR_WHITE} strokeWidth={2.8} />
-          <Text style={styles.actionText}>{action.label}</Text>
-        </TouchableOpacity>
-      ) : null}
+      {action ? <ActionPill action={action} style={styles.actionGap} /> : null}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+/**
+ * The row's action as a pill of its own — "+ Add listing": outlined in the
+ * ink, small. Also where a screen's title puts it (ProScreenHeading).
+ */
+export function ActionPill({ action, style }: { action: UnderlineTabsAction; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  const p = usePalette();
+  return (
+    <TouchableOpacity
+      onPress={action.onPress}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={action.accessibilityLabel ?? action.label}
+      style={[styles.action, style]}
+    >
+      <Plus size={13} color={p.ink} strokeWidth={2.8} />
+      <Text style={styles.actionText}>{action.label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+const useStyles = makeStyles((p) => StyleSheet.create({
   row: { flexGrow: 0, height: UNDERLINE_TABS_H },
   content: { alignItems: 'center', gap: TAB_GAP, paddingRight: 24 },
   tab: { height: UNDERLINE_TABS_H, justifyContent: 'center' },
   // Every option has the pill's box, filled only on the lit one, so the labels sit level.
   pill: { height: PILL_H, paddingHorizontal: PILL_PAD_H, borderRadius: PILL_H / 2, justifyContent: 'center' },
-  pillOn: { backgroundColor: COLOR_DARK_GREY },
-  text: { fontSize: 14, fontFamily: FONT_INTER.medium, color: TAB_IDLE_FG },
-  textOn: { fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  pillOn: { backgroundColor: p.card },
+  text: { fontSize: 14, fontFamily: FONT_INTER.medium, color: p.tabIdle },
+  textOn: { fontFamily: FONT_INTER.semibold, color: p.ink },
   action: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    height: 26, paddingHorizontal: 10, marginLeft: 6,
-    borderRadius: 999, borderWidth: 1.5, borderColor: COLOR_WHITE,
+    height: 26, paddingHorizontal: 10,
+    borderRadius: 999, borderWidth: 1.5, borderColor: p.ink,
   },
-  actionText: { fontSize: 13, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
-});
+  // After the options in the row.
+  actionGap: { marginLeft: 6 },
+  actionText: { fontSize: 13, fontFamily: FONT_INTER.bold, color: p.ink },
+}));

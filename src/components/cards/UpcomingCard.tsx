@@ -13,11 +13,9 @@ import type { Rally, SocietyEvent } from '../../types/api';
 import {
   COMMON_RADIUS,
   COLOR_BLACK,
-  COLOR_GRAY_38,
-  COLOR_WHITE,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
+import { makeStyles } from 'gandini';
 
 /** Square thumbnail edge, and so the height of every card. */
 const THUMB = 90;
@@ -59,6 +57,7 @@ function UpcomingCard({ tag, color, badge, title, when, image, region, width, on
   width?: number;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.card, width != null && { width }]}
@@ -122,20 +121,20 @@ export function UpcomingRallyCard({ rally, width, onPress }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 11,
     // No padding on the picture's side: it runs to the card's top, bottom and
     // left edges, and the card's clip rounds its left corners.
     paddingRight: 10,
-    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY,
+    borderRadius: COMMON_RADIUS, overflow: 'hidden', backgroundColor: p.card,
   },
   thumb: {
     // The card's full height (what the padding used to add), square.
     width: THUMB + 20, height: THUMB + 20,
     // Rounded only where it meets the words — the card's own radius.
     borderTopRightRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden',
-    backgroundColor: COLOR_GRAY_38,
+    backgroundColor: p.card,
   },
   regionBadge: { position: 'absolute', top: 4, right: 4 },
   // The picture's full height: the pills up top, the title and day at the foot.
@@ -150,6 +149,6 @@ const styles = StyleSheet.create({
   // is the rarer, more telling of the two.
   tagPill: { flexShrink: 1 },
   pillText: { fontSize: 9, fontFamily: FONT_INTER.extrabold },
-  title: { fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
-  meta: { fontSize: 12, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.6)' },
-});
+  title: { fontSize: 12.5, lineHeight: 16, fontFamily: FONT_INTER.extrabold, color: p.ink },
+  meta: { fontSize: 12, lineHeight: 15, fontFamily: FONT_INTER.semibold, color: p.muted },
+}));

@@ -2,8 +2,8 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { colors } from '../../constants/colors';
-import { useColors } from '../../hooks/useColors';
 import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 interface EmptyStateProps {
@@ -18,10 +18,10 @@ export default function EmptyState({
   actionLabel,
   onAction,
 }: EmptyStateProps) {
-  const colors = useColors();
+  const p = usePalette();
   return (
     <View style={styles.container}>
-      <Text style={[styles.title, { color: COLOR_WHITE, opacity: 0.2 }]}>{title}</Text>
+      <Text style={[styles.title, { color: p.ink, opacity: 0.2 }]}>{title}</Text>
       {actionLabel && onAction && (
         <TouchableOpacity style={styles.btn} onPress={onAction} activeOpacity={0.8}>
           <Text style={styles.btnText}>{actionLabel}</Text>

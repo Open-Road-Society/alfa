@@ -7,7 +7,8 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { connectionLost, connectionRestored, offlineNoticeDismissed } from '../../store/connectivitySlice';
 import { probeInternet } from '../../utils/connectivity';
 import { colors } from '../../constants/colors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_PRO } from '../../constants/config';
+import { makeStyles } from 'gandini';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_PRO } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** How often to check back while the device has no network. */
@@ -38,6 +39,7 @@ const RESUME_GRACE_MS = 3000;
  * someone does where there is no signal.
  */
 export default function OfflineOverlay() {
+  const styles = useStyles();
   const dispatch = useAppDispatch();
   const { online, dismissed, failureTick } = useAppSelector((s) => s.connectivity);
   const [checking, setChecking] = useState(false);
@@ -127,10 +129,11 @@ export default function OfflineOverlay() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   overlay: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
-    backgroundColor: 'rgba(10,10,10,0.94)',
+    // Near-black on the dark theme, as it always was; the page's own ground on the light.
+    backgroundColor: p.name === 'dark' ? 'rgba(10,10,10,0.94)' : withAlpha(p.page, 0.94),
     alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 28,
     zIndex: 999,
@@ -143,9 +146,9 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: withAlpha(COLOR_PRO, 0.35),
     marginBottom: 18,
   },
-  title: { fontSize: 20, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, marginBottom: 8 },
+  title: { fontSize: 20, fontFamily: FONT_INTER.bold, color: p.ink, marginBottom: 8 },
   body: {
-    fontSize: 14, lineHeight: 20, color: colors.greyLight,
+    fontSize: 14, lineHeight: 20, color: p.inkSoft,
     textAlign: 'center', marginBottom: 22,
   },
   retryBtn: {
@@ -155,5 +158,5 @@ const styles = StyleSheet.create({
   },
   retryText: { fontSize: 15, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
   labelHidden: { opacity: 0 },
-  dismiss: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: colors.grey },
-});
+  dismiss: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: p.inkSoft },
+}));

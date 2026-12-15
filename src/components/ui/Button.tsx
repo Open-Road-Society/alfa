@@ -7,12 +7,11 @@ import { FONT_INTER } from '../../constants/fonts';
 import {
   COLOR_BLACK,
   COLOR_CYAN,
-  COLOR_GRAY_187,
-  COLOR_DARK_GREY,
   COLOR_PURE_RED,
   COLOR_WHITE,
-  COLOR_BORDER,
 } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 
 type Variant = 'primary' | 'secondary' | 'dark' | 'light' | 'outline' | 'destructive' | 'ghost' | 'link';
 type Size = 'sm' | 'default' | 'lg' | 'full';
@@ -55,17 +54,19 @@ export default function Button({
   // the account rather than being permanently blue.
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
+  const p = usePalette();
 
   const getStyles = (): { bg: string; fg: string; border?: string } => {
     switch (variant) {
       case 'primary':     return { bg: COLOR_CYAN, fg: COLOR_BLACK };
-      case 'secondary':   return { bg: COLOR_DARK_GREY, fg: COLOR_WHITE };
+      case 'secondary':   return { bg: p.card, fg: p.ink };
       case 'dark':        return { bg: brand, fg: brandText };
       // White with black lettering — the auction's Guess.
       case 'light':       return { bg: COLOR_WHITE, fg: COLOR_BLACK };
-      case 'outline':     return { bg: 'transparent', fg: COLOR_WHITE, border: COLOR_BORDER };
+      // The edge: the ink at 25% (COLOR_BORDER on the dark theme).
+      case 'outline':     return { bg: 'transparent', fg: p.ink, border: withAlpha(p.ink, 0.25) };
       case 'destructive': return { bg: COLOR_PURE_RED, fg: COLOR_WHITE };
-      case 'ghost':       return { bg: 'transparent', fg: COLOR_GRAY_187 };
+      case 'ghost':       return { bg: 'transparent', fg: p.muted };
       case 'link':        return { bg: 'transparent', fg: COLOR_CYAN };
     }
   };

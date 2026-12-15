@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { PaneScroll } from 'gandini';
 import SharedModal from '../ui/SharedModal';
 import SubTabs from '../ui/SubTabs';
 import EmptyState from '../ui/EmptyState';
@@ -56,9 +57,10 @@ export default function MyEventsSheet({
       <View style={styles.tabs}>
         <SubTabs options={TABS} value={tab} onChange={(k) => { setTab(k); }} />
       </View>
-      {/* Scrolls: the cards take their photos' own heights, so a handful of
-          them run past the sheet, and the sheet clips whatever it's handed. */}
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      {/* gandini's pane body: the cards take their photos' own heights, so a
+          handful run past the sheet — it scrolls to the screen's foot, clear
+          of the phone's bar. */}
+      <PaneScroll gap="md" padX="md" padTop={12}>
         {isLoading ? (
           <Spinner />
         ) : shown.length === 0 && rallys.length === 0 ? (
@@ -86,7 +88,7 @@ export default function MyEventsSheet({
           })}
           </>
         )}
-      </ScrollView>
+      </PaneScroll>
       {/* Inside this pane's Modal, so it presents over it on iOS. */}
       <RallyDetailSheet rallyId={rallyId} onClose={() => setRallyId(null)} />
     </SharedModal>
@@ -95,7 +97,6 @@ export default function MyEventsSheet({
 
 const styles = StyleSheet.create({
   tabs: { paddingTop: 4 },
-  body: { padding: 12, gap: 12, paddingBottom: 32 },
   // RallyCard brings its own side and top margins, for a list of its own.
   rally: { marginHorizontal: -12, marginTop: -12 },
 });

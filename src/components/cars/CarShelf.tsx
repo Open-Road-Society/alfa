@@ -3,14 +3,14 @@ import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Images, Plus } from 'lucide-react-native';
+import { Images } from 'lucide-react-native';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
 import { clampMediaRatio } from '../../utils/postMedia';
-import { PhotoCard, useLayout } from 'gandini';
+import { PhotoCard, SectionHeader, useLayout } from 'gandini';
+import { PAGE_EDGE } from '../ui/headerMetrics';
 import type { IconName } from 'gandini';
-import { useBrandColor } from '../../hooks/useBrandColor';
-import { COLOR_BLACK, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
+import { COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /** One card on the shelf: a picture, what it is, and a line under it. */
@@ -31,7 +31,8 @@ export interface ShelfCard {
 const CARD_WIDTH = 168;
 const CARD_GAP = 10;
 /** A grid's side padding — the row's own left inset. */
-const GRID_PAD = 16;
+// On the page's edge, with the heading.
+const GRID_PAD = PAGE_EDGE;
 
 /** Half the row, for a shelf of exactly two: the screen less its side padding and the gap between them. */
 export function usePairCardWidth(sidePad: number): number {
@@ -79,7 +80,6 @@ export default function CarShelf({ title, cards, total, onViewAll, onAdd, addLab
   // The grid's own width, measured: in a tablet's split it's the right column.
   const [gridW, setGridW] = useState(0);
   const colors = useColors();
-  const brand = useBrandColor();
   const pairWidth = usePairCardWidth(16);
   // Nothing to show is nothing to say — an empty shelf reads as a failure.
   // Except to the owner, who gets the heading and its Add: the shelf is where
@@ -91,35 +91,16 @@ export default function CarShelf({ title, cards, total, onViewAll, onAdd, addLab
 
   return (
     <View style={[styles.wrap, ruled && [styles.ruled, { borderTopColor: colors.border }, ruleGap != null && { marginTop: ruleGap }], spaceBelow > 0 && { paddingBottom: spaceBelow }]}>
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.fg }]}>{title}</Text>
-        <View style={styles.headActions}>
-          {/* Just a +, in the account's colour — the one thing here only the
-              owner can do. Its words are for the screen reader. */}
-          {onAdd ? (
-            <TouchableOpacity
-              style={[styles.addCircle, { backgroundColor: brand }]}
-              onPress={onAdd}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={addLabel ?? 'Add'}
-            >
-              <Plus size={16} color={COLOR_BLACK} strokeWidth={2.8} />
-            </TouchableOpacity>
-          ) : null}
-          {!empty && (
-          <TouchableOpacity
-            style={[styles.viewAllBtn, { borderColor: colors.borderDark }]}
-            onPress={onViewAll}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`View all ${total ?? cards.length} ${title.toLowerCase()}`}
-          >
-            <Text style={[styles.viewAllText, { color: colors.fg }]}>View all</Text>
-          </TouchableOpacity>
-          )}
-        </View>
-      </View>
+      {/* gandini's section heading — the profile's: the title, how many, the
+          owner's Add and View all. */}
+      <SectionHeader
+        title={title}
+        count={total ?? cards.length}
+        onAdd={onAdd ? () => onAdd() : undefined}
+        addLabel={addLabel ?? 'Add'}
+        onViewAll={empty ? undefined : () => onViewAll()}
+        pad={{ x: { px: PAGE_EDGE }, b: 'sm' }}
+      />
       {!empty && columns && columns > 1 ? (
         <View style={styles.grid} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
           {gridW > 0 && cards.map((c) => (
@@ -179,18 +160,7 @@ const styles = StyleSheet.create({
   wrap: { paddingTop: 30 },
   // A full-width rule with room either side of it.
   ruled: { marginTop: 26, paddingTop: 26, borderTopWidth: 1 },
-  head: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    // Buttons tucked nearer the edge than the title is.
-    paddingLeft: 16, paddingRight: 10, paddingBottom: 10,
-  },
-  title: { fontSize: 17, fontFamily: FONT_INTER.semibold },
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  // Outlined, and as tall as the + beside it.
-  viewAllBtn: { height: 28, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  viewAllText: { fontSize: 12.5, fontFamily: FONT_INTER.semibold },
-  addCircle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  row: { paddingLeft: 16, gap: CARD_GAP },
+  row: { paddingLeft: PAGE_EDGE, gap: CARD_GAP },
   grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: CARD_GAP, paddingHorizontal: GRID_PAD },
   card: { borderRadius: CARD_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   // Rounded at the foot as well, as PostStrip's — the picture as its own tile.

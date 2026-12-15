@@ -19,12 +19,13 @@ import ListingSnapshot from '../../components/marketplace/ListingSnapshot';
 import ThreadBubble from '../../components/messages/ThreadBubble';
 import Composer from '../../components/social/Composer';
 import { useComposerPhotos, appendPhotosTo } from '../../hooks/useComposerPhotos';
-import { CONFIG, COLOR_WHITE } from '../../constants/config';
+import { CONFIG } from '../../constants/config';
 import { useColors } from '../../hooks/useColors';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import type { AppScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import { FONT_INTER } from '../../constants/fonts';
+import { usePalette } from 'gandini';
 
 /** How many messages a page holds, and how many more "earlier" adds. */
 const PAGE_SIZE = 30;
@@ -121,6 +122,7 @@ export default function MarketplaceThreadScreen({ route, navigation }: AppScreen
 
   // Sheet owns its visibility so it animates out before the route unmounts.
   const [visible, setVisible] = useState(true);
+  const p = usePalette();
   const pendingNav = useRef<(() => void) | null>(null);
   const handleDismissed = () => {
     const go = pendingNav.current;
@@ -163,7 +165,7 @@ export default function MarketplaceThreadScreen({ route, navigation }: AppScreen
           user={otherUser}
           size={20}
           gap={6}
-          color={COLOR_WHITE}
+          color={p.ink}
           nameStyle={styles.headerPersonText}
           onPress={() => {
             // Close first: pushing while the RN Modal is up would render the

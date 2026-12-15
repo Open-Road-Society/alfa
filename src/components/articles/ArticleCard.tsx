@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
-import { useGetUserByIdQuery } from '../../api/apiService';
+import { useGetUserCardQuery } from '../../api/apiService';
 import Avatar from '../ui/Avatar';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
@@ -42,7 +42,7 @@ export default function ArticleCard({ article, onPress }: { article: Article; on
   const hero = firstGalleryUrl(article.gallery) ?? firstGalleryUrl(article.banners);
   // The list sends the author along; a server that doesn't yet is asked
   // for them, once per author, so the byline is never missing.
-  const { data: fetchedAuthor } = useGetUserByIdQuery(article.user_id ?? '', { skip: !article.user_id || !!article.user?.username });
+  const { data: fetchedAuthor } = useGetUserCardQuery(article.user_id ?? '', { skip: !article.user_id || !!article.user?.username });
   const author = article.user?.username ? article.user : fetchedAuthor;
   const displayName = author?.username ?? '';
   // Shorthand date so it sits alongside the title without crowding it.

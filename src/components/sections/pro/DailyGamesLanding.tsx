@@ -12,11 +12,13 @@ import {
 } from '../../../api/apiService';
 import { useRefreshControl } from '../../../hooks/useRefreshControl';
 import { colors } from '../../../constants/colors';
+import { usePalette } from 'gandini';
 import {
-  GUTTER, COLOR_GRAY_160, COLOR_WHITE,
+  GUTTER,
 } from '../../../constants/config';
 import { MAX_ATTEMPTS, type CarStats, type CarStatus } from '../../../types/games';
 import { useGameSide } from '../../games/useGameSide';
+import ProScreenHeading from '../../pro/ProScreenHeading';
 
 /** Where today stands in one game, as the button says it. */
 export interface Status {
@@ -50,6 +52,7 @@ function useGuessStatus(
   statsQuery: { data?: CarStats; refetch: () => any },
 ): Status & { refetch: () => Promise<unknown> } {
   const { data: stats, refetch: refetchStats } = statsQuery;
+  const p = usePalette();
   useDayTurnover(today.data?.next_at, today.fulfilledTimeStamp, today.refetch);
   const play = today.data?.play;
   const none = isNoGame(today.error) || (today.data && !today.data.puzzle);
@@ -59,8 +62,8 @@ function useGuessStatus(
     : play.status === 'playing' ? `In progress · guess ${play.attempts + 1} of ${MAX_ATTEMPTS}`
     : play.status === 'won' ? `Won in ${play.attempts}/${MAX_ATTEMPTS}`
     : 'Stumped';
-  const tone = none || today.isError ? COLOR_GRAY_160
-    : play?.status === 'won' ? HIT : play?.status === 'lost' ? MISS : COLOR_WHITE;
+  const tone = none || today.isError ? p.muted
+    : play?.status === 'won' ? HIT : play?.status === 'lost' ? MISS : p.ink;
   return {
     label, tone,
     record: stats?.played ? `${stats.played} played · ${Math.round(stats.accuracy ?? stats.win_rate)}% accuracy` : null,
@@ -74,6 +77,7 @@ function useGuessStatus(
 export function useAuctionStatus(): Status & { refetch: () => Promise<unknown> } {
   const today = useGetAuctionGameTodayQuery();
   const { data: stats, refetch: refetchStats } = useGetAuctionGameStatsQuery();
+  const p = usePalette();
   useDayTurnover(today.data?.next_at, today.fulfilledTimeStamp, today.refetch);
   const play = today.data?.play;
   const none = isNoGame(today.error) || (today.data && !today.data.puzzle);
@@ -82,8 +86,9 @@ export function useAuctionStatus(): Status & { refetch: () => Promise<unknown> }
     : today.isError ? 'Couldn’t load today’s game'
     : grade == null ? 'Not played yet'
     : `${grade}/10 · ${gradeWord(grade)}`;
-  const tone = none || today.isError ? COLOR_GRAY_160
-    : grade == null ? COLOR_WHITE : grade >= 7 ? HIT : grade >= 4 ? colors.pro : MISS;
+  const tone = none || today.isError ? p.muted
+    : grade == null ? p.ink : grade
+ >= 7 ? HIT : grade >= 4 ? colors.pro : MISS;
   return {
     label, tone,
     record: stats?.played ? `${stats.played} played · avg ${Math.round(stats.average_score)} · best ${stats.best_score}` : null,
@@ -99,8 +104,10 @@ export function useAuctionStatus(): Status & { refetch: () => Promise<unknown> }
  * its game full screen (DailyGameScreen), then today's results from the other
  * Pro players, a tab per game.
  */
-export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onScroll, notice }: {
+export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onScroll, notice, title }: {
   scrollRef?: React.RefObject<ScrollView | null>;
+  /** The page's title at its top, as Finds has it — PRO › Games. */
+  title?: string;
   /** Above the games — the Games tab's "open to everyone for now". */
   notice?: React.ReactNode;
   headerPad: number;
@@ -125,6 +132,8 @@ export default function DailyGamesLanding({ scrollRef, headerPad, bottomPad, onS
       refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
     >
+      {/* Out past the content's own side room (its gutter, 8 more, a tablet's extra), so the title takes the same gutter as Finds'. */}
+      {title ? <ProScreenHeading title={title} style={{ marginHorizontal: -(GUTTER + 8 + (side || 0)), marginBottom: -14 }} /> : null}
       {notice}
       <DailyGameTiles stacked />
       {sharedNext ? <Countdown nextAt={sharedNext} label="Resets in" small /> : null}

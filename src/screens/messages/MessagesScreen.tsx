@@ -1,4 +1,6 @@
 import React, { useCallback } from 'react';
+import { withAlpha } from '../../theme/colors';
+import { usePalette } from 'gandini';
 import {
   View, StyleSheet, FlatList, TouchableOpacity, Alert,
 } from 'react-native';
@@ -20,7 +22,7 @@ import Avatar from '../../components/ui/Avatar';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
 import { colors } from '../../constants/colors';
-import { CONFIG, COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_ON_ALERT, PANE_BG } from '../../constants/config';
+import { CONFIG, COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_ON_ALERT } from '../../constants/config';
 import { useColors } from '../../hooks/useColors';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import type { AppStackParamList } from '../../navigation/types';
@@ -237,12 +239,13 @@ export default function MessagesScreen() {
     summary.allThreadIds.forEach((tid) => deleteThread(tid));
   }, [deleteThread]);
 
+  const p = usePalette();
   if (isLoading) return <Spinner fullScreen />;
 
   return (
     // The standard pane's look: its grey, and a grabber where the header was —
     // tap it (or swipe the sheet down) to close.
-    <SafeAreaView style={[ss.fill, styles.pane]} edges={['bottom']}>
+    <SafeAreaView style={[ss.fill, { backgroundColor: p.page }]} edges={['bottom']}>
       <TouchableOpacity
         style={styles.grabberHit}
         onPress={() => navigation.goBack()}
@@ -250,7 +253,7 @@ export default function MessagesScreen() {
         accessibilityRole="button"
         accessibilityLabel="Close messages"
       >
-        <View style={styles.grabber} />
+        <View style={[styles.grabber, { backgroundColor: withAlpha(p.ink, 0.5) }]} />
       </TouchableOpacity>
       <FlatList
         data={conversations}
@@ -287,10 +290,9 @@ const ROW_FACE = 64;
 const ROW_RADIUS = 14;
 
 const styles = StyleSheet.create({
-  pane:        { backgroundColor: PANE_BG },
   // SharedModal's grabber: 44×5 at half white, in a strip easy to hit.
   grabberHit:  { alignItems: 'center', paddingTop: 10, paddingBottom: 6 },
-  grabber:     { width: 44, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(255,255,255,0.5)' },
+  grabber:     { width: 44, height: 5, borderRadius: 2.5 },
   list:        { flexGrow: 1, paddingTop: 8, paddingBottom: 80 },
   // Each conversation is its own card, set apart by the gap between them —
   // no border.

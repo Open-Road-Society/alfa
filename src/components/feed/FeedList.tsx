@@ -16,7 +16,7 @@ import FeedItemCard from '../cards/FeedItemCard';
 import { GandiniGarageCarCard } from '../gandini/feedCards';
 import CarActivityCard from './CarActivityCard';
 import GroupActivityCard from './GroupActivityCard';
-import GroupActivitySummaryModal from '../groups/GroupActivitySummaryModal';
+import GroupActivitySummaryModal, { GROUP_SECTION_SCREEN } from '../groups/GroupActivitySummaryModal';
 import type { SummaryOrigin } from '../ui/SummaryModal';
 import RouteCard from '../cards/RouteCard';
 import { GandiniPhotoSpotCard } from '../gandini/photoSpotCards';
@@ -32,6 +32,7 @@ import { SkeletonList } from '../ui/Skeleton';
 import SpotGridBlock from './SpotGridBlock';
 import PostSummaryModal from '../social/PostSummaryModal';
 import { useFeedPreferences } from '../../hooks/useFeedPreferences';
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 interface FeedListProps {
   filter?: string;
@@ -96,11 +97,6 @@ const GROUP_ACTIVITY_LIMIT = 20;
  * item itself. Mirrors the same mapping in utils/notificationTarget, which
  * routes a group notification to the same place.
  */
-const GROUP_SECTION_SCREEN: Record<GroupActivityItem['kind'], string> = {
-  discussion: 'GroupDiscussion',
-  news:       'GroupNews',
-  resource:   'GroupResources',
-};
 
 type FeedRow =
   | { kind: 'post'; post: Post; time: number }
@@ -183,17 +179,23 @@ const rowData = (row: FeedRow): unknown =>
  * without these every mounted card re-rendered with it, photos and all. Now
  * only a card whose own props changed does.
  */
-const PostRow = React.memo(function PostRow({ post, isLiked, visible, onOpen }: {
+const PostRow = React.memo(function PostRow({ post, isLiked, visible, onOpen, inset = true }: {
   post: Post;
+  /** The page's side inset round the card — off in a tablet's lanes, which have their own. */
+  inset?: boolean;
   isLiked?: boolean;
   visible: boolean;
   onOpen: (post: Post) => void;
 }) {
   const onPress = useCallback(() => onOpen(post), [onOpen, post]);
   return (
-    // Full-bleed, edge to edge — no gutter around a post on the home feed.
-    // The comment bubble opens the card's own likes-and-comments panel, on Comments.
-    <FeedItemCard post={post} isLiked={isLiked} onPress={onPress} visible={visible} />
+    // In from the edges by the page's one left edge (PAGE_EDGE), so a post
+    // lines up with the header's logo and the Daily Games above it — it ran
+    // full-bleed before. The comment bubble opens the card's own
+    // likes-and-comments panel, on Comments.
+    <View style={inset ? styles.postGutter : undefined}>
+      <FeedItemCard post={post} isLiked={isLiked} onPress={onPress} visible={visible} />
+    </View>
   );
 });
 
@@ -206,7 +208,7 @@ const LanePostRow = React.memo(function LanePostRow({ post, isLiked, store, onOp
 }) {
   const id = post.internal_id;
   const visible = useSyncExternalStore(store.subscribe, () => store.has(id));
-  return <PostRow post={post} isLiked={isLiked} visible={visible} onOpen={onOpen} />;
+  return <PostRow post={post} isLiked={isLiked} visible={visible} onOpen={onOpen} inset={false} />;
 });
 
 /**
@@ -229,13 +231,27 @@ const LaneCell = React.memo(function LaneCell({ row, window, renderRow, onFrame 
 }, (a, b) => a.window === b.window && a.renderRow === b.renderRow && a.onFrame === b.onFrame
   && a.row.kind === b.row.kind && rowData(a.row) === rowData(b.row));
 
-const GroupRow = React.memo(function GroupRow({ item, onOpen }: {
+const GroupRow = React.memo(function GroupRow({ item, onOpen, inset = true }: {
   item: GroupActivityItem;
   onOpen: (item: GroupActivityItem, origin: SummaryOrigin | null) => void;
+  /** The page's side inset round the card, as a post has — off in a tablet's lanes. */
+  inset?: boolean;
 }) {
   const onPress = useCallback((origin: SummaryOrigin | null) => onOpen(item, origin), [onOpen, item]);
-  return <GroupActivityCard item={item} onPress={onPress} />;
+  return (
+    <View style={inset ? styles.postGutter : undefined}>
+      <GroupActivityCard item={item} onPress={onPress} />
+    </View>
+  );
 });
+
+/**
+ * Extra room between one feed card and the next, over what each card keeps
+ * below itself — the cards breathe more. The phone's single column only; a
+ * tablet's lanes and the photo grid space their own.
+ */
+const ROW_GAP = 12;
+const RowGap = () => <View style={{ height: ROW_GAP }} />;
 
 const MemoGarageCarCard = React.memo(GandiniGarageCarCard);
 const MemoCarActivityCard = React.memo(CarActivityCard);
@@ -571,17 +587,21 @@ export default function FeedList({
 
     const oldestPost = postRows.length ? Math.min(...postRows.map((r) => r.time)) : 0;
     const inWindow = (created?: string) => recent(created) && (!hasMorePosts || timeOf(created) >= oldestPost);
+    // Routes and photo spots are discovery rows — the newest from anyone —
+    // and new ones are rare, so the month would often leave none: they skip
+    // it, keeping only the hold-back behind the loaded posts.
+    const inDiscovery = (created?: string) => !hasMorePosts || timeOf(created) >= oldestPost;
 
     const carRows: FeedRow[] = garageCars
       .filter((car) => inWindow(car.created_at))
       .map((car) => ({ kind: 'car', car, time: timeOf(car.created_at) }));
 
     const routeRows: FeedRow[] = newRoutes
-      .filter((route) => inWindow(route.created_at))
+      .filter((route) => inDiscovery(route.created_at))
       .map((route) => ({ kind: 'route', route, time: timeOf(route.created_at) }));
 
     const spotRows: FeedRow[] = newSpots
-      .filter((spot) => inWindow(spot.created_at))
+      .filter((spot) => inDiscovery(spot.created_at))
       .map((spot) => ({ kind: 'spot', spot, time: timeOf(spot.created_at) }));
 
     const activityRows: FeedRow[] = carActivity
@@ -707,7 +727,7 @@ export default function FeedList({
     ) : row.kind === 'carActivity' ? (
       <MemoCarActivityCard item={row.item} />
     ) : row.kind === 'groupActivity' ? (
-      <GroupRow item={row.item} onOpen={openGroupItem} />
+      <GroupRow item={row.item} onOpen={openGroupItem} inset={!lanes} />
     ) : row.kind === 'route' ? (
       <View style={lanes ? styles.laneCard : styles.feedCardGutter}>
         <MemoRouteCard route={row.route} />
@@ -775,6 +795,7 @@ export default function FeedList({
         onViewableItemsChanged={onViewableItemsChanged.current}
         keyExtractor={rowKey}
         renderItem={renderItem}
+        ItemSeparatorComponent={grid || lanes ? undefined : RowGap}
         ListHeaderComponent={ListHeaderComponent}
         // The shape of the feed, in grey, until the first page lands — inside
         // the list, under its header, so the header's rows (the live auction
@@ -860,6 +881,7 @@ const styles = StyleSheet.create({
   endNote:       { color: colors.grey, fontSize: 13, textAlign: 'center' },
   signalLoader:  { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   gutter:        { paddingHorizontal: GUTTER },
+  postGutter:    { paddingHorizontal: PAGE_EDGE },
   skeletonLanes: { paddingHorizontal: FEED_LANE_INSET },
   gridBlock:     { paddingHorizontal: GUTTER, marginBottom: GRID_GAP },
   // Side by side on a wide window, a gutter at each edge and between.

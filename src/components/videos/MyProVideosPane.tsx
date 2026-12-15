@@ -14,7 +14,8 @@ import {
   useProVideoUploads, canRetryProVideo, retryErroredProVideo, cancelProVideo, forgetProVideo,
   type ProVideoUpload,
 } from '../../utils/proVideoUpload';
-import { COLOR_WHITE, GUTTER } from '../../constants/config';
+import { GUTTER } from '../../constants/config';
+import { usePalette } from 'gandini';
 import type { ProVideo } from '../../types/proVideos';
 
 /** How often it looks again while something is still uploading or processing. */
@@ -57,6 +58,7 @@ export default function MyProVideosPane({ onOpen }: { onOpen: (video: ProVideo) 
   }, [uploads]);
 
   const colors = useColors();
+  const p = usePalette();
   /** The video whose … menu is open, and the one being edited. */
   const [menuFor, setMenuFor] = useState<ProVideo | null>(null);
   const [editing, setEditing] = useState<ProVideo | null>(null);
@@ -143,7 +145,7 @@ export default function MyProVideosPane({ onOpen }: { onOpen: (video: ProVideo) 
         );
       }}
       ListEmptyComponent={list.isLoading
-        ? <ActivityIndicator style={styles.loading} color={COLOR_WHITE} />
+        ? <ActivityIndicator style={styles.loading} color={p.ink} />
         : <EmptyState title="No uploads yet" message="Share a drive, a build, a review — upload from PRO › Videos." />}
       onEndReached={() => { if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage(); }}
       onEndReachedThreshold={0.5}

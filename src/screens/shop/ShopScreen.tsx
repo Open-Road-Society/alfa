@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { usePalette } from 'gandini';
 import {
   View, StyleSheet, FlatList, RefreshControl, TouchableOpacity,
 } from 'react-native';
@@ -45,6 +46,7 @@ function ProductCard({ product, onPress, onBuy, compact }: {
   onBuy: ((origin: SummaryOrigin | null) => void);
 }) {
   const colors = useColors();
+  const pal = usePalette();
   // The card's width, for the pages of its gallery.
   const [cardW, setCardW] = useState(0);
   // Shopify works this out across variants; the card shouldn't re-derive it.
@@ -87,7 +89,7 @@ function ProductCard({ product, onPress, onBuy, compact }: {
           // Still there, in grey, so the row keeps its shape — and dead: it
           // takes the touch so a tap on it doesn't open the card instead.
           <View
-            style={[styles.buyBtn, compact && styles.buyBtnCompact, styles.buyBtnOff]}
+            style={[styles.buyBtn, compact && styles.buyBtnCompact, { backgroundColor: pal.line }]}
             onStartShouldSetResponder={() => true}
             accessibilityRole="button"
             accessibilityState={{ disabled: true }}
@@ -267,7 +269,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLOR_PRO, alignItems: 'center', justifyContent: 'center',
   },
   // At the card's foot, so the buttons line up along a row.
-  buyBtnOff: { backgroundColor: COLOR_GRAY_46 },
   buyBtnCompact: { width: BUY_SIZE_COMPACT, height: BUY_SIZE_COMPACT, borderRadius: BUY_SIZE_COMPACT / 2 },
   emptyWrap: { paddingTop: 40 },
 });

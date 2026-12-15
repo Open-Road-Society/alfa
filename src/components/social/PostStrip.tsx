@@ -13,6 +13,7 @@ import RecordSentence from './RecordSentence';
 import Avatar from '../ui/Avatar';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
+import { SectionHeader, usePalette } from 'gandini';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { postMediaList } from '../../utils/postMedia';
 import PostMediaCarousel from '../media/PostMediaCarousel';
@@ -25,12 +26,14 @@ import { COLOR_BLACK, COLOR_GRAY_160 } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import { SpotDateBadge } from '../feed/SpotResultBody';
 import { usePairCardWidth } from '../cars/CarShelf';
+import { PAGE_EDGE } from '../ui/headerMetrics';
 
 /** As many as fit before "View all" is the better answer. */
 export const STRIP_PREVIEW_COUNT = 6;
 const CARD_WIDTH = 168;
 const CARD_GAP = 10;
-const ROW_PAD_LEFT = 16;
+/** The row's and title's inset: the page's one left edge, in line with the header's logo. */
+const ROW_PAD_LEFT = PAGE_EDGE;
 const MEDIA_RATIO = 4 / 3;
 /** What fits in a text post's preview at `leadText`'s size before the "…". */
 const TEXT_LEAD_LINES = 4;
@@ -56,6 +59,7 @@ const VISIBLE_FRACTION = 0.6;
 export default function PostStrip({
   title,
   titleNode,
+  sectionHead = false,
   posts,
   total,
   showByline = true,
@@ -83,6 +87,11 @@ export default function PostStrip({
   title?: string;
   /** Drawn in the title's place — a heading of the host's own (the Pro screen's red one). */
   titleNode?: React.ReactNode;
+  /**
+   * gandini's SectionHeader for the heading — the profile's and a car page's
+   * sections: a title's size, the count in a pill, on the page's edge.
+   */
+  sectionHead?: boolean;
   posts: Post[];
   /** How many exist in total — "View all" only appears when there are more. */
   total?: number;
@@ -198,7 +207,16 @@ export default function PostStrip({
 
   return (
     <View style={[styles.wrap, headless && styles.wrapHeadless, ruled && [styles.ruled, { borderTopColor: colors.border }, ruleGap != null && { marginTop: ruleGap }]]}>
-      {headless ? null : (
+      {headless ? null : sectionHead && title && !titleNode ? (
+        <SectionHeader
+          title={title}
+          count={total}
+          onAdd={onAdd ? () => onAdd() : undefined}
+          addLabel={addLabel ?? 'Add'}
+          onViewAll={hasMore && onViewAll ? () => onViewAll() : undefined}
+          pad={{ x: { px: PAGE_EDGE }, b: 'sm' }}
+        />
+      ) : (
       <View style={styles.head}>
         {titleNode ?? <Text style={[styles.title, { color: colors.fg }]}>{title}</Text>}
         <View style={styles.headActions}>
@@ -328,6 +346,7 @@ export function PostCard({
   onPress: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const lead = postMediaList(post)[0];
   /** A car record about a tagged car: the car tucked behind its author, and what was added — see useRecordCar. */
   const record = useRecordCar(post);
@@ -426,7 +445,7 @@ export function PostCard({
           {pollOptions ? (
             <View style={[styles.pollOptions, avatarOnImage && post.user && styles.pollOptionsBesideAvatar]} pointerEvents="none">
               {(pollOptions.length > POLL_SHOWN ? pollOptions.slice(0, POLL_SHOWN - 1) : pollOptions).map((o) => (
-                <View key={o.internal_id} style={styles.pollOption}>
+                <View key={o.internal_id} style={[styles.pollOption, { backgroundColor: p.faint }]}>
                   <View style={[styles.pollDot, { borderColor: colors.grey }]} />
                   <Text style={[styles.pollLabel, { color: colors.fg }]} numberOfLines={1}>{o.label}</Text>
                 </View>
@@ -538,7 +557,7 @@ const styles = StyleSheet.create({
   head: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     // Buttons tucked nearer the edge than the title is.
-    paddingLeft: 16, paddingRight: 10, paddingBottom: 10,
+    paddingLeft: ROW_PAD_LEFT, paddingRight: 10, paddingBottom: 10,
   },
   title:    { fontSize: 17, fontFamily: FONT_INTER.semibold },
   headActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -611,7 +630,7 @@ const styles = StyleSheet.create({
   pollOptionsBesideAvatar: { paddingRight: 30 },
   pollOption: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 20, paddingHorizontal: 7,
-    borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 6,
   },
   // An empty choice circle, as the poll itself draws an option you haven't picked.
   pollDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5 },

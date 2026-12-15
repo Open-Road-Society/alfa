@@ -3,7 +3,8 @@ import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { clearNavState } from '../../navigation/navPersistence';
 import { colors } from '../../constants/colors';
-import { APP_BG, COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -46,28 +47,34 @@ export default class AppErrorBoundary extends React.Component<
     if (!this.state.failed) {
       return <React.Fragment key={this.state.attempt}>{this.props.children}</React.Fragment>;
     }
-    return (
-      <View style={styles.fill}>
-        <Text style={styles.title}>Something went wrong</Text>
-        <Text style={styles.message}>That screen hit a problem. Back to the feed and carry on.</Text>
-        <TouchableOpacity style={styles.button} onPress={this.retry} activeOpacity={0.85}>
-          <Text style={styles.label}>Back to the app</Text>
-        </TouchableOpacity>
-        {this.state.detail ? <Text style={styles.detail} selectable>{this.state.detail}</Text> : null}
-      </View>
-    );
+    return <ErrorScreen detail={this.state.detail} onRetry={this.retry} />;
   }
 }
 
+/** The screen itself — a function so it can read the theme (the boundary sits inside ThemeRoot). */
+function ErrorScreen({ detail, onRetry }: { detail: string | null; onRetry: () => void }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.fill, { backgroundColor: p.page }]}>
+      <Text style={[styles.title, { color: p.ink }]}>Something went wrong</Text>
+      <Text style={[styles.message, { color: p.muted }]}>That screen hit a problem. Back to the feed and carry on.</Text>
+      <TouchableOpacity style={styles.button} onPress={onRetry} activeOpacity={0.85}>
+        <Text style={styles.label}>Back to the app</Text>
+      </TouchableOpacity>
+      {detail ? <Text style={[styles.detail, { color: p.dim }]} selectable>{detail}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: APP_BG, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  title: { color: COLOR_WHITE, fontSize: 20, fontFamily: FONT_INTER.bold, marginBottom: 10, textAlign: 'center' },
-  message: { color: '#9A9A9A', fontSize: 14, lineHeight: 21, textAlign: 'center', marginBottom: 28 },
+  fill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
+  title: { fontSize: 20, fontFamily: FONT_INTER.bold, marginBottom: 10, textAlign: 'center' },
+  message: { fontSize: 14, lineHeight: 21, textAlign: 'center', marginBottom: 28 },
   button: {
     backgroundColor: colors.primaryAlt,
     paddingHorizontal: 32, paddingVertical: 14, borderRadius: COMMON_RADIUS,
     minWidth: 200, alignItems: 'center',
   },
   label: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold },
-  detail: { color: '#5E5E5E', fontSize: 11, lineHeight: 15, textAlign: 'center', marginTop: 28 },
+  detail: { fontSize: 11, lineHeight: 15, textAlign: 'center', marginTop: 28 },
 });

@@ -11,7 +11,7 @@ import GamePicker from './GamePicker';
 import { formatElapsed } from '../../games/game';
 import { useGetCarGameLeaderboardQuery, useGetAuctionGameLeaderboardQuery, useGetHardGameLeaderboardQuery } from '../../../api/apiService';
 import { useAppSelector } from '../../../store/store';
-import { COLOR_WHITE } from '../../../constants/config';
+import { usePalette } from 'gandini';
 import type {
   AuctionLeaderboardEntry, CarLeaderboardEntry, DailyGameKind, GameUserLite, LeaderboardPeriod,
 } from '../../../types/games';
@@ -112,6 +112,7 @@ export default function LeaderboardsScreen({ headerPad, onScroll, bottomPad, gam
   /** In a pane (GameListPane): opening a member waits for the pane to close — see PastGamesScreen. */
   onLeave?: (go: () => void) => void;
 }) {
+  const p = usePalette();
   const navigation = useNavigation<any>();
   const me = useAppSelector((s) => s.auth.userInfo?.user_id);
   const [picked, setGame] = useState<DailyGameKind>('car');
@@ -135,7 +136,7 @@ export default function LeaderboardsScreen({ headerPad, onScroll, bottomPad, gam
       <View style={[styles.fill, { paddingTop: headerPad + 12 }]}>
         <View style={styles.padded}>{switches}</View>
         {q.isLoading
-          ? <ActivityIndicator style={styles.loading} color={COLOR_WHITE} />
+          ? <ActivityIndicator style={styles.loading} color={p.ink} />
           : <EmptyState title="Couldn't load the leaderboard" actionLabel="Try again" onAction={q.refetch} />}
       </View>
     );
@@ -173,6 +174,7 @@ const GAME_TABS = DAILY_GAMES.map((g) => ({ key: g.value, label: g.value === 'au
  * list of its own. The full board is PRO › Leaderboards.
  */
 export function GamesLeaderboard() {
+  const p = usePalette();
   const navigation = useNavigation<any>();
   const me = useAppSelector((s) => s.auth.userInfo?.user_id);
   const [game, setGame] = useState<DailyGameKind>('car');
@@ -185,11 +187,11 @@ export function GamesLeaderboard() {
 
   return (
     <View style={styles.short}>
-      <Text style={styles.heading}>Leaderboard</Text>
+      <Text style={[styles.heading, { color: p.ink }]}>Leaderboard</Text>
       <SubTabs<DailyGameKind> options={GAME_TABS} value={game} onChange={setGame} inset={0} stretch />
       <SubTabs options={PERIODS} value={period} onChange={setPeriod} inset={0} tone="grey" stretch />
       {q.isLoading ? (
-        <ActivityIndicator style={styles.loading} color={COLOR_WHITE} />
+        <ActivityIndicator style={styles.loading} color={p.ink} />
       ) : q.isError ? (
         <EmptyState title="Couldn't load the leaderboard" actionLabel="Try again" onAction={q.refetch} />
       ) : (
@@ -216,5 +218,5 @@ const styles = StyleSheet.create({
   switches: { gap: 10 },
   loading: { marginTop: 40 },
   short: { gap: 10 },
-  heading: { color: COLOR_WHITE, fontSize: 17, fontFamily: FONT_INTER.bold },
+  heading: { fontSize: 17, fontFamily: FONT_INTER.bold },
 });

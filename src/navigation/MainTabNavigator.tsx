@@ -3,7 +3,7 @@ import { View, StyleSheet, Platform } from 'react-native';
 import { createBottomTabNavigator, BottomTabBar } from '@react-navigation/bottom-tabs';
 import { Search } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import CreateFab, { FAB_LANE } from '../components/ui/CreateFab';
+import CreateFab from '../components/ui/CreateFab';
 import PostUploadBanner from '../components/feed/PostUploadBanner';
 import { GUTTER, COLOR_BLACK } from '../constants/config';
 import { useSearch } from '../providers/SearchProvider';
@@ -14,6 +14,8 @@ import GroupsStackNavigator from './GroupsStackNavigator';
 import CarsStackNavigator from './CarsStackNavigator';
 import MarketStackNavigator from './MarketStackNavigator';
 import { colors } from '../constants/colors';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../theme/colors';
 import { useBrandColor } from '../hooks/useBrandColor';
 import { isImmersiveScreen, useFocusedRouteName } from './immersiveScreens';
 import { FONT_INTER } from '../constants/fonts';
@@ -59,6 +61,7 @@ export default function MainTabNavigator() {
   const tabBarHeight = 46 + insets.bottom + extraTabPad;
 
   const brandColor = useBrandColor();
+  const p = usePalette();
 
   // Some screens take the whole phone — see immersiveScreens. Both the tab bar
   // and the create button get out of their way.
@@ -99,20 +102,16 @@ export default function MainTabNavigator() {
           paddingBottom: insets.bottom + 4 + extraTabPad,
           paddingTop: 12,
           paddingHorizontal: GUTTER,
-          // The create button sits in the bottom-right corner now, over this
-          // bar. Reserving its lane is what keeps it from covering the last
-          // tab rather than floating beside it.
-          paddingRight: FAB_LANE,
           // Every tab button is hidden, so the bar is an invisible strip across
           // the bottom — it mustn't take the taps meant for the content under
-          // it. The corner + isn't in it (CreateFab), so they still work.
+          // it. The bottom bar isn't in it (CreateFab), so its buttons still work.
           pointerEvents: 'none',
         },
-        // Nothing behind it: the bar's only buttons are the floating + in
-        // the corner (CreateFab).
+        // Nothing behind it: the only buttons are the floating bottom bar's
+        // (CreateFab), PRO and + New.
         tabBarBackground: () => null,
         tabBarActiveTintColor: brandColor,
-        tabBarInactiveTintColor: 'rgba(255,255,255,0.9)',
+        tabBarInactiveTintColor: withAlpha(p.ink, 0.9),
         tabBarLabelStyle: {
           fontSize: 12,
           fontFamily: FONT_INTER.bold,

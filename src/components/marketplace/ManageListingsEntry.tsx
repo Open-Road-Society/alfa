@@ -28,7 +28,8 @@ import { useColors } from '../../hooks/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import type { AppStackParamList } from '../../navigation/types';
 import type { Listing } from '../../types/api';
-import { COMMON_RADIUS, PILL_RADIUS, GUTTER, COLOR_GREEN, COLOR_WHITE, SEARCH_EDGE, SURFACE_BLACK, COLOR_DARK_GREY } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { COMMON_RADIUS, PILL_RADIUS, GUTTER, COLOR_GREEN } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -92,6 +93,7 @@ function ManageRow({
   navigate: Navigate;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const navigation = useNavigation<NavProp>();
   const [markSold, { isLoading: marking }] = useMarkListingSoldMutation();
   const [deleteListing, { isLoading: deleting }] = useDeleteListingMutation();
@@ -129,7 +131,7 @@ function ManageRow({
   }));
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { backgroundColor: p.card }]}>
       <ListingSnapshot
         title={listing.title ?? ''}
         photo={listing.gallery?.[0]}
@@ -146,13 +148,14 @@ function ManageRow({
       {/* The cog in the row's top-right corner: changing or removing the
           listing, kept apart from the everyday buttons below. */}
       <TouchableOpacity
-        style={styles.cog}
+        // A dark disc on dark; on light, a faint wash of ink.
+        style={[styles.cog, { backgroundColor: p.name === 'dark' ? 'rgba(0,0,0,0.6)' : p.faint }]}
         onPress={() => setMenuOpen(true)}
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Listing options"
       >
-        <Settings size={14} color={COLOR_WHITE} strokeWidth={2.4} />
+        <Settings size={14} color={p.ink} strokeWidth={2.4} />
       </TouchableOpacity>
       <ActionSheet
         visible={menuOpen}
@@ -346,6 +349,7 @@ export default function ManageListingsEntry({
   onNew?: () => void;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const { data } = useGetMyListingsQuery();
   const { count } = useMarketplaceUnread();
   const [open, setOpen] = useState(false);
@@ -383,8 +387,8 @@ export default function ManageListingsEntry({
         {stats.map(({ key, Icon, value, label, lead, ink: own }) => {
           // A dark pill set into the card, with light ink; unread keeps
           // the brand fill, being the one waiting on you.
-          const fill = lead ? colors.primaryAlt : STAT_BG;
-          const ink = lead ? '#000000' : own ?? STAT_INK;
+          const fill = lead ? colors.primaryAlt : p.name === 'dark' ? STAT_BG : p.faint;
+          const ink = lead ? '#000000' : own ?? (p.name === 'dark' ? STAT_INK : p.inkSoft);
           return (
             <View
               key={key}
@@ -409,7 +413,7 @@ export default function ManageListingsEntry({
           variant === 'card' ? styles.entryCard : styles.entryRow,
           // A step under the marketplace's ground, so it reads as a panel set
           // into it — edged like the search and filter below it.
-          variant === 'card' && { backgroundColor: SURFACE_BLACK, borderColor: SEARCH_EDGE },
+          variant === 'card' && { backgroundColor: p.sunk, borderColor: p.fieldEdge },
           style,
         ]}
         onPress={() => setOpen(true)}
@@ -469,7 +473,7 @@ export default function ManageListingsEntry({
   );
 }
 
-/** A stat bubble: darker than the card it sits on, with light ink. */
+/** A stat bubble on dark: darker than the card it sits on, with light ink. (On light, the faint wash and soft ink.) */
 const STAT_BG = 'rgba(0,0,0,0.4)';
 const STAT_INK = 'rgba(255,255,255,0.85)';
 
@@ -488,7 +492,7 @@ const styles = StyleSheet.create({
 
   // A step lighter than the pane, and no edge.
   row: {
-    borderRadius: 14, backgroundColor: COLOR_DARK_GREY,
+    borderRadius: 14,
     padding: 12, marginBottom: 10, gap: 10,
   },
   // The row's top-right corner, inside its padding.
@@ -496,7 +500,6 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 10, right: 10, zIndex: 2,
     width: 24, height: 24, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
   },
   snapshot: { paddingRight: 30 },
   // SubTabs brings its own 12 of side margin; the pane already has 12.

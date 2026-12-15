@@ -4,7 +4,7 @@ import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { FONT_INTER } from '../../constants/fonts'
 import SharedModal, { PANE_GRABBER_H } from './SharedModal';
-import { COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 
 export interface ActionSheetOption {
   label: string;
@@ -43,6 +43,7 @@ interface Props {
  */
 export default function ActionSheet({ visible, onClose, title, message, options, showCancel = true }: Props) {
   const colors = useColors();
+  const p = usePalette();
 
   // The choice runs once the sheet has slid away and unmounted: on iOS a
   // screen or another modal can't be presented while this one is still up,
@@ -92,8 +93,8 @@ export default function ActionSheet({ visible, onClose, title, message, options,
           accessibilityRole="button"
         >
           {option.Icon && (
-            // White, beside white words; only a destructive option keeps its red.
-            <option.Icon size={17} color={option.destructive ? colors.red : COLOR_WHITE} />
+            // The theme's ink (white on dark), beside the words; only a destructive option keeps its red.
+            <option.Icon size={17} color={option.destructive ? colors.red : p.ink} />
           )}
           <Text style={[styles.optionText, { color: option.destructive ? colors.red : colors.fg }]}>
             {option.label}

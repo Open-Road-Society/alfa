@@ -3,7 +3,9 @@ import { ScrollView, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyl
 import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
-import { COLOR_GRAY_90, PILL_RADIUS } from '../../constants/config';
+import { PILL_RADIUS } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -22,6 +24,7 @@ export default function ChipRow<T extends string>({ options, value, onChange, st
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const brand = useBrandColor();
   const scrollRef = useRef<ScrollView>(null);
   const xs = useRef<Record<string, number>>({});
@@ -55,7 +58,8 @@ export default function ChipRow<T extends string>({ options, value, onChange, st
               styles.chip,
               active
                 ? { backgroundColor: brand, borderColor: brand }
-                : { backgroundColor: 'transparent', borderColor: COLOR_GRAY_90 },
+                // The ink at 30%: on the dark page, the old #5A5A5A.
+                : { backgroundColor: 'transparent', borderColor: withAlpha(p.ink, 0.3) },
             ]}
           >
             <Text style={[styles.label, { color: active ? contrastText(brand) : colors.muted }]} numberOfLines={1}>

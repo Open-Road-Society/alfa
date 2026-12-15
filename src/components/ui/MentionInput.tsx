@@ -7,7 +7,7 @@ import { Image } from './AppImage';
 import { Car as CarIcon } from 'lucide-react-native';
 import { useSearchUsersQuery, useGetCarsQuery } from '../../api/apiService';
 import Avatar from './Avatar';
-import { attachedList } from './attachedList';
+import { useAttachedList } from './attachedList';
 import { useColors } from '../../hooks/useColors';
 import { buildCarMention, carDisplayName } from '../../utils/mentions';
 import { firstGalleryUrl, imageUrl } from '../../utils/image';
@@ -72,6 +72,7 @@ const MentionInput = forwardRef<TextInput, MentionInputProps>(function MentionIn
   onMentionUser,
 }, ref) {
   const c = useColors();
+  const attachedList = useAttachedList();
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const mentionedIds = useRef<Set<string>>(new Set());
 

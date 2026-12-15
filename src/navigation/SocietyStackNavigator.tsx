@@ -3,20 +3,21 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { SocietyStackParamList } from './types';
 import RallysScreen from '../screens/society/RallysScreen';
 import RallyDetailScreen from '../screens/society/RallyDetailScreen';
-import { colors } from '../constants/colors';
 import { FONT_INTER } from '../constants/fonts'
-import { COLOR_WHITE } from '../constants/config';
+import { usePalette } from 'gandini';
 
 const Stack = createNativeStackNavigator<SocietyStackParamList>();
 
 export default function SocietyStackNavigator() {
-  const headerBg = colors.brgDark;
+  // The native title bar sits on the sunk ground (the old brgDark), in the theme's ink.
+  const p = usePalette();
+  const headerBg = p.sunk;
 
   return (
     <Stack.Navigator
       screenOptions={{
         headerStyle: { backgroundColor: headerBg },
-        headerTintColor: COLOR_WHITE,
+        headerTintColor: p.ink,
         headerTitleStyle: { fontFamily: FONT_INTER.bold },
         animation: 'none',
       }}

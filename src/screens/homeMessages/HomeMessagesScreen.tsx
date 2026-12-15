@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { usePalette } from 'gandini';
 import { View, StyleSheet, FlatList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
 import { useIsFocused, useRoute, type RouteProp } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,7 +16,7 @@ import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { useGetHomeMessagesQuery } from '../../api/apiService';
 import { imageUrl } from '../../utils/image';
 import { formatActionCount } from '../../utils/text';
-import { APP_BG, COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS, GUTTER } from '../../constants/config';
+import { COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS, GUTTER } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import type { AppStackParamList } from '../../navigation/types';
 import type { HomeMessage } from '../../types/api';
@@ -32,6 +33,7 @@ export default function HomeMessagesScreen() {
   const route = useRoute<RouteProp<AppStackParamList, 'HomeMessages'>>();
   const headerPad = useHeaderPad();
   const onScroll = useHeaderScroll(headerPad);
+  const p = usePalette();
   const { data, isLoading, isError, isFetching, refetch } = useGetHomeMessagesQuery();
   const [watching, setWatching] = useState<HomeMessage | null>(null);
 
@@ -54,7 +56,7 @@ export default function HomeMessagesScreen() {
   const entries = data?.entries ?? [];
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: p.page }]}>
       <AppHeader />
       <FlatList
         data={entries}
@@ -63,9 +65,9 @@ export default function HomeMessagesScreen() {
         contentContainerStyle={[styles.list, { paddingTop: headerPad + 8 }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        ListHeaderComponent={<Text style={styles.heading}>Messages</Text>}
+        ListHeaderComponent={<Text style={[styles.heading, { color: p.ink }]}>Messages</Text>}
         ListEmptyComponent={
-          isLoading ? <ActivityIndicator color={COLOR_WHITE} style={styles.loading} />
+          isLoading ? <ActivityIndicator color={p.ink} style={styles.loading} />
             : <EmptyState
                 title={isError ? "Couldn't load messages" : 'No messages yet'}
                 message={isError ? undefined : 'Video messages from ORS land here.'}
@@ -73,7 +75,7 @@ export default function HomeMessagesScreen() {
                 onAction={isError ? refetch : undefined}
               />
         }
-        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} tintColor={COLOR_WHITE} progressViewOffset={headerPad} />}
+        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} tintColor={p.ink} progressViewOffset={headerPad} />}
       />
       <HomeMessageViewer message={watching} onClose={() => setWatching(null)} />
     </View>
@@ -121,9 +123,9 @@ function MessageCard({ message, onPress }: { message: HomeMessage; onPress: () =
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: APP_BG },
+  root: { flex: 1 },
   list: { paddingHorizontal: GUTTER, paddingBottom: 60, gap: 12 },
-  heading: { color: COLOR_WHITE, fontSize: 24, fontFamily: FONT_INTER.extrabold, marginBottom: 4, marginLeft: 4 },
+  heading: { fontSize: 24, fontFamily: FONT_INTER.extrabold, marginBottom: 4, marginLeft: 4 },
   loading: { marginTop: 40 },
   card: {
     height: 210, borderRadius: COMMON_RADIUS, overflow: 'hidden',

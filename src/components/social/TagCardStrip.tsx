@@ -6,7 +6,8 @@ import { Check } from 'lucide-react-native';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { useColors } from '../../hooks/useColors';
 import type { TagItem } from './PostTagPicker';
-import { COLOR_WHITE, COLOR_BLACK } from '../../constants/config';
+import { COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts';
 
 const CARD_WIDTH = 104;
@@ -49,6 +50,7 @@ export default function TagCardStrip({
   bleed?: number;
 }) {
   const colors = useColors();
+  const p = usePalette();
   // Pro red for a Pro account, blue otherwise — the + button's colour.
   const brand = useBrandColor();
   if (cards.length === 0) return null;
@@ -83,7 +85,7 @@ export default function TagCardStrip({
               {image ? (
                 <Image source={{ uri: image }} style={styles.image} contentFit="cover" transition={150} />
               ) : (
-                <View style={[styles.image, styles.fallback, fallbackBg ? { backgroundColor: fallbackBg } : null]}>{fallback}</View>
+                <View style={[styles.image, styles.fallback, { backgroundColor: fallbackBg ?? p.sunk }]}>{fallback}</View>
               )}
               {selected && (
                 <View style={[styles.check, { backgroundColor: brand }]}>
@@ -112,10 +114,11 @@ const styles = StyleSheet.create({
   card:    { width: CARD_WIDTH, borderRadius: 6, overflow: 'hidden' },
   // Taller now that it carries the name — the photo is the whole tile.
   image:   { width: '100%', height: 78 },
-  // The glyph or initials sit above the name band, not under it. Black, not
+  // The glyph or initials sit above the name band, not under it. The sunk
+  // ground (black on the dark theme, applied inline), not
   // the tile's input grey: that's within a shade of the tag card behind it,
   // so a photo-less tile read as a hole in the card rather than a tile.
-  fallback:{ alignItems: 'center', justifyContent: 'center', paddingBottom: 18, backgroundColor: COLOR_BLACK },
+  fallback:{ alignItems: 'center', justifyContent: 'center', paddingBottom: 18 },
   check:   {
     position: 'absolute', top: 5, right: 5,
     width: 20, height: 20, borderRadius: 10,

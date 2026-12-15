@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { SelectField } from 'gandini';
+import { SelectField, usePalette } from 'gandini';
 import { Text } from '../../theme/Text';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { useGetCarMakeOptionsQuery, useGetCarModelOptionsQuery } from '../../api/apiService';
@@ -8,7 +8,7 @@ import { COLOR_BLACK } from '../../constants/config';
 import { MAX_ATTEMPTS } from '../../types/games';
 import OptionPicker from './OptionPicker';
 import ModelLabel from './ModelLabel';
-import { GAME_INSET, HIT_SOFT } from './game';
+import { HIT_SOFT } from './game';
 
 /**
  * Which guess this is, as a bar filling toward the last — the brand colour
@@ -17,8 +17,9 @@ import { GAME_INSET, HIT_SOFT } from './game';
 export function AttemptBar({ attempt }: { attempt: number }) {
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
+  const p = usePalette();
   return (
-    <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: MAX_ATTEMPTS, now: attempt }}>
+    <View style={[styles.track, { backgroundColor: p.sunk }]} accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: MAX_ATTEMPTS, now: attempt }}>
       <View style={[styles.fill, { width: `${(attempt / MAX_ATTEMPTS) * 100}%`, backgroundColor: brand }]} />
       <Text style={[styles.trackText, { color: brandText }]}>{attempt}/{MAX_ATTEMPTS}</Text>
     </View>
@@ -139,7 +140,7 @@ export default function GuessForm({
 
 const styles = StyleSheet.create({
   track: {
-    height: 28, borderRadius: 14, backgroundColor: GAME_INSET, overflow: 'hidden',
+    height: 28, borderRadius: 14, overflow: 'hidden',
     justifyContent: 'center', paddingHorizontal: 16,
   },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 14 },

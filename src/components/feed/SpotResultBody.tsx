@@ -1,4 +1,4 @@
-import { shortDateLabel } from 'gandini';
+import { shortDateLabel, usePalette } from 'gandini';
 import React, { useEffect, useState } from 'react';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { View, TouchableOpacity, StyleSheet, Platform, type LayoutChangeEvent } from 'react-native';
@@ -23,8 +23,6 @@ import {
   COLOR_PRO,
   BADGE_SAGE,
   COLOR_SHEEN_GOLD,
-  SURFACE_BLACK,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import type { CarSpotSummary, CarSpotPlay, CarSpotSharedResult, CarSpotDifficulty } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
@@ -163,6 +161,7 @@ interface SpotResultBodyProps {
 type PuzzleCrop = Pick<CarSpotSharedResult, 'image' | 'focus_x' | 'focus_y' | 'zoom'>;
 
 function ZoomedPuzzleImage({ carspot }: { carspot: PuzzleCrop }) {
+  const p = usePalette();
   const [photo, setPhoto] = useState<{ w: number; h: number } | null>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   const fx = clamp01(carspot.focus_x);
@@ -171,7 +170,7 @@ function ZoomedPuzzleImage({ carspot }: { carspot: PuzzleCrop }) {
 
   return (
     <View
-      style={styles.imageWindow}
+      style={[styles.imageWindow, { backgroundColor: p.sunk }]}
       onLayout={(e: LayoutChangeEvent) => {
         const { width, height } = e.nativeEvent.layout;
         setBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
@@ -303,6 +302,7 @@ export function SpotResultAction({ carspot, author, result }: Pick<SpotResultBod
   /** Which of the post's games to answer — its only one when left out. */
   result?: CarSpotSharedResult;
 }) {
+  const p = usePalette();
   const colors = useColors();
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   const { data: me } = useGetLoggedInUserQuery(undefined, { skip: !myId });
@@ -343,7 +343,7 @@ export function SpotResultAction({ carspot, author, result }: Pick<SpotResultBod
     );
     return (
       <View
-        style={[styles.appBtn, styles.compare, { backgroundColor: SURFACE_BLACK, borderColor: colors.borderDark }]}
+        style={[styles.appBtn, styles.compare, { backgroundColor: p.sunk, borderColor: colors.borderDark }]}
         accessibilityLabel={`${DIFFICULTY_LABEL[game.difficulty]}: you ${scoreOf(iWon, mine.attempts)}, ${theirName} ${scoreOf(game.won, game.attempts)}${
           winner === 'me' ? '. You won' : winner === 'them' ? `. ${theirName} won` : ''}`}
       >
@@ -354,16 +354,16 @@ export function SpotResultAction({ carspot, author, result }: Pick<SpotResultBod
     );
   }
 
-  // Dark either way: the app's icon carries its colour, and a green slab in
+  // Quiet either way (the theme's card): the app's icon carries its colour, and a green slab in
   // the footer outshone the post it was under.
   return (
     <TouchableOpacity
       onPress={openDailyGames}
       activeOpacity={0.8}
       accessibilityRole="link"
-      style={[styles.appBtn, { backgroundColor: COLOR_DARK_GREY, borderColor: colors.borderDark }]}
+      style={[styles.appBtn, { backgroundColor: colors.card, borderColor: colors.borderDark }]}
     >
-      <View style={styles.appIcon}>
+      <View style={[styles.appIcon, { backgroundColor: p.sunk }]}>
         <Car size={14} color={COLOR_PRO} strokeWidth={2.4} />
       </View>
       <Text style={[styles.appBtnText, { color: colors.fg }]} numberOfLines={1}>Play today's puzzle</Text>
@@ -521,6 +521,9 @@ export function SpotCollapse({ open, children }: { open: boolean; children: Reac
 /** One game: the photo as a square on the left, the guesses as a small table beside it. */
 function SpotGame({ result, inset }: { result: CarSpotSharedResult; inset: number }) {
   const colors = useColors();
+  // The table's rules: the theme's hairline, lighter than the card's own
+  // borders, so they read as a grid rather than a box.
+  const p = usePalette();
   const grid = Array.isArray(result.grid) ? result.grid : [];
   const attempts = result.attempts || grid.length;
   const summary = result.won
@@ -534,15 +537,15 @@ function SpotGame({ result, inset }: { result: CarSpotSharedResult; inset: numbe
       {/* The guesses as a small table: a row for the make and one for the
           model, the guesses running across in the order they were made,
           spread over the width beside the picture. */}
-      <View style={[styles.table, { borderColor: TABLE_RULE }]} accessibilityLabel={`${summary}. Guesses: ${grid.map(([mk, md], i) =>
+      <View style={[styles.table, { borderColor: p.edge }]} accessibilityLabel={`${summary}. Guesses: ${grid.map(([mk, md], i) =>
         `${i + 1}: make ${mk ? 'right' : 'wrong'}, model ${md ? 'right' : 'wrong'}`).join('; ')}`}>
         {(['Make', 'Model'] as const).map((label, col) => (
-          <View key={label} style={[styles.tableRow, col > 0 && styles.ruledRow, { borderColor: TABLE_RULE }]}>
+          <View key={label} style={[styles.tableRow, col > 0 && styles.ruledRow, { borderColor: p.edge }]}>
             <View style={styles.rowLabel}>
               <Text style={[styles.rowLabelText, { color: colors.muted }]}>{label}</Text>
             </View>
             {COLUMNS.map((i) => (
-              <View key={i} style={[styles.cellBox, { borderColor: TABLE_RULE }]}>
+              <View key={i} style={[styles.cellBox, { borderColor: p.edge }]}>
                 {grid[i] ? <View style={[styles.cell, { backgroundColor: grid[i][col] ? HIT : MISS }]} /> : null}
               </View>
             ))}
@@ -570,6 +573,7 @@ function SpotGame({ result, inset }: { result: CarSpotSharedResult; inset: numbe
  * comments and menus stay the host's, the same as for any other post.
  */
 export default function SpotResultBody({ carspot, author, inset = 8, action = true }: SpotResultBodyProps) {
+  const p = usePalette();
   const colors = useColors();
   const results = spotResultsOf(carspot);
 
@@ -594,7 +598,7 @@ export default function SpotResultBody({ carspot, author, inset = 8, action = tr
   return (
     <View style={[styles.wrap, styles.subCards, { paddingHorizontal: inset }]}>
       {results.map((result) => (
-        <View key={result.difficulty} style={[styles.subCard, { borderColor: colors.borderDark }]}>
+        <View key={result.difficulty} style={[styles.subCard, { borderColor: colors.borderDark, backgroundColor: p.sunk }]}>
           <View style={[styles.badgeRow, { paddingHorizontal: SUB_INSET }]}>
             <SpotDifficultyBadge difficulty={result.difficulty} />
             {result.hint_used ? <SpotHintBadge /> : null}
@@ -614,8 +618,6 @@ export const spotHasSeveral = (carspot: CarSpotSummary) => spotResultsOf(carspot
 
 /** A sub-card's own padding. */
 const SUB_INSET = 10;
-/** The table's rules: lighter than the card's own borders, so they read as a grid rather than a box. */
-const TABLE_RULE = 'rgba(255,255,255,0.22)';
 /** Every guess the game allows, so the table is the same shape whatever the score. */
 const COLUMNS = Array.from({ length: MAX_ATTEMPTS }, (_, i) => i);
 
@@ -631,14 +633,13 @@ const styles = StyleSheet.create({
   subCards: { gap: 8, paddingTop: 4 },
   subCard: {
     borderWidth: StyleSheet.hairlineWidth, borderRadius: COMMON_RADIUS,
-    backgroundColor: SURFACE_BLACK, paddingTop: 4, paddingBottom: 10,
+    paddingTop: 4, paddingBottom: 10,
   },
   main: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 4 },
   imageWindow: {
     width: PHOTO, height: PHOTO,
     borderRadius: 10,
     overflow: 'hidden',
-    backgroundColor: SURFACE_BLACK,
     flexShrink: 0,
   },
   headerDateBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: PILL_RADIUS },
@@ -670,7 +671,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   // The app's own icon, at home-screen proportions.
-  appIcon: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: SURFACE_BLACK },
+  appIcon: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   appBtnText: { flexShrink: 1, fontSize: 12.5, fontFamily: FONT_INTER.bold },
 
   // The two games as one pill, the same shape as the button it stands in

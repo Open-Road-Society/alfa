@@ -3,7 +3,8 @@ import { View, TouchableOpacity, StyleSheet, ActivityIndicator, type StyleProp, 
 import { Text } from '../../theme/Text';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useColors } from '../../hooks/useColors';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { makeStyles, usePalette } from 'gandini';
+import { COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 import Tachometer from './Tachometer';
 import CheckeredFlag from './CheckeredFlag';
@@ -67,6 +68,8 @@ export function StepFormNav({
   /** In the title's place — an empty spacer, when the form has no heading. */
   center?: React.ReactNode;
 }) {
+  const styles = useStyles();
+  const p = usePalette();
 
   return (
     <View style={[styles.navRow, style]}>
@@ -86,7 +89,7 @@ export function StepFormNav({
           accessibilityRole="button"
           accessibilityLabel="Previous step"
         >
-          <ChevronLeft size={16} color={COLOR_WHITE} strokeWidth={2.6} />
+          <ChevronLeft size={16} color={p.ink} strokeWidth={2.6} />
         </TouchableOpacity>
       ) : leading ?? (
         <View
@@ -95,7 +98,7 @@ export function StepFormNav({
           accessibilityState={{ disabled: true }}
           accessibilityLabel="Previous step"
         >
-          <ChevronLeft size={16} color={COLOR_WHITE} strokeWidth={2.6} />
+          <ChevronLeft size={16} color={p.ink} strokeWidth={2.6} />
         </View>
       )}
 
@@ -107,11 +110,11 @@ export function StepFormNav({
           accessibilityRole="button"
           accessibilityLabel="Next step"
         >
-          <ChevronRight size={16} color={COLOR_WHITE} strokeWidth={2.6} />
+          <ChevronRight size={16} color={p.ink} strokeWidth={2.6} />
         </TouchableOpacity>
       ) : (
         <TouchableOpacity
-          // The finish line: a solid white square with a checkered flag, so the
+          // The finish line: a solid ink (white on dark) square with a checkered flag, so the
           // one press that commits everything doesn't read as another step.
           style={[styles.navBtn, styles.navBtnFinish, !canSubmit && styles.navBtnOff]}
           onPress={onSubmit}
@@ -120,8 +123,8 @@ export function StepFormNav({
           accessibilityLabel={submitAccessibilityLabel ?? submitLabel}
         >
           {submitting
-            ? <ActivityIndicator size="small" color={COLOR_BLACK} />
-            : <CheckeredFlag size={16} color={COLOR_BLACK} strokeWidth={2.2} />}
+            ? <ActivityIndicator size="small" color={p.sunk} />
+            : <CheckeredFlag size={16} color={p.sunk} strokeWidth={2.2} />}
         </TouchableOpacity>
       )}
       </View>
@@ -139,18 +142,19 @@ export function StepFormProgress({ caption, style }: {
   caption?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const colors = useColors();
   if (!caption) return null;
   // On the pane's own ground, like the header above it.
   return <Text style={[styles.stepCaption, { color: colors.fg }, style]}>{caption}</Text>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   navRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Takes the space between the tach and the buttons, reading from the left.
   navTitle: {
     flex: 1,
-    fontSize: 17, fontFamily: FONT_INTER.bold, color: COLOR_WHITE,
+    fontSize: 17, fontFamily: FONT_INTER.bold, color: p.ink,
   },
   navBtns: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // Back and next: white outlines on the header. A disabled one fades rather
@@ -158,13 +162,13 @@ const styles = StyleSheet.create({
   navBtn: {
     width: 28, height: 28, borderRadius: COMMON_RADIUS,
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5, borderColor: COLOR_WHITE,
+    borderWidth: 1.5, borderColor: p.ink,
   },
   navBtnOff: { opacity: 0.5 },
-  navBtnFinish: { backgroundColor: COLOR_WHITE },
+  navBtnFinish: { backgroundColor: p.ink },
 
   stepCaption: {
     fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3,
     paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14,
   },
-});
+}));

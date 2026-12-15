@@ -5,7 +5,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLayout } from 'gandini';
 import { usePanelWidth } from '../../hooks/usePanelWidth';
-import { COLOR_BLACK, PANE_BG, PANE_SCRIM } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { COLOR_BLACK } from '../../constants/config';
 
 /** A rectangle in window coordinates — where a button was when it was pressed. */
 export interface GrowOrigin { x: number; y: number; w: number; h: number }
@@ -48,14 +49,13 @@ const CONTENT_RISE = 10;
 // No blur any more: a blur can't fade (it is re-composited on every frame of
 // an opacity change), so it either popped in or cost the whole open. A dark
 // grey, translucent scrim fades in and out with the panel instead.
-const BACKDROP = PANE_SCRIM;
+// Both are the theme's pane scrim (p.scrim — PANE_SCRIM on the dark theme), set at render.
 /**
  * SummaryModal's backdrop, for a panel that should read as one of those: a
  * lighter blur that stays put while a black tint fades over it (see there).
  */
 // Android has no blur to separate the panel from the screen behind, so a
 // lighter, heavier grey does it instead — against black the dark panels sank.
-const SUMMARY_BACKDROP = PANE_SCRIM;
 
 /**
  * A panel that grows out of the button that opened it.
@@ -120,6 +120,7 @@ export default function GrowPanel({
   const insets = useSafeAreaInsets();
   // Live, so the panel follows rotation and split view / window resizing.
   const { width: screenW, height: screenH } = useLayout();
+  const p = usePalette();
 
   // Nine tenths of the screen (width capped on wide windows, see usePanelWidth), or less when the content asked for less — and
   // never under the status bar, where on a short phone the centred top edge
@@ -266,7 +267,7 @@ export default function GrowPanel({
       <View style={styles.fill}>
         {/* The screen behind, dimmed, fading in and out with the panel. */}
         <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: backdrop === 'summary' ? SUMMARY_BACKDROP : BACKDROP, opacity: reveal }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim, opacity: reveal }]}
           pointerEvents="none"
         />
         <Pressable style={StyleSheet.absoluteFill} onPress={() => closeThen()} accessibilityLabel="Close" />
@@ -285,7 +286,7 @@ export default function GrowPanel({
           pointerEvents="none"
           style={[
             styles.morphBox,
-            { backgroundColor: PANE_BG, opacity: boxOpacity },
+            { backgroundColor: p.page, opacity: boxOpacity },
             { left: panelX, top: panelY, width: panelW, height: panelH, borderRadius: GROW_PANEL_RADIUS },
           ]}
         />

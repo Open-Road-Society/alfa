@@ -1,4 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { withAlpha } from '../../theme/colors';
+import { makeStyles, usePalette } from 'gandini';
 import { View, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +29,7 @@ import { store, useAppSelector } from '../../store/store';
 import { forgetProVideo } from '../../utils/proVideoUpload';
 import { formatActionCount } from '../../utils/text';
 import { colors } from '../../constants/colors';
-import { APP_BG, COLOR_BLACK, COLOR_GRAY_160, COLOR_WHITE, GUTTER, COLOR_DARK_GREY, PILL_RADIUS } from '../../constants/config';
+import { COLOR_BLACK, GUTTER, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 import { aspectOf, formatDuration, formatViewCount, muxHls, type ProVideo } from '../../types/proVideos';
 import type { FeedStackParamList } from '../../navigation/types';
@@ -52,6 +54,8 @@ export default function ProVideoScreen() {
   // in one, or their car or event was — and meets the way in instead.
   // Pro members watch; everyone else meets the pitch — except while Free PRO is open.
   const isPro = useIsPro() || freeProOpen();
+  const styles = useStyles();
+  const pal = usePalette();
   const { data: video, isLoading, isError, refetch } = useGetProVideoQuery(videoId, { skip: !isPro });
 
   useLayoutEffect(() => {
@@ -73,7 +77,7 @@ export default function ProVideoScreen() {
   if (!video) {
     return (
       <View style={[styles.root, styles.center]}>
-        {isLoading ? <ActivityIndicator color={COLOR_WHITE} />
+        {isLoading ? <ActivityIndicator color={pal.ink} />
           : <EmptyState title={isError ? "Couldn't load this video" : 'Video not found'} actionLabel="Try again" onAction={refetch} />}
       </View>
     );
@@ -97,6 +101,8 @@ export default function ProVideoScreen() {
 function Player({ video }: { video: ProVideo }) {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
+  const pal = usePalette();
   const { width, height: screenH } = useWindowDimensions();
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   const isAdmin = useAppSelector((s) => s.auth.userInfo?.accountType === 'admin');
@@ -180,7 +186,7 @@ function Player({ video }: { video: ProVideo }) {
         <View style={styles.body}>
           <Text style={styles.title}>{video.title}</Text>
           <View style={styles.metaLine}>
-            <Eye size={13} color={COLOR_GRAY_160} />
+            <Eye size={13} color={pal.muted} />
             <Text style={styles.meta}>{meta1}</Text>
           </View>
           {category || car ? (
@@ -210,7 +216,7 @@ function Player({ video }: { video: ProVideo }) {
               initialCount={video.like_count}
               ownerId={video.user_id}
               size={22}
-              color={COLOR_WHITE}
+              color={pal.ink}
               litColor={colors.pro}
               style={styles.actionBtn}
               // The card's counts and any refetch-free copy agree with the tap.
@@ -223,7 +229,7 @@ function Player({ video }: { video: ProVideo }) {
               <CommentButton
                 count={video.comment_count}
                 documentId={video.internal_id}
-                color={COLOR_WHITE}
+                color={pal.ink}
                 onPress={() => scrollRef.current?.scrollTo?.({ y: commentsY.current, animated: true })}
               />
             </View>
@@ -234,12 +240,12 @@ function Player({ video }: { video: ProVideo }) {
               accessibilityLabel={video.bookmarked ? 'Remove from saved' : 'Save'}
               accessibilityState={{ selected: video.bookmarked }}
             >
-              <Bookmark size={20} color={video.bookmarked ? colors.pro : COLOR_WHITE} fill={video.bookmarked ? colors.pro : 'transparent'} />
+              <Bookmark size={20} color={video.bookmarked ? colors.pro : pal.ink} fill={video.bookmarked ? colors.pro : 'transparent'} />
               {video.bookmark_count > 0 ? <Text style={styles.count}>{formatActionCount(video.bookmark_count)}</Text> : null}
             </TouchableOpacity>
             {mine || isAdmin ? (
               <TouchableOpacity style={[styles.actionBtn, styles.more]} onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Video options">
-                <Settings size={19} color={COLOR_WHITE} strokeWidth={2.2} />
+                <Settings size={19} color={pal.ink} strokeWidth={2.2} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -269,6 +275,7 @@ function Player({ video }: { video: ProVideo }) {
 }
 
 function Tag({ label }: { label: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.tag}>
       <Text style={styles.tagText}>{label}</Text>
@@ -276,29 +283,30 @@ function Tag({ label }: { label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: APP_BG },
+/** Grounds and type follow the theme; the stage under the video stays black. */
+const useStyles = makeStyles((p) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: p.page },
   center: { alignItems: 'center', justifyContent: 'center' },
   // The pitch card, in from the edges.
   pitch: { paddingHorizontal: GUTTER, alignItems: 'stretch' },
   stage: { width: '100%', backgroundColor: COLOR_BLACK },
   body: { paddingHorizontal: GUTTER + 10, paddingTop: 14, gap: 10 },
-  title: { color: COLOR_WHITE, fontSize: 20, lineHeight: 26, fontFamily: FONT_INTER.bold },
+  title: { color: p.ink, fontSize: 20, lineHeight: 26, fontFamily: FONT_INTER.bold },
   metaLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  meta: { color: COLOR_GRAY_160, fontSize: 13, fontFamily: FONT_INTER.medium },
+  meta: { color: p.muted, fontSize: 13, fontFamily: FONT_INTER.medium },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { backgroundColor: COLOR_DARK_GREY, borderRadius: PILL_RADIUS, paddingHorizontal: 10, paddingVertical: 4 },
-  tagText: { color: COLOR_WHITE, fontSize: 12, fontFamily: FONT_INTER.semibold },
+  tag: { backgroundColor: p.card, borderRadius: PILL_RADIUS, paddingHorizontal: 10, paddingVertical: 4 },
+  tagText: { color: p.ink, fontSize: 12, fontFamily: FONT_INTER.semibold },
   author: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   authorText: { flex: 1 },
-  authorName: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold },
+  authorName: { color: p.ink, fontSize: 15, fontFamily: FONT_INTER.bold },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   actionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 38,
-    borderRadius: PILL_RADIUS, backgroundColor: COLOR_DARK_GREY,
+    borderRadius: PILL_RADIUS, backgroundColor: p.card,
   },
   more: { marginLeft: 'auto' },
-  count: { color: COLOR_WHITE, fontSize: 13, fontFamily: FONT_INTER.medium },
-  description: { color: 'rgba(255,255,255,0.88)', fontSize: 14.5, lineHeight: 21, marginTop: 6 },
+  count: { color: p.ink, fontSize: 13, fontFamily: FONT_INTER.medium },
+  description: { color: withAlpha(p.ink, 0.88), fontSize: 14.5, lineHeight: 21, marginTop: 6 },
   comments: { marginTop: 24 },
-});
+}));

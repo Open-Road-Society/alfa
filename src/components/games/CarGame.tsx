@@ -7,12 +7,12 @@ import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, Timer } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
-import { Button as GButton, useLayout } from 'gandini';
+import { Button as GButton, useLayout, makeStyles, usePalette } from 'gandini';
 import { useIsPro } from '../../hooks/useBrandColor';
 import Avatar from '../ui/Avatar';
 import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { useGuessCarGameMutation, useRevealCarGameHintMutation } from '../../api/apiService';
-import { COLOR_BLACK, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
+import { COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS } from '../../constants/config';
 import {
   MAX_ATTEMPTS, type CarCredit, type CarMode, type CarPhotoCredit, type CarPlay, type CarPuzzle, type CarStatus,
 } from '../../types/games';
@@ -22,7 +22,7 @@ import { GuessTable } from './GuessRow';
 import Stopwatch, { useStopwatchStart } from './Stopwatch';
 import Countdown from './Countdown';
 import {
-  GAME_BG, GAME_CARD, GAME_GUTTER, GAME_INSET, HIT, MISS, RECORD_LINE, RECORD_RADIUS,
+  GAME_GUTTER, HIT, MISS, RECORD_LINE, RECORD_RADIUS,
   answerLabel, blurForAttempts, formatElapsed, pixelatedImage, scatterFocus, scatterZoom, zoomForAttempts,
 } from './game';
 import { useGameSide } from './useGameSide';
@@ -64,6 +64,7 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
   resetsAt?: string | null;
   onReady?: () => void;
 }) {
+  const styles = useStyles();
   const status = play?.status ?? 'playing';
   const finished = status !== 'playing';
   const attempts = play?.attempts ?? 0;
@@ -98,7 +99,7 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
       />
       {finished && resetsAt ? (
         <View style={styles.resetsPill} pointerEvents="none">
-          <Countdown nextAt={resetsAt} small />
+          <Countdown nextAt={resetsAt} small onPhoto />
         </View>
       ) : null}
     </View>
@@ -111,6 +112,7 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
  * off like the guess table, so the two read as one record.
  */
 function ResultBar({ play, answer, timeMs }: { play: GuessGamePlay; answer: string; timeMs?: number | null }) {
+  const styles = useStyles();
   if (play.status === 'playing' || !play.answer) return null;
   const won = play.status === 'won';
   const attempts = play.attempts ?? 0;
@@ -141,6 +143,7 @@ function ResultBar({ play, answer, timeMs }: { play: GuessGamePlay; answer: stri
 
 /** A Commons or Unsplash photographer's credit, which their licences ask for. */
 function PhotoCredit({ credit }: { credit: CarPhotoCredit }) {
+  const styles = useStyles();
   const text = ['Photo', credit.author ? `by ${credit.author}` : null].filter(Boolean).join(' ')
     + ` · ${[credit.license, credit.source].filter(Boolean).join(' · ')}`;
   return (
@@ -160,6 +163,7 @@ function PhotoCredit({ credit }: { credit: CarPhotoCredit }) {
  * garage car. Their face opens their profile; View Car opens the build.
  */
 function MemberCredit({ credit, car }: { credit: CarCredit; car: string }) {
+  const styles = useStyles();
   const navigation = useNavigation<any>();
   const brand = useBrandColor();
   const brandText = useBrandTextColor();
@@ -193,6 +197,7 @@ function MemberCredit({ credit, car }: { credit: CarCredit; car: string }) {
 
 /** The used hint mid-game, over the buttons — `width` is the pair's, so a long hint wraps inside it. */
 function HintLine({ hint, width }: { hint: string; width: number | null }) {
+  const styles = useStyles();
   return (
     <View style={[styles.hintLine, width ? { width } : null]}>
       <View style={styles.hintPill}>
@@ -332,6 +337,8 @@ export function GuessGame({
   revealHint: (meta: { play_date: string; mode: CarMode }) => Promise<unknown>;
   revealing: boolean;
 }) {
+  const p = usePalette();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const isPro = useIsPro();
   // Every new game is zoom; one begun in Car Spotter keeps its own way.
@@ -399,7 +406,7 @@ export function GuessGame({
         scrollIndicatorInsets={{ top: topPad }}
         // Clear of the pinned button too, not just the keyboard.
         bottomOffset={KEYBOARD_GAP + footerH}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLOR_WHITE} progressViewOffset={topPad} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={p.ink} progressViewOffset={topPad} />}
       >
         {/* Right on top of the photo: the content's gap taken back. */}
         {above ? <View style={{ marginBottom: -16 }}>{above}</View> : null}
@@ -476,14 +483,14 @@ export function GuessGame({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: GAME_BG },
+const useStyles = makeStyles((p) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: p.page },
   content: { paddingHorizontal: GAME_GUTTER, gap: 16 },
   footerWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  footer: { paddingHorizontal: GAME_GUTTER, paddingTop: 12, backgroundColor: GAME_BG, gap: 10 },
+  footer: { paddingHorizontal: GAME_GUTTER, paddingTop: 12, backgroundColor: p.page, gap: 10 },
   // Inside the gutter, its corners rounded, a hairline along its top.
   frame: {
-    overflow: 'hidden', borderRadius: 20, borderColor: 'rgba(255,255,255,0.25)',
+    overflow: 'hidden', borderRadius: COMMON_RADIUS, borderColor: p.edge,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   // The guess table's corners (GuessTable), in the content's own gap.
@@ -498,7 +505,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.7)',
   },
   // A dark grey line, edge to edge like the photo.
-  rule: { height: 1, marginHorizontal: -GAME_GUTTER, backgroundColor: '#3A3A3A' },
+  rule: { height: 1, marginHorizontal: -GAME_GUTTER, backgroundColor: p.fieldEdge },
   bannerCopy: { flex: 1, minWidth: 0 },
   bannerTitle: { color: COLOR_BLACK, fontSize: 13, fontWeight: '600' },
   timePill: {
@@ -512,22 +519,22 @@ const styles = StyleSheet.create({
   guessCol: { flexDirection: 'row', flex: 1 },
   pressed: { opacity: 0.8 },
   hintLine: { alignSelf: 'center', alignItems: 'flex-start' },
-  hintPill: { backgroundColor: GAME_INSET, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 5 },
-  hintLineText: { color: COLOR_LIGHT_GREY, fontSize: 12, lineHeight: 15, fontWeight: '600' },
+  hintPill: { backgroundColor: p.sunk, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 5 },
+  hintLineText: { color: p.inkSoft, fontSize: 12, lineHeight: 15, fontWeight: '600' },
   guesses: { gap: 8 },
   // Tucked under the photo, small: a credit, not a caption.
-  photoCredit: { color: '#808080', fontSize: 11, lineHeight: 15, marginTop: -8 },
+  photoCredit: { color: p.dim, fontSize: 11, lineHeight: 15, marginTop: -8 },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   progress: { flex: 1 },
   finished: { gap: 16 },
   credit: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 999, padding: 6, paddingRight: 8, backgroundColor: GAME_INSET,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 999, padding: 6, paddingRight: 8, backgroundColor: p.sunk,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: p.edge,
   },
   creditWho: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  creditLine: { flex: 1, color: COLOR_LIGHT_GREY, fontSize: 14, lineHeight: 19 },
-  creditHandle: { color: COLOR_WHITE, fontWeight: '700' },
+  creditLine: { flex: 1, color: p.inkSoft, fontSize: 14, lineHeight: 19 },
+  creditHandle: { color: p.ink, fontWeight: '700' },
   viewCar: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 30, paddingHorizontal: 11, borderRadius: 999 },
   viewCarText: { fontSize: 12, fontWeight: '600' },
-});
+}));

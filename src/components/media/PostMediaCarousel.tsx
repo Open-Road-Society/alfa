@@ -17,6 +17,7 @@ import PinchZoom from './PinchZoom';
 import { clampMediaRatio, mediaShape, DEFAULT_MEDIA_RATIO, type PostMedia } from '../../utils/postMedia';
 import { FONT_INTER } from '../../constants/fonts';
 import { COLOR_BLACK, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
+import { setCapped } from '../../utils/cappedMap';
 
 /**
  * Every photo's pixel size once it has loaded, by URL, for the life of the app.
@@ -190,7 +191,7 @@ export default function PostMediaCarousel({
   });
   const noteSize = useCallback((index: number, w: number, h: number) => {
     const key = media[index] ? sizeKey(media[index]) : null;
-    if (key && w && h) knownSizes.set(key, { w, h });
+    if (key && w && h) setCapped(knownSizes, key, { w, h });
     if (index === 0) lockRatio(w, h);
     if (!adaptive) return;
     const shape = shapeOf(w, h, media[index]?.kind);

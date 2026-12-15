@@ -3,7 +3,8 @@ import { TouchableOpacity, StyleSheet } from 'react-native';
 import { Bookmark } from 'lucide-react-native';
 import { useGetLoggedInUserQuery, useToggleModelBookmarkMutation } from '../../api/apiService';
 import { useBrandColor } from '../../hooks/useBrandColor';
-import { COLOR_BLACK, COLOR_DARK_GREY, COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { COLOR_BLACK } from '../../constants/config';
 
 /**
  * Bookmark this model — a round button; filled once it's saved. Bookmarked
@@ -21,6 +22,7 @@ export default function ModelBookmarkButton({ make, model, modelHandle, generati
   standalone?: boolean;
 }) {
   const brand = useBrandColor();
+  const p = usePalette();
   const { data: me } = useGetLoggedInUserQuery();
   const [toggle] = useToggleModelBookmarkMutation();
   if (!me) return null;
@@ -39,7 +41,7 @@ export default function ModelBookmarkButton({ make, model, modelHandle, generati
   });
 
   if (large) {
-    const color = saved ? brand : COLOR_WHITE;
+    const color = saved ? brand : p.ink;
     return (
       <TouchableOpacity
         style={styles.large}
@@ -57,7 +59,7 @@ export default function ModelBookmarkButton({ make, model, modelHandle, generati
 
   return (
     <TouchableOpacity
-      style={[styles.btn, saved ? { backgroundColor: brand } : styles.btnOff]}
+      style={[styles.btn, saved ? { backgroundColor: brand } : { backgroundColor: p.card }]}
       onPress={() => toggle({
         make, model, model_handle: modelHandle,
         ...(generation ? { generation, generation_handle: genHandle, standalone: !!standalone } : {}),
@@ -68,13 +70,12 @@ export default function ModelBookmarkButton({ make, model, modelHandle, generati
       accessibilityState={{ selected: saved }}
       accessibilityLabel={saved ? `Remove ${label} from bookmarks` : `Bookmark ${label}`}
     >
-      <Bookmark size={17} color={saved ? COLOR_BLACK : COLOR_WHITE} fill={saved ? COLOR_BLACK : 'transparent'} strokeWidth={2.2} />
+      <Bookmark size={17} color={saved ? COLOR_BLACK : p.ink} fill={saved ? COLOR_BLACK : 'transparent'} strokeWidth={2.2} />
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   btn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  btnOff: { backgroundColor: COLOR_DARK_GREY },
   large: { paddingHorizontal: 2, paddingVertical: 2 },
 });

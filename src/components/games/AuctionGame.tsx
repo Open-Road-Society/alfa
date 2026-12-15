@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, CalendarDays } from 'lucide-react-native';
+import { makeStyles, usePalette } from 'gandini';
 import { Text, TextInput } from '../../theme/Text';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
 import Button from '../ui/Button';
@@ -17,7 +18,7 @@ import Bullseye from './Bullseye';
 import Odometer, { milesIn } from './Odometer';
 import Countdown from './Countdown';
 import {
-  GAME_BG, GAME_CARD, GAME_GUTTER as GUTTER, GAME_INSET, HIT, RECORD_LINE, RECORD_RADIUS, dayLabel, formatPrice,
+  GAME_GUTTER as GUTTER, HIT, RECORD_LINE, RECORD_RADIUS, dayLabel, formatPrice,
 } from './game';
 import { useGameSide } from './useGameSide';
 
@@ -43,6 +44,8 @@ const FOOTER_H = 12 + 46 + 4;
  * (or has failed to load).
  */
 function Photos({ images, onReady, resetsAt }: { images: string[]; onReady: () => void; resetsAt?: string | null }) {
+  const p = usePalette();
+  const styles = useStyles();
   const [at, setAt] = useState(0);
   const listRef = useRef<FlatList>(null);
   // Edge to edge: a page is the strip's own width, 3:2.
@@ -67,7 +70,7 @@ function Photos({ images, onReady, resetsAt }: { images: string[]; onReady: () =
         renderItem={({ item, index }) => (
           <Image
             source={{ uri: imageUrl(item) ?? undefined }}
-            style={{ width: photoW, height: photoH, backgroundColor: GAME_INSET }}
+            style={{ width: photoW, height: photoH, backgroundColor: p.sunk }}
             contentFit="cover"
             transition={150}
             onLoad={index === 0 ? onReady : undefined}
@@ -79,7 +82,7 @@ function Photos({ images, onReady, resetsAt }: { images: string[]; onReady: () =
       {/* Once it's over, the countdown to the next auction in the corner — as the car's. */}
       {resetsAt ? (
         <View style={styles.resetsPill} pointerEvents="none">
-          <Countdown nextAt={resetsAt} small />
+          <Countdown nextAt={resetsAt} small onPhoto />
         </View>
       ) : null}
       {images.length > 1 ? (
@@ -105,6 +108,7 @@ const groupDigits = (raw: string) => {
  * for it — the target shows how close.
  */
 function Result({ play }: { play: AuctionPlay }) {
+  const styles = useStyles();
   const answer = play.answer;
   const off = play.off_pct ?? null;
   return (
@@ -153,6 +157,8 @@ export default function AuctionGame({
   /** Room at the top for a header floating over the scroll — it scrolls up under it. */
   topPad?: number;
 }) {
+  const p = usePalette();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const brand = useBrandColor();
   const [send, { isLoading }] = usePlayAuctionGameMutation();
@@ -213,7 +219,7 @@ export default function AuctionGame({
         contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 }, side ? { paddingHorizontal: GUTTER + side } : null]}
         scrollIndicatorInsets={{ top: topPad }}
         bottomOffset={KEYBOARD_GAP + footerH}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" progressViewOffset={topPad} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={p.ink} progressViewOffset={topPad} />}
       >
         {/* Right on top of the photos: the content's gap taken back. */}
         {above ? <View style={{ marginBottom: -CONTENT_GAP }}>{above}</View> : null}
@@ -232,7 +238,7 @@ export default function AuctionGame({
           <View style={styles.metaRow}>
             {puzzle.ended_on ? (
               <View style={styles.metaPill}>
-                <CalendarDays size={13} color="#E0E0E0" />
+                <CalendarDays size={13} color={p.inkSoft} />
                 <Text style={styles.metaText}>{`Ended ${dayLabel(puzzle.ended_on, 'MMM d, yyyy')}`}</Text>
               </View>
             ) : null}
@@ -343,12 +349,12 @@ export default function AuctionGame({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: GAME_BG },
+const useStyles = makeStyles((p) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: p.page },
   content: { paddingHorizontal: GUTTER, gap: CONTENT_GAP },
   // Edge to edge, lined top and bottom — the car's photo frame.
   photos: {
-    marginHorizontal: -GUTTER, borderColor: 'rgba(255,255,255,0.25)',
+    marginHorizontal: -GUTTER, borderColor: p.edge,
     borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
   },
   resetsPill: {
@@ -357,7 +363,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.7)',
   },
   // A dark grey line, edge to edge like the photo — between the game and the record.
-  rule: { height: 1, marginHorizontal: -GUTTER, backgroundColor: '#3A3A3A' },
+  rule: { height: 1, marginHorizontal: -GUTTER, backgroundColor: p.fieldEdge },
   photoDots: {
     position: 'absolute', alignSelf: 'center', bottom: 10, flexDirection: 'row', gap: 6,
     paddingHorizontal: 8, height: 18, borderRadius: 9, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)',
@@ -367,15 +373,15 @@ const styles = StyleSheet.create({
   heading: { gap: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   titleCopy: { flex: 1, minWidth: 0, gap: 4 },
-  title: { color: '#FFFFFF', fontSize: 18, lineHeight: 23, fontWeight: '800', letterSpacing: -0.2 },
-  subtitle: { color: '#A0A0A0', fontSize: 14, lineHeight: 19 },
+  title: { color: p.ink, fontSize: 18, lineHeight: 23, fontWeight: '800', letterSpacing: -0.2 },
+  subtitle: { color: p.muted, fontSize: 14, lineHeight: 19 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 },
   // Sharing the row's width between them, centred.
   metaPill: {
     flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 26, paddingHorizontal: 10,
-    borderRadius: 13, backgroundColor: GAME_CARD,
+    borderRadius: 13, backgroundColor: p.card,
   },
-  metaText: { color: '#E0E0E0', fontSize: 12, fontWeight: '600' },
+  metaText: { color: p.inkSoft, fontSize: 12, fontWeight: '600' },
   clock: { flexShrink: 0 },
   // Black, white lettering, until the price is out (then green).
   priceCard: {
@@ -398,40 +404,40 @@ const styles = StyleSheet.create({
   priceInk: { color: '#000000' },
   // The width of the card, as large as it'll go.
   price: { color: '#000000', fontSize: 44, lineHeight: 50, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  // A shade lighter than the screen (GAME_BG, #161616).
-  result: { backgroundColor: '#202020', borderRadius: RECORD_RADIUS, padding: RESULT_PAD, gap: 10, overflow: 'hidden' },
+  // A shade lighter than the screen: a card.
+  result: { backgroundColor: p.card, borderRadius: RECORD_RADIUS, padding: RESULT_PAD, gap: 10, overflow: 'hidden' },
   resultPills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
-  resultPill: { height: 26, paddingHorizontal: 10, borderRadius: 13, justifyContent: 'center', backgroundColor: '#2E2E2E' },
-  resultPillText: { color: '#E0E0E0', fontSize: 12.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  offLine: { color: '#E0E0E0', fontSize: 13, fontWeight: '600' },
+  resultPill: { height: 26, paddingHorizontal: 10, borderRadius: 13, justifyContent: 'center', backgroundColor: p.line },
+  resultPillText: { color: p.inkSoft, fontSize: 12.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  offLine: { color: p.inkSoft, fontSize: 13, fontWeight: '600' },
   // The lighter grey of the result card.
-  facts: { backgroundColor: '#202020', borderRadius: RECORD_RADIUS, padding: 14, gap: 10 },
+  facts: { backgroundColor: p.card, borderRadius: RECORD_RADIUS, padding: 14, gap: 10 },
   odo: { alignSelf: 'flex-start', marginBottom: 2 },
   guessRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   factRow: { flexDirection: 'row', gap: 12 },
-  factLabel: { width: 84, color: '#A0A0A0', fontSize: 13, fontWeight: '600' },
-  factValue: { flex: 1, color: '#FFFFFF', fontSize: 14 },
+  factLabel: { width: 84, color: p.muted, fontSize: 13, fontWeight: '600' },
+  factValue: { flex: 1, color: p.ink, fontSize: 14 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#666666', marginTop: 8 },
-  lineText: { flex: 1, color: '#E0E0E0', fontSize: 14, lineHeight: 20 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: p.dim, marginTop: 8 },
+  lineText: { flex: 1, color: p.inkSoft, fontSize: 14, lineHeight: 20 },
   link: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40,
-    borderRadius: RECORD_RADIUS, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.4)',
+    borderRadius: RECORD_RADIUS, borderWidth: StyleSheet.hairlineWidth, borderColor: p.dim,
   },
-  linkText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
+  linkText: { color: p.ink, fontSize: 14, fontWeight: '500' },
   pressed: { opacity: 0.7 },
   finished: { gap: 16 },
   footerWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  footer: { paddingHorizontal: GUTTER, paddingTop: 12, backgroundColor: GAME_BG },
+  footer: { paddingHorizontal: GUTTER, paddingTop: 12, backgroundColor: p.page },
   // The price and its button side by side.
   guessFooter: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   doneFooter: { gap: 10, paddingTop: 4 },
   field: {
     flex: 1, flexDirection: 'row', alignItems: 'center', height: 46, borderRadius: 23, paddingHorizontal: 16,
-    // Black, edged in a dark grey — the brand colour once there's a figure in it.
-    backgroundColor: '#000000', borderWidth: 1.5, borderColor: '#2A2A2A',
+    // Sunk (black on dark), edged in a line — the brand colour once there's a figure in it.
+    backgroundColor: p.sunk, borderWidth: 1.5, borderColor: p.line,
   },
-  dollar: { color: '#A0A0A0', fontSize: 18, fontWeight: '700', marginRight: 4 },
-  input: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'], paddingVertical: 0 },
+  dollar: { color: p.muted, fontSize: 18, fontWeight: '700', marginRight: 4 },
+  input: { flex: 1, color: p.ink, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'], paddingVertical: 0 },
   buttonCol: { width: 110 },
-});
+}));

@@ -13,13 +13,13 @@ import { useAppDispatch, useAppSelector } from '../../store/store';
 import { finishOnboarding } from '../../store/authSlice';
 import { useCreateCarMutation, useGetCarsQuery } from '../../api/apiService';
 import Button from '../ui/Button';
-import { TextField } from 'gandini';
+import { TextField, usePalette } from 'gandini';
 import MakeModelFields from '../cars/MakeModelFields';
 import GenerationField from '../cars/GenerationField';
 import { toUploadableJpeg, uploadFile } from '../../utils/upload';
 import { carHeroUrl } from '../../utils/image';
 import { useColors } from '../../hooks/useColors';
-import { APP_BG, COLOR_BORDER, COLOR_WHITE, COLOR_BLACK, COLOR_PRIMARY, COLOR_DARK_GREY } from '../../constants/config';
+import { COLOR_WHITE, COLOR_BLACK, COLOR_PRIMARY, COMMON_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 const EMPTY = {
@@ -47,6 +47,7 @@ export default function FirstCarOnboarding() {
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   const colors = useColors();
+  const p = usePalette();
 
   const [form, setForm] = useState<CarForm>(EMPTY);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -109,12 +110,12 @@ export default function FirstCarOnboarding() {
           host in here they draw over the form, above the field and clear of
           the keyboard. */}
       <PortalHost>
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, backgroundColor: p.page }]}>
         <FormScrollView
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.title}>Create your first garage car</Text>
+          <Text style={[styles.title, { color: p.ink }]}>Create your first garage car</Text>
 
           {/* ── Photo ── */}
           {photo ? (
@@ -125,7 +126,7 @@ export default function FirstCarOnboarding() {
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity style={styles.photoEmpty} onPress={pickPhoto} activeOpacity={0.8}>
+            <TouchableOpacity style={[styles.photoEmpty, { borderColor: p.edge }]} onPress={pickPhoto} activeOpacity={0.8}>
               <Camera size={24} color={colors.grey} />
               <Text style={[styles.photoLabel, { color: colors.grey }]}>Add a photo</Text>
             </TouchableOpacity>
@@ -166,7 +167,7 @@ export default function FirstCarOnboarding() {
           {/* ── Optional details ── */}
           <View style={styles.accordion}>
             <TouchableOpacity style={styles.accordionHead} onPress={toggleMore} activeOpacity={0.7}>
-              <Text style={styles.accordionTitle}>
+              <Text style={[styles.accordionTitle, { color: p.ink }]}>
                 More details <Text style={{ color: colors.grey, fontFamily: FONT_INTER.regular }}>(optional)</Text>
               </Text>
               <Chevron open={moreOpen} />
@@ -208,10 +209,10 @@ export default function FirstCarOnboarding() {
                   const uri = carHeroUrl(car, 'small');
                   return (
                     <View key={car.internal_id} style={styles.recentCard}>
-                      <View style={styles.recentImage}>
+                      <View style={[styles.recentImage, { backgroundColor: p.card }]}>
                         {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} /> : null}
                       </View>
-                      <Text style={styles.recentTitle} numberOfLines={1}>{car.title || ymm}</Text>
+                      <Text style={[styles.recentTitle, { color: p.ink }]} numberOfLines={1}>{car.title || ymm}</Text>
                       {car.title && ymm ? (
                         <Text style={[styles.recentSub, { color: colors.grey }]} numberOfLines={1}>{ymm}</Text>
                       ) : null}
@@ -254,12 +255,13 @@ function Collapsible({ open, children }: { open: boolean; children: React.ReactN
 
 /** The accordion's chevron, turning with it. */
 function Chevron({ open }: { open: boolean }) {
+  const p = usePalette();
   const turn = useSharedValue(open ? 1 : 0);
   useEffect(() => { turn.value = withTiming(open ? 1 : 0, EXPAND); }, [open, turn]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 180}deg` }] }));
   return (
     <Animated.View style={style}>
-      <ChevronDown size={16} color={COLOR_WHITE} />
+      <ChevronDown size={16} color={p.ink} />
     </Animated.View>
   );
 }
@@ -285,16 +287,16 @@ function Field({ label, value, onChange, numeric, multiline, maxLength, style }:
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: APP_BG },
+  screen: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 24 },
-  title: { fontSize: 22, fontFamily: FONT_INTER.bold, color: COLOR_WHITE, marginBottom: 20 },
+  title: { fontSize: 22, fontFamily: FONT_INTER.bold, marginBottom: 20 },
 
-  photo: { aspectRatio: 16 / 10, borderRadius: 20, overflow: 'hidden', marginBottom: 20, backgroundColor: COLOR_BLACK },
+  photo: { aspectRatio: 16 / 10, borderRadius: COMMON_RADIUS, overflow: 'hidden', marginBottom: 20, backgroundColor: COLOR_BLACK },
   // Shorter than the photo it becomes — a target, not a preview.
   photoEmpty: {
-    width: '100%', height: 110, borderRadius: 20, marginBottom: 20,
+    width: '100%', height: 110, borderRadius: COMMON_RADIUS, marginBottom: 20,
     alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderWidth: 2, borderStyle: 'dashed', borderColor: COLOR_BORDER,
+    borderWidth: 2, borderStyle: 'dashed',
   },
   photoLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   photoRemove: {
@@ -310,7 +312,7 @@ const styles = StyleSheet.create({
   // Not a box: the heading and its fields sit on the page like the fields above.
   accordion: { marginTop: 16, marginBottom: 20 },
   accordionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  accordionTitle: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  accordionTitle: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   accordionBody: { paddingTop: 4, paddingBottom: 6 },
   collapsible: { overflow: 'hidden' },
   // Out of the flow, so it's measured at full height whatever the box is now.
@@ -327,7 +329,7 @@ const styles = StyleSheet.create({
   recentScroll: { marginHorizontal: -20 },
   recentRow: { gap: 10, paddingHorizontal: 20 },
   recentCard: { width: 132 },
-  recentImage: { aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden', backgroundColor: COLOR_DARK_GREY },
-  recentTitle: { marginTop: 6, fontSize: 12, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  recentImage: { aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden' },
+  recentTitle: { marginTop: 6, fontSize: 12, fontFamily: FONT_INTER.bold },
   recentSub: { fontSize: 11 },
 });

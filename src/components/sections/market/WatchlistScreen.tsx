@@ -6,7 +6,7 @@ import { Text } from '../../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
 import { Plus, Settings2, Pencil, Trash2, Tag, Megaphone } from 'lucide-react-native';
 import SubTabs from '../../ui/SubTabs';
-import { TextField, Switch } from 'gandini';
+import { TextField, Switch, usePalette } from 'gandini';
 import {
   useGetAlertsQuery, useGetAlertMetaQuery, useCreateAlertMutation,
   useToggleAlertMutation, useDeleteAlertMutation,
@@ -27,7 +27,7 @@ import { useColors } from '../../../hooks/useColors';
 import { useBrandColor } from '../../../hooks/useBrandColor';
 import { useCardWidth } from '../../../hooks/useCardWidth';
 import {
-  COMMON_RADIUS, GUTTER, COLOR_BLACK, APP_BG, FORM_RADIUS,
+  COMMON_RADIUS, GUTTER, COLOR_BLACK, FORM_RADIUS,
 } from '../../../constants/config';
 import { FONT_INTER } from '../../../constants/fonts';
 import type { Alert as AlertRule, AlertEvent, ListingBrowseParams } from '../../../types/api';
@@ -85,6 +85,7 @@ function matchParams(alert: AlertRule): ListingBrowseParams {
 export default function WatchlistScreen({ headerPad, onScroll, bottomPad }: SectionScreenProps) {
   const nav = useNavigation<any>();
   const colors = useColors();
+  const p = usePalette();
   const brand = useBrandColor();
 
   const { data, isLoading, isError, refetch } = useGetAlertsQuery();
@@ -217,7 +218,8 @@ export default function WatchlistScreen({ headerPad, onScroll, bottomPad }: Sect
   );
 
   return (
-    <View style={[styles.fill, { backgroundColor: APP_BG }]}>
+    <View style={[styles.fill, { backgroundColor: p.page }
+]}>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={{ paddingTop: headerPad, paddingBottom: bottomPad }}

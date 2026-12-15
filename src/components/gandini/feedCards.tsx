@@ -10,6 +10,8 @@ import React, { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { skipToken } from '@reduxjs/toolkit/query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { selectionHaptic } from '../../utils/haptics';
 import { CarFeedCard, carCardActions, ActionRail, configureGandini, carBadges, SPACE } from 'gandini';
 import type { CarFeedCardProps } from 'gandini';
 import { toPerson } from '../../utils/person';
@@ -25,7 +27,7 @@ import { useAppSelector } from '../../store/store';
 import type { GarageCar } from '../../types/api';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import {
-  apiService, useGetUserByIdQuery, useGetCarFollowerCountQuery, useGetCommentCountQuery,
+  apiService, useGetUserCardQuery, useGetCarFollowerCountQuery, useGetCommentCountQuery,
   useGetLoggedInUserQuery, useToggleCarBookmarkMutation, useGetLikeUsersQuery,
 } from '../../api/apiService';
 import { useLikeState } from '../../hooks/useLikeState';
@@ -41,7 +43,9 @@ import PinchZoom from '../media/PinchZoom';
  * (drawn above everything while held, through the app's portal), in
  * gandini's cards.
  */
-configureGandini({ Text, Image, Zoom: PinchZoom });
+// useBottomInset: the phone's bar at the foot, for a pane's PaneScroll body.
+// haptic: the tick of a tab picked in gandini's Tabs — the same one alfa's own tab rows give.
+configureGandini({ Text, Image, Zoom: PinchZoom, useBottomInset: () => useSafeAreaInsets().bottom, haptic: selectionHaptic });
 
 /** The car's activity panels a feed card opens: followers, comments, likes. */
 const FEED_ACTIVITY_TABS: CarActivityTab[] = ['followers', 'comments', 'likes'];
@@ -77,7 +81,7 @@ export function GandiniGarageCarCard({ car, hideByline, stats = 'card', onPress,
   const blockedUserIds = useAppSelector((s) => (s as any).moderation?.blockedUserIds ?? []);
   const carId = car.internal_id;
 
-  const { data: fetchedOwner } = useGetUserByIdQuery(car.user_id, { skip: !car.user_id || !!car.user?.username });
+  const { data: fetchedOwner } = useGetUserCardQuery(car.user_id, { skip: !car.user_id || !!car.user?.username });
   const owner: any = car.user?.username ? car.user : fetchedOwner;
 
   // A shared car is the co-owner's too: theirs to see the likes of, not to like.

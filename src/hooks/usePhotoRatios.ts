@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image as RNImage } from 'react-native';
+import { setCapped } from '../utils/cappedMap';
 
 /** Each photo's width over height, once read — so a list coming back doesn't start from the guess again. */
 const SEEN = new Map<string, number>();
@@ -24,7 +25,7 @@ export function usePhotoRatios(uris: (string | null | undefined)[]): (number | n
         u,
         (w, h) => {
           if (!(w > 0 && h > 0)) return;
-          SEEN.set(u, w / h);
+          setCapped(SEEN, u, w / h);
           if (live) setRatios(read());
         },
         () => {},

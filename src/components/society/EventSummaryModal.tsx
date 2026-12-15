@@ -16,7 +16,7 @@ import { stripHtml } from '../../utils/text';
 import { openInMaps } from '../../utils/openInMaps';
 import { categoryFor, formatTime, isOrsEvent, ORS_EVENT_COLOR, toDayKey } from '../../constants/eventTypes';
 import type { SocietyEvent } from '../../types/api';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   ors: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   onPoster: { position: 'absolute', top: 14, left: 14 },
   categoryText: { fontSize: 10, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
-  title: { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3, color: COLOR_WHITE },
+  title: { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3 },
   when: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   whenText: { flex: 1, minWidth: 0, gap: 4 },
   whenLabel: { fontSize: 11, fontFamily: FONT_INTER.bold, textTransform: 'uppercase', letterSpacing: 0.6 },

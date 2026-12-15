@@ -1,5 +1,4 @@
 import React, { useMemo, useRef } from 'react';
-import { SURFACE_DARK } from '../../constants/config';
 import { View, FlatList } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
@@ -8,9 +7,7 @@ import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import { useHeaderScroll, headerBottom } from '../../hooks/useHeaderScroll';
 import { ss } from '../../styles/shared';
 import type { Listing } from '../../types/api';
-
-/** The ground MarketplaceBrowse draws its own surfaces against. */
-const MARKET_GROUND = SURFACE_DARK;
+import { usePalette } from 'gandini';
 
 /**
  * The marketplace tab.
@@ -25,6 +22,8 @@ export default function MarketplaceScreen() {
   const scrollRef = useRef<FlatList<Listing>>(null);
   useScrollTopOnBack(scrollRef);
   const headerPad = useHeaderPad();
+  /** The ground MarketplaceBrowse draws its own surfaces against: the page. */
+  const marketGround = usePalette().page;
   const onScroll = useHeaderScroll(headerPad);
   const insets = useSafeAreaInsets();
   // Clears the floating tab bar (matching MainTabNavigator's height) without
@@ -37,7 +36,7 @@ export default function MarketplaceScreen() {
       <AppHeader />
       <View style={ss.fill}>
         <MarketplaceBrowse
-          ground={MARKET_GROUND}
+          ground={marketGround}
           heading="Marketplace"
           listRef={scrollRef}
           onScroll={onScroll}

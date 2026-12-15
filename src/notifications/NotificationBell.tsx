@@ -10,6 +10,7 @@ import { useOrsSelector } from '../store/createStore';
 import { HEADER_BTN as BTN, HEADER_BTN_RADIUS as BTN_RADIUS } from '../menu/HeaderButton';
 import { PILL_RADIUS } from '../theme/radius';
 import { FONT_INTER } from '../theme/fonts';
+import { usePalette } from 'gandini';
 
 /** The most of the screen the opened panel takes; it scrolls past this. */
 const PANEL_RATIO = 0.9;
@@ -58,6 +59,7 @@ export default function NotificationBell({ onOpen }: {
   const count = data?.count ?? 0;
 
   const btnRef = useRef<View>(null);
+  const p = usePalette();
   const [open, setOpen] = useState(false);
   /** True once the box has finished growing — gates touches on the content. */
   const [expanded, setExpanded] = useState(false);
@@ -246,6 +248,7 @@ export default function NotificationBell({ onOpen }: {
           style={[
             styles.morphBox,
             {
+              backgroundColor: p.sunk,
               left: grow(origin.x, panelX),
               top: grow(origin.y, panelY),
               width: grow(origin.w, panelW),
@@ -298,14 +301,14 @@ export default function NotificationBell({ onOpen }: {
             {/* No heading — you just tapped the bell. Mark-all on the left,
                 close on the right: apart, they can't be hit one for the other. */}
             <View style={styles.panelHeader} onLayout={(e) => setChromeH(e.nativeEvent.layout.height)}>
-              <MarkAllReadButton color="#FFFFFF" />
+              <MarkAllReadButton color={p.ink} />
               <TouchableOpacity
                 onPress={() => closePanel()}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 accessibilityRole="button"
                 accessibilityLabel="Close notifications"
               >
-                <X size={30} color="#FFFFFF" strokeWidth={2.4} />
+                <X size={30} color={p.ink} strokeWidth={2.4} />
               </TouchableOpacity>
             </View>
 
@@ -364,7 +367,7 @@ const styles = StyleSheet.create({
   morphBox: {
     position: 'absolute',
     overflow: 'hidden',
-    backgroundColor: '#000000',
+    // Its ground is the theme's sunk (true black on dark), set inline.
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.5,

@@ -8,6 +8,7 @@ import { useAppSelector } from '../../store/store';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { formatActionCount } from '../../utils/text';
 import { COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts';
 
 /**
@@ -26,6 +27,9 @@ export default function PostBookmarkButton({ postId, count = 0, size = 26, verti
   vertical?: boolean;
 }) {
   const brand = useBrandColor();
+  const p = usePalette();
+  /** White over the photo (the rail); the theme's ink in a row on the card. */
+  const glyph = vertical ? COLOR_WHITE : p.ink;
   const isLoggedIn = useAppSelector((s) => s.auth.isLoggedIn);
   const { data: me } = useGetLoggedInUserQuery(undefined, { skip: !isLoggedIn });
   const saved = !!me?.postBookmarks?.includes(postId);
@@ -55,22 +59,20 @@ export default function PostBookmarkButton({ postId, count = 0, size = 26, verti
       accessibilityLabel={saved ? 'Remove bookmark' : 'Bookmark'}
       accessibilityState={{ selected: saved }}
     >
+      {/* In a row, the count before the icon, as the like and comment counts are. */}
+      {!vertical && shown > 0 && <Text style={[styles.count, { color: glyph }]}>{formatActionCount(shown)}</Text>}
       <Bookmark
         size={size}
-        color={saved ? brand : COLOR_WHITE}
+        color={saved ? brand : glyph}
         fill={saved ? brand : 'transparent'}
         strokeWidth={1.8}
       />
-      {shown > 0 && (
-        vertical ? (
-          // To the icon's left, hanging off the rail like the comment and
-          // like counts, so the rail stays one icon wide.
-          <View style={styles.railCountWrap} pointerEvents="none">
-            <Text style={styles.count}>{formatActionCount(shown)}</Text>
-          </View>
-        ) : (
+      {vertical && shown > 0 && (
+        // To the icon's left, hanging off the rail like the comment and
+        // like counts, so the rail stays one icon wide.
+        <View style={styles.railCountWrap} pointerEvents="none">
           <Text style={styles.count}>{formatActionCount(shown)}</Text>
-        )
+        </View>
       )}
     </TouchableOpacity>
   );
@@ -79,7 +81,8 @@ export default function PostBookmarkButton({ postId, count = 0, size = 26, verti
 const styles = StyleSheet.create({
   btn:        { alignItems: 'center', padding: 4 },
   vertical:   { gap: 3 },
-  horizontal: { flexDirection: 'row', gap: 5 },
+  // The comment count's 8 from its icon (CommentButton).
+  horizontal: { flexDirection: 'row', gap: 8 },
   railCountWrap: {
     // Well clear of the icon — matches CommentButton's.
     position: 'absolute', right: '100%', top: 0, bottom: 0,

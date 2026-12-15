@@ -8,7 +8,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { X } from 'lucide-react-native';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
 import PhotoPickerField from '../ui/PhotoPickerField';
-import { TextField } from 'gandini';
+import { TextField, makeStyles } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { useUpdateCarMutation, useCreateModMutation } from '../../api/apiService';
 import { uploadFile } from '../../utils/upload';
 import { useColors } from '../../hooks/useColors';
@@ -18,7 +19,6 @@ import {
   COMMON_RADIUS,
   COLOR_BLACK,
   COLOR_WHITE,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
 import type { GarageCar } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts'
@@ -57,6 +57,7 @@ export default function CarSetupCard({ car, modCount }: {
   /** Mods on the car — from the page's own query, so there's one fetch. */
   modCount: number;
 }) {
+  const styles = useStyles();
   const [open, setOpen] = useState<{ step: Step; origin: SummaryOrigin | null } | null>(null);
   const { dismissedSetupPrompts, dismissSetupPrompt } = useFeedPreferences();
 
@@ -116,6 +117,7 @@ export default function CarSetupCard({ car, modCount }: {
 type PanelProps = { car: GarageCar; visible: boolean; origin?: SummaryOrigin | null; onClose: () => void };
 
 function PanelHead({ title, hint }: { title: string; hint: string }) {
+  const styles = useStyles();
   const colors = useColors();
   return (
     <View style={styles.panelHead}>
@@ -126,6 +128,7 @@ function PanelHead({ title, hint }: { title: string; hint: string }) {
 }
 
 function SaveButton({ label, onPress, busy, disabled }: { label: string; onPress: () => void; busy: boolean; disabled?: boolean }) {
+  const styles = useStyles();
   const brand = useBrandColor();
   return (
     <TouchableOpacity
@@ -160,6 +163,7 @@ function usePhotoPicks(visible: boolean) {
 }
 
 function PickedStrip({ picked, onRemove }: { picked: Picked[]; onRemove: (uri: string) => void }) {
+  const styles = useStyles();
   if (!picked.length) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
@@ -176,6 +180,7 @@ function PickedStrip({ picked, onRemove }: { picked: Picked[]; onRemove: (uri: s
 }
 
 function PhotoPanel({ car, visible, origin, onClose }: PanelProps) {
+  const styles = useStyles();
   const [updateCar, { isLoading }] = useUpdateCarMutation();
   const { picked, pick, remove } = usePhotoPicks(visible);
 
@@ -205,6 +210,7 @@ function PhotoPanel({ car, visible, origin, onClose }: PanelProps) {
 }
 
 function SpecsPanel({ car, visible, origin, onClose }: PanelProps) {
+  const styles = useStyles();
   const [updateCar, { isLoading }] = useUpdateCarMutation();
   const [values, setValues] = useState<Record<string, string>>({});
   useEffect(() => { if (visible) setValues({}); }, [visible]);
@@ -251,6 +257,7 @@ function SpecsPanel({ car, visible, origin, onClose }: PanelProps) {
 }
 
 function ModPanel({ car, visible, origin, onClose }: PanelProps) {
+  const styles = useStyles();
   const [createMod, { isLoading }] = useCreateModMutation();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -299,26 +306,24 @@ function ModPanel({ car, visible, origin, onClose }: PanelProps) {
   );
 }
 
-/** The help prompts' ground — shared look with ProfileHelpCard. */
-// Solid black, as every setup prompt is, so it reads as a card on the page.
-const HELP_BG = COLOR_BLACK;
-
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   // The menu checklist's look (ProfileSetupCard), on the page's dark ground.
   // No side margin: it sits in the car page's padded column, under Add Content.
   card: {
     marginTop: 10, marginBottom: 4,
     paddingHorizontal: 13, paddingTop: 12, paddingBottom: 4,
     borderRadius: COMMON_RADIUS,
-    // Darker than the menu's tile grey: on the page it's a note, not a panel.
-    backgroundColor: HELP_BG,
+    // The help prompts' ground — shared look with ProfileHelpCard: sunk
+    // (solid black on dark), as every setup prompt is, so it reads as a note
+    // on the page, not a panel.
+    backgroundColor: p.sunk,
   },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 },
   headingInRow: { flexShrink: 1, marginBottom: 0 },
-  dismiss: { fontSize: 12, fontFamily: FONT_INTER.semibold, color: 'rgba(255,255,255,0.55)' },
-  heading: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE, marginBottom: 4 },
+  dismiss: { fontSize: 12, fontFamily: FONT_INTER.semibold, color: withAlpha(p.ink, 0.55) },
+  heading: { fontSize: 14, fontFamily: FONT_INTER.extrabold, color: p.ink, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10 },
-  rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.1)' },
+  rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(p.ink, 0.1) },
   bubble: {
     width: 22, height: 22, borderRadius: 11,
     backgroundColor: palette.red,
@@ -326,7 +331,7 @@ const styles = StyleSheet.create({
   },
   bubbleText: { fontSize: 11.5, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 13.5, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  rowTitle: { fontSize: 13.5, fontFamily: FONT_INTER.bold, color: p.ink },
 
   panelBody: { padding: 18, gap: 14 },
   panelHead: { gap: 4 },
@@ -334,7 +339,7 @@ const styles = StyleSheet.create({
   panelHint: { fontSize: 13, lineHeight: 18 },
   fields: { gap: 10 },
   strip: { gap: 8 },
-  thumb: { width: 72, height: 72, borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY },
+  thumb: { width: 72, height: 72, borderRadius: COMMON_RADIUS, backgroundColor: p.card },
   thumbX: {
     position: 'absolute', top: 4, right: 4,
     width: 20, height: 20, borderRadius: 10,
@@ -347,4 +352,4 @@ const styles = StyleSheet.create({
   },
   saveDisabled: { opacity: 0.5 },
   saveText: { fontSize: 15, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
-});
+}));

@@ -7,9 +7,7 @@ import { useProSignup } from './ProUpsell';
 import { colors } from '../../constants/colors';
 import {
   COLOR_BLACK,
-  COLOR_WHITE,
   COMMON_RADIUS,
-  COLOR_DARK_GREY,
   CAR_LIMIT_BASIC,
   CAR_LIMIT_PRO,
   POST_LIMIT_BASIC,
@@ -25,7 +23,7 @@ import {
 } from '../../constants/config';
 import { PHOTO_SPOT_LIMIT_BASIC, PHOTO_SPOT_LIMIT_PRO } from '../../photography';
 import { FONT_INTER } from '../../constants/fonts';
-import { useLayout } from 'gandini';
+import { useLayout, makeStyles } from 'gandini';
 import { Lanes } from '../ui/Lanes';
 
 /** The page's width on a phone — on a tablet, each of its two columns'. */
@@ -70,6 +68,7 @@ const PRO_LIMITS: { label: string; basic: number | string; pro: number | string 
 export default function ProPage() {
   const { isPro, onTheList, purchase, handleNotify, isLoading, error } = useProSignup();
   const { isPhone } = useLayout();
+  const styles = useStyles();
 
   /**
    * The way in, at the top of the page: the button, the store's terms and
@@ -87,10 +86,10 @@ export default function ProPage() {
             accessibilityLabel={purchase.price ? `Subscribe to Pro for ${purchase.price} a month` : 'Subscribe to Pro'}
           >
             {purchase.busy ? (
-              <ActivityIndicator size="small" color={COLOR_WHITE} />
+              <ActivityIndicator size="small" color={styles.ctaText.color} />
             ) : (
               <>
-                <SteeringWheel size={16} color={COLOR_WHITE} strokeWidth={2.4} />
+                <SteeringWheel size={16} color={styles.ctaText.color} strokeWidth={2.4} />
                 <Text style={styles.ctaText}>{purchase.price ? `Get PRO · ${purchase.price}/month` : 'Get PRO'}</Text>
               </>
             )}
@@ -124,9 +123,9 @@ export default function ProPage() {
             accessibilityRole="button"
             accessibilityLabel="Get notified when Pro is available"
           >
-            {isLoading ? <ActivityIndicator size="small" color={COLOR_WHITE} /> : (
+            {isLoading ? <ActivityIndicator size="small" color={styles.ctaText.color} /> : (
               <>
-                <Bell size={16} color={COLOR_WHITE} strokeWidth={2.4} />
+                <Bell size={16} color={styles.ctaText.color} strokeWidth={2.4} />
                 <Text style={styles.ctaText}>Get notified when available</Text>
               </>
             )}
@@ -210,9 +209,7 @@ export default function ProPage() {
   );
 }
 
-const MUTED = 'rgba(255,255,255,0.62)';
-
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   page: { width: '100%', maxWidth: PAGE_W, alignSelf: 'center' },
   // Tablet: room for two columns of the phone's width.
   pageWide: { maxWidth: PAGE_W * 2 + LANE_GAP },
@@ -226,46 +223,46 @@ const styles = StyleSheet.create({
 
   youre: {
     flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16,
-    paddingVertical: 12, paddingHorizontal: 14, borderRadius: COMMON_RADIUS, backgroundColor: COLOR_DARK_GREY,
+    paddingVertical: 12, paddingHorizontal: 14, borderRadius: COMMON_RADIUS, backgroundColor: p.card,
   },
   youreTop: { marginTop: 0 },
-  youreText: { flex: 1, fontSize: 14, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  youreText: { flex: 1, fontSize: 14, fontFamily: FONT_INTER.semibold, color: p.ink },
 
   sectionHead: {
     marginTop: 30, marginBottom: 12,
-    fontSize: 18, fontFamily: FONT_INTER.bold, color: COLOR_WHITE,
+    fontSize: 18, fontFamily: FONT_INTER.bold, color: p.ink,
   },
 
   bullets: { gap: 10 },
   bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   // Centred on the first line of the text beside it (lineHeight 21).
-  bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 8, backgroundColor: COLOR_WHITE },
-  bulletText: { flex: 1, fontSize: 15, lineHeight: 21, fontFamily: FONT_INTER.medium, color: COLOR_WHITE },
+  bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 8, backgroundColor: p.ink },
+  bulletText: { flex: 1, fontSize: 15, lineHeight: 21, fontFamily: FONT_INTER.medium, color: p.ink },
 
   limits: {},
   limitRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   limitHeadRow: { paddingTop: 0, paddingBottom: 6 },
-  limitRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.22)' },
-  limitLabel: { flex: 1, fontSize: 14, fontFamily: FONT_INTER.medium, color: COLOR_WHITE, paddingRight: 8 },
+  limitRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.edge },
+  limitLabel: { flex: 1, fontSize: 14, fontFamily: FONT_INTER.medium, color: p.ink, paddingRight: 8 },
   limitCell: { width: 76, textAlign: 'right', fontSize: 14, fontVariant: ['tabular-nums'] },
-  limitHead: { fontSize: 11, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.8, textTransform: 'uppercase', color: MUTED },
-  limitBasic: { fontFamily: FONT_INTER.medium, color: MUTED },
+  limitHead: { fontSize: 11, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.8, textTransform: 'uppercase', color: p.muted },
+  limitBasic: { fontFamily: FONT_INTER.medium, color: p.muted },
   limitHeadPro: { fontSize: 15, fontFamily: FONT_INTER.extrabold, letterSpacing: 0.6, color: colors.pro },
   limitPro: { fontFamily: FONT_INTER.bold, color: colors.pro },
 
   cta: {
     marginTop: 30, height: 52, borderRadius: COMMON_RADIUS,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    // A red outline, white words — the page is already red-led by its title.
+    // A red outline, words in ink — the page is already red-led by its title.
     borderWidth: 1.5, borderColor: colors.pro,
   },
   ctaBusy: { opacity: 0.7 },
   // First on the page: no room above it, the title's gap below it instead.
   ctaTop: { marginTop: 0 },
-  ctaText: { fontSize: 16, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE },
+  ctaText: { fontSize: 16, fontFamily: FONT_INTER.extrabold, color: p.ink },
   error: { marginTop: 10, fontSize: 13, color: colors.pro, textAlign: 'center' },
-  fine: { marginTop: 12, fontSize: 11.5, lineHeight: 16, color: MUTED, textAlign: 'center' },
-  fineLink: { textDecorationLine: 'underline', color: COLOR_WHITE },
+  fine: { marginTop: 12, fontSize: 11.5, lineHeight: 16, color: p.muted, textAlign: 'center' },
+  fineLink: { textDecorationLine: 'underline', color: p.ink },
   restore: { alignSelf: 'center', marginTop: 12, paddingVertical: 4 },
-  restoreText: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: MUTED },
-});
+  restoreText: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: p.muted },
+}));

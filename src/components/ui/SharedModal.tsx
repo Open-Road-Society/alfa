@@ -9,15 +9,15 @@ import { X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
 import { HomeIndicatorSpacer } from '../../keyboard/useKeyboardPadding';
-import { useLayout } from 'gandini';
+import { useLayout, PaneScroll, usePalette } from 'gandini';
 import { PortalHost } from '../Portal';
 import { KeyboardHandledAbove } from '../../keyboard/FormScrollView';
-import { COLOR_WHITE, PANE_BG, PANE_SCRIM, PANE_OPEN_MS, SHEET_RADIUS } from '../../constants/config';
+import { PANE_OPEN_MS, SHEET_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
-// Every pane's one surface, header and grabber included — no per-sheet
-// override, so all of them agree.
-const SHEET_BG = PANE_BG;
+// Every pane's one surface, header and grabber included, is the theme's page
+// (PANE_BG on dark) — no per-sheet override, so all of them agree. Read from
+// the palette in SharedModal and set inline.
 /** A pane's side padding — the header's, and what its content should use. */
 export const PANE_GUTTER = 12;
 /**
@@ -125,6 +125,7 @@ interface SharedModalProps {
    * spacer under it — the content pads its own foot for the device's UI.
    */
   edgeToEdge?: boolean;
+  // (A gandini PaneScroll body gets edgeToEdge without asking: see runsToFoot.)
   /**
    * The fade under the title row — off where something pinned sits right
    * under it. With `hideHeader`, the fade under the floating grabber too.
@@ -158,8 +159,9 @@ interface SharedModalProps {
  */
 export default function SharedModal({ visible, onClose, title, titleContent, headerRight, onDismissed, fullHeight = false, heightRatio, fitContent = false, showClose = false, hideHeader = false, edgeToEdge = false, headFade = true, keyboardInert = false, background, overlayHeader = false, children }: SharedModalProps) {
   // Every pane's one surface, unless this one is a create form (FORM_PANE_BG).
-  const bg = background ?? SHEET_BG;
-  const bgStyle = background ? { backgroundColor: background } : null;
+  const p = usePalette();
+  const bg = background ?? p.page;
+  const bgStyle = { backgroundColor: bg };
   // A floating head only where there's a title row to float.
   const overlay = overlayHeader && !hideHeader;
   const [headH, setHeadH] = useState(0);
@@ -168,6 +170,8 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
   const mountedRef = useRef(false);
   const [rendered, setRendered] = useState(false);
   const insets = useSafeAreaInsets();
+  /** Its body is gandini's PaneScroll: the scroll runs to the screen's foot, padded clear of the bar. */
+  const runsToFoot = React.Children.toArray(children).some((c) => React.isValidElement(c) && c.type === PaneScroll);
   const { height: windowHeight } = useWindowDimensions();
   // On a tablet, either way up, the pane is a centred modal: a card in the
   // middle of the screen, rounded all round, that fades and lifts in rather
@@ -251,7 +255,7 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
         {/* A near-black scrim that fades with the sheet — dark enough that the
             sheet stands off the screen behind it. No blur: a blur can't fade
             and either popped in or cost the whole open. */}
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: PANE_SCRIM, opacity: overlayOpacity }]} pointerEvents="none" />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim, opacity: overlayOpacity }]} pointerEvents="none" />
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         {/* The sheet rides on the keyboard: this fills the screen below the
             status bar and shrinks by the keyboard's height (keyboard/
@@ -321,16 +325,16 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
               hitSlop={6}
             >
               {/* A modal keeps the strip (content is laid out under it) but not the bar: it isn't a sheet to drag. */}
-              <View style={[styles.grabber, modal && styles.grabberHidden]} />
+              <View style={[styles.grabber, { backgroundColor: withAlpha(p.ink, 0.5) }, modal && styles.grabberHidden]} />
             </Pressable>
             {hideHeader ? null : (
             <View style={[styles.header, bgStyle, overlay && styles.headerClear]}>
-              {titleContent ?? <Text style={styles.title} numberOfLines={1}>{title}</Text>}
+              {titleContent ?? <Text style={[styles.title, { color: p.ink }]} numberOfLines={1}>{title}</Text>}
               <View style={styles.headerRight}>
                 {headerRight}
                 {showClose && (
                   <TouchableOpacity onPress={onClose} hitSlop={8}>
-                    <X size={22} color="rgba(255,255,255,0.7)" />
+                    <X size={22} color={withAlpha(p.ink, 0.7)} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -358,7 +362,9 @@ export default function SharedModal({ visible, onClose, title, titleContent, hea
               with it up, the keyboard covers that strip. A spacer that
               collapses as the keyboard rises, not a padding switched on its
               events: that switch made the sheet's foot hop on Android. */}
-          {edgeToEdge ? null : modal ? <View style={{ height: 12 }} /> : <HomeIndicatorSpacer height={Math.max(insets.bottom, 12)} />}
+          {/* A gandini PaneScroll body runs to the foot itself and pads clear
+              of the bar, so it gets no strip under it — edgeToEdge, by itself. */}
+          {edgeToEdge || runsToFoot ? null : modal ? <View style={{ height: 12 }} /> : <HomeIndicatorSpacer height={Math.max(insets.bottom, 12)} />}
         </Animated.View>
         </KeyboardAvoidingView>
       </View>
@@ -379,9 +385,8 @@ const styles = StyleSheet.create({
   stackModal: { justifyContent: 'center' },
   sheetModal: { borderRadius: SHEET_RADIUS },
   grabberHidden: { opacity: 0 },
-  overshootFill: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 80, backgroundColor: SHEET_BG },
+  overshootFill: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 80 },
   sheet: {
-    backgroundColor: SHEET_BG,
     overflow: 'hidden',
     // Never taller than the room left above the keyboard.
     maxHeight: '100%',
@@ -421,7 +426,6 @@ const styles = StyleSheet.create({
   // has only this strip.)
   grabberHit: {
     alignItems: 'center', paddingTop: 10, paddingBottom: 6,
-    backgroundColor: SHEET_BG,
   },
   grabberFloat: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 3, elevation: 3 },
   // Past the grabber's own strip, so it diffuses well into the content.
@@ -430,18 +434,16 @@ const styles = StyleSheet.create({
   // Bigger and brighter than it was — at 38×4 and 28% it all but vanished.
   grabber: {
     width: 44, height: 5, borderRadius: 2.5,
-    backgroundColor: 'rgba(255,255,255,0.5)',
   },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: PANE_GUTTER, paddingTop: 0, paddingBottom: 10,
-    backgroundColor: SHEET_BG,
     // No rule under it: the header shares the sheet's ground now, so a line
     // only redraws a seam the colour change already removed.
   },
   headerClear: { backgroundColor: 'transparent' },
   headSeam: { height: 0, zIndex: 2, elevation: 2 },
   headFade: { position: 'absolute', left: 0, right: 0, top: 0, height: HEAD_FADE_H },
-  title:       { flex: 1, fontSize: 17, fontFamily: FONT_INTER.bold, color: COLOR_WHITE },
+  title:       { flex: 1, fontSize: 17, fontFamily: FONT_INTER.bold },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

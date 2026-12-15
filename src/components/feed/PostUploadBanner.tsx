@@ -8,7 +8,7 @@ import ActionSheet from '../ui/ActionSheet';
 import {
   usePostUploads, retryPostUpload, discardPostUpload, type PostUpload,
 } from '../../utils/postUpload';
-import { FAB_BOTTOM, FAB_BOX, FAB_LANE } from '../ui/CreateFab';
+import { BOTTOM_BAR_CLEAR } from '../ui/CreateFab';
 
 /** How far down a drag has to go (or how fast) before the bar is put away. */
 const DISMISS_DY = 40;
@@ -18,7 +18,7 @@ const DISMISS_VY = 0.5;
 const hideKey = (u: PostUpload) => `${u.id}:${u.status}`;
 
 /**
- * The posts on their way up, fixed to the bottom of the screen beside the +
+ * The posts on their way up, fixed to the bottom of the screen above the bar
  * — over whatever you've gone on to look at. One bar each: what it's doing,
  * and how far.
  *
@@ -78,7 +78,7 @@ export default function PostUploadBanner() {
       {showing ? (
         <Animated.View
           {...pan.panHandlers}
-          style={[styles.wrap, { bottom: insets.bottom + FAB_BOTTOM, transform: [{ translateY: drag }] }]}
+          style={[styles.wrap, { bottom: insets.bottom + BOTTOM_BAR_CLEAR, transform: [{ translateY: drag }] }]}
         >
           {visible.map((u) => (
             <UploadBar key={u.id} upload={u} onPress={() => u.status === 'failed' && setMenuFor(u.id)} />
@@ -121,12 +121,10 @@ function UploadBar({ upload, onPress }: { upload: PostUpload; onPress: () => voi
 }
 
 const styles = StyleSheet.create({
-  // Fixed along the bottom, in the + button's row and clear of it on the
-  // right. At least the button's height, so a single bar centres on it; more
-  // stack upward.
+  // Fixed along the bottom, just above the bottom bar; more stack upward.
   wrap: {
-    position: 'absolute', left: 12, right: FAB_LANE,
-    minHeight: FAB_BOX, justifyContent: 'center',
+    position: 'absolute', left: 12, right: 12,
+    justifyContent: 'center',
     gap: 8, zIndex: 29,
   },
   // The card's shadow, round gandini's NoticeBar (which clips its own corners).

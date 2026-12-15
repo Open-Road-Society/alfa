@@ -11,7 +11,9 @@ import { toDayKey, isOrsEvent } from '../../constants/eventTypes';
 import { calendarDate } from '../../utils/calendarDate';
 import { rallyColors } from '../../utils/rally';
 import type { SocietyEvent, Rally, EventLocationParams } from '../../types/api';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_GRAY_79, COLOR_GRAY_102, COLOR_LIGHT_GREY, GUTTER, ORS_GRADIENT, SURFACE_BLACK } from '../../constants/config';
+import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_GRAY_79, GUTTER, ORS_GRADIENT } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { FONT_INTER } from '../../constants/fonts'
 
 /** The most a day's count shows before it becomes "99+". */
@@ -29,11 +31,12 @@ const MAX_TEXT_SCALE = 1.2;
 const WEEK_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
- * Day number on a day with nothing on. Darker than the theme's `grey`, which
- * sat close enough to the near-white of a busy day that the month read as one
- * even block of numbers. Still clear on the card, just clearly secondary.
+ * Day number on a day with nothing on (dark theme). Darker than the theme's
+ * `grey`, which sat close enough to the near-white of a busy day that the
+ * month read as one even block of numbers. Still clear on the card, just
+ * clearly secondary. The light theme uses its `dim` ink.
  */
-const EMPTY_DAY = COLOR_GRAY_79;
+const EMPTY_DAY_DARK = COLOR_GRAY_79;
 
 /** More rallys than a month will ever hold, so one page always covers it. */
 const RALLY_LIMIT = 50;
@@ -123,7 +126,13 @@ export default function EventMonthCalendar({
   location?: EventLocationParams;
 }) {
   const colors = useColors();
+  const p = usePalette();
   const brand = useBrandColor();
+  const emptyDay = p.name === 'dark' ? EMPTY_DAY_DARK : p.dim;
+  /** Today's tile is the theme's ink (white on dark); its number, the opposite. */
+  const onToday = p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE;
+  /** Today's count: the opposite ink at 60% — #666 on the dark theme's white tile. */
+  const todayCount = withAlpha(onToday, 0.6);
   const today = new Date();
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedRallyId, setSelectedRallyId] = useState<string | null>(null);
@@ -247,10 +256,10 @@ export default function EventMonthCalendar({
         activeOpacity={0.7}
       >
         {/* Today fills its whole cell — the same tile a painted day gets — in
-            white, rather than a circle round the number. */}
-        {/* A day with something on gets the same tile in dark grey. */}
-        {isToday ? <View style={[styles.dayTile, styles.todayTile]} />
-          : hasEvents ? <View style={[styles.dayTile, styles.eventTile]} /> : null}
+            the theme's ink (white on dark), rather than a circle round the number. */}
+        {/* A day with something on gets the same tile in the sunk ground. */}
+        {isToday ? <View style={[styles.dayTile, { backgroundColor: p.ink }]} />
+          : hasEvents ? <View style={[styles.dayTile, { backgroundColor: p.sunk }]} /> : null}
         <View style={styles.dayCircle}>
           <Text
             maxFontSizeMultiplier={MAX_TEXT_SCALE}
@@ -258,7 +267,7 @@ export default function EventMonthCalendar({
               styles.dayText,
               // An empty day steps well back, so the days with something
               // on them are the ones the eye lands on.
-              { color: isToday ? COLOR_BLACK : hasEvents ? colors.fg : EMPTY_DAY },
+              { color: isToday ? onToday : hasEvents ? colors.fg : emptyDay },
               (isToday || hasEvents) && { fontWeight: '800' },
             ]}
           >
@@ -270,10 +279,10 @@ export default function EventMonthCalendar({
             there's something. Capped at "99+" so it never runs to three digits. */}
         <View style={styles.countRow}>
           {hasEvents ? (<>
-            <CalendarDays size={11} color={isToday ? COLOR_GRAY_102 : COLOR_LIGHT_GREY} strokeWidth={2.2} style={styles.countIcon} />
+            <CalendarDays size={11} color={isToday ? todayCount : p.inkSoft} strokeWidth={2.2} style={styles.countIcon} />
             <Text
               maxFontSizeMultiplier={MAX_TEXT_SCALE}
-              style={[styles.countText, { color: isToday ? COLOR_GRAY_102 : COLOR_LIGHT_GREY }]}
+              style={[styles.countText, { color: isToday ? todayCount : p.inkSoft }]}
             >
               {dayEvents.length > MAX_DAY_COUNT ? `${MAX_DAY_COUNT}+` : dayEvents.length}
             </Text>
@@ -288,7 +297,7 @@ export default function EventMonthCalendar({
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => shiftMonth(-1)}
-          style={styles.navBtn}
+          style={[styles.navBtn, { backgroundColor: withAlpha(p.sunk, 0.45) }]}
           hitSlop={8}
         >
           <ChevronLeft size={16} color={colors.fg} />
@@ -300,7 +309,7 @@ export default function EventMonthCalendar({
 
         <TouchableOpacity
           onPress={() => shiftMonth(1)}
-          style={styles.navBtn}
+          style={[styles.navBtn, { backgroundColor: withAlpha(p.sunk, 0.45) }]}
           hitSlop={8}
         >
           <ChevronRight size={16} color={colors.fg} />
@@ -329,11 +338,10 @@ export default function EventMonthCalendar({
 const styles = StyleSheet.create({
   wrap:   { borderRadius: 14, padding: 12, marginHorizontal: GUTTER },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  // Translucent black rather than a solid grey, so the circle reads as a dip in
+  // Translucent sunk (black on the dark theme, applied inline) rather than a solid grey, so the circle reads as a dip in
   // the card instead of a second surface on it.
   navBtn: {
     width: 34, height: 34, borderRadius: COMMON_RADIUS, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   monthLabel: { fontSize: 17, fontFamily: FONT_INTER.bold },
 
@@ -361,8 +369,6 @@ const styles = StyleSheet.create({
   countText: { fontSize: 13, lineHeight: DAY_COUNT, fontFamily: FONT_INTER.medium },
 
   dayTile:   { position: 'absolute', top: 2, left: 3, right: 3, bottom: 2, borderRadius: 9 },
-  todayTile: { backgroundColor: COLOR_WHITE },
-  eventTile: { backgroundColor: SURFACE_BLACK },
 
   // A painted day fills its cell rather than sitting inside it — inset just
   // enough to stay a tile in a grid rather than a band across the week.

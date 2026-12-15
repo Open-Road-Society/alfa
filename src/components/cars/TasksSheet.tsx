@@ -7,14 +7,13 @@ import { ChevronRight, Check } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useGetCarTasksQuery, useToggleCarTaskMutation } from '../../api/apiService';
+import { usePalette } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
 import type { AppStackParamList } from '../../navigation/types';
 import {
   COMMON_RADIUS,
   COLOR_BLACK,
-  COLOR_GRAY_236,
-  COLOR_DARK_GREY,
   COLOR_MUTED_GREEN,
   COLOR_WHITE,
 } from '../../constants/config';
@@ -29,6 +28,7 @@ interface TasksSheetProps {
 
 export default function TasksSheet({ carId, carTitle, visible, onClose }: TasksSheetProps) {
   const colors = useColors();
+  const p = usePalette();
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const { data, isLoading } = useGetCarTasksQuery(carId, { skip: !visible });
   const [toggleTask] = useToggleCarTaskMutation();
@@ -48,8 +48,8 @@ export default function TasksSheet({ carId, carTitle, visible, onClose }: TasksS
       title={`Tasks${open.length ? ` (${open.length})` : ''}`}
       headerRight={
         <TouchableOpacity onPress={goToFull} style={styles.manageBtn} activeOpacity={0.7}>
-          <Text style={styles.manageBtnText}>Manage</Text>
-          <ChevronRight size={14} color={COLOR_WHITE} />
+          <Text style={[styles.manageBtnText, { color: p.ink }]}>Manage</Text>
+          <ChevronRight size={14} color={p.ink} />
         </TouchableOpacity>
       }
     >
@@ -69,7 +69,7 @@ export default function TasksSheet({ carId, carTitle, visible, onClose }: TasksS
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={styles.row}
+              style={[styles.row, { borderBottomColor: p.line }]}
               onPress={() => toggleTask({ internal_id: item.internal_id, car_id: carId })}
               activeOpacity={0.7}
             >
@@ -84,7 +84,7 @@ export default function TasksSheet({ carId, carTitle, visible, onClose }: TasksS
               <View style={styles.rowText}>
                 <Text style={[
                   styles.taskTitle,
-                  { color: COLOR_GRAY_236 },
+                  { color: p.ink },
                   item.completed && { color: colors.grey, textDecorationLine: 'line-through' },
                 ]}>
                   {item.title}
@@ -103,12 +103,12 @@ export default function TasksSheet({ carId, carTitle, visible, onClose }: TasksS
 
 const styles = StyleSheet.create({
   manageBtn:     { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  manageBtnText: { fontSize: 14, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
+  manageBtnText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   list:        { paddingBottom: 40 },
   row:         {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: PANE_GUTTER, paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLOR_DARK_GREY,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   check:       {
     width: 22, height: 22, borderRadius: 6, borderWidth: 2,

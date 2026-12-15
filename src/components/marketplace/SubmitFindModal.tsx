@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Keyboard } from 'react-native';
 import { Text } from '../../theme/Text';
 import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
-import { TextField } from 'gandini';
+import { TextField, makeStyles } from 'gandini';
 import { useSubmitMarketplaceFindMutation } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
@@ -20,6 +20,7 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
   origin?: SummaryOrigin | null;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const colors = useColors();
   const [submit, { isLoading }] = useSubmitMarketplaceFindMutation();
   const [link, setLink] = useState('');
@@ -67,7 +68,7 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
             <Text style={[styles.copy, { color: colors.muted }]}>{done}</Text>
             <View style={styles.buttons}>
               <TouchableOpacity style={[styles.button, styles.cancel]} onPress={() => { setDone(null); setLink(''); }} activeOpacity={0.85} accessibilityRole="button">
-                <Text style={[styles.buttonText, { color: COLOR_WHITE }]}>Add another</Text>
+                <Text style={[styles.buttonText, styles.cancelText]}>Add another</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.button, styles.submit]} onPress={close} activeOpacity={0.85} accessibilityRole="button">
                 <Text style={styles.buttonText}>Done</Text>
@@ -93,7 +94,7 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
             />
             <View style={styles.buttons}>
               <TouchableOpacity style={[styles.button, styles.cancel]} onPress={close} activeOpacity={0.85} accessibilityRole="button">
-                <Text style={[styles.buttonText, { color: COLOR_WHITE }]}>Cancel</Text>
+                <Text style={[styles.buttonText, styles.cancelText]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.button, styles.submit, !canSend && styles.disabled]}
@@ -102,7 +103,7 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
                 activeOpacity={0.85}
                 accessibilityRole="button"
               >
-                {isLoading ? <ActivityIndicator color={COLOR_BLACK} /> : <Text style={styles.buttonText}>Submit</Text>}
+                {isLoading ? <ActivityIndicator color={styles.buttonText.color} /> : <Text style={styles.buttonText}>Submit</Text>}
               </TouchableOpacity>
             </View>
           </>
@@ -112,15 +113,17 @@ export default function SubmitFindModal({ visible, origin, onClose }: {
   );
 }
 
-const styles = StyleSheet.create({
+/** Cancel quiet on the theme's line grey; the main button in ink, lettered in its opposite. */
+const useStyles = makeStyles((p) => StyleSheet.create({
   // The top padding clears SummaryModal's floating close button.
   body:    { padding: 20, paddingTop: 22, gap: 12 },
   title:   { fontSize: 20, fontFamily: FONT_INTER.bold, letterSpacing: -0.3, paddingRight: 36 },
   copy:    { fontSize: 14, lineHeight: 20 },
   buttons: { flexDirection: 'row', gap: 10 },
   button:  { flex: 1, minHeight: 48, borderRadius: COMMON_RADIUS, alignItems: 'center', justifyContent: 'center' },
-  cancel:  { backgroundColor: '#2E2E2E' },
-  submit:  { backgroundColor: COLOR_WHITE },
+  cancel:  { backgroundColor: p.line },
+  cancelText: { color: p.ink },
+  submit:  { backgroundColor: p.ink },
   disabled: { opacity: 0.5 },
-  buttonText: { fontSize: 15, fontFamily: FONT_INTER.semibold, color: COLOR_BLACK },
-});
+  buttonText: { fontSize: 15, fontFamily: FONT_INTER.semibold, color: p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE },
+}));

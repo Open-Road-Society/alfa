@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SubTabs from '../ui/SubTabs';
-import UnderlineTabs from '../ui/UnderlineTabs';
+import UnderlineTabs, { ActionPill, type UnderlineTabsAction } from '../ui/UnderlineTabs';
 import {
   View, StyleSheet, Animated, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
 } from 'react-native';
@@ -26,9 +26,8 @@ import {
   COLOR_BLACK,
   COLOR_WHITE,
   GUTTER,
-  SURFACE_DARK,
-  COLOR_DARK_GREY,
 } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { useLocationFilter, useNearFallback, isNear } from '../../hooks/useLocationFilter';
 import NoResultsNear from '../ui/NoResultsNear';
 import { useColors } from '../../hooks/useColors';
@@ -36,6 +35,8 @@ import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
 import type { Listing, ListingKind, ListingShipping, ListingSort } from '../../types/api';
 import { FONT_INTER } from '../../constants/fonts';
 import { SkeletonGrid } from '../ui/Skeleton';
+import { PAGE_EDGE } from '../ui/headerMetrics';
+import ProScreenHeading from '../pro/ProScreenHeading';
 
 const PAGE_SIZE = 12;
 /** The list's one item — see the mosaic in the FlatList below. */
@@ -113,12 +114,13 @@ export default function MarketplaceBrowse({
   contentContainerStyle,
   style,
   stickyTop = 0,
-  ground = SURFACE_DARK,
+  ground: groundProp,
   embedded = false,
   cardBackground,
   lockKind,
   hideManageEntry = false,
   top,
+  title,
 }: {
   /**
    * Narrow to one group's listings. The server reads it as "only things in
@@ -130,6 +132,12 @@ export default function MarketplaceBrowse({
   heading?: string;
   /** First in the list, above the heading — PRO's options row. */
   top?: React.ReactNode;
+  /**
+   * The host's screen title, drawn here with Add listing at its right, and
+   * no For sale / Want ads row under it — PRO › Marketplace: the listings for
+   * sale only.
+   */
+  title?: string;
   /** Typed loosely: the list's one item is the mosaic, not a listing. */
   listRef?: React.Ref<FlatList<any>>;
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -173,6 +181,9 @@ export default function MarketplaceBrowse({
 }) {
   const nav = useNavigation<any>();
   const colors = useColors();
+  const p = usePalette();
+  // The theme's page unless the host asks for another ground.
+  const ground = groundProp ?? p.page;
   const brand = useBrandColor();
   const isPro = useIsPro();
 
@@ -386,12 +397,27 @@ export default function MarketplaceBrowse({
   };
 
   // For sale or wanted, at the top of the list — it scrolls away with it.
+  /**
+   * Add listing. The allowance check is the same one the app's + runs: at the
+   * limit it's the pitch, not a form the server would refuse.
+   */
+  const addAction: UnderlineTabsAction = {
+    label: 'Add listing',
+    accessibilityLabel: listingAllowance
+      ? `${kind === 'want' ? 'Post a want ad' : 'List something for sale'}, ${listingAllowance.used} of ${listingAllowance.limit} used this month`
+      : kind === 'want' ? 'Post a want ad' : 'List something for sale',
+    onPress: () => (listingAllowance?.reached
+      ? setUpsell(true)
+      : nav.navigate('ListingCreate', { kind, ...(groupId ? { groupId } : {}) })),
+  };
+
   const kindSwitch = (
     <>
       {/* For sale or wanted — two halves of the same market rather than
           two screens, so the filters above apply to whichever you're
           looking at. */}
-      {lockKind ? null : (
+      {/* None under a title (PRO › Marketplace): just the listings for sale. */}
+      {lockKind || title ? null : (
       <View style={styles.kindRow}>
         {/* For sale or wanted, as the home header's options: plain labels,
             the picked one underlined. Listing something closes the row —
@@ -406,16 +432,9 @@ export default function MarketplaceBrowse({
           ]}
           value={kind}
           onChange={switchKind}
-          inset={GUTTER}
-          action={{
-            label: 'Add listing',
-            accessibilityLabel: listingAllowance
-              ? `${kind === 'want' ? 'Post a want ad' : 'List something for sale'}, ${listingAllowance.used} of ${listingAllowance.limit} used this month`
-              : kind === 'want' ? 'Post a want ad' : 'List something for sale',
-            onPress: () => (listingAllowance?.reached
-              ? setUpsell(true)
-              : nav.navigate('ListingCreate', { kind, ...(groupId ? { groupId } : {}) })),
-          }}
+          // The page's one left edge — the header's logo, the screen's title above.
+          inset={PAGE_EDGE}
+          action={addAction}
         />
       </View>
       )}
@@ -498,14 +517,14 @@ export default function MarketplaceBrowse({
       {/* Shows and hides the categories under this row. White while open;
           a dot while closed with a category still applied. */}
       <TouchableOpacity
-        style={[styles.typesBtn, { backgroundColor: showTypes ? COLOR_WHITE : COLOR_DARK_GREY }]}
+        style={[styles.typesBtn, { backgroundColor: showTypes ? p.ink : p.card }]}
         onPress={() => setShowTypes((v) => !v)}
         hitSlop={6}
         accessibilityRole="button"
         accessibilityState={{ expanded: showTypes }}
         accessibilityLabel={showTypes ? 'Hide categories' : 'Show categories'}
       >
-        <ListFilter size={17} color={showTypes ? COLOR_BLACK : COLOR_WHITE} strokeWidth={2.4} />
+        <ListFilter size={17} color={showTypes ? (p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE) : p.ink} strokeWidth={2.4} />
         {!showTypes && typeChosen ? <View style={[styles.typesDot, { backgroundColor: brand }]} /> : null}
       </TouchableOpacity>
       </View>
@@ -606,6 +625,7 @@ export default function MarketplaceBrowse({
         ListHeaderComponent={
           <>
             {top}
+            {title ? <ProScreenHeading title={title} action={<ActionPill action={addAction} />} /> : null}
             {/* Heading rides in the list so it scrolls away with the content. */}
             {!!heading && <ScreenHeading title={heading} />}
 

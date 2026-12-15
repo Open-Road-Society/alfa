@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { usePalette } from 'gandini';
 import { format, parseISO } from 'date-fns';
 import { Car, CarFront, Gavel } from 'lucide-react-native';
 import type React from 'react';
@@ -38,11 +39,22 @@ export const GAME_CARD = COLOR_DARK_GREY;
 export const GAME_INSET = SURFACE_BLACK;
 
 /**
+ * The same three for the theme in effect — the constants above are the dark
+ * theme's, kept for the screens that haven't moved to this.
+ */
+export function useGameSurfaces() {
+  const p = usePalette();
+  return { bg: p.page, card: p.card, inset: p.sunk };
+}
+
+/**
  * Guess the Car Hard's own colour, where the games sit side by side: an
  * ember ground and the sheen orange — hotter than the car's grey.
  */
 export const HARD_ACCENT = COLOR_SHEEN_ORANGE;
 export const HARD_GROUND = '#2B160B';
+/** The same ember, paled for the light theme — under dark lettering. */
+export const HARD_GROUND_LIGHT = '#F9E4D6';
 
 /** The game's side margin. */
 export const GAME_GUTTER = 14;

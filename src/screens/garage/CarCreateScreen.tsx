@@ -24,7 +24,7 @@ import CustomLabelSheet from '../../components/create/CustomLabelSheet';
 import { useAppSelector } from '../../store/store';
 import {
   StepFormNav, StepFormPane, CarBasicsStep, CarPhotosStep, CarSpecsStep, CarGroupsStep, CarModsStep,
-  Button as GButton,
+  Button as GButton, usePalette,
 } from 'gandini';
 import { colors } from '../../constants/colors';
 import { useIsPro, useBrandColor } from '../../hooks/useBrandColor';
@@ -34,7 +34,7 @@ import type { AppScreenProps } from '../../navigation/types';
 import PhotoPickerField from '../../components/ui/PhotoPickerField';
 import MakeModelFields from '../../components/cars/MakeModelFields';
 import GenerationField from '../../components/cars/GenerationField';
-import { PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, FORM_PANE_BG } from '../../constants/config';
+import { PILL_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import SharedModal from '../../components/ui/SharedModal';
 import Tachometer from '../../components/ui/Tachometer';
 import { useDebounced } from '../../hooks/useDebounced';
@@ -156,6 +156,7 @@ export function CarCreateSheet({ carId, onDismissed }: {
 }) {
   const isPro = useIsPro();
   const brand = useBrandColor();
+  const pal = usePalette();
   // Already cached by the garage screen, so this is free on the common path in.
   const { data: garageData } = useGetUserGarageQuery();
   const garageCount = garageData?.entries?.length ?? 0;
@@ -652,7 +653,7 @@ export function CarCreateSheet({ carId, onDismissed }: {
       )}
       fullHeight
       // The create forms' lighter pane, as the new-post form's.
-      background={FORM_PANE_BG}
+      background={pal.formPane}
     >
       {/* The form itself is gandini's (StepFormPane and the Car*Step
           organisms, as murray's pages draw it). What stays here is the

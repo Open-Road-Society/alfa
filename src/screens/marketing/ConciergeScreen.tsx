@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { usePalette } from 'gandini';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Linking, useWindowDimensions } from 'react-native';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -54,6 +55,7 @@ const CARD_MARGIN = GUTTER;
 
 function RowCard({ row, width }: { row: ConciergeRow; width: number }) {
   const colors = useColors();
+  const pal = usePalette();
   const brand = useBrandColor();
   const [page, setPage] = useState(0);
   const photos = (row.gallery ?? [])
@@ -63,7 +65,7 @@ function RowCard({ row, width }: { row: ConciergeRow; width: number }) {
   // The card is the screen less its side margins; the photos fill it.
   const cardW = width - CARD_MARGIN * 2;
   return (
-    <View style={[styles.card, { borderColor: colors.borderDark }]}>
+    <View style={[styles.card, { borderColor: colors.borderDark, backgroundColor: pal.card }]}>
       {/* The photos first, the card's width, one at a time — the shop's
           carousel, with the feed card's page pill at its foot instead of
           the carousel's own dots. Rounded at the foot too, so the picture
@@ -140,16 +142,17 @@ function auctionResult(a: SponsoredAuction): string | null {
  */
 function AuctionRow({ auction, now, live = false }: { auction: SponsoredAuction; now: number; live?: boolean }) {
   const colors = useColors();
+  const pal = usePalette();
   const cover = imageUrl(auction.images?.[0], 'medium');
   const result = live ? null : auctionResult(auction);
   return (
     <TouchableOpacity
-      style={[styles.auctionRow, { borderColor: live ? 'rgba(58,169,234,0.45)' : colors.borderDark }]}
+      style={[styles.auctionRow, { borderColor: live ? 'rgba(58,169,234,0.45)' : colors.borderDark, backgroundColor: pal.card }]}
       onPress={() => Linking.openURL(auction.url).catch(() => {})}
       activeOpacity={0.85}
       accessibilityRole="link"
     >
-      <View style={styles.auctionThumb}>
+      <View style={[styles.auctionThumb, { backgroundColor: pal.name === 'dark' ? COLOR_GRAY_38 : pal.sunk }]}>
         {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
       </View>
       <View style={styles.auctionText}>
@@ -287,7 +290,6 @@ const styles = StyleSheet.create({
   card: {
     marginHorizontal: CARD_MARGIN, marginTop: 12,
     borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
-    backgroundColor: COLOR_DARK_GREY,
   },
   galleryWrap: { borderBottomLeftRadius: COMMON_RADIUS, borderBottomRightRadius: COMMON_RADIUS, overflow: 'hidden' },
   // The feed card's gallery pill: bottom left, the count's icon and the page dots.
@@ -315,11 +317,10 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontFamily: FONT_INTER.bold, lineHeight: 24, paddingHorizontal: 8, paddingBottom: 2 },
   auctionRow:   {
     flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, paddingRight: 14,
-    borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth, backgroundColor: COLOR_DARK_GREY,
+    borderRadius: COMMON_RADIUS, borderWidth: StyleSheet.hairlineWidth,
   },
   auctionThumb: {
     width: AUCTION_THUMB, height: AUCTION_THUMB, borderRadius: COMMON_RADIUS - 4, overflow: 'hidden',
-    backgroundColor: COLOR_GRAY_38,
   },
   auctionText:  { flex: 1, minWidth: 0, gap: 2 },
   auctionLive:  { alignSelf: 'flex-start', marginBottom: 2 },

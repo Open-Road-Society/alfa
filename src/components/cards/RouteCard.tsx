@@ -11,7 +11,7 @@ import PostReactionsSummaryModal, { type PostReactionsTab } from '../social/Post
 import RouteOwnerMenu from '../routes/RouteOwnerMenu';
 import { useAppSelector } from '../../store/store';
 import { usePostLike } from '../../hooks/usePostLike';
-import { useGetUserByIdQuery, useGetLikeUsersQuery } from '../../api/apiService';
+import { useGetUserCardQuery, useGetLikeUsersQuery } from '../../api/apiService';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { useCreateRoute } from '../../hooks/useCreateRoute';
 import { isPlottedRoute, type DrivingRoute } from '../../types/api';
@@ -32,7 +32,7 @@ export default function RouteCard({ route, compact = false, style, onPress }: {
 }) {
   const brand = useBrandColor();
   const navigation = useNavigation<any>();
-  const { data: user } = useGetUserByIdQuery(route.user_id, { skip: !route.user_id });
+  const { data: user } = useGetUserCardQuery(route.user_id, { skip: !route.user_id });
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   const isMine = !!myId && myId === route.user_id;
   const { upsell } = useCreateRoute();

@@ -62,14 +62,14 @@ export default function FeedPrefsBanner() {
   return (
     <>
       <SummaryTouchable
-        // A tablet: only as wide as what it says, over the right-hand column.
+        // Only as wide as what it says, at the right — on a tablet, over the right-hand column.
         style={[styles.banner, !isPhone && styles.bannerTablet]}
         onPress={open}
         activeOpacity={0.8}
         accessibilityLabel={`Feed settings: ${sortLabel}${contentLabel ? `, ${contentLabel}` : ''}`}
       >
         <SlidersHorizontal size={14} color={colors.grey} strokeWidth={2.4} />
-        <Text style={[styles.bannerText, !isPhone && styles.bannerTextTablet, { color: colors.grey }]} numberOfLines={1}>
+        <Text style={[styles.bannerText, { color: colors.grey }]} numberOfLines={1}>
           {sortLabel}{contentLabel ? `   ${contentLabel}` : ''}
         </Text>
         <ChevronDown size={16} color={colors.grey} strokeWidth={2.4} />
@@ -119,15 +119,17 @@ export default function FeedPrefsBanner() {
 }
 
 const styles = StyleSheet.create({
-  // No box: a tight line of grey over the feed, at the non-post cards' inset.
+  // No box: a tight line of grey over the feed, as wide as what it says and
+  // set to the right, at the non-post cards' inset.
   banner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
+    alignSelf: 'flex-end', maxWidth: '100%',
     marginHorizontal: FEED_CARD_GUTTER, marginTop: 6,
     paddingHorizontal: 4, paddingVertical: 0,
   },
-  bannerText: { flex: 1, fontSize: 13, fontFamily: FONT_INTER.semibold },
-  bannerTablet: { alignSelf: 'flex-end', marginHorizontal: 32 },
-  bannerTextTablet: { flex: 0 },
+  // Shrinks (and cuts off) only if it would run past the screen.
+  bannerText: { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold },
+  bannerTablet: { marginHorizontal: 32 },
 
   body: { paddingTop: 14 },
   // 44pt targets, like the filter chips.

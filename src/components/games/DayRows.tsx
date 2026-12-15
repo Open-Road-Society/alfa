@@ -5,12 +5,13 @@ import { ChevronRight } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { imageUrl } from '../../utils/image';
-import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_160, COLOR_LIGHT_GREY, COLOR_WHITE } from '../../constants/config';
+import { makeStyles, usePalette } from 'gandini';
+import { COMMON_RADIUS, COLOR_BLACK } from '../../constants/config';
 import type { AuctionDay, CarDay, CarPuzzle, HardDay } from '../../types/games';
 import HintBulb from './HintBulb';
 import { GuessGrid, HardGuessGrid, hardCells } from './GuessRow';
 import {
-  GAME_CARD, GAME_INSET, answerLabel, auctionGrade, dayLabel, formatPrice, hardAnswerLabel,
+  answerLabel, auctionGrade, dayLabel, formatPrice, hardAnswerLabel,
 } from './game';
 
 /**
@@ -22,6 +23,7 @@ import {
 
 /** A small pill beside the date: "3/5" in green or red, or an auction's "7/10". */
 function Pill({ label, bg, fg = COLOR_BLACK, a11y }: { label: string; bg: string; fg?: string; a11y?: string }) {
+  const styles = useStyles();
   return (
     <View style={[styles.pill, { backgroundColor: bg }]} accessibilityLabel={a11y}>
       <Text style={[styles.pillText, { color: fg }]}>{label}</Text>
@@ -30,6 +32,7 @@ function Pill({ label, bg, fg = COLOR_BLACK, a11y }: { label: string; bg: string
 }
 
 function Row({ onPress, children }: { onPress: () => void; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={[styles.row]} accessibilityRole="button">
       {children}
@@ -85,6 +88,7 @@ function PuzzleDayRow({ day, isToday, onPress, answer, grid }: {
   answer: string | null;
   grid: React.ReactNode;
 }) {
+  const styles = useStyles();
   const { play } = day;
   const finished = !!play && play.status !== 'playing';
   const image = finished && day.puzzle?.image ? imageUrl(day.puzzle.image, 'thumb') : null;
@@ -128,6 +132,8 @@ function PuzzleDayRow({ day, isToday, onPress, answer, grid }: {
 }
 
 export function AuctionDayRow({ day, isToday, onPress }: { day: AuctionDay; isToday: boolean; onPress: () => void }) {
+  const p = usePalette();
+  const styles = useStyles();
   const brand = useBrandColor();
   const { play, puzzle } = day;
   return (
@@ -138,7 +144,7 @@ export function AuctionDayRow({ day, isToday, onPress }: { day: AuctionDay; isTo
       <View style={styles.copy}>
         <View style={styles.metaRow}>
           <Text style={styles.meta}>{isToday ? 'Today' : dayLabel(day.play_date, 'EEE, MMM d')}</Text>
-          {play ? <Pill label={`${auctionGrade(play.score, play.bullseye)}/10`} bg="#3C3C3C" fg={COLOR_WHITE} /> : null}
+          {play ? <Pill label={`${auctionGrade(play.score, play.bullseye)}/10`} bg={p.fieldEdge} fg={p.ink} /> : null}
           {play?.late ? <Text style={styles.tag}>caught up</Text> : null}
         </View>
         {play ? (
@@ -151,46 +157,47 @@ export function AuctionDayRow({ day, isToday, onPress }: { day: AuctionDay; isTo
           </>
         )}
       </View>
-      <ChevronRight size={20} color="#666666" />
+      <ChevronRight size={20} color={p.dim} />
     </Row>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((p) => StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: GAME_CARD, borderRadius: COMMON_RADIUS, padding: 12, paddingHorizontal: 14,
+    backgroundColor: p.card, borderRadius: COMMON_RADIUS, padding: 12, paddingHorizontal: 14,
   },
   pressed: { opacity: 0.7 },
   copy: { flex: 1, minWidth: 0 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  meta: { color: COLOR_GRAY_160, fontSize: 12, fontWeight: '600' },
-  tag: { color: COLOR_GRAY_160, fontSize: 12, fontWeight: '500' },
-  main: { color: COLOR_WHITE, fontSize: 15, fontWeight: '600', marginTop: 4 },
+  meta: { color: p.muted, fontSize: 12, fontWeight: '600' },
+  tag: { color: p.muted, fontSize: 12, fontWeight: '500' },
+  main: { color: p.ink, fontSize: 15, fontWeight: '600', marginTop: 4 },
   answerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   answerText: { flex: 1, marginTop: 0 },
-  unknown: { color: '#666666' },
+  unknown: { color: p.dim },
   note: { fontSize: 13, fontWeight: '600', marginTop: 3 },
-  thumb: { width: 40, height: 30, borderRadius: 6, backgroundColor: GAME_INSET },
-  auctionThumb: { width: 56, height: 42, borderRadius: 8, backgroundColor: GAME_INSET },
+  thumb: { width: 40, height: 30, borderRadius: 6, backgroundColor: p.sunk },
+  auctionThumb: { width: 56, height: 42, borderRadius: 8, backgroundColor: p.sunk },
   pill: { height: 20, justifyContent: 'center', borderRadius: 10, paddingHorizontal: 8 },
   pillText: { fontSize: 11.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   // Guess the Car's day: a full row, slightly lighter than the pane.
   carRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12, height: CAR_ROW_H,
-    backgroundColor: '#2A2A2A', borderRadius: CAR_ROW_RADIUS, overflow: 'hidden', paddingRight: 12,
+    backgroundColor: p.card, borderRadius: CAR_ROW_RADIUS, overflow: 'hidden', paddingRight: 12,
   },
   // Flush left (the row's corners round it there); its own right corners match the row's.
   carSquare: {
     width: CAR_ROW_H, height: CAR_ROW_H, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: GAME_INSET, overflow: 'hidden',
+    backgroundColor: p.sunk, overflow: 'hidden',
     borderTopRightRadius: CAR_ROW_RADIUS, borderBottomRightRadius: CAR_ROW_RADIUS,
   },
-  carUnknown: { color: '#666666', fontSize: 26, fontWeight: '700' },
+  carUnknown: { color: p.dim, fontSize: 26, fontWeight: '700' },
   carCopy: { flex: 1, minWidth: 0, gap: 2 },
-  carDate: { color: COLOR_GRAY_160, fontSize: 12, fontWeight: '600' },
-  carTitle: { color: COLOR_WHITE, fontSize: 15, fontWeight: '600' },
+  carDate: { color: p.muted, fontSize: 12, fontWeight: '600' },
+  carTitle: { color: p.ink, fontSize: 15, fontWeight: '600' },
   carEnd: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  playNow: { height: 28, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: COLOR_LIGHT_GREY },
-  playNowText: { color: COLOR_BLACK, fontSize: 12.5, fontWeight: '700' },
-});
+  // Inverted: the body copy's grey under the ground below the page.
+  playNow: { height: 28, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: p.inkSoft },
+  playNowText: { color: p.sunk, fontSize: 12.5, fontWeight: '700' },
+}));

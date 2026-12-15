@@ -4,7 +4,9 @@ import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, FadeIn, FadeO
 import { TAB_EASING_UI, TAB_LAYOUT, thumbMoveMs } from './tabMotion';
 import { selectionHaptic } from '../../utils/haptics';
 import { Text } from '../../theme/Text';
-import { GUTTER, COMMON_RADIUS, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE, COLOR_DARK_GREY } from '../../constants/config';
+import { GUTTER, COMMON_RADIUS, PILL_RADIUS, COLOR_DARK_GREY } from '../../constants/config';
+import { usePalette } from 'gandini';
+import { withAlpha } from '../../theme/colors';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
 import { FONT_INTER } from '../../constants/fonts';
 
@@ -20,6 +22,10 @@ export interface MainTab<K extends string = string> {
   iconOnly?: boolean;
   /** This tab's label and icon in this colour, lit or not — the home header's PRO, in the Pro red. */
   color?: string;
+  /** In the Pro red without PRO's wheel — PRO's own options, when they're the header's row. */
+  red?: boolean;
+  /** Just a house, in the ink — the way home from PRO's row (the header's row draws Home as a word otherwise). */
+  homeIcon?: boolean;
 }
 
 /**
@@ -30,10 +36,11 @@ export interface MainTab<K extends string = string> {
 const ACTIVE_LEFT = 50;
 /** Clear space after the last tab, at the end of the row's scroll. */
 const END_SPACE = 24;
-/** The unlit tabs: white lettering on the black track. */
-const TAB_IDLE_FG = COLOR_WHITE;
-/** The track behind the row — solid black, as SubTabs' is. */
-const TRACK_BG = COLOR_BLACK;
+/*
+ * The unlit tabs: the theme's ink (white) on the track; the track behind the
+ * row is the theme's sunk ground (solid black on dark), as SubTabs' is. Both
+ * read from the palette at render.
+ */
 /** A quieter track, for the tabs in a summary panel — the reactions panels (`trackColor`). */
 export const PANEL_TRACK_BG = COLOR_DARK_GREY;
 /** The track's inner padding, and the room between tabs. */
@@ -128,6 +135,8 @@ export default function MainTabs<K extends string>({
 }) {
   // The lit tab: the member's brand colour, under whichever of black or white reads on it.
   const brand = useBrandColor();
+  const p = usePalette();
+  const TAB_IDLE_FG = p.ink;
   const TAB_ON_BG = thumbColor ?? brand;
   const TAB_ON_FG = thumbTextColor ?? contrastText(TAB_ON_BG);
 
@@ -276,12 +285,12 @@ export default function MainTabs<K extends string>({
                   {t.label}
                 </Text>}
                 {t.count ? plainCounts ? (
-                  <View style={styles.countCircle}>
+                  <View style={[styles.countCircle, { backgroundColor: withAlpha(p.sunk, 0.7) }]}>
                     <Text style={[styles.countText, { color: countColor ?? color }]}>{t.count}</Text>
                   </View>
                 ) : (
                   // The lit tab's count black on its red; the rest a quiet grey.
-                  <View style={[styles.count, on && { backgroundColor: TAB_ON_FG }]}>
+                  <View style={[styles.count, { backgroundColor: withAlpha(p.ink, 0.14) }, on && { backgroundColor: TAB_ON_FG }]}>
                     <Text style={[styles.countText, { color: countColor ?? (on ? TAB_ON_BG : (idleColor ?? TAB_IDLE_FG)) }]}>{t.count}</Text>
                   </View>
                 ) : null}
@@ -292,7 +301,7 @@ export default function MainTabs<K extends string>({
         })}
     </>
   );
-  const trackStyle = [styles.items, dense && styles.itemsDense, pill && styles.round, trackColor ? { backgroundColor: trackColor } : null];
+  const trackStyle = [styles.items, dense && styles.itemsDense, pill && styles.round, { backgroundColor: trackColor ?? p.sunk }];
 
   if (contained) {
     return (
@@ -364,7 +373,7 @@ const styles = StyleSheet.create({
   // The track.
   items: {
     flexDirection: 'row', alignItems: 'center', gap: TRACK_GAP,
-    padding: TRACK_PAD, borderRadius: COMMON_RADIUS, backgroundColor: TRACK_BG,
+    padding: TRACK_PAD, borderRadius: COMMON_RADIUS,
   },
   // Contained: the fixed track holds the scroller and clips it at its ends;
   // the padding and gap move inside, onto the scrolling row.
@@ -398,14 +407,12 @@ const styles = StyleSheet.create({
   count: {
     minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   countText: { fontSize: 11, fontFamily: FONT_INTER.bold },
   // A circle at one digit, a capsule past it.
   countCircle: {
     minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
   },
   round: { borderRadius: PILL_RADIUS },
 });

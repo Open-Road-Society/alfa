@@ -12,7 +12,7 @@ import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { PostComposer, type ComposerKind } from 'gandini';
+import { PostComposer, type ComposerKind, usePalette } from 'gandini';
 import { useGetUserGroupsQuery, apiService } from '../../api/apiService';
 import { useAppSelector, store } from '../../store/store';
 import { startPostUpload, takePostUploadDraft, type PostUploadJob } from '../../utils/postUpload';
@@ -36,7 +36,7 @@ import { useColors } from '../../hooks/useColors';
 import { useIsPro } from '../../hooks/useBrandColor';
 import type { AppStackParamList } from '../../navigation/types';
 import type { PostPlace } from '../../types/api';
-import { COMMON_RADIUS, PILL_RADIUS, FORM_PANE_BG } from '../../constants/config';
+import { COMMON_RADIUS, PILL_RADIUS } from '../../constants/config';
 import { FONT_INTER } from '../../constants/fonts'
 
 type AppNav = NativeStackNavigationProp<AppStackParamList>;
@@ -607,6 +607,7 @@ export default function CreateScreen() {
    * once it's gone (onDismissed).
    */
   const [open, setOpen] = useState(true);
+  const p = usePalette();
   const close = useCallback(() => {
     Keyboard.dismiss();
     setOpen(false);
@@ -626,7 +627,7 @@ export default function CreateScreen() {
       hideHeader
       fullHeight
       edgeToEdge
-      background={FORM_PANE_BG}
+      background={p.formPane}
     >
       <FormScrollView
         style={styles.scroll}
@@ -729,7 +730,7 @@ export default function CreateScreen() {
           at its foot. */}
       {keyboardUp && (
         <View style={styles.doneDock}>
-        <StickyFormFooter color={FORM_PANE_BG} bottomInset={10} style={styles.doneFooter}>
+        <StickyFormFooter color={p.formPane} bottomInset={10} style={styles.doneFooter}>
           <View style={styles.footerRow}>
             <TouchableOpacity
               style={[styles.doneBtn, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}

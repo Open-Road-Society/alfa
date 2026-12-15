@@ -80,7 +80,8 @@ export default function CommentButton({ count = 0, documentId, onPress, color, v
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 4 },
+  // 8 between the icon and its count, as gandini's rail spaces every count.
+  container: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4 },
   count:     { fontSize: 13, fontFamily: FONT_INTER.medium },
   vertical:  { alignItems: 'center', gap: 3, padding: 4 },
   railCountWrap: {
