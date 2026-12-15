@@ -565,12 +565,14 @@ export default function GroupDetailScreen() {
           and anything laid over it reads however bright it is. Black rather
           than the page's grey: the grey hazed a photo without darkening it. */}
       <View
-        style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.38)' }]}
+        // White on the light theme, as the car page's banner.
+        style={[StyleSheet.absoluteFill, { backgroundColor: pal.name === 'light' ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.38)' }]}
         pointerEvents="none"
       />
-      {/* Darkens the top so the floating app header reads over the image. */}
+      {/* Darkens the top so the floating app header reads over the image —
+          lightens it, in white, on the light theme. */}
       <LinearGradient
-        colors={['rgba(0,0,0,0.62)', 'rgba(0,0,0,0)']}
+        colors={pal.name === 'light' ? ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0)'] : ['rgba(0,0,0,0.62)', 'rgba(0,0,0,0)']}
         style={styles.bannerTopScrim}
         pointerEvents="none"
       />

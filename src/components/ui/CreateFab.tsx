@@ -100,7 +100,8 @@ export default function CreateFab() {
           a busy photo edge to edge. */}
       <LinearGradient
         pointerEvents="none"
-        colors={[withAlpha(p.page, 0), withAlpha(p.page, 0.85)]}
+        // Half as strong on the light theme, where a pale wash reads heavier.
+        colors={[withAlpha(p.page, 0), withAlpha(p.page, light ? 0.42 : 0.85)]}
         style={[styles.fade, { height: FADE_H + insets.bottom }]}
       />
       <View style={[styles.anchor, { bottom: insets.bottom + FAB_BOTTOM }]} pointerEvents="box-none">

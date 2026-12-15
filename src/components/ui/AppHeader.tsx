@@ -227,6 +227,9 @@ const GROUND_STOPS = [0, 0.72, 1] as const;
  */
 const TINT_ALPHAS = [0.7, 0.62, 0] as const;
 
+/** Room the docked header's band leaves under the tab row. */
+const GROUND_MARGIN = 8;
+
 function HeaderGround({ height, inset = 0, backdrop, tint, rise = TABS_STUCK_RISE }: {
   height: number; inset?: number; backdrop?: React.ReactNode; tint?: string;
   /**
@@ -250,19 +253,15 @@ function HeaderGround({ height, inset = 0, backdrop, tint, rise = TABS_STUCK_RIS
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.ground, { top: -rise, height: height + rise + SCRIM_FADE, opacity, transform: [{ translateY }] }]}
+      // A plain ground ends a little past the tabs' foot (GROUND_MARGIN); only
+      // a tinted one (PRO) runs its fade on past them.
+      style={[styles.ground, { top: -rise, height: height + rise + (tint ? SCRIM_FADE : GROUND_MARGIN), opacity, transform: [{ translateY }] }]}
     >
-      {/* A fade rather than a band, as the profile's header has: the feed
-          scrolls up behind the buttons and tabs and darkens away under them,
-          the page's ground at the top easing to nothing past the tab row. */}
-      {/* A tinted ground (PRO) has only its tint, below. */}
-      {tint ? null : (
-        <LinearGradient
-          colors={GROUND_ALPHAS.map((a) => withAlpha(p.page, a)) as [string, string, string]}
-          locations={[...GROUND_STOPS]}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
+      {/* A solid band in the page's colour behind the buttons and tabs, ending
+          at the tab row — a fade running on past it read as a smudge once
+          docked. A tinted ground (PRO) has only its tint, below. */}
+      {/* On the light theme see-through (80%), so the page shows under it. */}
+      {tint ? null : <View style={[StyleSheet.absoluteFill, { backgroundColor: p.name === 'light' ? withAlpha(p.page, 0.8) : p.page }]} />}
       {/* A screen's backdrop (PRO's photos) over the ground, masked by the
           ground's own fade: where the ground hides the copy behind the page,
           this one shows in its place, so the two add up to one image with no

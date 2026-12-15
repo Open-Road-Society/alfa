@@ -352,7 +352,8 @@ export default function GroupSectionScreen() {
       {/* Darkens under the status bar so the clock and indicators stay legible
           over a bright cover. */}
       <LinearGradient
-        colors={['rgba(0,0,0,0.5)', 'rgba(0,0,0,0)']}
+        // White on the light theme, as the other banners.
+        colors={pal.name === 'light' ? ['rgba(255,255,255,0.5)', 'rgba(255,255,255,0)'] : ['rgba(0,0,0,0.5)', 'rgba(0,0,0,0)']}
         style={styles.headerTopScrim}
         pointerEvents="none"
       />

@@ -51,7 +51,8 @@ import { resumeProVideoUploads } from '../../utils/proVideoUpload';
 import { colors } from '../../constants/colors';
 import type { AppStackParamList, FeedStackParamList } from '../../navigation/types';
 import { ss } from '../../styles/shared';
-import { GUTTER, COLOR_BLACK } from '../../constants/config';
+import { GUTTER, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
+import { usePalette } from 'gandini';
 import { recordFeedTab } from '../../utils/screenViews';
 import { readHomeTab, writeHomeTab } from '../../navigation/homeTabPersistence';
 import { SECTION_SUBS, type SectionSub } from '../../components/sections';
@@ -148,6 +149,8 @@ export default function FeedScreen() {
   // The header's back button lands here at the top — see useScrollTopOnBack.
   const scrollRef = useRef<FlatList<any>>(null);
   useScrollTopOnBack(scrollRef);
+  // PRO's header fade: black, or white on the light theme.
+  const lightTheme = usePalette().name === 'light';
   const navigation = useNavigation<NavProp>();
   const headerPad = useHeaderPad({ tabs: true });
   /** A section's panes sit lower: its options open in a row under the tabs. */
@@ -578,7 +581,7 @@ export default function FeedScreen() {
         clearGround={tab === 'photography'}
         // PRO: the header's fade in black, 70% at the top to nothing —
         // PRO's photos (behind the panes) show through it.
-        groundTint={isProTab(tab) ? COLOR_BLACK : undefined}
+        groundTint={isProTab(tab) ? (lightTheme ? COLOR_WHITE : COLOR_BLACK) : undefined}
         onSubTabPress={onSubTab}
         // Events' Add New, after its options rather than on the page.
         // Already home: the logo has nowhere to go, so it does what a pull
