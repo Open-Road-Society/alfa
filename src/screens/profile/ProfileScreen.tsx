@@ -167,6 +167,9 @@ const BADGE_PRO = colors.pro;
 const BADGE_MEMBER = colors.primaryAlt;
 
 
+/** The room over each section — and so all an empty one measures (see useSectionTabs). */
+const SECTION_GAP = 12;
+
 /** How many posts the "View all" pane pulls per page. */
 const POSTS_PAGE_SIZE = 12;
 
@@ -555,7 +558,24 @@ export default function ProfileScreen() {
    */
   const [coverH, setCoverH] = useState(0);
   const [pastCover, setPastCover] = useState(false);
-  const sectionTabs = useSectionTabs({ sections: split ? SPLIT_SECTIONS : PAGE_SECTIONS, scrollRef, headerPad });
+  // A tab only for a section with something in it — not one showing a
+  // skeleton, "No cars yet" or your own empty Lists invitation. The shelves
+  // that fetch for themselves (Pro videos, Listings) render nothing when
+  // empty, which leaves their wrapper's padding: `emptyHeight`.
+  const sectionTabs = useSectionTabs({
+    sections: split ? SPLIT_SECTIONS : PAGE_SECTIONS,
+    scrollRef,
+    headerPad,
+    has: {
+      activity: !!postsData?.entries?.length,
+      garage: !!carsData?.entries?.length,
+      polls: !!pollsData?.entries?.length,
+      routes: !!routesData?.entries?.length,
+      lists: !!listsData?.entries?.length,
+      events: attendedEvents.length > 0,
+    },
+    emptyHeight: SECTION_GAP,
+  });
 
   // The page's shape in grey while the person loads — the banner, the photo,
   // the name, the pills, a card — rather than a spinner in a void.
@@ -1592,7 +1612,7 @@ const styles = StyleSheet.create({
   profileMenuBtn: { borderWidth: 1.5, borderRadius: COMMON_RADIUS, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   tabsGap:    { height: 16 },
   // More room above each section's heading on the profile.
-  sectionGap: { paddingTop: 12 },
+  sectionGap: { paddingTop: SECTION_GAP },
   info:       { paddingHorizontal: PAGE_EDGE, paddingTop: 10, paddingBottom: 3 },
   name:       { fontSize: 19, fontFamily: FONT_INTER.semibold },
   // Bottom-left of the photo — the pro wheel owns the bottom-right. A true

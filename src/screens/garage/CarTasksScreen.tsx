@@ -4,8 +4,9 @@ import { Text } from '../../theme/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from '../../components/ui/AppImage';
 import { ArrowLeft, Plus } from 'lucide-react-native';
-import { useGetCarTasksQuery, useGetCarWithUserQuery, apiService } from '../../api/apiService';
+import { useGetCarWithUserQuery } from '../../api/apiService';
 import CarTaskList, { taskTally, type CarTaskListHandle } from '../../components/cars/CarTaskList';
+import { CAR_LISTS, type CarListKind } from '../../components/cars/carListKinds';
 import TaskProgressPie from '../../components/cars/TaskProgressPie';
 import { useAppDispatch } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
@@ -24,9 +25,14 @@ import { FONT_INTER } from '../../constants/fonts'
  *
  * The header is part of the page and scrolls away with it, on the app's own
  * ground rather than a bar of its own.
+ *
+ * Registered twice: as CarTasks, and as CarParts for the car's parts list —
+ * the same page, its list's words and data.
  */
 export default function CarTasksScreen({ route, navigation }: AppScreenProps<'CarTasks'>) {
   const { carId, carTitle } = route.params;
+  const kind: CarListKind = (route.name as string) === 'CarParts' ? 'part' : 'task';
+  const list = CAR_LISTS[kind];
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
@@ -35,7 +41,7 @@ export default function CarTasksScreen({ route, navigation }: AppScreenProps<'Ca
 
   const { data: car } = useGetCarWithUserQuery(carId);
   const carPhoto = carHeroUrl(car, 'thumb');
-  const { data: tasksData, refetch } = useGetCarTasksQuery(carId);
+  const { data: tasksData, refetch } = list.useList(carId);
   const { done, total } = taskTally(tasksData?.entries ?? []);
 
   // Pull to refresh. The list is a shared to-do — a co-owner can tick things
@@ -44,12 +50,12 @@ export default function CarTasksScreen({ route, navigation }: AppScreenProps<'Ca
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      dispatch(apiService.util.invalidateTags([{ type: 'CarTask', id: `${carId}-archived` }]));
+      dispatch(list.invalidateArchived(carId));
       await refetch();
     } finally {
       setRefreshing(false);
     }
-  }, [dispatch, refetch, carId]);
+  }, [dispatch, refetch, carId, list]);
 
   return (
     <View style={[ss.fill, { backgroundColor: colors.bg }]}>
@@ -81,11 +87,11 @@ export default function CarTasksScreen({ route, navigation }: AppScreenProps<'Ca
           {carPhoto ? (
             <Image source={{ uri: carPhoto }} style={styles.carPhoto} contentFit="cover" transition={150} accessibilityLabel={carTitle} />
           ) : null}
-          <Text style={[styles.topBarTitle, { color: colors.fg }]} numberOfLines={1}>Tasks</Text>
+          <Text style={[styles.topBarTitle, { color: colors.fg }]} numberOfLines={1}>{list.title}</Text>
           <View style={ss.fill} />
           {/* How much is done, as a pie, rather than "x open · y completed". */}
           {total > 0 && (
-            <View accessible accessibilityLabel={`${done} of ${total} tasks done`}>
+            <View accessible accessibilityLabel={kind === 'part' ? `${done} of ${total} parts bought` : `${done} of ${total} tasks done`}>
               <TaskProgressPie completed={done} total={total} size={30} color={colors.pro} solid />
             </View>
           )}
@@ -97,13 +103,13 @@ export default function CarTasksScreen({ route, navigation }: AppScreenProps<'Ca
             hitSlop={8}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Add task"
+            accessibilityLabel={`Add ${list.noun}`}
           >
             <Plus size={20} color={COLOR_BLACK} strokeWidth={3} />
           </TouchableOpacity>
         </View>
 
-        <CarTaskList ref={listRef} carId={carId} />
+        <CarTaskList ref={listRef} carId={carId} kind={kind} />
       </ScrollView>
     </View>
   );

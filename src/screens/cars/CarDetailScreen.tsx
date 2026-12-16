@@ -92,6 +92,9 @@ import { stripHtml } from '../../utils/text';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
+import { useGetCarPartsQuery } from '../../parts/api';
+import { useGetCarBuildSheetQuery } from '../../buildSheets/api';
+import { useBuildSheetFlows } from '../../buildSheets/useBuildSheetFlows';
 import { CAR_TYPES, CAR_CATEGORIES, CATEGORY_COLORS, MOD_TYPES } from '../../constants/carTypes';
 import type { AppStackParamList, CarDetailAction } from '../../navigation/types';
 import type { CarGalleryAlbum, CarJournalEntry, GalleryItem, GarageCar, Mod, Post, Group } from '../../types/api';
@@ -636,8 +639,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const bannerH = usePageBannerHeight();
   const bannerOverlap = usePageBannerOverlap();
   const [pastBanner, setPastBanner] = useState(false);
-  // Info is a phone's alone: a tablet keeps it in the left column.
-  const sectionTabs = useSectionTabs({ sections: phoneLayout ? CAR_SECTIONS : CAR_SECTIONS.filter((x) => x.key !== 'info'), scrollRef: scrollRef as any, headerPad });
   const splitLeft = wideLayout
     ? Math.round(Math.min(SPLIT_LEFT_MAX, Math.max(SPLIT_LEFT_MIN, layoutW * SPLIT_LEFT_SHARE)))
     : Math.round(layoutW * 0.3);
@@ -745,6 +746,15 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const taskTotal = tasks.length;
   const tasksDone = tasks.filter((t) => t.completed).length;
   const tasksOpen = taskTotal - tasksDone;
+  // The parts list's count and pie, as the tasks' — how many still to buy.
+  const { data: partsData } = useGetCarPartsQuery(carId, { skip: !car || !isPro });
+  const parts = partsData?.entries ?? [];
+  const partsDone = parts.filter((t) => t.completed).length;
+  const partsOpen = parts.length - partsDone;
+  // The car's build sheet — anyone signed in can read it; the owners make it.
+  const { data: sheetData } = useGetCarBuildSheetQuery(carId, { skip: !car || !userInfo });
+  const buildSheet = sheetData?.entry ?? null;
+  const sheetFlows = useBuildSheetFlows();
 
   /**
    * The latest few records, mods and albums, for the shelves on the page —
@@ -849,6 +859,21 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     { skip: !car },
   );
   const carRoutes = carRoutesData?.entries ?? [];
+  // Info is a phone's alone: a tablet keeps it in the left column. Down here,
+  // after the shelves' queries, so a tab can go by what each holds: an
+  // owner's empty shelf still draws its heading and Add, which isn't content.
+  const sectionTabs = useSectionTabs({
+    sections: phoneLayout ? CAR_SECTIONS : CAR_SECTIONS.filter((x) => x.key !== 'info'),
+    scrollRef: scrollRef as any,
+    headerPad,
+    has: {
+      journal: shelfJournal.length > 0,
+      records: !!(recordsAllData?.entries?.length || shelfPosts.length),
+      mods: shelfMods.length > 0,
+      galleries: shelfAlbums.length > 0,
+      routes: carRoutes.length > 0,
+    },
+  });
 
   // The car, and the three lists the page is made of. The mod and gallery
   // queries are skipped until the car loads, so they only join in once there
@@ -1801,7 +1826,15 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   // bookmark and report.
   // Your car: Tasks (a Pro member's), Add and the options, across the top of
   // the name, sharing the width — gandini's buttons, so the app's corners.
+  const sheetCar = {
+    carId,
+    carName: car?.title || [car?.year, car?.make, car?.model].filter(Boolean).join(' ') || 'Car',
+  };
+  // A Pro owner's lists — tasks, parts and the build sheet — on a row of
+  // their own above Add and Options; five across was too tight to read.
   const ownerControls = isOwnerOrCoOwner ? (
+    <View>
+    {isPro ? (
     <View style={styles.ownerRow}>
       {isPro ? (
         // The old pill's checkbox, count and pie, in a button's shape — the
@@ -1826,13 +1859,47 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           )}
         </TouchableOpacity>
       ) : null}
+      {/* The car's parts list — the same page as its tasks, drawing parts. */}
+      <TouchableOpacity
+        style={[styles.tasksBtn, { backgroundColor: brand }]}
+        onPress={() => appNav.navigate('CarParts', { carId, carTitle: sheetCar.carName })}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel={parts.length > 0 ? `Parts list, ${partsOpen} to buy` : 'Parts list'}
+      >
+        <Wrench size={16} color={COLOR_BLACK} strokeWidth={2.4} />
+        <Text style={styles.tasksBtnText}>Parts</Text>
+        {parts.length > 0 && (
+          <>
+            <Text style={styles.tasksBtnText}>{partsOpen}</Text>
+            <TaskProgressPie completed={partsDone} total={parts.length} size={14} color={COLOR_BLACK} solid />
+          </>
+        )}
+      </TouchableOpacity>
+      {/* The build sheet: opens it if there is one, starts one if not. */}
+      <TouchableOpacity
+        style={[styles.tasksBtn, { backgroundColor: brand }]}
+        onPress={() => (buildSheet ? sheetFlows.view(sheetCar) : sheetFlows.edit(sheetCar))}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel={buildSheet ? 'Build sheet' : 'Create a build sheet'}
+      >
+        {buildSheet ? <FileText size={16} color={COLOR_BLACK} strokeWidth={2.4} /> : <Plus size={16} color={COLOR_BLACK} strokeWidth={2.8} />}
+        <Text style={styles.tasksBtnText}>Build sheet</Text>
+      </TouchableOpacity>
+    </View>
+    ) : null}
+    <View style={styles.ownerRow}>
       <GButton grow label="Add" icon="plus" size="sm" onPress={handleAddPress} />
       <GButton grow variant="outlined" label="Options" icon="settings" size="sm" onPress={handleMenuPress} />
+    </View>
     </View>
   ) : null;
   // Someone else's car: save it, or report it — at the end of the owners' row.
   const carControls = isOwnerOrCoOwner ? undefined : (
     <>
+      {/* Its build sheet, when it has one — any member can read it. */}
+      {buildSheet ? <GButton variant="outlined" size="sm" icon="file" label="Build sheet" onPress={() => sheetFlows.view(sheetCar)} /> : null}
       <RoundButton><CarBookmarkButton carId={carId} size={20} color={colors.grey} /></RoundButton>
       <RoundButton><ReportButton contentType="car" contentId={carId} size={18} /></RoundButton>
     </>
@@ -2680,6 +2747,8 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 
       {/* Archive, transfer or erase. Whichever it is, this car is no longer in
           the garage this screen was opened from, so it goes back. */}
+      {/* The build sheet's pane, form and share sheet. */}
+      {sheetFlows.panes}
       <CarDeleteOptionsModal
         visible={removeStep !== null}
         car={car}
@@ -2695,14 +2764,16 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 const SHOW_CAR_LISTS = false;
 
 /** The page's sections under the specs, in order — each a sub tab that scrolls to it. */
-const CAR_SECTIONS: { key: 'info' | 'journal' | 'records' | 'mods' | 'galleries' | 'related' | 'tagged' | 'proVideos' | 'routes' | 'lists'; label: string; pro?: boolean }[] = [
+const CAR_SECTIONS: { key: 'info' | 'journal' | 'records' | 'mods' | 'galleries' | 'related' | 'tagged' | 'proVideos' | 'routes' | 'lists'; label: string; pro?: boolean; minor?: boolean }[] = [
   // The owners, description and specs — first, as the profile's. A phone's only.
   { key: 'info',      label: 'Info' },
   { key: 'journal',   label: 'Journal' },
   { key: 'records',   label: 'Records' },
   { key: 'mods',      label: 'Mods' },
   { key: 'galleries', label: 'Galleries' },
-  { key: 'related',   label: 'More' },
+  // Other cars like it: a way off the page, not the car's own — a tab when
+  // the page has them, but not one of the sections that earn the page tabs.
+  { key: 'related',   label: 'More', minor: true },
   { key: 'tagged',    label: 'Tagged' },
   // Pro red with the wheel; only there when Pro videos are tagged with the car.
   { key: 'proVideos', label: 'Pro videos', pro: true },

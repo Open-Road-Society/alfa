@@ -162,6 +162,8 @@ export type AppStackParamList = {
   /** A journal entry for a car — a new one, or `entryId` to edit. Owner only. */
   JournalCreate: { carId: string; carTitle?: string; entryId?: string };
   CarTasks: { carId: string; carTitle?: string };
+  /** A car's parts list — CarTasksScreen, drawing parts. */
+  CarParts: { carId: string; carTitle?: string };
   Notifications: undefined;
   Messages: undefined;
   MessageThread: { threadId: string; recipientId?: string; subject?: string };

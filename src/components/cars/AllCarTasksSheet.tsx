@@ -13,7 +13,8 @@ import Spinner from '../ui/Spinner';
 import TaskProgressPie from './TaskProgressPie';
 import { usePosterRatio } from '../../hooks/usePosterRatio';
 import CarTaskList, { taskTally } from './CarTaskList';
-import { apiService, useGetUserGarageQuery, useGetCarTasksQuery } from '../../api/apiService';
+import { useGetUserGarageQuery } from '../../api/apiService';
+import { CAR_LISTS, type CarListKind } from './carListKinds';
 import { useAppDispatch, useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
 import { carHeroUrl } from '../../utils/image';
@@ -65,18 +66,19 @@ const STEP_EASE = OPEN_EASE;
  * the counts stay in step with ticks made anywhere, and opening a car in the
  * pane finds its tasks already there.
  */
-export function useAllCarTasksTally(enabled = true) {
+export function useAllCarTasksTally(enabled = true, kind: CarListKind = 'task') {
+  const list = CAR_LISTS[kind];
   const dispatch = useAppDispatch();
   const { data } = useGetUserGarageQuery(undefined, { skip: !enabled });
   const ids = (data?.entries ?? []).map((c) => c.internal_id);
   const key = ids.join(',');
   useEffect(() => {
     if (!enabled) return;
-    const subs = ids.map((id) => dispatch(apiService.endpoints.getCarTasks.initiate(id)));
-    return () => subs.forEach((s) => s.unsubscribe());
-  }, [enabled, key]); // eslint-disable-line react-hooks/exhaustive-deps
+    const subs = ids.map((id) => dispatch(list.initiate(id)));
+    return () => subs.forEach((s: any) => s.unsubscribe());
+  }, [enabled, key, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   return useAppSelector((state) => {
-    const all = ids.flatMap((id) => apiService.endpoints.getCarTasks.select(id)(state).data?.entries ?? []);
+    const all = ids.flatMap((id) => list.select(id)(state).data?.entries ?? []);
     return taskTally(all);
   }, (a, b) => a.done === b.done && a.total === b.total);
 }
@@ -87,8 +89,10 @@ export function useAllCarTasksTally(enabled = true) {
  * is done — that opens onto the same list the car's tasks screen shows
  * (CarTaskList), menus and all. No title: the menu pill that opens it said
  * what it is.
+ *
+ * `kind="part"`: the same pane for every car's parts list (My Parts Lists).
  */
-export default function AllCarTasksSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export default function AllCarTasksSheet({ visible, onClose, kind = 'task' }: { visible: boolean; onClose: () => void; kind?: CarListKind }) {
   const { data, isLoading } = useGetUserGarageQuery(undefined, { skip: !visible });
   const cars = data?.entries ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
@@ -110,10 +114,10 @@ export default function AllCarTasksSheet({ visible, onClose }: { visible: boolea
         {isLoading ? (
           <Spinner />
         ) : cars.length === 0 ? (
-          <EmptyState title="No cars yet" message="Add a car to your garage to keep its tasks." />
+          <EmptyState title="No cars yet" message={`Add a car to your garage to keep its ${kind === 'part' ? 'parts list' : 'tasks'}.`} />
         ) : (
           cars.map((car) => (
-            <CarTasksAccordion key={car.internal_id} car={car} open={openId === car.internal_id} onToggle={() => toggle(car.internal_id)} />
+            <CarTasksAccordion key={car.internal_id} car={car} kind={kind} open={openId === car.internal_id} onToggle={() => toggle(car.internal_id)} />
           ))
         )}
       </PaneScroll>
@@ -122,11 +126,11 @@ export default function AllCarTasksSheet({ visible, onClose }: { visible: boolea
 }
 
 /** One car: the header that opens it, and its tasks once it's open. */
-function CarTasksAccordion({ car, open, onToggle }: { car: GarageCar; open: boolean; onToggle: () => void }) {
+function CarTasksAccordion({ car, kind, open, onToggle }: { car: GarageCar; kind: CarListKind; open: boolean; onToggle: () => void }) {
   const colors = useColors();
   /** A car's row is `sunk` — black on dark, well under the pane — so the sections' cards inside it stand out (CarTaskList). */
   const p = usePalette();
-  const { data } = useGetCarTasksQuery(car.internal_id);
+  const { data } = CAR_LISTS[kind].useList(car.internal_id);
   const { done, open: left, total } = taskTally(data?.entries ?? []);
   const photo = carHeroUrl(car, 'thumb');
   const name = car.title || [car.year, car.make, car.model].filter(Boolean).join(' ') || 'Car';
@@ -203,7 +207,7 @@ function CarTasksAccordion({ car, open, onToggle }: { car: GarageCar; open: bool
           themselves off the card's edges. */}
       {open && (
         <Reanimated.View exiting={HOLD_UNTIL_CLOSED} style={styles.list}>
-          <CarTaskList carId={car.internal_id} />
+          <CarTaskList carId={car.internal_id} kind={kind} />
         </Reanimated.View>
       )}
     </Reanimated.View>

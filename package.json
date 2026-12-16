@@ -1,6 +1,6 @@
 {
   "name": "alfa",
-  "version": "2.25",
+  "version": "2.26",
   "main": "index.ts",
   "scripts": {
     "dev": "node scripts/dev.js",
@@ -33,6 +33,7 @@
     "expo-constants": "~57.0.19",
     "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.4",
+    "expo-glass-effect": "~57.0.5",
     "expo-haptics": "~57.0.3",
     "expo-image": "~57.0.5",
     "expo-image-manipulator": "~57.0.19",

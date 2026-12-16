@@ -15,3 +15,17 @@ export function selectionHaptic(): void {
 export function openHaptic(): void {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
+
+/**
+ * A task ticked off or back on — every task list's box, so the pane and the
+ * full list feel the same. Done lands with a firm tap and then the success
+ * buzz as the box ticks; undone is a light tap.
+ */
+export function taskToggleHaptic(completing: boolean): void {
+  if (completing) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}), 110);
+  } else {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  }
+}

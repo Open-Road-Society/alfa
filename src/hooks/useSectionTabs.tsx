@@ -12,6 +12,12 @@ import { GUTTER } from '../constants/config';
 const BAR_H = TABS_HEIGHT.md;
 /** The row's room above its tabs, in the page. */
 const ROW_PAD_TOP = 14;
+/**
+ * Fewest sections with something in them before the page gets tabs at all.
+ * Two (a profile's Info and Garage, a car's Info and Records) is a page you
+ * can see the whole of — a tab row over it is chrome for nothing.
+ */
+const MIN_SECTIONS = 3;
 
 /**
  * A long page's sections as sub tabs — the profile's, a car's.
@@ -25,11 +31,20 @@ const ROW_PAD_TOP = 14;
  * scroll view's, with `scrollEventThrottle={16}`.
  *
  * `headerPad` is the floating header's height (useHeaderPad), tabs and all.
+ *
+ * Height alone can't always tell an empty section: a wrapper's padding, an
+ * empty state ("No cars yet"), an owner's Add prompt or a loading skeleton all
+ * take room. `has` says outright, where the page knows: `false` is no tab,
+ * whatever it measures. A `minor` section (a car's "More": ways off the page,
+ * not its content) gets a tab but doesn't count toward MIN_SECTIONS.
+ * `emptyHeight` is what a wrapper measures with nothing in it.
  */
-export function useSectionTabs<K extends string>({ sections, scrollRef, headerPad }: {
-  sections: { key: K; label: string; pro?: boolean }[];
+export function useSectionTabs<K extends string>({ sections, scrollRef, headerPad, has, emptyHeight = 0 }: {
+  sections: { key: K; label: string; pro?: boolean; minor?: boolean }[];
   scrollRef: React.RefObject<ScrollView | null>;
   headerPad: number;
+  has?: Partial<Record<K, boolean>>;
+  emptyHeight?: number;
 }) {
   const insets = useSafeAreaInsets();
   const [layout, setLayout] = useState<Partial<Record<K, { y: number; h: number }>>>({});
@@ -57,7 +72,8 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
     setLayout((prev) => (prev[key]?.y === y && prev[key]?.h === height ? prev : { ...prev, [key]: { y, h: height } }));
   };
 
-  const tabs = sections.filter((sec) => (layout[sec.key]?.h ?? 0) > 0);
+  const tabs = sections.filter((sec) => has?.[sec.key] !== false && (layout[sec.key]?.h ?? 0) > emptyHeight);
+  const enough = tabs.filter((sec) => !sec.minor).length >= MIN_SECTIONS;
   const value = active ?? tabs[0]?.key;
 
   const jumpTo = (key: K) => {
@@ -88,7 +104,7 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
     if (current && current !== active) setActive(current);
   };
 
-  const tabsEl = tabs.length > 1 && value ? (
+  const tabsEl = enough && value ? (
     // Edge to edge, the first tab in by the header's own margin (inside the
     // scroll), so it lines up with the buttons above it.
     <View>

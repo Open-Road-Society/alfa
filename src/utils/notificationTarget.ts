@@ -41,7 +41,8 @@ export type NavTarget = { name: keyof AppStackParamList; params: any };
  */
 
 /** Things that live on a car. Reaching them means knowing the car, not the item. */
-const CAR_CHILD = new Set(['mod', 'cargallery', 'eventgallery', 'projectaddon']);
+// A build sheet opens on its car's page, where its Build sheet button is (metadata.car_id).
+const CAR_CHILD = new Set(['mod', 'cargallery', 'eventgallery', 'projectaddon', 'buildsheet']);
 
 /** Group content, by the section of the group it belongs to. */
 const GROUP_SECTION: Record<string, keyof AppStackParamList> = {

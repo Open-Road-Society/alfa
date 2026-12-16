@@ -89,18 +89,24 @@ export const APP_HEADER = 'x-ors-app';
  * - `thumb`  (240): avatars, chips, anything under ~80pt.
  * - `small`  (540): grid tiles, shelf and strip cards, up to ~half the screen.
  * - `medium` (1200): full-width — feed photos, banners, posters.
+ * - `zoom`  (3840): a photo drawn under a scale transform — a Car Spotter
+ *   puzzle. expo-image has to decode these without downscaling (or the zoom
+ *   magnifies a screen-sized copy), so an uncapped original — up to 8192px
+ *   from horacio, ~180MB as a bitmap — froze and then crashed the app. 3840
+ *   is a 3x phone's width at the default 3.5x zoom.
  * - `full`: the original, untouched (still served and cached by the CDN). For
- *   anything zoomed into: the lightbox, a Car Spotter puzzle.
+ *   the lightbox, which expo-image downscales to the screen itself.
  *
  * Never upscaled: most uploads are 900px wide, and `medium` leaves those at
  * 900 and only re-encodes them as WebP.
  */
-export type ImageSize = 'thumb' | 'small' | 'medium' | 'full';
+export type ImageSize = 'thumb' | 'small' | 'medium' | 'zoom' | 'full';
 
 const IMAGE_WIDTHS: Record<Exclude<ImageSize, 'full'>, number> = {
   thumb: 240,
   small: 540,
   medium: 1200,
+  zoom: 3840,
 };
 
 /**

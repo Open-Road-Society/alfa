@@ -5,17 +5,9 @@ import { Text } from '../../theme/Text';
 import Reanimated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Trash2, Archive, Settings } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
-import {
-  useGetCarTasksQuery,
-  useGetArchivedCarTasksQuery,
-  useCreateCarTaskMutation,
-  useUpdateCarTaskMutation,
-  useToggleCarTaskMutation,
-  useDeleteCarTaskMutation,
-  useUpdateCarTaskPositionsMutation,
-} from '../../api/apiService';
-import { TaskCard, TaskForm, TaskRow as GTaskRow, TASK_CATEGORIES, taskCategoryLabel, taskCategoryOrder, taskPriorityRank, usePalette } from 'gandini';
+import { taskToggleHaptic } from '../../utils/haptics';
+import { TaskCard, TaskForm, TaskRow as GTaskRow, TASK_CATEGORIES, taskCategoryLabel, taskCategoryOrder, taskPriorityRank, formatPartPrice, usePalette } from 'gandini';
+import { CAR_LISTS, type CarListKind, type CarListEntry } from './carListKinds';
 import type { TaskPriority } from 'gandini';
 import EmptyState from '../ui/EmptyState';
 import Spinner from '../ui/Spinner';
@@ -24,7 +16,8 @@ import SummaryModal, { type SummaryOrigin } from '../ui/SummaryModal';
 import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
-import type { CarTask } from '../../types/api';
+/** A task, or a part (a task with a price) — the list draws both. */
+type CarTask = CarListEntry;
 
 // The list's priorities, sections and their colours are gandini's (tokens/tasks), shared with murray.
 type Priority = TaskPriority;
@@ -86,6 +79,9 @@ export function taskTally(tasks: CarTask[]) {
 }
 
 
+/** What the form saves — a part's price as typed (the server parses it). */
+type ListFormValues = { title: string; body: string; link: string; priority: Priority | null; category: string; price?: string };
+
 // ── Task Dialog ───────────────────────────────────────────────────────────────
 /**
  * Adding *or* editing a task, in a summary panel grown from the + that opened
@@ -106,13 +102,16 @@ function TaskDialog({
   initial,
   initialCategory = 'general',
   categories = [],
+  part = false,
 }: {
   visible: boolean;
+  /** A parts list's: the price field, and a part's words. */
+  part?: boolean;
   /** The + it grew out of. */
   origin?: SummaryOrigin | null;
   onClose: () => void;
   /** Resolves true once it's saved — the dialog then clears for the next one (Save and add another). */
-  onSave: (data: { title: string; body: string; link: string; priority: Priority | null; category: string }, another?: boolean) => Promise<boolean> | void;
+  onSave: (data: ListFormValues, another?: boolean) => Promise<boolean> | void;
   saving: boolean;
   /** The task being edited. Absent means this is a new one. */
   initial?: Partial<CarTask>;
@@ -127,6 +126,7 @@ function TaskDialog({
     title: initial.title ?? '',
     body: initial.body ?? '',
     link: initial.link ?? '',
+    price: initial.price != null ? String(initial.price) : '',
     priority: (initial.priority as Priority) ?? null,
     category: initial.category ?? undefined,
   } : null), [initial]);
@@ -138,6 +138,7 @@ function TaskDialog({
         initial={seed}
         initialCategory={initialCategory}
         categories={categories}
+        part={part}
         saving={saving}
         onSave={(v, another) => onSave(v, another)}
         onCancel={onClose}
@@ -161,8 +162,11 @@ function TaskRow({
   onOptions,
   isFirst,
   isLast,
+  part = false,
 }: {
   task: CarTask;
+  /** A part: its price after the title, and its link as a View → button on the row. */
+  part?: boolean;
   onToggle: () => void;
   /** The task's options — edit, archive, delete. */
   onOptions: () => void;
@@ -197,14 +201,7 @@ function TaskRow({
   const handleToggle = () => {
     const completing = !task.completed;
 
-    // Completing lands with a firm tap, then the success buzz as the box
-    // ticks; unticking gets a light tap.
-    if (completing) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-      setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}), 110);
-    } else {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    }
+    taskToggleHaptic(completing);
 
     checkScale.setValue(1);
     Animated.sequence([
@@ -236,7 +233,7 @@ function TaskRow({
       onPress={openOptions}
       activeOpacity={0.8}
       accessibilityRole="button"
-      accessibilityLabel={`Options for ${task.title ?? 'task'}`}
+      accessibilityLabel={`Options for ${task.title ?? (part ? 'part' : 'task')}`}
     >
       <Settings size={18} color={colors.fg} />
     </TouchableOpacity>
@@ -260,6 +257,8 @@ function TaskRow({
           done={!!task.completed}
           priority={priority ?? null}
           link={!!task.link}
+          price={part ? formatPartPrice(task.price) : null}
+          viewLink={part}
           body={task.body}
           photo={photo}
           expanded={expanded}
@@ -297,7 +296,11 @@ export type CarTaskListHandle = { openNewTask: (category?: string, origin?: Summ
  * Not a scroller of its own, so it sits in whatever holds it: the car's tasks
  * screen, or a car's accordion in the all-cars pane (AllCarTasksSheet).
  */
-const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function CarTaskList({ carId }, ref) {
+const CarTaskList = forwardRef<CarTaskListHandle, { carId: string; kind?: CarListKind }>(function CarTaskList({ carId, kind = 'task' }, ref) {
+  // Fixed for the list's life, so the hooks below are always the same ones.
+  const list = CAR_LISTS[kind];
+  const isPart = kind === 'part';
+  const { noun, Noun } = list;
   const colors = useColors();
   const p = usePalette();
   const [showArchived, setShowArchived] = useState(false);
@@ -331,21 +334,20 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
 
   useImperativeHandle(ref, () => ({ openNewTask }));
 
-  const { data: tasksData, isLoading } = useGetCarTasksQuery(carId);
+  const { data: tasksData, isLoading } = list.useList(carId);
   const tasks = tasksData?.entries ?? [];
-  const { data: archivedData, refetch: refetchArchived } = useGetArchivedCarTasksQuery(carId, { skip: !showArchived });
+  const { data: archivedData, refetch: refetchArchived } = list.useArchived(carId, { skip: !showArchived });
   const archived = archivedData?.entries ?? [];
 
-  const [createTask, { isLoading: creating }] = useCreateCarTaskMutation();
-  const [updateTask, { isLoading: updating }] = useUpdateCarTaskMutation();
-  const [toggleTask] = useToggleCarTaskMutation();
-  const [deleteTask] = useDeleteCarTaskMutation();
-  const [updatePositions] = useUpdateCarTaskPositionsMutation();
+  const [createTask, { isLoading: creating }] = list.useCreate();
+  const [updateTask, { isLoading: updating }] = list.useUpdate();
+  const [toggleTask] = list.useToggle();
+  const removeEntry = list.useRemove();
 
   const done = tasks.filter((t) => t.completed);
   const sections = buildSections(tasks);
 
-  const handleSave = async (data: { title: string; body: string; link: string; priority: Priority | null; category: string }, another = false) => {
+  const handleSave = async (data: ListFormValues, another = false) => {
     try {
       if (editingTask?.internal_id) {
         await updateTask({ ...editingTask, ...data }).unwrap();
@@ -358,7 +360,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
     } catch {
       // Leave the dialog open with its text intact so nothing typed is lost.
       Alert.alert(
-        editingTask ? 'Could not save task' : 'Could not add task',
+        editingTask ? `Could not save ${noun}` : `Could not add ${noun}`,
         'Please try again.',
       );
       return false;
@@ -378,21 +380,21 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
 
   // Confirmed rather than immediate — the options sit an inch apart.
   const confirmDelete = (task: CarTask) => Alert.alert(
-    'Delete task?',
-    `"${task.title ?? 'This task'}" will be removed. This can't be undone.`,
+    `Delete ${noun}?`,
+    `"${task.title ?? `This ${noun}`}" will be removed. This can't be undone.`,
     [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive',
-        onPress: () => deleteTask({ taskId: task.internal_id, car_id: carId }).unwrap()
-          .catch(() => Alert.alert('Could not delete task', 'Please try again.')),
+        onPress: () => removeEntry(task.internal_id, carId)
+          .catch(() => Alert.alert(`Could not delete ${noun}`, 'Please try again.')),
       },
     ],
   );
 
   const setArchived = (task: CarTask, on: boolean) => updateTask({ ...task, status: on ? 'archived' : '' }).unwrap()
     .then(() => { if (showArchived) refetchArchived(); })
-    .catch(() => Alert.alert(on ? 'Could not archive task' : 'Could not restore task', 'Please try again.'));
+    .catch(() => Alert.alert(on ? `Could not archive ${noun}` : `Could not restore ${noun}`, 'Please try again.'));
 
   // ── Section options ──
   /** Archives tasks — kept, under Archived, just out of the section. */
@@ -401,7 +403,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
       .then(() => { if (showArchived) refetchArchived(); })
       .catch(() => Alert.alert(failed, 'Please try again.'));
   const archiveCompleted = (category: string) =>
-    archiveAll(done.filter((t) => categoryOf(t) === category), 'Could not archive completed tasks');
+    archiveAll(done.filter((t) => categoryOf(t) === category), `Could not archive completed ${noun}s`);
   /**
    * Removing a section hides it, not its work: every task in it is archived,
    * so nothing is lost and each can be restored from Archived.
@@ -410,7 +412,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
     const gone = tasks.filter((t) => categoryOf(t) === category);
     Alert.alert(
       `Remove ${CAT_LABEL(category)}?`,
-      `Its ${gone.length} ${gone.length === 1 ? 'task' : 'tasks'} will move to Archived.`,
+      `Its ${gone.length} ${gone.length === 1 ? noun : `${noun}s`} will move to Archived.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove', style: 'destructive', onPress: () => archiveAll(gone, 'Could not remove section') },
@@ -428,7 +430,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
     <View style={styles.list}>
       {sections.length === 0 && (
         // The sections' + is the way to add one, and there are none yet.
-      <EmptyState title="No tasks" message="Add your first task to get started." actionLabel="Add Task" onAction={() => openNewTask()} />
+      <EmptyState title={list.empty.title} message={list.empty.message} actionLabel={`Add ${Noun}`} onAction={() => openNewTask()} />
       )}
 
       {sections.map((section) => (
@@ -450,6 +452,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
               onOptions={() => setOptionsTask(task)}
               isFirst={i === 0}
               isLast={i === section.tasks.length - 1}
+              part={isPart}
             />
           ))}
           </TaskCard>
@@ -472,6 +475,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
             onOptions={() => setOptionsTask(task)}
             isFirst={i === 0}
             isLast={i === archived.length - 1}
+            part={isPart}
           />
         ))}
         </TaskCard>
@@ -486,12 +490,15 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
         // option that does nothing.
         showCancel={false}
         options={optionsTask ? [
-          { label: 'Edit Task', onPress: () => handleEdit(optionsTask) },
-          { label: optionsTask.completed ? 'Mark as Not Done' : 'Mark as Done', onPress: () => handleToggle(optionsTask) },
+          { label: `Edit ${Noun}`, onPress: () => handleEdit(optionsTask) },
+          // A part is done when it's bought.
+          isPart
+            ? { label: optionsTask.completed ? 'Mark as Not Bought' : 'Mark as Bought', onPress: () => handleToggle(optionsTask) }
+            : { label: optionsTask.completed ? 'Mark as Not Done' : 'Mark as Done', onPress: () => handleToggle(optionsTask) },
           optionsIsArchived
-            ? { label: 'Restore Task', Icon: Archive, onPress: () => setArchived(optionsTask, false) }
-            : { label: 'Archive Task', Icon: Archive, onPress: () => setArchived(optionsTask, true) },
-          { label: 'Delete Task', Icon: Trash2, destructive: true, onPress: () => confirmDelete(optionsTask) },
+            ? { label: `Restore ${Noun}`, Icon: Archive, onPress: () => setArchived(optionsTask, false) }
+            : { label: `Archive ${Noun}`, Icon: Archive, onPress: () => setArchived(optionsTask, true) },
+          { label: `Delete ${Noun}`, Icon: Trash2, destructive: true, onPress: () => confirmDelete(optionsTask) },
         ] : []}
       />
 
@@ -502,7 +509,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
         // No title — it opened from the section's own heading — and no Cancel.
         showCancel={false}
         options={sectionMenu ? [
-          ...(sectionDone > 0 ? [{ label: 'Archive Completed Tasks', Icon: Archive, onPress: () => archiveCompleted(sectionMenu) }] : []),
+          ...(sectionDone > 0 ? [{ label: isPart ? 'Archive Bought Parts' : 'Archive Completed Tasks', Icon: Archive, onPress: () => archiveCompleted(sectionMenu) }] : []),
           { label: 'Remove Section', Icon: Trash2, destructive: true, onPress: () => removeSection(sectionMenu) },
         ] : []}
       />
@@ -516,6 +523,7 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string }>(function Ca
         initial={editingTask}
         initialCategory={newTaskCategory}
         categories={sectionKeys(tasks)}
+        part={isPart}
       />
     </View>
   );

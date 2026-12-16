@@ -25,6 +25,64 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '2.26': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Parts lists',
+        items: [
+          "Pro: every car has a parts list, from its page or My Parts Lists in the menu.",
+          "Each part can have a price and a link — tap View → to open where to buy it.",
+          "Tick a part off once it's bought.",
+        ],
+      },
+      {
+        title: 'Build sheets',
+        items: [
+          "Pro: give each car a build sheet — what's been done to it, section by section.",
+          "Make and edit it from the car's page or Build Sheets in the menu. Co-owners can too.",
+          "Any member can read it, and email it to themselves as a PDF.",
+          "Share it with a member or a group. Groups have a new Build Sheets tab.",
+        ],
+      },
+      {
+        title: 'Tasks',
+        items: [
+          "Ticking a task in the tasks pane gives haptic feedback.",
+          "Add your own sections to tasks, parts lists and build sheets.",
+        ],
+      },
+      {
+        title: 'Look and feel',
+        items: [
+          "On iOS, the bottom bar is liquid glass.",
+          "Slimmer header tabs with lighter type, and a little more room at the page edges.",
+          "Bigger faces on car, mod and gallery cards in the feed.",
+          "On a post you've liked, the ⋯ to unlike sits ahead of the icons.",
+        ],
+      },
+      {
+        title: 'Daily Games',
+        items: [
+          "Fixed a crash when opening Guess the Car with a large photo.",
+        ],
+      },
+      {
+        title: 'Profiles and cars',
+        items: [
+          "Section tabs only show sections that have something in them.",
+          "Pages with fewer than three sections have no tabs.",
+        ],
+      },
+      {
+        title: 'Photos',
+        items: [
+          "Pinch to zoom on journal, mod and gallery cards on car pages.",
+          "Pinch to zoom on garage car cards.",
+        ],
+      },
+    ],
+  },
   '2.25': {
     date: 'December 2026',
     groups: [

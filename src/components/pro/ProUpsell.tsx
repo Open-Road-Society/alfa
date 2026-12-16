@@ -41,6 +41,8 @@ export const PRO_BENEFITS = [
   `Start up to ${GROUP_LIMIT_PRO} groups`,
   `Create up to ${ROUTE_LIMIT_PRO} driving routes`,
   'Task lists on every car',
+  'Parts lists for every car — prices and where to buy',
+  'Build sheets — share your car\'s spec, or email it as a PDF',
   `${PHOTO_SPOT_LIMIT_PRO} photography pins`,
   'Lists on your profile and your cars',
   'Daily games',

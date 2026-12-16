@@ -8,6 +8,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useGetCarTasksQuery, useToggleCarTaskMutation } from '../../api/apiService';
 import { usePalette } from 'gandini';
+import { taskToggleHaptic } from '../../utils/haptics';
 import { useColors } from '../../hooks/useColors';
 import SharedModal, { PANE_GUTTER } from '../ui/SharedModal';
 import type { AppStackParamList } from '../../navigation/types';
@@ -70,7 +71,10 @@ export default function TasksSheet({ carId, carTitle, visible, onClose }: TasksS
           renderItem={({ item }) => (
             <TouchableOpacity
               style={[styles.row, { borderBottomColor: p.line }]}
-              onPress={() => toggleTask({ internal_id: item.internal_id, car_id: carId })}
+              onPress={() => {
+                taskToggleHaptic(!item.completed);
+                toggleTask({ internal_id: item.internal_id, car_id: carId });
+              }}
               activeOpacity={0.7}
             >
               <View style={[

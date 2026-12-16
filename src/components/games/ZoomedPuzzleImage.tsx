@@ -19,7 +19,9 @@ import { clamp01, GAME_INSET } from './game';
  *
  * expo-image directly rather than ui/AppImage: the zoom needs the photo at
  * full resolution (no early resizing, no downscaling) or it magnifies a
- * screen-sized copy.
+ * screen-sized copy. "Full" is the CDN's `zoom` size, though, never the
+ * original: an 8192px original decoded whole is ~180MB, and opening the game
+ * on one froze the app and then crashed it.
  */
 export default function ZoomedPuzzleImage({
   image, focusX, focusY, scale, startScale, cut, duration = 600, style, blurRadius = 0, onReady,
@@ -79,9 +81,9 @@ export default function ZoomedPuzzleImage({
     transformOrigin: [`${originX.value.toFixed(2)}%`, `${originY.value.toFixed(2)}%`, 0],
     transform: [{ scale: s.value }],
   }));
-  // The CDN untouched; if it can't return the photo (a very large original
-  // is past its Lambda's response limit), the bucket's own copy, once.
-  const cdnUri = imageUrl(image, 'full') ?? undefined;
+  // The CDN at `zoom` width; if it can't return the photo, the bucket's own
+  // copy, once — and that one may be downscaled (see allowDownscaling).
+  const cdnUri = imageUrl(image, 'zoom') ?? undefined;
   const [direct, setDirect] = useState(false);
   useEffect(() => { setDirect(false); }, [cdnUri]);
   const uri = direct && image && !/^(https?|file):/.test(image) ? `${appConfig().S3_BASE_URL}/${image}` : cdnUri;
@@ -106,7 +108,9 @@ export default function ZoomedPuzzleImage({
           contentFit="cover"
           contentPosition="center"
           transition={cutting ? 0 : 150}
-          allowDownscaling={false}
+          // The bucket's original is uncapped: better a softer zoom than a
+          // bitmap big enough to take the app down.
+          allowDownscaling={direct}
           enforceEarlyResizing={false}
           blurRadius={blurRadius}
           onLoad={(e) => {

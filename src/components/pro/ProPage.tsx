@@ -40,6 +40,8 @@ const PRO_FEATURES = [
   'Create and watch PRO member videos',
   'Daily games',
   'Manage car to-dos',
+  'Parts lists for every car, with prices and links',
+  'Build sheets to share with members and groups, or save as a PDF',
   'Lists on your profile and your cars',
   'Automated diecast marketplace listings',
   'Yearly invite-only PRO rally',

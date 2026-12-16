@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useRoute, useIsFocused } from '@react-navigation/native';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import {
+import { FileText,
   ChevronLeft, ChevronRight, MessageSquare, MessageCircle, Newspaper,
   Car, Calendar, ShoppingBag, BookOpen, Plus, Check, X, UserPlus,
   Route as RouteIcon, Users, Pencil, LogOut,
@@ -38,6 +38,7 @@ import FollowButton from '../../components/social/FollowButton';
 import { useAppSelector } from '../../store/store';
 import UserByline from '../../components/members/UserByline';
 import { Tabs, SearchBar, TitleActions, useLayout, usePalette } from 'gandini';
+import GroupBuildSheets from '../../buildSheets/GroupBuildSheets';
 import AppHeader, { useHeaderPad, APP_HEADER_HEIGHT } from '../../components/ui/AppHeader';
 import { headerOffset, hideHeader, holdHeader, useHeaderScroll } from '../../hooks/useHeaderScroll';
 import CarGridItem from '../../components/cars/CarGridItem';
@@ -126,7 +127,7 @@ const DOCK_TITLE_H = 22;
 /** The back and cog squares on the banner. */
 const HEADER_BTN = 34;
 
-type TabKey = 'discussion' | 'posts' | 'news' | 'cars' | 'events' | 'routes' | 'market' | 'resources' | 'members';
+type TabKey = 'discussion' | 'posts' | 'news' | 'cars' | 'events' | 'routes' | 'market' | 'resources' | 'buildsheets' | 'members';
 
 const TABS: {
   key: TabKey;
@@ -145,6 +146,7 @@ const TABS: {
   // The group's own marketplace — GroupSectionScreen's market tab. Keyed to match.
   { key: 'market',     label: 'Marketplace', Icon: ShoppingBag,   blurb: 'Parts and cars members are selling.' },
   { key: 'resources',  label: 'Resources',   Icon: BookOpen,      blurb: 'Guides, links and references the group has collected.' },
+  { key: 'buildsheets', label: 'Build Sheets', Icon: FileText,     blurb: 'Build sheets members have shared with the group.' },
   { key: 'members',    label: 'Members',     Icon: Users,         blurb: "Who's in the group, its admins first." },
 ];
 
@@ -374,6 +376,8 @@ export default function GroupDetailScreen() {
     routes: routesFeed.refetch, market: () => undefined, cars: carsFeed.refetch,
     // The roster is refetched with the members below.
     members: () => undefined,
+    // The build sheets' list refetches on its own tag.
+    buildsheets: () => undefined,
   };
   const refreshControl = useRefreshControl(() =>
     Promise.all([refetchGroup(), refetchMembers(), refetchTab[tab]()]));
@@ -812,7 +816,7 @@ export default function GroupDetailScreen() {
           would go in it. */}
       {/* Cars and Market have no head: Cars is just the cars, and the
           market brings its own rows (For sale / Want ads, Add listing, the search). */}
-      {tab === 'cars' || tab === 'market' || tab === 'members' ? <View style={styles.carsTop} /> : (
+      {tab === 'cars' || tab === 'market' || tab === 'members' || tab === 'buildsheets' ? <View style={styles.carsTop} /> : (
       <View style={styles.tabIntro}>
         {/* A feed tab: a search in place of the blurb — the events and
             marketplace row, with + New where their filter sits. */}
@@ -873,7 +877,10 @@ export default function GroupDetailScreen() {
         </View>
       ) : null}
       {tabStackedUser}
-      {tab === 'members' ? (
+      {tab === 'buildsheets' ? (
+        // Its own list — the sheets shared here, each opening in a pane.
+        <GroupBuildSheets groupId={groupId} isMember={isMember} />
+      ) : tab === 'members' ? (
         // gandini member rows, admins first with an Admin pill.
         <>
           <View style={styles.memberSearch}>

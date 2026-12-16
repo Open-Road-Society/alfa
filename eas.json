@@ -12,7 +12,8 @@
         "EAS_SKIP_AUTO_FINGERPRINT": "1"
       },
       "ios": {
-        "simulator": true
+        "simulator": true,
+        "image": "latest"
       }
     },
     "preview": {
@@ -21,7 +22,8 @@
         "EAS_SKIP_AUTO_FINGERPRINT": "1"
       },
       "ios": {
-        "simulator": false
+        "simulator": false,
+        "image": "latest"
       },
       "android": {
         "buildType": "apk"
@@ -40,7 +42,8 @@
         "EAS_SKIP_AUTO_FINGERPRINT": "1"
       },
       "ios": {
-        "autoIncrement": true
+        "autoIncrement": true,
+        "image": "latest"
       },
       "android": {
         "autoIncrement": true

@@ -186,14 +186,15 @@ function ZoomedPuzzleImage({ carspot }: { carspot: PuzzleCrop }) {
         ]}
       >
         <Image
-          source={{ uri: imageUrl(carspot.image, 'full') ?? undefined }}
+          source={{ uri: imageUrl(carspot.image, 'zoom') ?? undefined }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           contentPosition="center"
           transition={150}
           // Full resolution: expo-image otherwise shrinks the picture to the
           // size of its view, and the zoom is a transform on top of that — it
-          // would be magnifying a thumbnail, not the photo.
+          // would be magnifying a thumbnail, not the photo. `zoom` rather
+          // than `full` caps that at 3840px (see ImageSize).
           allowDownscaling={false}
           enforceEarlyResizing={false}
           // Softened: the card says a game was played, not what the car was —

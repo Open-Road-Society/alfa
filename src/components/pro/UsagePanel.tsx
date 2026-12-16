@@ -108,7 +108,7 @@ export default function UsagePanel({
             <ProUpsell
               style={styles.getPro}
               title="No limits with Pro"
-              message={`A basic membership holds ${CAR_LIMIT_BASIC} garage cars, ${ROUTE_LIMIT_BASIC} route, ${PHOTO_SPOT_LIMIT_BASIC} photography pins, ${ALERT_LIMIT_BASIC} custom alert, ${EVENT_LIMIT_BASIC} event and 1 group, with ${POST_LIMIT_BASIC} posts a month. Pro raises them to ${CAR_LIMIT_PRO} cars, ${ROUTE_LIMIT_PRO} routes, ${PHOTO_SPOT_LIMIT_PRO} pins, ${EVENT_LIMIT_PRO} events and ${GROUP_LIMIT_PRO} groups, and ${POST_LIMIT_PRO} posts a month, and unlocks lists and car tasks.`}
+              message={`A basic membership holds ${CAR_LIMIT_BASIC} garage cars, ${ROUTE_LIMIT_BASIC} route, ${PHOTO_SPOT_LIMIT_BASIC} photography pins, ${ALERT_LIMIT_BASIC} custom alert, ${EVENT_LIMIT_BASIC} event and 1 group, with ${POST_LIMIT_BASIC} posts a month. Pro raises them to ${CAR_LIMIT_PRO} cars, ${ROUTE_LIMIT_PRO} routes, ${PHOTO_SPOT_LIMIT_PRO} pins, ${EVENT_LIMIT_PRO} events and ${GROUP_LIMIT_PRO} groups, and ${POST_LIMIT_PRO} posts a month, and unlocks lists, car tasks, parts lists and build sheets.`}
             />
           )}
         </View>

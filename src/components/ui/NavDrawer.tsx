@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { makeStyles, usePalette, type Palette } from 'gandini';
 import { withAlpha } from '../../theme/colors';
 import {
-  Car, Users, X, Calendar, ChevronRight, UserRound, Bell, BellRing, CalendarCheck, CheckSquare, Mail, Settings, Bookmark, Sparkles,
+  Car, Users, X, Calendar, ChevronRight, UserRound, Bell, BellRing, CalendarCheck, CheckSquare, Mail, Settings, Bookmark, Sparkles, Package, ClipboardList,
 
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -24,6 +24,7 @@ import MyEventsSheet from '../society/MyEventsSheet';
 import MyGroupsSheet, { useMyGroupsCount } from '../groups/MyGroupsSheet';
 import BookmarksSheet, { useBookmarkCount } from '../cars/BookmarksSheet';
 import AllCarTasksSheet, { useAllCarTasksTally } from '../cars/AllCarTasksSheet';
+import MyBuildSheetsSheet from '../../buildSheets/MyBuildSheetsSheet';
 import { openNotificationsPanel, BADGE_MAX } from './NotificationsBell';
 import { useEventSheet } from '../../providers/EventSheetProvider';
 import { colors } from '../../constants/colors';
@@ -290,6 +291,8 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
   const myEventsCount = myEventsData?.count ?? 0;
   const [myEventsOpen, setMyEventsOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(false);
+  const [buildSheetsOpen, setBuildSheetsOpen] = useState(false);
   const [myGroupsOpen, setMyGroupsOpen] = useState(false);
   const myGroupsCount = useMyGroupsCount();
   // The header's bookmarks pane, from here too — its tabs and its count.
@@ -297,6 +300,8 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
   const bookmarkCount = useBookmarkCount();
   // Every car's tasks, for the All Car Tasks pill — how many open, and the pie.
   const taskTotals = useAllCarTasksTally(isLoggedIn && isPro);
+  // And their parts lists — how many parts are still to buy.
+  const partTotals = useAllCarTasksTally(isLoggedIn && isPro, 'part');
   const [proOpen, setProOpen] = useState(false);
   /** Open when non-null; the origin is the row the panel grows out of. */
   const [invite, setInvite] = useState<{ origin: SummaryOrigin | null } | null>(null);
@@ -460,6 +465,12 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                 <MenuRow label="My Bookmarks" Icon={Bookmark} count={bookmarkCount} onPress={() => setBookmarksOpen(true)} />
                 {isPro && (
                   <MenuRow label="My Tasks" Icon={CheckSquare} count={taskTotals.open} onPress={() => setTasksOpen(true)} />
+                )}
+                {isPro && (
+                  <MenuRow label="My Parts Lists" Icon={Package} count={partTotals.open} onPress={() => setPartsOpen(true)} />
+                )}
+                {isPro && (
+                  <MenuRow label="Build Sheets" Icon={ClipboardList} onPress={() => setBuildSheetsOpen(true)} />
                 )}
                 {userInfo && (
                   <MenuRow label="Dashboard & Settings" Icon={Settings} onPress={() => setSettingsOpen(true)} />
@@ -689,6 +700,8 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
       />
 
       <AllCarTasksSheet visible={tasksOpen} onClose={() => setTasksOpen(false)} />
+      <AllCarTasksSheet kind="part" visible={partsOpen} onClose={() => setPartsOpen(false)} />
+      <MyBuildSheetsSheet visible={buildSheetsOpen} onClose={() => setBuildSheetsOpen(false)} />
 
       <MyGroupsSheet
         visible={myGroupsOpen}

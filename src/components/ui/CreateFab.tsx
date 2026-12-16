@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Platform, TouchableOpacity, Keyboard } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassView, isLiquidGlassAvailable, isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import { Plus } from 'lucide-react-native';
 import { usePalette, Avatar as GAvatar, COLOR_BLACK, COLOR_WHITE, COLOR_LIGHT_GREY, COLOR_GLOBAL_BG } from 'gandini';
 import { useColors } from '../../hooks/useColors';
@@ -37,6 +38,13 @@ const FADE_H = 110;
  */
 export const FAB_BOTTOM = Platform.OS === 'android' ? 8 : 0;
 const ANDROID = Platform.OS === 'android';
+/**
+ * iOS's liquid glass for the bar's ground, where the system has it (iOS 26
+ * on). Both checks: the first says the OS draws glass, the second that the
+ * API is really there — some iOS 26 betas shipped without it, and a
+ * GlassView there crashes. Elsewhere (Android, older iOS) the solid grey.
+ */
+const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 /** The bar's height — what sits beside or above it lines up with this. */
 export const FAB_BOX = BAR_H;
 /** In from the side, for what pins itself to a corner (the photo map's zoom). */
@@ -105,12 +113,19 @@ export default function CreateFab() {
         style={[styles.fade, { height: FADE_H + insets.bottom }]}
       />
       <View style={[styles.anchor, { bottom: insets.bottom + FAB_BOTTOM }]} pointerEvents="box-none">
-        <View style={[styles.bar, { shadowColor: p.shadow }]}>
-          {/* Solid, a grey a step up from the page: the page's own ground with
-              the light grey washed over it. */}
-          <View style={[styles.barGround, { backgroundColor: p.page }]} pointerEvents="none">
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? withAlpha(COLOR_LIGHT_GREY, 0.3) : withAlpha(p.ink, 0.12) }]} />
-          </View>
+        {/* Glass carries its own edge and depth, so no drop shadow under it. */}
+        <View style={[styles.bar, GLASS ? styles.barGlass : { shadowColor: p.shadow }]}>
+          {GLASS ? (
+            // iOS: the system's liquid glass, the page bending through it.
+            // Interactive, so it answers a press as the system's own bars do.
+            <GlassView style={styles.barGround} glassEffectStyle="regular" isInteractive pointerEvents="none" />
+          ) : (
+            // Solid, a grey a step up from the page: the page's own ground
+            // with the light grey washed over it.
+            <View style={[styles.barGround, { backgroundColor: p.page }]} pointerEvents="none">
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? withAlpha(COLOR_LIGHT_GREY, 0.3) : withAlpha(p.ink, 0.12) }]} />
+            </View>
+          )}
           <BarPill label={pro.label} strong lit={proLit} onPress={openPro} role="tab" circle="transparent" fill={brandPro} ink={COLOR_BLACK} snug={pro.key !== 'pro'}>
             {/* The app's own wheel; FREE PRO keeps its tree through December. */}
             {pro.key === 'pro'
@@ -198,6 +213,7 @@ const styles = StyleSheet.create({
     // Solid, so Android's elevation shadow draws cleanly round it.
     elevation: 8,
   },
+  barGlass: { shadowOpacity: 0, elevation: 0 },
   barGround: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: BAR_H / 2, overflow: 'hidden' },
   // A pill: the circle flush to its left end, then the name, inline.
   item: {

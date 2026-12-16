@@ -147,6 +147,9 @@ export function ShelfTile({ card: c, width, naturalRatio = false }: {
         shape={naturalRatio ? 'photo' : undefined}
         ratio={naturalRatio ? undefined : MEDIA_RATIO}
         onPress={c.onPress}
+        // A mod's, an album's, a journal entry's photo pinches for a closer
+        // look in place, as a post's do — a tap still opens it.
+        zoom
       />
     </View>
   );

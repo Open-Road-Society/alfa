@@ -374,6 +374,12 @@ export default function AppNavigator() {
         // Root-level screen with its own floating back button, so no native header.
         options={{ headerShown: false }}
       />
+      {/* The same screen, drawing the car's parts list. */}
+      <Stack.Screen
+        name="CarParts"
+        component={CarTasksScreen as any}
+        options={{ headerShown: false }}
+      />
       {/* In-stack car detail resolves to the tab stacks (Feed/Cars) so the bottom nav
           stays visible; this root entry is the fallback for root-modal contexts + deep links. */}
       <Stack.Screen
