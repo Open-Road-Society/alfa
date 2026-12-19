@@ -79,7 +79,6 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
     : scattered ? scatterZoom(puzzle.zoom, attempts)
     : zoomForAttempts(puzzle.zoom, attempts);
   const blur = !finished && mode === 'blur' ? blurForAttempts(attempts) : 0;
-  const startScale = scattered ? scatterZoom(puzzle.zoom, 0) : zoomForAttempts(puzzle.zoom, 0);
   const { height: screenHeight } = useLayout();
 
   return (
@@ -89,7 +88,6 @@ function PuzzleCard({ puzzle, play, mode, resetsAt, onReady }: {
         focusX={focus.x}
         focusY={focus.y}
         scale={scale}
-        startScale={startScale}
         cut={mode}
         blurRadius={blur}
         duration={finished ? 900 : scattered ? 250 : 600}

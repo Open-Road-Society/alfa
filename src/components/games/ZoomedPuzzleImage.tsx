@@ -11,8 +11,11 @@ import { clamp01, GAME_INSET } from './game';
  *
  * The photo always covers the window centred, which is what every game pulls
  * back out to when it's over. Zoom scales that about the spot where the focus
- * lands in it — so the close-up is on the focus and the zoom-out ends on the
- * centred photo without a jump, and the window never slides off the photo.
+ * lands in it, and only about that spot: each step out shows everything the
+ * last did and more around it, the focus staying put on screen, and scale 1
+ * is the centred photo whatever the origin. (The origin used to drift toward
+ * the middle as it pulled back, which with a focus near an edge slid the view
+ * off what had been showing: a pan toward the middle, not a zoom out.)
  *
  * `scale` animates: a wrong guess backs out a step, a finished game to the
  * whole photo. The first render takes it as-is — nothing zooms on arrival.
@@ -24,15 +27,13 @@ import { clamp01, GAME_INSET } from './game';
  * on one froze the app and then crashed it.
  */
 export default function ZoomedPuzzleImage({
-  image, focusX, focusY, scale, startScale, cut, duration = 600, style, blurRadius = 0, onReady,
+  image, focusX, focusY, scale, cut, duration = 600, style, blurRadius = 0, onReady,
 }: {
   image: string | null | undefined;
   focusX: number;
   focusY: number;
   /** Already clamped by the caller — 1 is the whole photo. */
   scale: number;
-  /** How far in the game started: each step out from it drifts toward the middle. */
-  startScale?: number;
   /** Changing this cuts straight to the new look — no zoom, no fade. */
   cut?: string;
   duration?: number;
@@ -49,10 +50,8 @@ export default function ZoomedPuzzleImage({
   /** Width over height, held within reason — no letterbox slivers. */
   const ratio = photo ? Math.min(2.5, Math.max(0.75, photo.w / photo.h)) : null;
   const focus = zoomOrigin(clamp01(focusX), clamp01(focusY), photo, box);
-  const start = startScale ?? scale;
-  const toFocus = start > 1 ? Math.min(1, Math.max(0, (scale - 1) / (start - 1))) : 1;
-  const ox = finiteOr(50 + (focus.x - 50) * toFocus, 50);
-  const oy = finiteOr(50 + (focus.y - 50) * toFocus, 50);
+  const ox = finiteOr(focus.x, 50);
+  const oy = finiteOr(focus.y, 50);
 
   const s = useSharedValue(scale);
   const originX = useSharedValue(ox);
