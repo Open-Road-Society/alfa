@@ -6,6 +6,7 @@ import { Text } from '../../../theme/Text';
 import EventFilters from '../../society/EventFilters';
 import EventSearchField from '../../society/EventSearchField';
 import FilterSummaryRow, { FilterChoiceRow, FilterDivider } from '../../ui/FilterSummaryRow';
+import { COMPACT_FILTER_HEIGHT } from '../../../filters/FilterSummaryRow';
 import { NO_ZIP_NOTE } from '../../ui/LocationFilterRow';
 import { useUnderTabsStyle } from '../../ui/headerTabsBox';
 import { useEventSheet } from '../../../providers/EventSheetProvider';
@@ -46,7 +47,11 @@ export default function EventsTools({ filter, range = true }: {
       <View style={isPhone ? styles.stack : styles.row} pointerEvents="box-none">
         <EventSearchField
           style={isPhone ? styles.searchAlone : styles.search}
-          fieldStyle={control}
+          // A phone: its own height, given. gandini's SearchField grows to fill
+          // its box — right across a row, but alone on a line in the list's
+          // scroll (sized by its content) that came to nothing, and the
+          // filters below slid up under the field.
+          fieldStyle={isPhone ? [control, styles.fieldAlone] : control}
           value={filter.query}
           onChangeText={filter.setQuery}
           onPick={(eventId) => openEventSheet({ eventId })}
@@ -145,6 +150,7 @@ const styles = StyleSheet.create({
   // matches drop down over them).
   stack: { gap: 8 },
   searchAlone: { zIndex: 2, elevation: 2 },
+  fieldAlone: { height: COMPACT_FILTER_HEIGHT },
   // At the right, under the search's end.
   filters: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'flex-end', gap: 8 },
   // A tablet: the filters stay in the search's row.

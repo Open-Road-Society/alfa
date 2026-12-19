@@ -44,7 +44,7 @@ import ProPage from '../../components/pro/ProPage';
 import ProHomeScreen from '../../components/sections/pro/ProHomeScreen';
 import ProBackdrop from '../../components/pro/ProBackdrop';
 import { freeProOpen, FREE_PRO_TAB } from '../../components/games/openDailyGames';
-import { FEED_TABS, PRO_TABS } from '../../navigation/homeTabs';
+import { FEED_TABS } from '../../navigation/homeTabs';
 import { setActiveHomeTab, clearActiveHomeTab } from '../../navigation/activeHomeTab';
 import { Text } from '../../theme/Text';
 import { FONT_INTER } from '../../constants/fonts';
@@ -55,7 +55,6 @@ import { ss } from '../../styles/shared';
 import { GUTTER, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
 import { usePalette } from 'gandini';
 import { recordFeedTab } from '../../utils/screenViews';
-import { readHomeTab, writeHomeTab } from '../../navigation/homeTabPersistence';
 import { SECTION_SUBS, type SectionSub } from '../../components/sections';
 import FindDetailModal from '../../components/marketplace/FindDetailModal';
 import FindDigestModal from '../../components/marketplace/FindDigestModal';
@@ -229,13 +228,8 @@ export default function FeedScreen() {
   const showFreePro = !isPro && freeProOpen();
   // PRO isn't in the header's row: it's in the bottom bar (BottomBar).
   const feedTabs = FEED_TABS;
-  // Where you were before a reload — a section, and its sub-screen; the feed if it's gone.
-  const [saved] = useState(() => {
-    const read = readHomeTab();
-    const v = read ? migrateHomeTab(read.tab, read.sub) : undefined;
-    return v && [...FEED_TABS, ...PRO_TABS].some((t) => t.key === v.tab) ? v : undefined;
-  });
-  const [tab, setTab] = useState<FeedTab>(() => (saved?.tab as FeedTab) ?? 'feed');
+  // Always opens on the feed — not where you were last time.
+  const [tab, setTab] = useState<FeedTab>('feed');
   // The section on screen, for the bottom bar's PRO — none while another screen is in front.
   const homeFocused = useIsFocused();
   useEffect(() => {
@@ -292,11 +286,9 @@ export default function FeedScreen() {
    * Inside a section, which of its sub-screens is showing (SECTION_SUBS) —
    * null for the section's own landing pane. Always null on the feed.
    */
-  const [sub, setSub] = useState<string | null>(() => (saved?.tab !== 'feed' ? saved?.sub ?? null : null));
+  const [sub, setSub] = useState<string | null>(null);
   /** Sub-screens opened so far, as "section:key" — mounted on first pick and kept, as the panes are. */
   const [mountedSubs, setMountedSubs] = useState<ReadonlySet<string>>(() => new Set<string>(sub ? [`${tab}:${sub}`] : []));
-  // Kept for the next reload.
-  useEffect(() => { writeHomeTab({ tab, sub }); }, [tab, sub]);
   const subRef = useRef(sub);
   subRef.current = sub;
   /** Whether a section's own landing pane is the one showing. */
@@ -560,9 +552,7 @@ export default function FeedScreen() {
     if (isProTab(asked) && route.params?.findId) setOpenFindId(route.params.findId);
     // The daily digest of them, as a list over PRO.
     if (isProTab(asked) && route.params?.digestId !== undefined) setOpenDigestId(route.params.digestId);
-    // Spent. Left in the params it would be saved with the navigation state
-    // (see navPersistence) and replayed on the next launch — a reload after
-    // the menu's Events would open on Events rather than on the feed.
+    // Spent: cleared, so it can't fire again when the screen re-renders.
     navigation.setParams({ tab: undefined, at: undefined, spotId: undefined, sub: undefined, findId: undefined, digestId: undefined } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.at]);

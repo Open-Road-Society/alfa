@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
-import { clearNavState } from '../../navigation/navPersistence';
 import { colors } from '../../constants/colors';
 import { COMMON_RADIUS, COLOR_WHITE } from '../../constants/config';
 import { usePalette } from 'gandini';
@@ -12,9 +11,9 @@ import { FONT_INTER } from '../../constants/fonts';
  *
  * Without one, a single screen that threw took the whole app down — in a
  * release build an uncaught render error closes the app outright. Caught here
- * instead, the member gets a screen that says so and a way back in. Where
- * they were is forgotten on the way (see navPersistence), so the way back in
- * starts on the feed rather than on the screen that just failed.
+ * instead, the member gets a screen that says so and a way back in, which
+ * starts on the feed (the app always opens there) rather than on the screen
+ * that just failed.
  */
 export default class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -33,7 +32,6 @@ export default class AppErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
-    clearNavState();
     console.error('AppErrorBoundary', error, info.componentStack);
     // The nearest few components it happened in, after the message.
     const where = (info.componentStack ?? '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 4).join(' ‹ ');

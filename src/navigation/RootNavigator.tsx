@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Platform, AppState } from 'react-native';
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { PALETTES, useThemeName } from 'gandini';
@@ -42,7 +42,6 @@ const NAV_THEMES = {
     },
   },
 };
-import { readNavState, writeNavState, clearNavState, confirmNavState } from './navPersistence';
 import { startScreenViews, recordScreen } from '../utils/screenViews';
 import { notificationTarget } from '../utils/notificationTarget';
 
@@ -98,17 +97,6 @@ const linking = {
     },
   },
 };
-
-/**
- * Whether the app was opened by a link to somewhere in particular.
- *
- * That link wins over wherever you were last. A launch URL that isn't one of
- * ours — a dev client's own, or none at all — is just the app starting.
- */
-function isDeepLink(url: string | null) {
-  if (!url) return false;
-  return linking.prefixes.some((p) => url.startsWith(p) && url.slice(p.length).replace(/^\/+/, '').length > 0);
-}
 
 // ── Auth-aware inner component ────────────────────────────────────────────────
 /**
@@ -188,11 +176,6 @@ function AuthGate() {
     });
   }, [isLoggedIn]);
 
-  // Signed out: forget where the last account was.
-  useEffect(() => {
-    if (!restoring && !isLoggedIn) clearNavState();
-  }, [restoring, isLoggedIn]);
-
   /**
    * A push tapped before the signed-in app was on screen — a cold start, or
    * while the session was still being checked — routes now it's there. A few
@@ -244,19 +227,11 @@ function AuthGate() {
 
 export default function RootNavigator() {
   const dispatch = useAppDispatch();
-  /**
-   * Where you were last, read back before the container mounts — it only
-   * takes an initial state once. A reload or a cold start reopens there
-   * rather than on the home feed.
+  /*
+   * The app always opens on Home — no reopening where you left off (that was
+   * a saved navigation state and home tab, removed). A link or a
+   * tapped push still opens what it's about (`linking`, navigateFor).
    */
-  const [navReady, setNavReady] = useState(false);
-  const [initialNavState, setInitialNavState] = useState<ReturnType<typeof readNavState>>();
-  useEffect(() => {
-    Linking.getInitialURL()
-      .then((url) => { if (!isDeepLink(url)) setInitialNavState(readNavState()); })
-      .catch(() => {})
-      .finally(() => setNavReady(true));
-  }, []);
   const notificationListener = useRef<any>(null);
   const responseListener = useRef<any>(null);
 
@@ -353,25 +328,17 @@ export default function RootNavigator() {
   }, [dispatch]);
 
   const themeName = useThemeName();
-  if (!navReady) return <Spinner fullScreen />;
-
   return (
     <NavigationContainer
       ref={navigationRef}
       theme={NAV_THEMES[themeName]}
       linking={linking as any}
-      initialState={initialNavState}
       // Where the app opened, for the dashboard's Screens tab — see utils/screenViews.
       onReady={() => {
-        // Long enough for the restored screen to have drawn and fetched.
-        setTimeout(confirmNavState, 5000);
         startScreenViews();
         recordScreen(navigationRef.getCurrentRoute()?.name);
       }}
-      // Only the signed-in app is worth returning to; the sign-in screens
-      // aren't a place anyone wants to resume.
-      onStateChange={(state) => {
-        if (state?.routeNames?.includes('MainTabs')) writeNavState(state);
+      onStateChange={() => {
         recordScreen(navigationRef.getCurrentRoute()?.name);
       }}
     >

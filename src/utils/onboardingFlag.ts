@@ -2,8 +2,7 @@ import { File, Paths } from 'expo-file-system';
 
 /**
  * Whether a brand-new account still owes the first-car step — on disk, so a
- * cold start mid-onboarding comes back to it. A file's presence is the flag;
- * same storage the nav state uses (navigation/navPersistence).
+ * cold start mid-onboarding comes back to it. A file's presence is the flag.
  */
 const FILENAME = 'onboarding.pending';
 
