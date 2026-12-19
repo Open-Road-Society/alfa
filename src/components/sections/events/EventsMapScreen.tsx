@@ -1,49 +1,33 @@
-import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { skipToken } from '@reduxjs/toolkit/query';
+import React, { useMemo } from 'react';
+import { View } from 'react-native';
 import { EventsMapView, mappableEvents } from '../../society/EventsMap';
-import EventFilters from '../../society/EventFilters';
-import EventSearchField from '../../society/EventSearchField';
 import EmptyState from '../../ui/EmptyState';
-import { useEventsFilter, UPCOMING_DAYS } from './useEventsFilter';
-import { useGetUpcomingEventsQuery } from '../../../api/apiService';
+import { MapTopFade } from '../../ui/mapLook';
 import { useEventSheet } from '../../../providers/EventSheetProvider';
-import { categoryFor } from '../../../constants/eventTypes';
-import { GUTTER } from '../../../constants/config';
+import { collapseMultiDay } from '../../../constants/eventTypes';
 import { ss } from '../../../styles/shared';
-import type { SectionScreenProps } from '../types';
-import { useUnderTabsStyle } from '../../ui/headerTabsBox';
-
-/** The map's date windows, in days — EventsView's map sheet's. */
-const MAP_WINDOWS = [7, 30, 90, 180] as const;
-type MapWindow = typeof MAP_WINDOWS[number];
-const MAP_WINDOW_OPTIONS = MAP_WINDOWS.map((d) => ({
-  days: d as number,
-  label: d === 180 ? 'Next 6 months' : `Next ${d} days`,
-}));
+import type { EventsFilter } from './useEventsFilter';
 
 /**
- * Events › Map: the landing's map sheet as the whole pane — the map runs the
- * full height, under the floating header, with the search and filter (the
- * date window inside it) just below the header and a tapped pin's cards just above the tab
- * bar. Nothing scrolls, so `onScroll` goes unused and the header stays put.
+ * Events › Map: the map as the whole pane, laid out as Photography's — it
+ * runs full-bleed up to the screen's top, behind the header and the main
+ * tabs (which drop their ground over it), with the shared map look and a
+ * dark fade over its top (mapLook) so the header, the heading and the tools
+ * read over any tiles. `top` — the heading with its view switch, then the
+ * shared search, filter and date range — sits just below the header; a
+ * tapped pin's cards just above the tab bar. What's pinned is Events' own
+ * filter (`filter`), the same the List and Calendar show. Nothing scrolls,
+ * so the header stays put.
  */
-export default function EventsMapScreen({ headerPad, bottomPad }: SectionScreenProps) {
+export default function EventsMapScreen({ headerPad, bottomPad, top, filter }: {
+  headerPad: number;
+  bottomPad: number;
+  top?: React.ReactNode;
+  filter: EventsFilter;
+}) {
   const { openEventSheet } = useEventSheet();
-  // Under the header's tabs, their width, on a tablet on its side.
-  const underTabs = useUnderTabsStyle();
-  const { location, category, setCategory, states, presentCategories, all } = useEventsFilter();
-  const [days, setDays] = useState<MapWindow>(UPCOMING_DAYS);
-
-  // The 30-day window is the filter's own list; any other is its own fetch,
-  // a longer one asking for more (as in EventsView).
-  const { data: windowData, isFetching } = useGetUpcomingEventsQuery(
-    days === UPCOMING_DAYS
-      ? skipToken
-      : { limit: days > UPCOMING_DAYS ? 300 : 100, days, ...location.params },
-  );
-  const inWindow = days === UPCOMING_DAYS ? all : (windowData?.entries ?? all);
-  const mapped = mappableEvents(category ? inWindow.filter((e) => categoryFor(e.category).key === category) : inWindow);
+  const { location, shown, isFetching } = filter;
+  const mapped = useMemo(() => mappableEvents(collapseMultiDay(shown)), [shown]);
 
   return (
     <View style={ss.fill}>
@@ -55,27 +39,17 @@ export default function EventsMapScreen({ headerPad, bottomPad }: SectionScreenP
           : null}
         // No sheet to close first here: straight to the event.
         onOpenEvent={(e) => openEventSheet({ eventId: e.internal_id, occurrenceDate: e.occurrence_date })}
-        topInset={headerPad + 6}
+        // The heading row brings its own room above it, as Photography's does.
+        topInset={headerPad}
         bottomInset={bottomPad + 8}
+        overlay={<MapTopFade />}
         style={ss.fill}
         tools={(
           <>
-            <View style={[styles.toolsRow, underTabs]}>
-              <EventSearchField style={styles.toolsSearch} onPick={(eventId) => openEventSheet({ eventId })} />
-              <EventFilters
-                location={location}
-                states={states}
-                category={category}
-                onCategory={setCategory}
-                presentCategories={presentCategories}
-                // The date window lives in the panel now, not in tabs over the map.
-                window={{ value: days, options: MAP_WINDOW_OPTIONS, defaultDays: UPCOMING_DAYS, onChange: (d) => setDays(d as MapWindow) }}
-                compact
-              />
-            </View>
+            {top}
             {/* The map draws nothing without a pin to frame. */}
             {mapped.length === 0 && !isFetching && (
-              <EmptyState title="No events to map" message="Nothing with an address in this window." />
+              <EmptyState title="No events to map" message="Nothing with an address in this range." />
             )}
           </>
         )}
@@ -83,12 +57,3 @@ export default function EventsMapScreen({ headerPad, bottomPad }: SectionScreenP
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  toolsRow: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-    paddingHorizontal: GUTTER,
-    zIndex: 20, elevation: 20,
-  },
-  toolsSearch: { flex: 1 },
-});

@@ -36,7 +36,8 @@ export default function FeedQuickLinks() {
     {
       label: 'ORS Rallys',
       Icon: Route,
-      onPress: () => navigation.navigate('MainTabs', { screen: 'SocietyTab', params: { screen: 'Rallys' } }),
+      // The home screen's ORS Rallys tab, as murray's quick link goes to.
+      onPress: () => navigation.navigate('MainTabs', { screen: 'FeedTab', params: { screen: 'Feed', params: { tab: 'rallies', at: Date.now() } } } as any),
     },
     {
       label: 'Member Cars',

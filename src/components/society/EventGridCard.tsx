@@ -38,7 +38,9 @@ function EventGridCard({ event, onPress, interested, busy, onToggleInterest }: {
       ]}
       place={eventCityState(event) || undefined}
       date={calendarDate(occurrenceDate(event))}
-      when={formatEventRange(event) ?? shortTimeRange(event.start_time, event.end_time) ?? undefined}
+      // The start time on the calendar tile; under the town, only a run of days.
+      time={shortTimeRange(event.start_time)}
+      when={formatEventRange(event) ?? undefined}
       attend={{
         on: interested ?? own.interested,
         busy: busy ?? own.busy,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { Home, Calendar, Users, Camera, Car, User, Eye } from 'lucide-react-native';
+import { Home, Calendar, Users, Camera, Car, User, Eye, Flag } from 'lucide-react-native';
 import { Text } from '../theme/Text';
 import SteeringWheel from '../components/ui/SteeringWheel';
 import type { HeaderTab } from '../components/ui/AppHeader';
@@ -29,6 +29,8 @@ export const FEED_TABS: HeaderTab[] = [
   { key: 'photography', label: 'Photography', Icon: Camera },
   // Every post typed Spotted, last in the row — see SpottingView.
   { key: 'spotting',    label: 'Car Spotting', Icon: Eye },
+  // Once an option under Events; a main tab now, after Car Spotting (as murray's).
+  { key: 'rallies',     label: 'ORS Rallys',  Icon: Flag },
 ];
 
 /**

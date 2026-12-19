@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { CommentRow as GCommentRow, usePalette } from 'gandini';
+import { CommentRow as GCommentRow, CommentComposer, usePalette } from 'gandini';
 import { toPerson } from '../../utils/person';
 import { usePostLike } from '../../hooks/usePostLike';
 import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Text } from '../../theme/Text';
-import { MoreHorizontal, Trash2 } from 'lucide-react-native';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react-native';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
 import MentionText from '../ui/MentionText';
 import ReportButton from '../ui/ReportButton';
 import ActionSheet from '../ui/ActionSheet';
-import { useGetUserCardQuery, useDeleteCommentMutation, useGetLikeInfoQuery } from '../../api/apiService';
+import { useGetUserCardQuery, useDeleteCommentMutation, useUpdateCommentMutation, useGetLikeInfoQuery } from '../../api/apiService';
 import LikersSheet from './LikersSheet';
 import { useAppSelector } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
@@ -113,6 +113,12 @@ export default function CommentRow({
   const { data: user } = useGetUserCardQuery(comment.user_id, { skip: !comment.user_id });
   const [deleteComment, { isLoading: deleting }] = useDeleteCommentMutation();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Editing your own: the words in gandini's box under the comment, Save and
+  // Cancel in place of send. What was saved shows at once, ahead of the refetch.
+  const [updateComment, { isLoading: saving }] = useUpdateCommentMutation();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [savedBody, setSavedBody] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const photos = (comment.gallery ?? [])
     .map((g) => imageUrl(g.filename))
@@ -142,9 +148,28 @@ export default function CommentRow({
     }
   };
 
+  const shownBody = savedBody ?? comment.body;
+
+  const startEdit = () => {
+    setDraft(shownBody ?? '');
+    setEditing(true);
+  };
+  const saveEdit = async () => {
+    const text = draft.trim();
+    if (!text || saving) return;
+    if (text === (shownBody ?? '').trim()) { setEditing(false); return; }
+    try {
+      await updateComment({ id: commentId, body: text }).unwrap();
+      setSavedBody(text);
+      setEditing(false);
+    } catch {
+      Alert.alert("Couldn't save", 'Please try again.');
+    }
+  };
+
   const isOwn = !!currentUserId && currentUserId === comment.user_id;
   const username = user?.username ?? '';
-  // Yours to delete, anyone else's to report — one dim ⋯ either way.
+  // Yours to edit or delete, anyone else's to report — one dim ⋯ either way.
   const menu = commentId ? (isOwn ? (
     <>
       <TouchableOpacity onPress={() => setMenuOpen(true)} hitSlop={8} disabled={deleting} accessibilityRole="button" accessibilityLabel="Comment options">
@@ -154,7 +179,11 @@ export default function CommentRow({
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         title="Your comment"
-        options={[{ label: 'Delete Comment', Icon: Trash2, destructive: true, onPress: deleteNow }]}
+        options={[
+          // Words only: a comment that's just photos has nothing to edit here.
+          ...(shownBody && !comment.removed ? [{ label: 'Edit Comment', Icon: Pencil, onPress: startEdit }] : []),
+          { label: 'Delete Comment', Icon: Trash2, destructive: true, onPress: deleteNow },
+        ]}
       />
     </>
   ) : (
@@ -169,7 +198,7 @@ export default function CommentRow({
           id: commentId,
           person: toPerson(user),
           time: comment.created_at ? shortTimeAgo(comment.created_at) : '',
-          body: comment.body ? (isSingleEmoji(comment.body) ? comment.body : <MentionText text={comment.body} style={[styles.text, { color: p.inkSoft }]} />) : undefined,
+          body: editing ? undefined : shownBody ? (isSingleEmoji(shownBody) ? shownBody : <MentionText text={shownBody} style={[styles.text, { color: p.inkSoft }]} />) : undefined,
           photos,
           removed: comment.removed,
           isReply,
@@ -183,6 +212,20 @@ export default function CommentRow({
         onReply={onReply ? () => onReply(threadId ?? commentId, username) : undefined}
         onPressPhoto={(i) => setLightboxIndex(i)}
       />
+      {editing ? (
+        <View style={styles.editBox}>
+          <CommentComposer
+            value={draft}
+            onChange={setDraft}
+            onSend={saveEdit}
+            sending={saving}
+            autoFocus
+            placeholder="Edit your comment..."
+            sendLabel="Save"
+            onCancel={() => setEditing(false)}
+          />
+        </View>
+      ) : null}
       {below}
       {commentId ? (
         <LikersSheet
@@ -203,6 +246,8 @@ export default function CommentRow({
 }
 
 const styles = StyleSheet.create({
+  // In line with the comment's words, under its face.
+  editBox: { marginTop: 6 },
   row: { marginBottom: 16 },
   threadEnd: { marginBottom: 28 },
   text: { fontSize: 14, lineHeight: 20, fontFamily: FONT_INTER.semibold },

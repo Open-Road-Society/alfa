@@ -180,7 +180,7 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
           compact
         >
           {(choice, setDraft) => (
-            <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All members" allIcon="users" />
+            <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All members" allIcon="users" allChoice />
           )}
         </FilterSummaryRow>
       </View>

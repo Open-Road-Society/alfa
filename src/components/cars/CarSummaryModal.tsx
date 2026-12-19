@@ -381,8 +381,10 @@ export default function CarSummaryModal({
 const styles = StyleSheet.create({
   ownersGrid: { flexDirection: 'row', gap: 8, marginHorizontal: GUTTER, marginBottom: 8 },
   ownerCell: { flex: 1, minWidth: 0 },
-  card: { marginBottom: 12 },
-  scroll:  { paddingBottom: 16 },
+  // Tight to the counts above the owner, and the owner to the buttons —
+  // one block about the car rather than three spaced apart.
+  card: { marginBottom: 6 },
+  scroll:  { paddingBottom: 8 },
   placeholderLines: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 18, gap: 10 },
 
   // Rounded at the foot too, so the photo sits in the panel rather than

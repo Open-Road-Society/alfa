@@ -179,9 +179,11 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
         </>
       )}
     >
-      {/* In from the panel's edges, like the list under it — a post's panel's tabs. */}
-      <View style={styles.tabs}>
-        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as CarActivityTab)} fill={tabs.length <= 3} />
+      {/* A row that scrolls runs to the panel's edges, its first tab in line
+          with the list under it (`inset`); three or fewer fill the width, in
+          from the edges as before. */}
+      <View style={[styles.tabs, tabs.length > 3 && styles.tabsBleed]}>
+        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as CarActivityTab)} fill={tabs.length <= 3} inset={tabs.length > 3 ? TABS_INSET : undefined} />
       </View>
       <View style={[styles.body, tab === 'comments' && styles.commentsBody]}>{body()}</View>
     </SummaryModal>
@@ -268,9 +270,13 @@ function CarFollowToggle({ car }: { car: GarageCar }) {
   );
 }
 
+/** The panel's side inset — the tabs' and the list's. */
+const TABS_INSET = 16;
+
 const styles = StyleSheet.create({
   // No title over them — the panel grew out of the car's card.
-  tabs:    { paddingHorizontal: 16, paddingTop: 16 },
+  tabs:    { paddingHorizontal: TABS_INSET, paddingTop: 16 },
+  tabsBleed: { paddingHorizontal: 0 },
   // Clear of the tabs, as a post's panel: the first row starts well below them.
   body:    { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
   loader:  { marginTop: 30 },

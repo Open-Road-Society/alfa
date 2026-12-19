@@ -99,8 +99,12 @@ function locateDevice(): Promise<Position | null> {
  *
  * `radius` is how far near me reaches — the default, or what the member set
  * on the slider — for screens that say "within N miles".
+ *
+ * `othersReach` (miles): when near me is empty, rather than everything,
+ * `others` asks near me again that much further out — Events: the closest
+ * ones, not the whole country.
  */
-export function useLocationFilter(initial: LocationChoice = 'near') {
+export function useLocationFilter(initial: LocationChoice = 'near', { othersReach }: { othersReach?: number } = {}) {
   const [choice, setChoice] = useState<LocationChoice>(initial);
   /** Set when near me couldn't be answered and the filter moved to All. */
   const [fellBack, setFellBack] = useState(false);
@@ -159,15 +163,16 @@ export function useLocationFilter(initial: LocationChoice = 'near') {
   // render made every one of them recompute for nothing.
   const params: EventLocationParams = useMemo(() => {
     if (choice === 'all') return {};
-    if (near && others) return {};
+    if (near && others && !othersReach) return {};
     if (near) {
+      const reach = others && othersReach ? Math.min(radius + othersReach, NEAR_MAX_MILES) : radius;
       return position
-        ? { near_lat: position.lat, near_lng: position.lng, radius }
-        : { near: 'me', radius };
+        ? { near_lat: position.lat, near_lng: position.lng, radius: reach }
+        : { near: 'me', radius: reach };
     }
     if (state) return { state };
     return { region: choice };
-  }, [choice, near, others, position, radius, state]);
+  }, [choice, near, others, othersReach, position, radius, state]);
 
   return {
     choice, choose, params, radius, fallBack, fellBack, picked,

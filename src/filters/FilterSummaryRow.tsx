@@ -4,7 +4,9 @@ import {
 } from 'react-native';
 import { Text } from '../theme/Text';
 import { Filter } from 'lucide-react-native';
-import { usePalette } from 'gandini';
+import { FilterButton } from 'gandini';
+import type { IconName } from 'gandini';
+import { SIZE } from 'gandini/tokens';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../components/SummaryModal';
 import { useColors, useBrandColor } from '../theme/useColors';
 import { COMMON_RADIUS, PILL_RADIUS } from '../theme/radius';
@@ -33,6 +35,8 @@ export interface FilterPill {
   color?: string;
   /** Sits before the label — near me's arrow, say. Draw it in black. */
   icon?: React.ReactNode;
+  /** The same, as gandini's icon — what the compact button (FilterButton) shows. */
+  glyph?: IconName;
 }
 
 /**
@@ -86,16 +90,14 @@ export default function FilterSummaryRow<T>({
    */
   compact?: boolean;
   /**
-   * The compact form's shape. `button` (the default) is a squarer 44pt button
-   * that stacks two choices on two lines — for floating over a map. `pill` is
-   * a 38pt pill with the leading pill's icon and every choice on one line —
-   * for beside a search field, as alfa's lists have it. `icon` is a 38pt
-   * circle with just the filter icon — the choices are read out, not shown.
+   * The compact form: gandini's FilterButton either way. `icon` shows just
+   * the filter icon, the choices read out rather than shown; `button` and
+   * `pill` (once two different shapes) are the same now — the leading
+   * pill's glyph and every choice on one line.
    */
   compactVariant?: 'button' | 'pill' | 'icon';
 }) {
   const colors = useColors();
-  const pal = usePalette();
   const brand = useBrandColor();
 
   // Undefined while closed; the rect it grows from while open.
@@ -113,51 +115,17 @@ export default function FilterSummaryRow<T>({
   return (
     <>
       {compact ? (
-        <SummaryTouchable
-          // Exactly the search field beside it — its fill and its edge. The brand fill was too
-          // loud for a control that sits on every browse screen. The chips in
-          // the panel keep the brand colour for what's chosen.
-          style={[
-            compactVariant === 'pill' ? styles.compactPill : compactVariant === 'icon' ? styles.compactIcon : styles.iconBtn,
-            // The edge is the theme's fieldEdge (gandini's COLOR_FIELD_EDGE on dark), the search field's own — every filter button's.
-            { backgroundColor: colors.inputBg, borderColor: pal.fieldEdge }, style,
-          ]}
-          onPress={open}
-          activeOpacity={0.8}
-          accessibilityLabel={a11y}
-        >
-          {compactVariant === 'icon' ? (
-            <Filter size={16} color={colors.fg} strokeWidth={2.4} />
-          ) : compactVariant === 'pill' ? (
-            <>
-              {/* The leading pill's icon — near me's pin — before the words,
-                  in the button's ink rather than the black it wears on a fill. */}
-              {React.isValidElement(pills[0]?.icon)
-                ? React.cloneElement(pills[0]!.icon as React.ReactElement<{ color?: string }>, { color: colors.fg })
-                : pills[0]?.icon}
-              <Text style={[styles.compactPillText, { color: colors.fg }]} numberOfLines={1}>
-                {pills.map((p) => p.label).join(' · ') || label}
-              </Text>
-            </>
-          ) : pills.length > 1 ? (
-            // The applied choices themselves — the same words the row's pills
-            // would show, without the row. Black on the brand fill, as chips
-            // are. More than one goes on two smaller lines: where on top, the
-            // rest under it, so "Northwest · Scenic" isn't cut to "Northw…".
-            <>
-              <Text style={[styles.compactText, styles.compactTextStacked, { color: colors.fg }]} numberOfLines={1}>
-                {pills[0].label}
-              </Text>
-              <Text style={[styles.compactText, styles.compactTextStacked, { color: colors.fg }]} numberOfLines={1}>
-                {pills.slice(1).map((p) => p.label).join(' · ')}
-              </Text>
-            </>
-          ) : (
-            <Text style={[styles.compactText, { color: colors.fg }]} numberOfLines={1}>
-              {pills[0]?.label || label}
-            </Text>
-          )}
-        </SummaryTouchable>
+        // gandini's FilterButton — the Events screen's look on every list,
+        // and the web's too. `style` places it (a map's shadow, a margin).
+        <View style={style}>
+          <FilterButton
+            label={pills.map((p) => p.label).join(' · ') || label}
+            icon={compactVariant === 'icon' ? 'sliders' : pills[0]?.glyph}
+            iconOnly={compactVariant === 'icon'}
+            onPress={open}
+            a11yLabel={a11y}
+          />
+        </View>
       ) : (
       <SummaryTouchable
         style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }, style]}
@@ -271,7 +239,7 @@ export function FilterChoiceRow<K extends string | null>({
  * The compact filter pill's height — and the search field's beside it, which
  * reads this so the two can't drift apart.
  */
-export const COMPACT_FILTER_HEIGHT = 38;
+export const COMPACT_FILTER_HEIGHT = SIZE.md;
 
 const styles = StyleSheet.create({
   row: {
@@ -282,30 +250,6 @@ const styles = StyleSheet.create({
     borderRadius: COMMON_RADIUS, borderWidth: 1,
   },
   rowLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold },
-  // Sized to its words, capped so a long type can't push the search beside
-  // it down to nothing.
-  iconBtn: {
-    height: 44, maxWidth: 180, paddingHorizontal: 14,
-    alignItems: 'center', justifyContent: 'center',
-    borderRadius: COMMON_RADIUS, borderWidth: 1,
-  },
-  compactText: { fontSize: 14, fontFamily: FONT_INTER.bold },
-  // Sized to its words, capped so a long choice can't squeeze the search
-  // beside it down to nothing. A pill, like the search.
-  compactPill: {
-    height: COMPACT_FILTER_HEIGHT, maxWidth: 190, paddingHorizontal: 16,
-    flexDirection: 'row', gap: 5,
-    alignItems: 'center', justifyContent: 'center',
-    borderRadius: PILL_RADIUS, borderWidth: 1,
-  },
-  // Just the icon, in a circle the search field's height.
-  compactIcon: {
-    width: COMPACT_FILTER_HEIGHT, height: COMPACT_FILTER_HEIGHT, borderRadius: COMPACT_FILTER_HEIGHT / 2,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1,
-  },
-  compactPillText: { flexShrink: 1, fontSize: 14, fontFamily: FONT_INTER.semibold, color: ON_FILL },
-  // Two lines in the same 44pt height.
-  compactTextStacked: { fontSize: 11.5, lineHeight: 14 },
   // Takes the rest of the row and gives way first — the chips truncate before
   // the label does.
   selected: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 6, overflow: 'hidden' },

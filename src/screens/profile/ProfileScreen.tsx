@@ -9,10 +9,10 @@ import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
-import { Settings, Warehouse, Plus, MoreVertical, X, Camera } from 'lucide-react-native';
+import { Settings, Warehouse, Plus, X, Camera } from 'lucide-react-native';
 import { useNavigation, useRoute, useIsFocused } from '@react-navigation/native';
 import { setActiveHomeTab, clearActiveHomeTab } from '../../navigation/activeHomeTab';
-import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField, ActionRail, useLayout, usePalette } from 'gandini';
+import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField, ActionRail, useLayout, usePalette, signInPhotoAt } from 'gandini';
 import FollowsSummaryModal, { type FollowsTab } from '../../components/members/FollowsSummaryModal';
 import { toPerson } from '../../utils/person';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -403,7 +403,7 @@ export default function ProfileScreen() {
   const userId = user?.user_id ?? '';
   // The profile photo, full size, for the lightbox its tap opens.
   const [avatarOpen, setAvatarOpen] = useState(false);
-  const avatarFullUrl = imageUrl(user?.gallery?.[0]?.filename ?? (user as any)?.profilePicture, 'full');
+  const avatarFullUrl = signInPhotoAt(imageUrl(user?.gallery?.[0]?.filename ?? (user as any)?.profilePicture, 'full'), 1024);
 
   // All sections fetched up front so the tiles can show counts and content is
   // ready the moment a tile opens its modal.
@@ -922,7 +922,8 @@ export default function ProfileScreen() {
             accessibilityRole="imagebutton"
             accessibilityLabel="View profile photo"
           >
-            <GAvatar person={toPerson(user)} size="page" number={user.memberNumber} />
+            {/* A sign-in photo (no upload) asked for at the page's size, not the 96px Google sends. */}
+            <GAvatar person={(() => { const p = toPerson(user); return p ? { ...p, avatarUri: signInPhotoAt(p.avatarUri, 400) } : p; })()} size="page" number={user.memberNumber} />
           </TouchableOpacity>
           {avatarFullUrl ? (
             <ImageLightbox images={[avatarFullUrl]} visible={avatarOpen} onClose={() => setAvatarOpen(false)} />
@@ -939,7 +940,7 @@ export default function ProfileScreen() {
           {/* A small rail at the name's end: who follows them (a summary with
               followers and following, in place of the two pills that sat
               under the map) and sharing their page. */}
-          <ActionRail small actions={[
+          <ActionRail actions={[
             { key: 'follows', icon: 'users', label: 'Followers and following', onPress: (o) => setFollows({ tab: 'followers', origin: (o as SummaryOrigin | null) ?? null }) },
             { key: 'share', icon: 'share', label: 'Share profile', onPress: () => {
               // The website's page, not a deep link — for people without the app.
@@ -970,13 +971,9 @@ export default function ProfileScreen() {
               grow
               onPress={() => navigation.navigate('ComposeMessage', { userId: user.user_id, username: user.username })}
             />
-            <TouchableOpacity
-              style={[styles.profileMenuBtn, { borderColor: colors.border }]}
-              onPress={handleProfileMenu}
-              hitSlop={8}
-            >
-              <MoreVertical size={18} color={colors.fg} />
-            </TouchableOpacity>
+            {/* gandini's outlined button, icon only — the same height, border and
+                corners as Message beside it. */}
+            <GButton variant="outlined" size="sm" icon="moreVertical" iconOnly label="More options" onPress={handleProfileMenu} />
           </View>
         </View>
       )}
@@ -1568,7 +1565,8 @@ const styles = StyleSheet.create({
   nameGrow:        { flex: 1, minWidth: 0 },
   // Without the Pro ring the photo is shorter, so the name sits a little lower to stay level with it.
   identityBasic:   { paddingBottom: 15 },
-  actionsRow:      { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: PAGE_EDGE, paddingTop: 12 },
+  // Clear of the name and the photo's foot above.
+  actionsRow:      { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: PAGE_EDGE, paddingTop: 20 },
   // Clear of the avatar, which overlaps the banner's bottom-left by half its height.
   bannerActions:   { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', gap: 8 },
   bannerIconBtn:   {
@@ -1609,7 +1607,6 @@ const styles = StyleSheet.create({
   actionGrow: { flex: 1 },
   msgBtn:     { borderWidth: 1.5, borderRadius: COMMON_RADIUS, paddingHorizontal: 14, paddingVertical: 6, alignItems: 'center' },
   msgBtnText: { fontSize: 14, fontFamily: FONT_INTER.semibold },
-  profileMenuBtn: { borderWidth: 1.5, borderRadius: COMMON_RADIUS, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   tabsGap:    { height: 16 },
   // More room above each section's heading on the profile.
   sectionGap: { paddingTop: SECTION_GAP },

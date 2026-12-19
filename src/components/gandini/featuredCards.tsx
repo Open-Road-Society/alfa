@@ -26,6 +26,13 @@ export function FeaturedMemberCard({ member, onPress }: { member: any; onPress: 
   );
 }
 
+/**
+ * The featured cars' height: 80% of the hero step. At the full 280 one car
+ * filled the screen above the list it introduces; at 224 more of the list
+ * shows under it, and the name still has room at the poster's size.
+ */
+const FEATURED_CAR_H = Math.round(SIZE.hero * 0.8);
+
 /** A featured car — gandini's PhotoCard: photo, owner, name, year/make/model. A tap opens its summary. */
 export function FeaturedCarCard({ car }: { car: any }) {
   const { openCar } = useSummary();
@@ -37,7 +44,7 @@ export function FeaturedCarCard({ car }: { car: any }) {
     <PhotoCard
       featured
       car
-      height={SIZE.hero}
+      height={FEATURED_CAR_H}
       title={car.title || line || 'Car'}
       subtitle={car.title && line ? line : undefined}
       photoUri={imageUrl(car.profile_image || car.gallery?.[0]?.filename, 'medium')}

@@ -1,72 +1,60 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
-import { TextInput } from '../../theme/Text';
-import { Search, X } from 'lucide-react-native';
-import { COMPACT_FILTER_HEIGHT } from './FilterSummaryRow';
-import { useColors } from '../../hooks/useColors';
-import { PILL_RADIUS } from '../../constants/config';
-import { FONT_INTER } from '../../constants/fonts';
+import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { SearchField, COLOR_FIELD_EDGE as SEARCH_PILL_BORDER } from 'gandini';
 
 /**
- * The search field's edge: gandini's COLOR_FIELD_EDGE, which every filter
- * button beside it (FilterSummaryRow) has too, so the pair read as one row.
- * Still exported for callers; the pill itself draws the theme's fieldEdge
- * (the same #3C3C3C on the dark theme).
+ * The search field's edge, gandini's COLOR_FIELD_EDGE. Still exported for
+ * callers; the field itself draws the theme's fieldEdge.
  */
-import { COLOR_FIELD_EDGE as SEARCH_PILL_BORDER, usePalette } from 'gandini';
 export { SEARCH_PILL_BORDER };
 
 /**
- * The search field that sits beside a filter pill — Cars, Members, Groups,
- * Routes, the marketplace, events.
+ * The search that sits beside a filter button — Cars, Members, Groups,
+ * Routes, the marketplace, events. gandini's SearchField, so every list's
+ * search looks as the Events screen's does, on the web too; this only maps
+ * alfa's TextInput-style props onto it.
  *
- * Drawn as the filter pill is: a pill of the same height, on the same fill,
- * edged in the same grey, its words in the same white and weight, and a
- * search glyph as heavy as the pill's own icon. Each screen used to build its
- * own from the form field's squarer box, and the pair never quite matched.
- *
- * `onClear` adds the ✕ once something's typed.
+ * `onClear` runs when the field is emptied — the × or deleting the last
+ * letter — in place of `onChangeText('')`, so a screen that re-runs its
+ * search on clearing does so either way.
  */
-export default function SearchPill({ value, onChangeText, onClear, style, ...input }: Omit<TextInputProps, 'style'> & {
+export default function SearchPill({
+  value, onChangeText, onClear, style, placeholder, onFocus, onBlur, onSubmitEditing, autoFocus, autoCorrect, accessibilityLabel,
+}: {
   value: string;
   onChangeText: (text: string) => void;
   onClear?: () => void;
-  /** The pill — a flex share in its row, say. */
+  /** Its place in the row — a flex share, a margin. */
   style?: StyleProp<ViewStyle>;
+  placeholder?: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  onSubmitEditing?: () => void;
+  autoFocus?: boolean;
+  autoCorrect?: boolean;
+  accessibilityLabel?: string;
+  /** TextInput's, still passed by some callers: the field always shows the search key, uncapitalised. */
+  returnKeyType?: string;
+  autoCapitalize?: string;
 }) {
-  const colors = useColors();
-  const p = usePalette();
   return (
-    <View style={[styles.pill, { backgroundColor: colors.inputBg, borderColor: p.fieldEdge }, style]}>
-      <Search size={16} color={p.ink} strokeWidth={2.6} />
-      <TextInput
-        style={[styles.input, { color: p.ink }]}
+    <View style={[styles.wrap, style]}>
+      <SearchField
         value={value}
-        onChangeText={onChangeText}
-        placeholderTextColor={colors.placeholder}
-        autoCapitalize="none"
-        returnKeyType="search"
-        {...input}
+        onChange={(text) => (!text && onClear ? onClear() : onChangeText(text))}
+        placeholder={placeholder}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onSubmit={onSubmitEditing}
+        autoFocus={autoFocus}
+        autoCorrect={autoCorrect}
+        a11yLabel={accessibilityLabel}
       />
-      {onClear && value.length > 0 && (
-        <TouchableOpacity onPress={onClear} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
-          <X size={15} color={p.ink} strokeWidth={2.6} />
-        </TouchableOpacity>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: {
-    flex: 1, minWidth: 0, height: COMPACT_FILTER_HEIGHT,
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 14,
-    borderRadius: PILL_RADIUS, borderWidth: 1,
-  },
-  // The filter pill's words: 14, semibold, white.
-  input: {
-    flex: 1, padding: 0,
-    fontSize: 14, fontFamily: FONT_INTER.semibold,
-  },
+  // A share of its row, as the old pill took.
+  wrap: { flex: 1, minWidth: 0 },
 });

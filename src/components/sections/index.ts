@@ -1,5 +1,4 @@
 import type { SectionSub } from './types';
-import { EVENTS_SUBS } from './events';
 import { MARKET_SUBS } from './market';
 import { GROUPS_SUBS } from './groups';
 import { CARS_SUBS, MEMBERS_SUBS } from './more';
@@ -15,7 +14,8 @@ export const SECTION_SUBS: Record<string, SectionSub[]> = {
   pro: PRO_SUBS,
   // FREE PRO (December's free month) is PRO, for everyone — see FeedScreen.
   freepro: PRO_SUBS,
-  events: EVENTS_SUBS,
+  // Events has none: its List · Map · Calendar switch is on the page
+  // (EventsSection), and ORS Rallys is a main tab of its own.
   market: MARKET_SUBS,
   groups: GROUPS_SUBS,
   // Photography has no sub-tabs: My Spots is the map's third view.

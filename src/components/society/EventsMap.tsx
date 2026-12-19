@@ -5,6 +5,7 @@ import { Text } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
+import { APPLE_MAP_LOOK, GOOGLE_MAP_LOOK } from '../ui/mapLook';
 import { format } from 'date-fns';
 import { MapPin, ChevronRight, X } from 'lucide-react-native';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
@@ -187,13 +188,18 @@ export function EventsMapSheet({ visible, onClose, events, onOpenEvent, onDismis
  * over its foot. The sheet above wraps it; the home screen's Events › Map
  * shows it as a whole pane, under the floating header.
  */
-export function EventsMapView({ events, center, onOpenEvent, tools, topInset, bottomInset, style }: {
+export function EventsMapView({ events, center, onOpenEvent, tools, overlay, topInset, bottomInset, style }: {
   events: SocietyEvent[];
   /** Where the member is and how far near me reaches: the map starts there, not on the pins' spread. */
   center?: { lat: number; lng: number; miles: number } | null;
   onOpenEvent: (event: SocietyEvent) => void;
   /** Laid over the top of the map. */
   tools?: React.ReactNode;
+  /**
+   * Drawn over the map but under the tools and cards — the home pane's dark
+   * fade (MapTopFade), where the map runs up behind the header.
+   */
+  overlay?: React.ReactNode;
   /** How far down the tools sit — clear of whatever floats over the map's top. */
   topInset: number;
   /** How far up the preview cards sit — clear of whatever covers its foot. */
@@ -301,17 +307,21 @@ export function EventsMapView({ events, center, onOpenEvent, tools, topInset, bo
   return (
     <View style={[styles.mapWrap, style]} onLayout={(e) => setMapW(e.nativeEvent.layout.width)}>
       {camera && (Platform.OS === 'ios'
-        ? <AppleMaps.View {...mapProps} markers={markers as any} />
+        // Photography's look (mapLook), so the two maps read as one place.
+        ? <AppleMaps.View {...mapProps} markers={markers as any} properties={APPLE_MAP_LOOK} />
         : (
           <GoogleMaps.View
             {...mapProps}
             markers={markers as any}
+            properties={GOOGLE_MAP_LOOK}
             uiSettings={{ zoomControlsEnabled: false, mapToolbarEnabled: false }}
           />
         ))}
 
+      {overlay}
+
       {/* Search and filter along the top. */}
-      {tools ? <View style={[styles.tools, { top: topInset }]}>{tools}</View> : null}
+      {tools ? <View style={[styles.tools, { top: topInset }]} pointerEvents="box-none">{tools}</View> : null}
 
       {/* The tapped pin's events, floating over the foot of the map — one
           card, or a carousel when several share the spot, the next one

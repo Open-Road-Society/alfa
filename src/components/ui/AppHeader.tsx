@@ -289,7 +289,9 @@ function HeaderGround({ height, inset = 0, backdrop, tint, rise = TABS_STUCK_RIS
   );
 }
 
-function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, top, inset = 0, under }: {
+function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, top, inset = 0, under, overMap = false }: {
+  /** A map runs up under the row (clearGround): the tabs on a track of their own — see MapTabsTrack. */
+  overMap?: boolean;
   /** The main tabs' place in the button row, when they're there — see UnderBox. */
   under?: UnderBox | null;
   tabs: HeaderTab[];
@@ -344,7 +346,14 @@ function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubT
       {/* gandini's Tabs — the same row murray's home page draws. */}
       {inline ? null : (
         <View style={styles.tabsRow}>
-          <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} inset={LOGO_LEFT} />
+          {/* The lit tab on the global buttons' corner (gandini's RADIUS.soft), as murray's. */}
+          {overMap ? (
+            <MapTabsTrack>
+              <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} inset={0} corner="soft" />
+            </MapTabsTrack>
+          ) : (
+            <Tabs items={toTabItems(tabs)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} inset={LOGO_LEFT} corner="soft" />
+          )}
         </View>
       )}
       {subTabs?.length && proSubTabs ? (
@@ -364,6 +373,34 @@ function HeaderTabs({ tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubT
         />
       ) : null}
     </Animated.View>
+  );
+}
+
+/** The track round the main tabs over a map: murray's quick-actions capsule's size — 50 tall, 6 inside. */
+const MAP_TRACK_H = 50;
+const MAP_TRACK_PAD = 6;
+/** Concentric round the lit tab's RADIUS.soft (12), as murray's 18. */
+const MAP_TRACK_RADIUS = 18;
+
+/**
+ * The main tabs over a map (Photography, Events' map), where the header has
+ * no ground: instead of sitting bare on the page, they sit on a rounded
+ * track of their own, only as wide as they are (scrolling inside it when
+ * they run out of room), in the page's own colour with a light shadow — so
+ * they read over any tiles without a band across the map. murray's
+ * HomeMainTabs `overMap` draws the same.
+ */
+function MapTabsTrack({ children }: { children: React.ReactNode }) {
+  const p = usePalette();
+  return (
+    // The logo's edge either side, so the track's max width is the room between.
+    <View style={styles.mapTrackRoom}>
+      <View style={[styles.mapTrack, { backgroundColor: p.page }]}>
+        {/* Taken back out of the row's own margin above and below (gandini's
+            main row carries SPACE.sm each way), so the tabs centre in the track. */}
+        <View style={styles.mapTrackInner}>{children}</View>
+      </View>
+    </View>
   );
 }
 
@@ -756,7 +793,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         {inlineTabs ? (
           <View style={styles.inlineTabs}>
             <View ref={inlineRef} collapsable={false} onLayout={measureInline} style={styles.inlineTabsTrack}>
-              <Tabs items={toTabItems(tabs!)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} />
+              <Tabs items={toTabItems(tabs!)} value={activeTab ?? ''} onChange={(k) => onTabPress?.(k)} corner="soft" />
             </View>
           </View>
         ) : null}
@@ -828,6 +865,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
           top={insets.top + APP_HEADER_HEIGHT + messageInset}
           inset={messageInset}
           under={under}
+          overMap={clearGround}
         />
       ) : null}
 
@@ -912,6 +950,17 @@ const styles = StyleSheet.create({
     paddingLeft: LOGO_LEFT,
   },
 
+  // See MapTabsTrack. Lined up with the logo, never wider than the screen
+  // less that edge each side; clipped to its corners.
+  mapTrackRoom: { paddingHorizontal: LOGO_LEFT, alignItems: 'flex-start' },
+  mapTrack: {
+    maxWidth: '100%',
+    height: MAP_TRACK_H, paddingHorizontal: MAP_TRACK_PAD,
+    borderRadius: MAP_TRACK_RADIUS, overflow: 'hidden',
+    justifyContent: 'center',
+    boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.18)',
+  },
+  mapTrackInner: { marginVertical: -SPACE.sm },
   // Takes what the right-hand row leaves.
   leftActions:  { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   // With the tabs between: only as wide as the logo.

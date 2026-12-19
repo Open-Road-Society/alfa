@@ -19,7 +19,8 @@ import { useHomeMessageInset, homeMessageCollapse, HOME_MESSAGE_INSET } from '..
 import { FAB_BOTTOM, FAB_RIGHT } from '../../components/ui/CreateFab';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import { useHeaderScroll, showHeader, headerBottom } from '../../hooks/useHeaderScroll';
-import { EventsView } from '../../components/society/EventsView';
+import EventsSection, { type EventsViewKey } from '../../components/sections/events/EventsSection';
+import EventsRalliesScreen from '../../components/sections/events/EventsRalliesScreen';
 import MarketplaceBrowse from '../../components/marketplace/MarketplaceBrowse';
 import { GroupsView } from '../groups/GroupsScreen';
 import { CarsView } from '../cars/CarsScreen';
@@ -66,8 +67,10 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
  * for Pro members (Home, Videos, Games, Marketplace) — see `subTabs`.
  */
 // Groups and Members open straight onto their lists, with no row of options.
-// Photography too: its Map / List / My Spots toggle is on the page.
-const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'members', 'spotting', 'photography']);
+// Photography too: its Map / List switch is on the page. Events likewise —
+// List · Map · Calendar by its heading (EventsSection) — and ORS Rallys, once
+// one of its options, is a main tab with none of its own.
+const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'members', 'spotting', 'photography', 'events', 'rallies']);
 /** The sub-tab key for a section's own landing pane. */
 const LANDING = '__landing';
 /** What each section's landing is called in its row of options. */
@@ -81,9 +84,20 @@ const SECTION_LANDING_LABEL: Record<Exclude<FeedTab, 'feed'>, string> = {
   cars: 'Browse',
   members: 'Everyone',
   spotting: 'Spotted',
+  rallies: 'ORS Rallys',
 };
 
-type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting';
+type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies';
+
+/**
+ * A home tab and option kept from an older build, or asked for by an older
+ * link: Events › ORS Rallys is the ORS Rallys tab now, and Events' other old
+ * options (Calendar, Map) are views on its page, so they open Events itself.
+ */
+function migrateHomeTab(tab: string, sub: string | null | undefined): { tab: string; sub: string | null } {
+  if (tab !== 'events') return { tab, sub: sub ?? null };
+  return sub === 'rallies' ? { tab: 'rallies', sub: null } : { tab, sub: null };
+}
 /** Whether a tab is PRO's — PRO itself, or December's FREE PRO. */
 const isProTab = (t: string) => t === 'pro' || t === FREE_PRO_TAB;
 
@@ -104,7 +118,8 @@ const FEED_TOP_GAP = 8;
  * kept stable below for the same reason.
  */
 const MemoFeedList = React.memo(FeedList);
-const MemoEventsView = React.memo(EventsView);
+const MemoEventsSection = React.memo(EventsSection);
+const MemoRallies = React.memo(EventsRalliesScreen);
 const MemoMarketplaceBrowse = React.memo(MarketplaceBrowse);
 const MemoGroupsView = React.memo(GroupsView);
 const MemoCarsView = React.memo(CarsView);
@@ -177,7 +192,9 @@ export default function FeedScreen() {
   // One per pane: each tracks its own last position, so switching tabs doesn't
   // read the jump between two lists' offsets as a scroll.
   const onScroll = useHeaderScroll(headerPad);
-  const onEventsScroll = useHeaderScroll(sectionPad);
+  // Events has no options row now (NO_SUB_TABS): its panes sit where the feed's do.
+  const onEventsScroll = useHeaderScroll(headerPad);
+  const onRalliesScroll = useHeaderScroll(headerPad);
   const onMarketScroll = useHeaderScroll(sectionPad);
   // Groups has no options row (see NO_SUB_TABS), so its pane sits where the feed's does.
   const onGroupsScroll = useHeaderScroll(headerPad);
@@ -214,7 +231,8 @@ export default function FeedScreen() {
   const feedTabs = FEED_TABS;
   // Where you were before a reload — a section, and its sub-screen; the feed if it's gone.
   const [saved] = useState(() => {
-    const v = readHomeTab();
+    const read = readHomeTab();
+    const v = read ? migrateHomeTab(read.tab, read.sub) : undefined;
     return v && [...FEED_TABS, ...PRO_TABS].some((t) => t.key === v.tab) ? v : undefined;
   });
   const [tab, setTab] = useState<FeedTab>(() => (saved?.tab as FeedTab) ?? 'feed');
@@ -249,6 +267,7 @@ export default function FeedScreen() {
     cars: new Animated.Value(1),
     members: new Animated.Value(1),
     spotting: new Animated.Value(1),
+    rallies: new Animated.Value(1),
   }).current;
   /**
    * Each pane's entry animation, built once. A hidden pane is kept in the
@@ -327,8 +346,9 @@ export default function FeedScreen() {
     else if (pane === 'spotting') spottingScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'pro') proScrollRef.current?.scrollTo({ y: 0, animated: false });
     else if (pane === 'freepro') freeProScrollRef.current?.scrollTo({ y: 0, animated: false });
-    // The photography map doesn't scroll — nothing to reset.
-    else if (pane === 'photography') return;
+    // The photography map doesn't scroll — nothing to reset. ORS Rallys'
+    // list keeps no ref here; it opens at its top the first time anyway.
+    else if (pane === 'photography' || pane === 'rallies') return;
     else scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
@@ -459,9 +479,9 @@ export default function FeedScreen() {
       feed: gate('feed', onScroll), events: gate('events', onEventsScroll), market: gate('market', onMarketScroll),
       groups: gate('groups', onGroupsScroll), cars: gate('cars', onCarsScroll), members: gate('members', onMembersScroll),
       pro: gate('pro', onProScroll), freepro: gate('freepro', onFreeProScroll),
-      spotting: gate('spotting', onSpottingScroll),
+      spotting: gate('spotting', onSpottingScroll), rallies: gate('rallies', onRalliesScroll),
     };
-  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onFreeProScroll, onSpottingScroll]);
+  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onFreeProScroll, onSpottingScroll, onRalliesScroll]);
   /**
    * The banner collapses with the feed's scroll — gone by the time the feed
    * has moved its height — and stays collapsed on every other tab and section.
@@ -496,10 +516,21 @@ export default function FeedScreen() {
     lat: point.lat, lng: point.lng, name: point.name, address: point.address,
   }), [navigation]);
   const renderSpotActions = useCallback((spotId: string) => <SpotActions spotId={spotId} />, []);
-  // My Spots, as the map's third view (it used to be its own sub-tab).
+  // My Spots, the view its button opens (it used to be its own sub-tab).
   const renderMySpots = useCallback((bottom: number) => <MySpotsScreen headerPad={0} bottomPad={bottom} onScroll={() => {}} active />, []);
   const onEditSpot = useCallback((spotId: string) => (navigation as any).navigate('PhotoSpotCreate', { spotId }), [navigation]);
   const eventsScrollRef = useRef<ScrollView>(null);
+  /**
+   * Events' view — List (the default), Map or Calendar — held here rather
+   * than in the pane, because the header changes with it: over the map it
+   * drops its ground (clearGround), as on Photography.
+   */
+  const [eventsView, setEventsView] = useState<EventsViewKey>('list');
+  const onEventsView = useCallback((next: EventsViewKey) => {
+    // The map doesn't scroll, so the header has to be showing on it.
+    showHeader();
+    setEventsView(next);
+  }, []);
   const proScrollRef = useRef<ScrollView>(null);
   const freeProScrollRef = useRef<ScrollView>(null);
   const marketScrollRef = useRef<FlatList<Listing>>(null);
@@ -508,15 +539,15 @@ export default function FeedScreen() {
   const membersScrollRef = useRef<FlatList<any>>(null);
   const spottingScrollRef = useRef<FlatList<any>>(null);
   useEffect(() => {
-    const askedTab = route.params?.tab;
-    if (!askedTab) return;
+    if (!route.params?.tab) return;
+    // Events › ORS Rallys from an older link is the ORS Rallys tab now.
+    const { tab: askedTab, sub: askedSub } = migrateHomeTab(route.params.tab, route.params.sub);
     // PRO, asked for by someone without it, while it's free: FREE PRO is where it's open.
     const asked = askedTab === 'pro' && !isPro && freeProOpen() ? FREE_PRO_TAB : askedTab;
     selectTab(asked);
     // One of the section's options, straight away — the home feed's Play
     // asks for PRO › Games (openDailyGames). Set here rather than through
     // selectSub, which reads the tab from before this switch.
-    const askedSub = route.params?.sub;
     if (askedSub && (SECTION_SUBS[asked] ?? []).some((s) => s.key === askedSub) && (asked !== 'pro' || isPro)) {
       const id = `${asked}:${askedSub}`;
       setMountedSubs((m) => (m.has(id) ? m : new Set(m).add(id)));
@@ -587,8 +618,10 @@ export default function FeedScreen() {
         onTabPress={proRow ? (k) => (k === 'feed' ? selectTab('feed') : onSubTab(k)) : selectTab}
         subTabs={proRow ? undefined : subTabs}
         activeSubTab={sub ?? LANDING}
-        // The photography map runs up behind the header — no dark ground over it.
-        clearGround={tab === 'photography'}
+        // The photography map, and Events' when it's on its map, run up
+        // behind the header — no ground over them, and the tabs on a track
+        // of their own. Events' List and Calendar keep the solid header.
+        clearGround={tab === 'photography' || (tab === 'events' && eventsView === 'map')}
         // PRO: the header's fade in black, 70% at the top to nothing —
         // PRO's photos (behind the panes) show through it.
         groundTint={isProTab(tab) ? (lightTheme ? COLOR_WHITE : COLOR_BLACK) : undefined}
@@ -656,7 +689,15 @@ export default function FeedScreen() {
       {mounted.has('events') && (
         <View style={landing('events') ? paneShown : paneHidden} pointerEvents={landing('events') ? 'auto' : 'none'}>
         <Animated.View style={[ss.fill, paneAnim.events]}>
-          <MemoEventsView headerPad={sectionPad} onScroll={gated.events} scrollRef={eventsScrollRef} />
+          <MemoEventsSection
+            view={eventsView}
+            onView={onEventsView}
+            headerPad={headerPad}
+            bottomPad={bottomPad}
+            onScroll={gated.events}
+            scrollRef={eventsScrollRef}
+            active={landing('events')}
+          />
         </Animated.View>
         </View>
       )}
@@ -710,7 +751,7 @@ export default function FeedScreen() {
             header={photoHeader}
             safeTop={false}
             // The header's tab already says "Photography": no heading or
-            // line under it, just the Map / List / My Spots toggle.
+            // line under it, just Pin a spot, My Spots and the Map / List switch.
             title=""
             renderMine={renderMySpots}
             // Pinch zooms; no +/- over the map.
@@ -734,6 +775,14 @@ export default function FeedScreen() {
         <View style={landing('spotting') ? paneShown : paneHidden} pointerEvents={landing('spotting') ? 'auto' : 'none'}>
         <Animated.View style={[ss.fill, paneAnim.spotting]}>
           <SpottingView headerPad={headerPad} onScroll={gated.spotting} scrollRef={spottingScrollRef} />
+        </Animated.View>
+        </View>
+      )}
+      {mounted.has('rallies') && (
+        <View style={landing('rallies') ? paneShown : paneHidden} pointerEvents={landing('rallies') ? 'auto' : 'none'}>
+        <Animated.View style={[ss.fill, paneAnim.rallies]}>
+          {/* Once Events › ORS Rallys; a main tab now, with no options row. */}
+          <MemoRallies headerPad={headerPad} onScroll={gated.rallies} bottomPad={bottomPad} active={landing('rallies')} />
         </Animated.View>
         </View>
       )}

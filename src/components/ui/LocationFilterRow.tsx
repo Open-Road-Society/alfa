@@ -50,6 +50,7 @@ export default function LocationFilterRow({
   note,
   allLabel = 'All',
   allIcon,
+  allChoice,
 }: {
   choice: LocationChoice;
   onChoose: (next: LocationChoice) => void;
@@ -58,6 +59,8 @@ export default function LocationFilterRow({
   allLabel?: string;
   /** gandini's icon for "All …": 'users', 'car', 'tag'… */
   allIcon?: IconName;
+  /** An "All …" button under the distance — everywhere (gandini's LocationChoices). */
+  allChoice?: boolean;
 }) {
   const colors = useColors();
   const brand = useBrandColor();
@@ -90,6 +93,7 @@ export default function LocationFilterRow({
         onMiles={(miles) => onChoose(nearChoice(miles))}
         allLabel={allLabel}
         allIcon={allIcon}
+        allChoice={allChoice}
       >
         {region ? (
           <View style={styles.row}>
@@ -130,6 +134,7 @@ export function locationPill(choice: LocationChoice): FilterPill {
     key: 'location',
     label,
     icon: isNear(choice) ? <SolidMapPin size={15} color={COLOR_BLACK} /> : undefined,
+    glyph: isNear(choice) ? 'pin' : undefined,
   };
 }
 

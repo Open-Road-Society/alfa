@@ -24,6 +24,7 @@ import type {
 import type { ProVideo, ProVideoMeta, ProVideoPage, ProVideoListParams, ProVideoFields, ProVideoTaggedParams } from '../types/proVideos';
 import type { MarketplaceFind, MarketplaceFindPage, MarketplaceFindParams, MarketplaceFindSubmitResult, MarketplaceFindDigest, FindAlerts } from '../types/finds';
 import { carScopeKey } from '../utils/carScope';
+import type { ChangelogResponse } from '../constants/changelog';
 
 /** GET api/pro/home — see getProHome. */
 export interface ProHome {
@@ -904,6 +905,12 @@ export const apiService = createApi({
       },
     }),
 
+    /** Your own comment's new words (the server only matches yours). */
+    updateComment: builder.mutation<any, { id: string; body: string }>({
+      query: ({ id, body }) => ({ url: 'api/comment/update', method: 'POST', body: { internal_id: id, body } }),
+      invalidatesTags: ['Comment'],
+    }),
+
     /**
      * Deletes your own comment. `removed: true` in the response means it had
      * replies and was tombstoned in place rather than taken away — see the
@@ -1526,6 +1533,14 @@ export const apiService = createApi({
      * The newest version in this platform's store — see horacio's
      * helpers/storeVersions. `version` null means unknown: don't prompt.
      */
+    /**
+     * The release notes — horacio's data/changelog.json, shared with the
+     * website. The menu's What's new reads `app`.
+     */
+    getChangelog: builder.query<ChangelogResponse, void>({
+      query: () => ({ url: 'api/changelog' }),
+    }),
+
     getLatestAppVersion: builder.query<{ platform: string; version: string | null; url: string | null }, 'ios' | 'android'>({
       query: (platform) => ({ url: 'api/app/latest-version', params: { platform } }),
     }),
@@ -3908,6 +3923,7 @@ function moveVote(poll: PollSummary, optionId: string | null, me: User | null): 
 
 // Export hooks
 export const {
+  useGetChangelogQuery,
   useGetPreviouslyTaggedPhotoSpotsQuery,
   useGetLoggedInUserQuery,
   useGetUserByIdQuery,
@@ -3986,6 +4002,7 @@ export const {
   useGetChannelVideosQuery,
   useCreateCommentMutation,
   useDeleteCommentMutation,
+  useUpdateCommentMutation,
   useGetCarsQuery,
   useGetCarQuery,
   useGetCarWithUserQuery,

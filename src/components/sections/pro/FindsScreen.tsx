@@ -104,6 +104,11 @@ export default function FindsScreen({ headerPad, onScroll, bottomPad }: SectionS
           )}
         </FilterSummaryRow>
       </View>
+      {/* Why what's here can be trusted: the sold check (horacio's
+          checkMarketplaceFinds) re-reads each listing daily. */}
+      <Text style={[styles.checked, { color: colors.grey }]}>
+        We check every listing every 24 hours to make sure it’s still available.
+      </Text>
       {/* Being told of new ones, and a way in for anyone with a find — side by side. */}
       <View style={styles.buttonRow}>
         <GButton label="Be notified of new finds" icon="bell" variant="outlined" size="sm" grow onPress={(origin) => setAlerting({ origin })} />
@@ -145,4 +150,5 @@ const styles = StyleSheet.create({
   // "Be notified" taking the spare width, Submit at its natural width beside it.
   buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: GUTTER, marginBottom: 12 },
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: GUTTER, marginBottom: 10 },
+  checked: { fontSize: 13, lineHeight: 18, fontFamily: FONT_INTER.medium, paddingHorizontal: GUTTER, marginBottom: 12 },
 });

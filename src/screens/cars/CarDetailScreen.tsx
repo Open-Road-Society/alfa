@@ -1802,8 +1802,10 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   // The banner, when its owner has set one — a phone's; a tablet's column
   // keeps its photo at the top.
   const bannerUrl = firstGalleryUrl(car.banners ?? undefined);
-  // A phone's always: the owner's photo, else the blurred stand-in.
-  const bannered = !split;
+  // A phone's, when the car has one. Without, no blurred stand-in: the car's
+  // own photos lead the page, the name under them (an owner adds a banner from
+  // the ⋯ menu).
+  const bannered = !split && !!bannerUrl;
   const galleryEl = (
     <>
         {/* ── Gallery strip ── */}
@@ -1993,26 +1995,11 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 
   const identity = (
     <>
-        {/* The page's banner, behind the header, as a model's and a group's —
-            the name and badges over its foot. With one, the photos move down
-            into Info. */}
+        {/* The car's banner, when it has one, behind the header, as a model's
+            and a group's — the name and badges over its foot, the photos moved
+            down into Info. Without one the photos lead. */}
         {bannered ? (
-          <PageBanner
-            photo={bannerUrl}
-            placeholder
-            // Your car with none: the way to set one, right where it goes.
-            center={!bannerUrl && isOwnerOrCoOwner ? (
-              <TouchableOpacity
-                style={styles.addBannerBtn}
-                onPress={() => pickPhoto('Add Banner', uploadBanner)}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-              >
-                <Plus size={14} color={COLOR_WHITE} strokeWidth={2.6} />
-                <Text style={styles.addBannerText}>Add banner</Text>
-              </TouchableOpacity>
-            ) : undefined}
-          />
+          <PageBanner photo={bannerUrl} />
         ) : galleryEl}
 
         {/* gandini's CarHeader: the name and the car's controls, what kind of
@@ -2053,7 +2040,8 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         ref={scrollRef as any}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
-          { paddingTop: bannered ? 0 : headerPad, paddingBottom: tabBarClearance + 16 },
+          // No banner: the photos lead, a gap clear of the header's foot.
+          { paddingTop: bannered ? 0 : headerPad + (split ? 0 : 16), paddingBottom: tabBarClearance + 16 },
           // A tablet: the photo and galleries pinned in a column on the left,
           // everything else down the right. The sections stay the scroll's own
           // children (their places are measured off it for the section tabs).
@@ -2935,12 +2923,6 @@ const styles = StyleSheet.create({
   },
   tasksBtnText: { fontSize: 14, fontFamily: FONT_INTER.bold, color: COLOR_BLACK },
   // On the banner: small, see-through black, a little below the middle.
-  addBannerBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    height: 30, paddingHorizontal: 12, borderRadius: RADIUS.soft,
-    backgroundColor: 'rgba(0,0,0,0.5)', marginTop: 130,
-  },
-  addBannerText: { fontSize: 13, fontFamily: FONT_INTER.semibold, color: COLOR_WHITE },
   infoSection: { paddingHorizontal: PAGE_EDGE, paddingTop: 12, paddingBottom: 8 },
   // A bannered car's photos, at the top of Info.
   infoGallery: { paddingTop: 12 },

@@ -6,6 +6,7 @@ import SharedModal, { PANE_GRABBER_H, PANE_GUTTER } from './SharedModal';
 import OrsGradient from './OrsGradient';
 import { APP_VERSION } from '../../utils/appVersion';
 import { latestChangelog, changelogBefore, EARLIEST_SHOWN, type ChangelogEntry } from '../../constants/changelog';
+import { useGetChangelogQuery } from '../../api/apiService';
 import {
   COMMON_RADIUS,
   PILL_RADIUS,
@@ -42,7 +43,7 @@ const GRADIENT_W = PixelRatio.roundToNearestPixel(2.5);
  * "What's new in 1.42", at the foot of the menu, and the panel it opens.
  *
  * Always there. When the running version has no notes written up yet (see
- * src/constants/changelog.ts), it offers the latest version that does, under
+ * horacio's data/changelog.json), it offers the latest version that does, under
  * that version's own number — so it never promises news it doesn't have, and
  * never goes missing between a bump and its notes.
  *
@@ -66,10 +67,14 @@ export default function WhatsNewButton({ outline = false, style, render }: {
 } = {}) {
   const styles = useStyles();
   const p = usePalette();
-  const latest = latestChangelog(APP_VERSION);
+  // The notes come from horacio (constants/changelog); until they're in, or
+  // offline with none cached, there's no button rather than an empty panel.
+  const { data } = useGetChangelogQuery();
+  const notes = data?.app ?? [];
+  const entry = latestChangelog(notes, APP_VERSION);
   const [open, setOpen] = useState(false);
-  if (!latest) return null;
-  const { version, entry } = latest;
+  if (!entry) return null;
+  const { version } = entry;
 
   const sheet = (
     <WhatsNewSheet
@@ -77,6 +82,7 @@ export default function WhatsNewButton({ outline = false, style, render }: {
       onClose={() => setOpen(false)}
       version={version}
       entry={entry}
+      notes={notes}
     />
   );
 
@@ -156,8 +162,8 @@ function VersionNotes({ entry }: { entry: ChangelogEntry }) {
   return (
     <>
       {entry.groups.map((group, gi) => (
-        <View key={group.title} style={[styles.group, gi > 0 && styles.groupSpaced]}>
-          <Text style={styles.groupTitle}>{group.title}</Text>
+        <View key={group.title ?? gi} style={[styles.group, gi > 0 && styles.groupSpaced]}>
+          {group.title ? <Text style={styles.groupTitle}>{group.title}</Text> : null}
           {group.items.map((item) => (
             <View key={item} style={styles.item}>
               {/* A rule rather than a bullet glyph: the lines are sentences
@@ -182,15 +188,17 @@ function VersionNotes({ entry }: { entry: ChangelogEntry }) {
  * a screen-tall panel with a hand's worth of empty black under them, and
  * SharedModal caps a long one at 90% and lets the list scroll.
  */
-function WhatsNewSheet({ visible, onClose, version, entry }: {
+function WhatsNewSheet({ visible, onClose, version, entry, notes }: {
   visible: boolean;
   onClose: () => void;
   /** The version these notes are for — the running one, or the latest written up before it. */
   version: string;
   entry: ChangelogEntry;
+  /** Every version's notes, for the "Earlier" ones under it. */
+  notes: ChangelogEntry[];
 }) {
   const styles = useStyles();
-  const earlier = changelogBefore(version);
+  const earlier = changelogBefore(notes, version);
   return (
     <SharedModal
       visible={visible}
@@ -213,10 +221,10 @@ function WhatsNewSheet({ visible, onClose, version, entry }: {
         {earlier.length > 0 && (
           <>
             <Text style={styles.earlierTitle}>Earlier versions</Text>
-            {earlier.map(({ version, entry: past }) => (
-              <View key={version} style={styles.earlier}>
+            {earlier.map((past) => (
+              <View key={past.version} style={styles.earlier}>
                 <View style={styles.earlierHead}>
-                  <VersionPill version={version} />
+                  <VersionPill version={past.version} />
                   <Text style={styles.earlierDate}>{past.date}</Text>
                 </View>
                 <VersionNotes entry={past} />

@@ -5,7 +5,7 @@ import {
   View, StyleSheet, Animated, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import { Tag, ListFilter } from 'lucide-react-native';
+import { Tag } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import ScreenHeading from '../ui/ScreenHeading';
 import EmptyState from '../ui/EmptyState';
@@ -27,7 +27,7 @@ import {
   COLOR_WHITE,
   GUTTER,
 } from '../../constants/config';
-import { usePalette } from 'gandini';
+import { FilterButton, usePalette } from 'gandini';
 import { useLocationFilter, useNearFallback, isNear } from '../../hooks/useLocationFilter';
 import NoResultsNear from '../ui/NoResultsNear';
 import { useColors } from '../../hooks/useColors';
@@ -516,17 +516,16 @@ export default function MarketplaceBrowse({
 
       {/* Shows and hides the categories under this row. White while open;
           a dot while closed with a category still applied. */}
-      <TouchableOpacity
-        style={[styles.typesBtn, { backgroundColor: showTypes ? p.ink : p.card }]}
+      {/* gandini's FilterButton, as the filter beside it. */}
+      <FilterButton
+        label="Categories"
+        icon="listFilter"
+        iconOnly
+        active={showTypes}
+        dot={!showTypes && typeChosen ? brand : undefined}
         onPress={() => setShowTypes((v) => !v)}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showTypes }}
-        accessibilityLabel={showTypes ? 'Hide categories' : 'Show categories'}
-      >
-        <ListFilter size={17} color={showTypes ? (p.name === 'dark' ? COLOR_BLACK : COLOR_WHITE) : p.ink} strokeWidth={2.4} />
-        {!showTypes && typeChosen ? <View style={[styles.typesDot, { backgroundColor: brand }]} /> : null}
-      </TouchableOpacity>
+        a11yLabel={showTypes ? 'Hide categories' : 'Show categories'}
+      />
       </View>
       {categories}
     </>
@@ -694,12 +693,6 @@ const styles = StyleSheet.create({
   // the header's tabs and the rest of the home screen.
   // Under the search row, with room before the listings.
   categoryTabs: { marginTop: -2, marginBottom: 10 },
-  // The categories' toggle — a circle the filter pill's height.
-  typesBtn: {
-    width: COMPACT_FILTER_HEIGHT, height: COMPACT_FILTER_HEIGHT, borderRadius: COMPACT_FILTER_HEIGHT / 2,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  typesDot: { position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4 },
   // For sale / Want ads and Add listing, over the search.
   kindRow: { paddingTop: 4, paddingBottom: 8 },
 

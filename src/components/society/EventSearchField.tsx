@@ -20,20 +20,31 @@ const MIN_CHARS = 2;
  * the carousel does. The field is raised for good (see `wrap`): a zIndex that
  * changes re-orders the native views, and the input would lose focus mid-word.
  */
-export default function EventSearchField({ onPick, style }: {
+export default function EventSearchField({ onPick, style, fieldStyle, value, onChangeText }: {
   onPick: (eventId: string) => void;
+  /**
+   * The search, held by the host — Events' views narrow by it as well as
+   * offering its matches here (EventsTools). Left out, the field keeps its own.
+   */
+  value?: string;
+  onChangeText?: (text: string) => void;
   style?: StyleProp<ViewStyle>;
+  /** The field itself — its corner and shadow over the events map. */
+  fieldStyle?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
-  const [q, setQ] = useState('');
+  const [own, setOwn] = useState('');
+  const q = value ?? own;
+  const setQ = onChangeText ?? setOwn;
   const [focused, setFocused] = useState(false);
   const term = useDebounced(q.trim());
   const { data, isFetching } = useSearchQuery(term, { skip: term.length < MIN_CHARS });
   const events: any[] = term.length >= MIN_CHARS ? (data?.events ?? []).slice(0, 8) : [];
   const open = focused && q.trim().length >= MIN_CHARS;
 
+  // A pick clears a field of its own; a host's search stays, still narrowing its view.
   const pick = (id: string) => {
-    setQ('');
+    if (value === undefined) setOwn('');
     onPick(id);
   };
 
@@ -41,7 +52,7 @@ export default function EventSearchField({ onPick, style }: {
     <View style={[styles.wrap, style]}>
       {/* The search pill every filter row shares (SearchPill). */}
       <SearchPill
-        style={styles.field}
+        style={[styles.field, fieldStyle]}
         value={q}
         onChangeText={setQ}
         onClear={() => setQ('')}

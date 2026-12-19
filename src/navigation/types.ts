@@ -49,7 +49,7 @@ export type FeedStackParamList = {
    * the tab already showing still takes you back to its top.
    */
   Feed: {
-    tab?: 'feed' | 'pro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members';
+    tab?: 'feed' | 'pro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies';
     at?: number;
     /** With `tab: 'photography'`: a spot to open on the map. */
     spotId?: string;

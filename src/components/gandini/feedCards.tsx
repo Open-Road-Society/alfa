@@ -164,12 +164,8 @@ export function GandiniGarageCarCard({ car, hideByline, stats = 'card', onPress,
 
   return (
     <View style={style ?? { marginHorizontal: inset }}>
-      <CarFeedCard {...cardProps} hideActions={stats !== 'card'} />
-      {stats === 'below' ? (
-        <View style={{ alignItems: 'flex-end', paddingTop: SPACE.sm, paddingHorizontal: SPACE.xs }}>
-          <ActionRail actions={carCardActions(cardProps)} />
-        </View>
-      ) : null}
+      {/* 'below': the counts in a row under the card, the year, make and model on a row above them (CarFeedCard's railBelow, wordsAbove). */}
+      <CarFeedCard {...cardProps} hideActions={stats === 'none'} railBelow={stats === 'below'} wordsAbove />
       {likers.extras}
       {onActivity ? null : <CarActivitySummaryModal
         car={car}

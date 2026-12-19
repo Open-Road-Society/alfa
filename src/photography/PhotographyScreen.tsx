@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { usePalette } from 'gandini';
+import { Tabs, Button, RADIUS } from 'gandini';
 import {
   View, StyleSheet, Platform, TouchableOpacity, FlatList, Alert, type LayoutChangeEvent,
 } from 'react-native';
@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import * as Location from 'expo-location';
-import { Map as MapIcon, List as ListIcon, MapPin, X, ImagePlus, Plus, Minus, Camera } from 'lucide-react-native';
+import { MapPin, X, ImagePlus, Plus, Minus } from 'lucide-react-native';
 import { EmptyState } from '../components/Spinner';
 import AddressField from '../components/AddressField';
 import FilterSummaryRow, { COMPACT_FILTER_HEIGHT, FilterChoiceRow, FilterDivider, type FilterPill } from '../filters/FilterSummaryRow';
@@ -27,6 +27,9 @@ import { useSpotMarkers } from './useSpotMarkers';
 import { useAddSpotPhotos } from './useAddSpotPhotos';
 import { boundsFor, boxAround, coordinateAt, metersBetween, type MapBounds } from './geometry';
 import { FONT_INTER } from '../theme/fonts'
+import { useIsPro } from '../hooks/useBrandColor';
+import { COLOR_WHITE } from '../constants/config';
+import { MapTopFade, APPLE_MAP_LOOK, GOOGLE_MAP_LOOK } from '../components/ui/mapLook';
 
 /**
  * Photography — a map of places worth shooting a car.
@@ -174,13 +177,10 @@ export default function PhotographyScreen({
   onDropPin, onEditSpot, bottomInset = 0, zoomPosition, title = 'Photography', intro, gutter = 16, header, safeTop = true, focus,
   renderSpotContext, renderUserSummary, noZipNote = NO_ZIP_NOTE, renderMine, zoomControls = true,
 }: PhotographyScreenProps) {
-  const modes: ViewMode[] = renderMine ? ['map', 'list', 'mine'] : ['map', 'list'];
   const colors = useColors();
-  const pal = usePalette();
-  // The toggle's lit option: light grey with black words on the dark theme, a card with ink on the light.
-  const toggleOn = pal.name === 'dark' ? TOGGLE_ON : pal.card;
-  const toggleOnInk = pal.name === 'dark' ? TOGGLE_ON_INK : pal.ink;
   const brand = useBrandColor();
+  // Pin a spot in the Pro red for Pro members, as murray's.
+  const isPro = useIsPro();
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [bounds, setBounds] = useState<MapBounds | null>(null);
@@ -558,6 +558,20 @@ export default function PhotographyScreen({
   const [dropAt, setDropAt] = useState<{ lat: number; lng: number } | null>(null);
 
   /**
+   * Pin a spot: the next tap on the map is where the pin goes — murray's
+   * "Click the map where the spot is". The hold still works too; this is for
+   * anyone who'd never guess to hold, and it says what to do while it waits.
+   */
+  const [pinning, setPinning] = useState(false);
+  const onMapClick = useCallback((e: { coordinates?: { latitude?: number; longitude?: number } }) => {
+    if (!pinning) return;
+    const { latitude, longitude } = e.coordinates ?? {};
+    if (typeof latitude !== 'number' || typeof longitude !== 'number') return;
+    setPinning(false);
+    setDropAt({ lat: latitude, lng: longitude });
+  }, [pinning]);
+
+  /**
    * Press and hold on the map to drop a pin.
    *
    * Google Maps has a long-press of its own; Apple Maps, through expo-maps,
@@ -586,6 +600,7 @@ export default function PhotographyScreen({
     cameraPosition: camera,
     onMarkerClick,
     onCameraMove,
+    onMapClick,
   };
 
   const Wrapper = safeTop ? SafeAreaView : View;
@@ -605,7 +620,8 @@ export default function PhotographyScreen({
       // A round pill the search field's height, beside it — not the squarer
       // two-line button.
       compactVariant="pill"
-      style={compact ? styles.mapShadow : styles.filterRow}
+      // Over the map, the global button's corner rather than a pill.
+      style={compact ? [styles.mapShadow, styles.softCorner] : styles.filterRow}
     >
       {(draft, setDraft) => (
         <>
@@ -746,12 +762,14 @@ export default function PhotographyScreen({
           <GestureDetector gesture={holdToPin}>
             <View style={StyleSheet.absoluteFill}>
               {Platform.OS === 'ios'
-                ? <AppleMaps.View ref={mapRef as any} {...mapProps} markers={markers as any} />
+                // The look Events' map shares (mapLook): mostly grey, so the pins stand out.
+                ? <AppleMaps.View ref={mapRef as any} {...mapProps} markers={markers as any} properties={APPLE_MAP_LOOK} />
                 : (
                   <GoogleMaps.View
                     ref={mapRef as any}
                     {...mapProps}
                     markers={markers as any}
+                    properties={GOOGLE_MAP_LOOK}
                     uiSettings={{ zoomControlsEnabled: false, mapToolbarEnabled: false }}
                     onMapLoaded={onMapLoaded}
                     onMapLongClick={(e) => {
@@ -765,6 +783,9 @@ export default function PhotographyScreen({
             </View>
           </GestureDetector>
 
+          {/* Dark at the top, behind the header, the tabs and the tools —
+              the map runs up under them with no ground of their own. */}
+          <MapTopFade />
 
           {/* Zoom, bottom left, for anyone who'd rather tap than pinch. */}
           {zoomControls ? (
@@ -791,9 +812,9 @@ export default function PhotographyScreen({
             </View>
           ) : null}
 
-          {/* No button. Holding the map is the way to drop a pin — the one
-              gesture says both "here" and "make one", where a button could
-              only say the second and then ask where. */}
+          {/* Holding the map drops a pin — the one gesture says both "here"
+              and "make one". Pin a spot, by the heading, is the way in for
+              anyone who'd never guess to hold: it asks for a tap on the map. */}
         </View>
       ) : null}
 
@@ -803,43 +824,56 @@ export default function PhotographyScreen({
       >
         {header}
 
-        {/* First under the header: the search (type an address to pin a spot
-            there — the alternative to holding the map) and the filter, one
-            row, floating over the map's top or above the list. Its
-            suggestions drop down over the toggle below. */}
-        {mode !== 'mine' && renderTools(mode === 'map')}
-
-        {/* The title, and beside it the switch between the map and the same
-            pins as a list. No count line under the title: it said how many
-            pins were in the viewport, which changed with every pan and told
-            you nothing you couldn't see. */}
+        {/* First under the header, as murray's: the title (when there is
+            one), and at the right Pin a spot, My Spots and the switch between
+            the map and the same pins as a list — gandini's small Tabs, the
+            same track and lit tab as Events' switch. No count line under the
+            title: it said how many pins were in the viewport, which changed
+            with every pan and told you nothing you couldn't see. */}
         <View style={[styles.head, tabsBox ? { paddingHorizontal: 0, ...column } : { paddingHorizontal: gutter }]} pointerEvents="box-none">
           {intro
             ? <Text style={[styles.intro, { color: colors.grey }]}>{intro}</Text>
-            : title ? <Text style={[styles.title, { color: colors.fg }]}>{title}</Text> : null}
-          <View style={[styles.toggle, { backgroundColor: pal.sunk }]} accessibilityRole="tablist">
-            {modes.map((m) => {
-              const active = mode === m;
-              const Icon = m === 'map' ? MapIcon : m === 'list' ? ListIcon : MapPin;
-              return (
-                <TouchableOpacity
-                  key={m}
-                  style={[styles.toggleBtn, active && { backgroundColor: toggleOn }]}
-                  onPress={() => setMode(m)}
-                  activeOpacity={0.8}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={m === 'map' ? 'Map view' : m === 'list' ? 'List view' : 'My spots'}
-                >
-                  <Icon size={14} color={active ? toggleOnInk : colors.grey} strokeWidth={2.4} />
-                  <Text style={[styles.toggleText, { color: active ? toggleOnInk : colors.grey }]}>
-                    {m === 'map' ? 'Map' : m === 'list' ? 'List' : 'My Spots'}
-                  </Text>
+            : title ? <Text style={[styles.title, { color: mode === 'map' ? COLOR_WHITE : colors.fg }]}>{title}</Text> : null}
+          <View style={styles.actions} pointerEvents="box-none">
+            {pinning ? (
+              // Waiting for the tap: what to do, and a way out.
+              <View style={[styles.pinHint, { backgroundColor: colors.card }]}>
+                <Text style={[styles.pinHintText, { color: colors.fg }]}>Tap the map where the spot is</Text>
+                <TouchableOpacity onPress={() => setPinning(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel">
+                  <X size={14} color={colors.grey} strokeWidth={2.6} />
                 </TouchableOpacity>
-              );
-            })}
+              </View>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                tone={isPro ? 'pro' : undefined}
+                icon="plus"
+                label="Pin a spot"
+                onPress={() => { setMode('map'); setPinning(true); }}
+              />
+            )}
+            {renderMine ? (
+              <Button size="sm" variant="primary" icon="user" label="My Spots" onPress={() => { setPinning(false); setMode('mine'); }} />
+            ) : null}
+            {/* `fill`: a plain row sized to its two tabs, not the scrolling
+                track. My Spots, when it's showing, lights neither. */}
+            <View style={styles.switch}>
+              <Tabs
+                size="sm"
+                fill
+                items={[{ key: 'map', label: 'Map' }, { key: 'list', label: 'List' }]}
+                value={mode}
+                onChange={(k) => { if (k !== 'map') setPinning(false); setMode(k as ViewMode); }}
+              />
+            </View>
           </View>
         </View>
+
+        {/* Then the search (type an address to pin a spot there — the
+            alternative to holding the map) and the filter, one row, floating
+            over the map's top or above the list. */}
+        {mode !== 'mine' && renderTools(mode === 'map')}
 
         {/* On the screen, not in the panel — it explains what's below. */}
         {location.fellBack && (
@@ -871,10 +905,6 @@ export default function PhotographyScreen({
   );
 }
 
-/** The picked view in the Map / List / My Spots toggle on the dark theme: light grey, black words. */
-const TOGGLE_ON = '#D4D4D4';
-const TOGGLE_ON_INK = '#000000';
-
 const styles = StyleSheet.create({
   typeGap: { paddingTop: 14 },
   fill: { flex: 1 },
@@ -904,7 +934,7 @@ const styles = StyleSheet.create({
   searchedBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, paddingVertical: 9,
-    borderRadius: 999, borderWidth: 1,
+    borderRadius: RADIUS.soft, borderWidth: 1,
   },
   searchedBtnText: { fontSize: 13, fontFamily: FONT_INTER.bold },
   // Above the list: the same row, in the flow — raised so the search's
@@ -920,32 +950,34 @@ const styles = StyleSheet.create({
   // Over the map now in the floating block's flow, under the header: above
   // the toggle, so its suggestions drop down over it.
   mapTools: { marginTop: 4, zIndex: 30, elevation: 30 },
-  // The filter button as a pill, with the search's shadow.
-  mapShadow: { borderRadius: 22, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
-  mapSearch: { flex: 1, borderRadius: COMPACT_FILTER_HEIGHT / 2, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
-  // A pill, like the filter beside it.
+  // The search's shadow, on the filter button and the zoom buttons — each
+  // on the global button's corner (gandini's RADIUS.soft), not a pill.
+  mapShadow: { borderRadius: RADIUS.soft, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
+  softCorner: { borderRadius: RADIUS.soft },
+  mapSearch: { flex: 1, borderRadius: RADIUS.soft, boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)' },
+  // The global button's corner, like the filter beside it.
   searchInput: {
-    // The near-me pill's height and roundness beside it (COMPACT_FILTER_HEIGHT).
-    height: COMPACT_FILTER_HEIGHT, borderWidth: 1, borderRadius: COMPACT_FILTER_HEIGHT / 2,
+    // The near-me button's height and corner beside it (COMPACT_FILTER_HEIGHT).
+    height: COMPACT_FILTER_HEIGHT, borderWidth: 1, borderRadius: RADIUS.soft,
     paddingHorizontal: 16, fontSize: 14,
   },
   searchCentred: { textAlign: 'center' },
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: 16, marginTop: -4, marginBottom: 10 },
 
-  // Two segments in a pill; the live one is filled in the brand colour.
-  // A black track the search field's height and roundness, with the picked
-  // option lit light grey.
-  toggle: {
-    // Over to the right, whether or not a heading shares the row.
-    marginLeft: 'auto',
-    flexDirection: 'row', alignItems: 'stretch', padding: 3, flexShrink: 0,
-    height: COMPACT_FILTER_HEIGHT, borderRadius: COMPACT_FILTER_HEIGHT / 2,
+  // Pin a spot, My Spots and the Map / List switch, over to the right
+  // whether or not a heading shares the row; wrapping under it if they must.
+  actions: {
+    marginLeft: 'auto', flexShrink: 1,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8,
   },
-  toggleBtn:  {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 12, borderRadius: COMPACT_FILTER_HEIGHT / 2 - 3,
+  switch: { flexShrink: 0 },
+  // Pin a spot, waiting for the tap: a note in the button's place.
+  pinHint: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    height: 36, paddingHorizontal: 14, borderRadius: RADIUS.soft,
+    boxShadow: '0px 4px 14px rgba(0, 0, 0, 0.35)',
   },
-  toggleText: { fontSize: 12.5, fontFamily: FONT_INTER.bold },
+  pinHintText: { fontSize: 12.5, fontFamily: FONT_INTER.bold },
 
   // The header and toggle, floating over the full-screen map.
   overMap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20 },

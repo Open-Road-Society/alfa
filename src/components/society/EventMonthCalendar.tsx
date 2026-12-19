@@ -113,6 +113,7 @@ export default function EventMonthCalendar({
   onSelectDay,
   category,
   location,
+  matches,
   fill = false,
 }: {
   onSelectDay: (date: Date, events: SocietyEvent[]) => void;
@@ -124,6 +125,12 @@ export default function EventMonthCalendar({
   category?: string;
   /** The Events screen's Location filter, so the month shows what the list does. */
   location?: EventLocationParams;
+  /**
+   * Events' search, applied to each day's events — the month has no search
+   * of its own on the server, so what's typed narrows it here, as it does
+   * the list and the map (murray's EventCalendar takes the same).
+   */
+  matches?: (event: SocietyEvent) => boolean;
 }) {
   const colors = useColors();
   const p = usePalette();
@@ -152,7 +159,16 @@ export default function EventMonthCalendar({
     limit: RALLY_LIMIT,
   });
 
-  const days = data?.days ?? {};
+  const days = useMemo<Record<string, SocietyEvent[]>>(() => {
+    const all = data?.days ?? {};
+    if (!matches) return all;
+    const out: Record<string, SocietyEvent[]> = {};
+    for (const [key, list] of Object.entries(all)) {
+      const kept = (list as SocietyEvent[]).filter(matches);
+      if (kept.length) out[key] = kept;
+    }
+    return out;
+  }, [data?.days, matches]);
   const todayKey = toDayKey(today);
 
   /** One rally per day — two on a date would be a smear at this size. */
