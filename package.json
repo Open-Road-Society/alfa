@@ -1,6 +1,6 @@
 {
   "name": "alfa",
-  "version": "2.26",
+  "version": "2.27",
   "main": "index.ts",
   "scripts": {
     "dev": "node scripts/dev.js",

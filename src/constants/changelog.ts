@@ -25,7 +25,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
-  '2.26': {
+  '2.27': {
     date: 'December 2026',
     groups: [
       {
@@ -48,8 +48,8 @@ export const CHANGELOG: Record<string, ChangelogEntry> = {
       {
         title: 'Tasks',
         items: [
-          "Ticking a task in the tasks pane gives haptic feedback.",
           "Add your own sections to tasks, parts lists and build sheets.",
+          "Ticking a task in the tasks pane gives haptic feedback.",
         ],
       },
       {
@@ -79,6 +79,16 @@ export const CHANGELOG: Record<string, ChangelogEntry> = {
         items: [
           "Pinch to zoom on journal, mod and gallery cards on car pages.",
           "Pinch to zoom on garage car cards.",
+        ],
+      },
+    ],
+  },
+  '2.26': {
+    date: 'December 2026',
+    groups: [
+      {
+        title: 'Tasks',
+        items: [
         ],
       },
     ],

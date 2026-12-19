@@ -38,7 +38,7 @@ const RESULT_PAD = 16;
 const FOOTER_H = 12 + 46 + 4;
 
 /**
- * The listing's photos (up to three), edge to edge, a swipe apiece — with a
+ * The listing's photos (up to four, its main image first), edge to edge, a swipe apiece — with a
  * dot for each so you know there's more. The rest load behind the cover, so
  * a swipe never lands on a blank. `onReady` once the cover is on screen
  * (or has failed to load).

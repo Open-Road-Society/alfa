@@ -114,7 +114,17 @@ const MemoPhotography = React.memo(PhotographyScreen);
 // SpotTodayRow), today's only — not as cards down the feed.
 const FEED_EXCLUDE_TYPES = ['story', 'spot_result'];
 
-function FeedHeader() {
+/**
+ * Memoised, and it matters: FlatList draws a component-type header as a new
+ * `<FeedHeader />` on every one of its own renders, and the list re-renders
+ * several times a second while scrolling (each change to the window of cells
+ * it keeps, each change to which posts are visible). Unmemoised, every one of
+ * those rebuilt everything above the first post — the Daily Games row and all
+ * its cards, both suggestion rows, the auction banner — on Android enough to
+ * drag the feed down to a stutter, and more so as the games row filled up.
+ * It takes no props, so now it only re-renders for its own data and state.
+ */
+const FeedHeader = React.memo(function FeedHeader() {
   const colors = useColors();
   const isPro = useIsPro();
   const { isRowHidden, hideRow } = useFeedPreferences();
@@ -143,7 +153,7 @@ function FeedHeader() {
       />
     </View>
   );
-}
+});
 
 export default function FeedScreen() {
   // The header's back button lands here at the top — see useScrollTopOnBack.
