@@ -30,6 +30,10 @@ const QUIET = [
   // native warning before LogBox prints it; RN has no public hook for that.
   // Named exactly, so a deep import anywhere else still warns.
   "Deep imports from the 'react-native' package are deprecated ('react-native/Libraries/Utilities/RCTLog')",
+  // Expo: Fast Refresh's socket to Metro dropped after connecting (Metro
+  // restarted, the Mac slept, the phone changed network) — said once, with
+  // "Error: undefined". Dev builds only; reload to reconnect.
+  'Cannot connect to Expo CLI',
 ];
 
 if (__DEV__) {

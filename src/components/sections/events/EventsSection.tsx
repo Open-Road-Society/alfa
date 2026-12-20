@@ -26,28 +26,27 @@ const EVENTS_VIEWS: TabItem[] = [
 ];
 
 /**
- * "Upcoming Events", and at its right the List · Map · Calendar switch —
- * laid out as Photography's heading row is, with gandini's small Tabs (the
- * same track and lit tab as every other row of options). Over the map its
- * words go white, on the dark fade (MapTopFade).
+ * "Upcoming Events", on its own. Over the map its words go white, on the
+ * dark fade (MapTopFade). The List · Map · Calendar switch moved under the
+ * search (EventsViewSwitch, in EventsTools) — beside the title it crowded
+ * the row and pushed the search further down the map.
  */
-export function EventsHeading({ view, onView, overMap = false }: {
-  view: EventsViewKey;
-  onView: (next: EventsViewKey) => void;
-  overMap?: boolean;
-}) {
+export function EventsHeading({ overMap = false }: { overMap?: boolean }) {
   const colors = useColors();
   const underTabs = useUnderTabsStyle();
   return (
     <View style={[styles.head, underTabs]} pointerEvents="box-none">
       <Text style={[styles.title, { color: overMap ? COLOR_WHITE : colors.fg }]} numberOfLines={1}>Upcoming Events</Text>
-      {/* `fill`: a plain row, sized to its tabs, rather than the scrolling
-          track — the switch is short and never needs to scroll. */}
-      <View style={styles.switch}>
-        <Tabs size="sm" fill items={EVENTS_VIEWS} value={view} onChange={(k) => onView(k as EventsViewKey)} />
-      </View>
     </View>
   );
+}
+
+/**
+ * The List · Map · Calendar switch — gandini's small Tabs, `fill` so it's a
+ * plain row sized to its tabs rather than the scrolling track.
+ */
+function EventsViewSwitch({ view, onView }: { view: EventsViewKey; onView: (next: EventsViewKey) => void }) {
+  return <Tabs size="sm" fill items={EVENTS_VIEWS} value={view} onChange={(k) => onView(k as EventsViewKey)} />;
 }
 
 /**
@@ -78,9 +77,10 @@ export default function EventsSection({ view, onView, headerPad, bottomPad, onSc
   const overMap = view === 'map';
   const top = (
     <>
-      <EventsHeading view={view} onView={onView} overMap={overMap} />
-      {/* No date range on the calendar: it pages by month. */}
-      <EventsTools filter={filter} range={view !== 'calendar'} />
+      <EventsHeading overMap={overMap} />
+      {/* No date range on the calendar: it pages by month. The view switch
+          rides under the search, at the left of the filters. */}
+      <EventsTools filter={filter} range={view !== 'calendar'} leading={<EventsViewSwitch view={view} onView={onView} />} />
     </>
   );
   if (view === 'map') {
@@ -99,5 +99,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: GUTTER, paddingTop: 6, paddingBottom: 6,
   },
   title: { fontSize: 20, fontFamily: FONT_INTER.bold, flexShrink: 1 },
-  switch: { flexShrink: 0, marginLeft: 'auto' },
 });

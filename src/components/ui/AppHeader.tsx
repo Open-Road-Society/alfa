@@ -53,9 +53,11 @@ const ROW_PAD_V = HEADER_TABLET ? 14 : 8;     // vertical padding around the but
  *
  * iOS notch/island insets already clear the status bar generously, so the full
  * pad on top of them leaves the header sitting low. Android's inset is the
- * status bar height exactly and needs the breathing room.
+ * status bar height exactly and needs the breathing room — and so does an
+ * iPad's: no island, just the thin status bar, and the logo sat right
+ * under the clock.
  */
-const TOP_OFFSET = Platform.OS === 'ios' ? 0 : ROW_PAD_V;
+const TOP_OFFSET = Platform.OS === 'ios' && !HEADER_TABLET ? 0 : ROW_PAD_V;
 
 const ICON = COLOR_BLACK;
 

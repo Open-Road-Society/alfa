@@ -29,9 +29,11 @@ import { EVENT_CATEGORIES } from '../../../constants/eventTypes';
  * month, so it has none. Every control has the global button's corner and a
  * shadow, over the map or not.
  */
-export default function EventsTools({ filter, range = true }: {
+export default function EventsTools({ filter, range = true, leading }: {
   filter: EventsFilter;
   range?: boolean;
+  /** Under the search, at the left of the filters — Events' view switch. */
+  leading?: React.ReactNode;
 }) {
   const colors = useColors();
   const underTabs = useUnderTabsStyle();
@@ -56,8 +58,10 @@ export default function EventsTools({ filter, range = true }: {
           onChangeText={filter.setQuery}
           onPick={(eventId) => openEventSheet({ eventId })}
         />
-        {/* On a phone, the filters' own line (a wrapper the row lays out as one). */}
+        {/* On a phone, the filters' own line (a wrapper the row lays out as
+            one), the view switch at its left; they wrap if they must. */}
         <View style={isPhone ? styles.filters : styles.inline} pointerEvents="box-none">
+        {isPhone && leading ? <View style={styles.leading}>{leading}</View> : null}
         {/* The type: its own button, left of Near me, its choices in the
             same kind of panel. "Filter" until one's picked, then its name. */}
         <FilterSummaryRow<string | null>
@@ -133,6 +137,9 @@ export default function EventsTools({ filter, range = true }: {
         ) : null}
         </View>
       </View>
+      {/* A tablet: the search and filters share a row, so the switch takes
+          the line under them. */}
+      {!isPhone && leading ? <View style={styles.leadingRow} pointerEvents="box-none">{leading}</View> : null}
       {/* Near me with no zip to measure from: on the screen, under the row. */}
       {filter.location.fellBack && (
         <Text style={[styles.note, { color: colors.grey }]}>{NO_ZIP_NOTE}</Text>
@@ -152,7 +159,10 @@ const styles = StyleSheet.create({
   searchAlone: { zIndex: 2, elevation: 2 },
   fieldAlone: { height: COMPACT_FILTER_HEIGHT },
   // At the right, under the search's end.
-  filters: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'flex-end', gap: 8 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
+  // The switch at the row's left, the filters pushed to its right.
+  leading: { marginRight: 'auto' },
+  leadingRow: { flexDirection: 'row', marginTop: 8 },
   // A tablet: the filters stay in the search's row.
   inline: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   note: { fontSize: 12, lineHeight: 17, marginTop: 6 },

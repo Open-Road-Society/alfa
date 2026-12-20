@@ -825,55 +825,60 @@ export default function PhotographyScreen({
         {header}
 
         {/* First under the header, as murray's: the title (when there is
-            one), and at the right Pin a spot, My Spots and the switch between
-            the map and the same pins as a list — gandini's small Tabs, the
-            same track and lit tab as Events' switch. No count line under the
-            title: it said how many pins were in the viewport, which changed
-            with every pan and told you nothing you couldn't see. */}
-        <View style={[styles.head, tabsBox ? { paddingHorizontal: 0, ...column } : { paddingHorizontal: gutter }]} pointerEvents="box-none">
-          {intro
-            ? <Text style={[styles.intro, { color: colors.grey }]}>{intro}</Text>
-            : title ? <Text style={[styles.title, { color: mode === 'map' ? COLOR_WHITE : colors.fg }]}>{title}</Text> : null}
-          <View style={styles.actions} pointerEvents="box-none">
-            {pinning ? (
-              // Waiting for the tap: what to do, and a way out.
-              <View style={[styles.pinHint, { backgroundColor: colors.card }]}>
-                <Text style={[styles.pinHintText, { color: colors.fg }]}>Tap the map where the spot is</Text>
-                <TouchableOpacity onPress={() => setPinning(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel">
-                  <X size={14} color={colors.grey} strokeWidth={2.6} />
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                tone={isPro ? 'pro' : undefined}
-                icon="plus"
-                label="Pin a spot"
-                onPress={() => { setMode('map'); setPinning(true); }}
-              />
-            )}
-            {renderMine ? (
-              <Button size="sm" variant="primary" icon="user" label="My Spots" onPress={() => { setPinning(false); setMode('mine'); }} />
-            ) : null}
-            {/* `fill`: a plain row sized to its two tabs, not the scrolling
-                track. My Spots, when it's showing, lights neither. */}
-            <View style={styles.switch}>
-              <Tabs
-                size="sm"
-                fill
-                items={[{ key: 'map', label: 'Map' }, { key: 'list', label: 'List' }]}
-                value={mode}
-                onChange={(k) => { if (k !== 'map') setPinning(false); setMode(k as ViewMode); }}
-              />
-            </View>
+            one), on its own. No count line under it: it said how many pins
+            were in the viewport, which changed with every pan and told you
+            nothing you couldn't see. */}
+        {intro || title ? (
+          <View style={[styles.head, tabsBox ? { paddingHorizontal: 0, ...column } : { paddingHorizontal: gutter }]} pointerEvents="box-none">
+            {intro
+              ? <Text style={[styles.intro, { color: colors.grey }]}>{intro}</Text>
+              : <Text style={[styles.title, { color: mode === 'map' ? COLOR_WHITE : colors.fg }]}>{title}</Text>}
           </View>
-        </View>
+        ) : null}
 
         {/* Then the search (type an address to pin a spot there — the
             alternative to holding the map) and the filter, one row, floating
             over the map's top or above the list. */}
         {mode !== 'mine' && renderTools(mode === 'map')}
+
+        {/* Under the search: the Map / List switch at the left — gandini's
+            small Tabs, the same track and lit tab as Events' — and + Pin and
+            Mine at the right. Short words, so the row stays one line and the
+            map keeps its room. */}
+        <View style={[styles.actions, column]} pointerEvents="box-none">
+          {/* `fill`: a plain row sized to its two tabs, not the scrolling
+              track. My Spots, when it's showing, lights neither. */}
+          <View style={styles.switch}>
+            <Tabs
+              size="sm"
+              fill
+              items={[{ key: 'map', label: 'Map' }, { key: 'list', label: 'List' }]}
+              value={mode}
+              onChange={(k) => { if (k !== 'map') setPinning(false); setMode(k as ViewMode); }}
+            />
+          </View>
+          {pinning ? (
+            // Waiting for the tap: what to do, and a way out.
+            <View style={[styles.pinHint, { backgroundColor: colors.card }]}>
+              <Text style={[styles.pinHintText, { color: colors.fg }]}>Tap the map</Text>
+              <TouchableOpacity onPress={() => setPinning(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel">
+                <X size={14} color={colors.grey} strokeWidth={2.6} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <Button
+              size="sm"
+              variant="secondary"
+              tone={isPro ? 'pro' : undefined}
+              icon="plus"
+              label="Pin"
+              onPress={() => { setMode('map'); setPinning(true); }}
+            />
+          )}
+          {renderMine ? (
+            <Button size="sm" variant="primary" icon="user" label="Mine" onPress={() => { setPinning(false); setMode('mine'); }} />
+          ) : null}
+        </View>
 
         {/* On the screen, not in the panel — it explains what's below. */}
         {location.fellBack && (
@@ -964,13 +969,13 @@ const styles = StyleSheet.create({
   searchCentred: { textAlign: 'center' },
   note: { fontSize: 12, lineHeight: 17, paddingHorizontal: 16, marginTop: -4, marginBottom: 10 },
 
-  // Pin a spot, My Spots and the Map / List switch, over to the right
-  // whether or not a heading shares the row; wrapping under it if they must.
+  // Under the search: the Map / List switch at the left, + Pin and Mine
+  // pushed to the right (the switch's marginRight).
   actions: {
-    marginLeft: 'auto', flexShrink: 1,
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8,
+    marginTop: 8, marginBottom: 6,
   },
-  switch: { flexShrink: 0 },
+  switch: { flexShrink: 0, marginRight: 'auto' },
   // Pin a spot, waiting for the tap: a note in the button's place.
   pinHint: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

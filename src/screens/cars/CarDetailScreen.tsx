@@ -325,8 +325,8 @@ function CarGalleryStrip({ carId, heroFilename, onAddGallery, onManageAlbum, onO
     return (
       <>
         <TouchableOpacity
-          // Someone else's car, with nothing to change on it: edge to edge.
-          style={[styles.fullHero, { width: screenWidth - 24 }, !onChangeHero && [styles.fullHeroBleed, { width: screenWidth }], { aspectRatio: heroRatio }]}
+          // In the app's GUTTER, yours or someone else's.
+          style={[styles.fullHero, { width: screenWidth - GUTTER * 2, aspectRatio: heroRatio }]}
           activeOpacity={0.95}
           onPress={() => effectiveHero && setLightbox({ images: [{ filename: effectiveHero }], index: 0 })}
         >
@@ -761,9 +761,13 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
    * see PostStrip and CarShelf. Each asks for SHELF_COUNT and the total.
    */
   const { data: postsData, refetch: refetchPosts } = useGetPostsQuery({ car_id: carId, limit: SHELF_COUNT });
-  const { data: modsData, refetch: refetchMods } = useGetCarModsPageQuery(
+  const { data: modsData, isLoading: modsLoading, refetch: refetchMods } = useGetCarModsPageQuery(
     { carId, page: 0, limit: SHELF_COUNT }, { skip: !car },
   );
+  // The strip's own query (deduped with CarGalleryStrip's): until it lands the
+  // car reads as having no albums, and the strip drew its lone-photo layout
+  // before jumping to the album row.
+  const { isLoading: galleriesLoading } = useGetCarGalleriesQuery(carId);
   const { data: albumsData, refetch: refetchGalleries } = useGetCarGalleriesPageQuery(
     { carId, page: 0, limit: SHELF_COUNT }, { skip: !car },
   );
@@ -1430,7 +1434,11 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     initialCount: (car as any)?.like_count ?? 0,
   });
 
-  if (isLoading || !car) return <Spinner fullScreen />;
+  // Held until what decides the page's first look is in, not just the car:
+  // the galleries (lone photo or album strip) and, on your own car, the mod
+  // count the setup card reads — before it lands it's 0, and the card flashed
+  // "Add a mod" at owners who had some.
+  if (isLoading || !car || galleriesLoading || (isOwnerOrCoOwner && modsLoading)) return <Spinner fullScreen />;
 
   const owner = car.user;
   const displayName = owner?.username || 'Unknown';
@@ -2852,18 +2860,16 @@ const styles = StyleSheet.create({
   // read as a banner rather than as the car's one picture. `overflow: hidden`
   // is what actually clips the image to the corners — the radius alone does
   // nothing to a child on absolute fill.
-  // Height comes from the photo's own ratio — see CarGalleryStrip.
-  // On a car that isn't yours, the one photo runs to the screen's edges —
-  // its corners still rounded, as the inset one's are.
-  fullHeroBleed: { marginHorizontal: 0 },
+  // Height comes from the photo's own ratio — see CarGalleryStrip. Inset by
+  // the app's GUTTER, whoever's car it is.
   fullHero: {
-    marginHorizontal: 12,
+    marginHorizontal: GUTTER,
     borderRadius: 12,
     overflow: 'hidden',
   },
   addGalleryOverlay: {
-    // 12 to clear the photo's own inset, plus 12 inside it.
-    position: 'absolute', top: 12, right: 24,
+    // The photo's own inset (GUTTER), plus 12 inside it.
+    position: 'absolute', top: 12, right: GUTTER + 12,
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: 'rgba(0,0,0,0.55)',
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: COMMON_RADIUS,

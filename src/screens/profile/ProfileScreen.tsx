@@ -538,7 +538,7 @@ export default function ProfileScreen() {
   // The pills need only the totals: one each (`total` comes with any page).
   // The lists themselves load when their pane opens.
   const { data: followersCount } = useGetUserFollowersQuery({ userId, limit: 1 }, { skip: !userId });
-  const { data: followingCount } = useGetUserFollowingQuery({ userId, limit: 1 }, { skip: !userId });
+  const { data: followingCount, isLoading: followingCountLoading } = useGetUserFollowingQuery({ userId, limit: 1 }, { skip: !userId });
   const { data: followersList } = useGetUserFollowersQuery({ userId, limit: 50 }, { skip: !userId || renderedSection !== 'followers' });
   const { data: followingList } = useGetUserFollowingQuery({ userId, limit: 50 }, { skip: !userId || renderedSection !== 'following' });
   const followersData = followersList ?? followersCount;
@@ -578,8 +578,12 @@ export default function ProfileScreen() {
   });
 
   // The page's shape in grey while the person loads — the banner, the photo,
-  // the name, the pills, a card — rather than a spinner in a void.
-  if (isLoading || !user) {
+  // the name, the pills, a card — rather than a spinner in a void. Your own
+  // profile also waits on the counts the setup card reads (cars, following):
+  // before they land they read as 0, and the card flashed "Add a car" and
+  // "Follow some members" at people who'd done both.
+  const setupCountsLoading = isOwnProfile && (carsLoading || followingCountLoading);
+  if (isLoading || !user || setupCountsLoading) {
     return (
       <SafeAreaView style={[ss.fill, { backgroundColor: pal.page }]} edges={[]}>
         <AppHeader />
