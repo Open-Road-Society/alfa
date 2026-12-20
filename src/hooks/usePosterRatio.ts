@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { PORTRAIT_BELOW } from 'gandini';
 import { setCapped } from '../utils/cappedMap';
 
 /** Landscape and portrait: the only two shapes a poster card takes. */
@@ -46,9 +47,10 @@ export function usePosterRatio(
   /** The photo's URL, to start at the shape it was last seen at. */
   key?: string | null,
 ) {
-  // Square counts as wide: a wide card crops a square photo less than a
-  // tall one does, and reads as the common case.
-  const shapeOf = (aspect: number) => (exact ? aspect : aspect < 1 ? shapes.portrait : shapes.landscape);
+  // Square, and near it, counts as wide (gandini's PORTRAIT_BELOW, as the
+  // car card's own): a wide card crops a square photo less than a tall one
+  // does, and reads as the common case.
+  const shapeOf = (aspect: number) => (exact ? aspect : aspect < PORTRAIT_BELOW ? shapes.portrait : shapes.landscape);
   const [ratio, setRatio] = useState(() => {
     const seen = key ? SEEN.get(key) : undefined;
     return seen ? shapeOf(seen) : initial ?? shapes.landscape;
