@@ -125,7 +125,7 @@ export const imageUrl = (filename: string | null | undefined): string | null => 
  * figure read as cramped against the side.
  */
 export const GUTTER = (Platform.OS === 'android' ? 16 : 8) * (TABLET_DEVICE ? 2 : 1);
-/** The side inset for the home feed's non-post cards (cars, mods, galleries, groups, routes) — wider than GUTTER; posts run full-bleed. */
+/** A wider side inset than GUTTER, for the Cars and Groups screens' lists and headings. The home feed's cards use plain GUTTER. */
 export const FEED_CARD_GUTTER = GUTTER + 8;
 /** Room under each of those cards — more than a post's, so each reads as its own item. */
 export const FEED_CARD_GAP = 18;

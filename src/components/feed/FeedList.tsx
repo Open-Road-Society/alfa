@@ -5,12 +5,12 @@ import { useLayout } from 'gandini';
 import { likeStates } from '../../hooks/useLikeState';
 import { FlatList, RefreshControl, ActivityIndicator, View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent, ViewToken } from 'react-native';
-import { GUTTER, FEED_CARD_GUTTER, FEED_CARD_GAP } from '../../constants/config';
+import { GUTTER, FEED_CARD_GAP } from '../../constants/config';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import {
   apiService,
   useGetPostsQuery, useGetBatchLikesMutation, useGetFollowingGarageQuery,
-  useGetRoutesQuery, useGetFollowedCarActivityQuery, useGetGroupActivityQuery,
+  useGetRoutesQuery, useGetFollowedCarActivityQuery, useGetGroupActivityQuery, useGetFollowingProVideosQuery,
 } from '../../api/apiService';
 import FeedItemCard from '../cards/FeedItemCard';
 import { GandiniGarageCarCard } from '../gandini/feedCards';
@@ -28,6 +28,9 @@ import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { useAppDispatch, useAppSelector } from '../../store/store';
 import type { Post, GarageCar, DrivingRoute, CarActivityItem, GroupActivityItem } from '../../types/api';
+import type { ProVideo } from '../../types/proVideos';
+import ProVideoTile from '../videos/ProVideoTile';
+import { useIsPro } from '../../hooks/useBrandColor';
 import { SkeletonList } from '../ui/Skeleton';
 import SpotGridBlock from './SpotGridBlock';
 import PostSummaryModal from '../social/PostSummaryModal';
@@ -104,6 +107,7 @@ type FeedRow =
   | { kind: 'carActivity'; item: CarActivityItem; time: number }
   | { kind: 'groupActivity'; item: GroupActivityItem; time: number }
   | { kind: 'route'; route: DrivingRoute; time: number }
+  | { kind: 'proVideo'; video: ProVideo; time: number }
   | { kind: 'spot'; spot: PhotoSpot; time: number }
   // Grid mode: a run of posts laid out together (SpotGridBlock).
   | { kind: 'block'; posts: Post[]; complete: boolean; time: number }
@@ -135,6 +139,7 @@ const rowKey = (row: FeedRow): string =>
     : row.kind === 'spot' ? `spot-${row.spot.internal_id}`
     : row.kind === 'block' ? `block-${row.posts[0]?.internal_id ?? 'empty'}`
     : row.kind === 'lanes' ? 'lanes'
+    : row.kind === 'proVideo' ? `provideo-${row.video.internal_id}`
     : `route-${row.route.internal_id}`;
 
 /**
@@ -171,6 +176,7 @@ const rowData = (row: FeedRow): unknown =>
     : row.kind === 'carActivity' || row.kind === 'groupActivity' ? row.item
     : row.kind === 'spot' ? row.spot
     : row.kind === 'route' ? row.route
+    : row.kind === 'proVideo' ? row.video
     : row;
 
 /**
@@ -194,7 +200,10 @@ const PostRow = React.memo(function PostRow({ post, isLiked, visible, onOpen, in
     // full-bleed before. The comment bubble opens the card's own
     // likes-and-comments panel, on Comments.
     <View style={inset ? styles.postGutter : undefined}>
-      <FeedItemCard post={post} isLiked={isLiked} onPress={onPress} visible={visible} />
+      {/* The row's inset is the card's only one: a record would add its own again. */}
+      <FeedCardInsetContext.Provider value={0}>
+        <FeedItemCard post={post} isLiked={isLiked} onPress={onPress} visible={visible} />
+      </FeedCardInsetContext.Provider>
     </View>
   );
 });
@@ -341,6 +350,16 @@ export default function FeedList({
     { skip: !home || !feedContent.routes },
   );
   const newRoutes = useMemo(() => routeData?.entries ?? [], [routeData]);
+
+  // Pro videos from people you follow, as cards of their own — for Pro
+  // members only: watching is Pro's, and a locked card in the feed would
+  // only be an ad. Asked for only when you're Pro (the route is proOnly).
+  const isPro = useIsPro();
+  const { data: proVideoData } = useGetFollowingProVideosQuery(
+    { limit: 12 },
+    { skip: !home || !isPro },
+  );
+  const proVideos = useMemo(() => (isPro ? proVideoData?.entries ?? [] : []), [isPro, proVideoData]);
 
   // Photo spots ride it the same way, for the same reason: the newest public
   // pins, a discovery row — a place to shoot you haven't been, from anyone.
@@ -583,7 +602,7 @@ export default function FeedList({
       .map((post) => ({ kind: 'post', post, time: timeOf(post.created_at) }));
     if (!includeGarageAdditions
       || (garageCars.length === 0 && newRoutes.length === 0 && newSpots.length === 0
-          && carActivity.length === 0 && groupActivity.length === 0)) return postRows;
+          && carActivity.length === 0 && groupActivity.length === 0 && proVideos.length === 0)) return postRows;
 
     const oldestPost = postRows.length ? Math.min(...postRows.map((r) => r.time)) : 0;
     const inWindow = (created?: string) => recent(created) && (!hasMorePosts || timeOf(created) >= oldestPost);
@@ -612,7 +631,12 @@ export default function FeedList({
       .filter((item) => inWindow(item.created_at))
       .map((item) => ({ kind: 'groupActivity', item, time: timeOf(item.created_at) }));
 
-    const extras = [...carRows, ...routeRows, ...spotRows, ...activityRows, ...groupRows];
+    // Followed people's, like their cars: in the month, behind the loaded posts.
+    const proVideoRows: FeedRow[] = proVideos
+      .filter((video) => inWindow(video.ready_at ?? video.created_at))
+      .map((video) => ({ kind: 'proVideo', video, time: timeOf(video.ready_at ?? video.created_at) }));
+
+    const extras = [...carRows, ...routeRows, ...spotRows, ...activityRows, ...groupRows, ...proVideoRows];
     if (!ranked) return [...postRows, ...extras].sort((a, b) => b.time - a.time);
 
     // A ranked feed keeps the server's order: sorting it by date would undo
@@ -639,7 +663,7 @@ export default function FeedList({
     placed.current.keys = slotted;
     // Whatever's left goes at the end once there are no more posts to come.
     return hasMorePosts ? out : [...out, ...queue];
-  }, [allPosts, garageCars, newRoutes, newSpots, carActivity, groupActivity, includeGarageAdditions, hasMorePosts, ranked, home, cutoff]);
+  }, [allPosts, garageCars, newRoutes, newSpots, carActivity, groupActivity, proVideos, includeGarageAdditions, hasMorePosts, ranked, home, cutoff]);
 
   /**
    * A tablet (gandini's layout: 3 columns upright, 4 on its side): the feed as
@@ -732,6 +756,15 @@ export default function FeedList({
       <View style={lanes ? styles.laneCard : styles.feedCardGutter}>
         <MemoRouteCard route={row.route} />
       </View>
+    ) : row.kind === 'proVideo' ? (
+      // gandini's Pro video card, the feed's width; a tap plays it.
+      <View style={lanes ? styles.laneCard : styles.feedCardGutter}>
+        <ProVideoTile
+          video={row.video}
+          style={styles.fullWidth}
+          onPress={() => navigation.navigate('ProVideo', { videoId: row.video.internal_id })}
+        />
+      </View>
     ) : row.kind === 'spot' ? (
       <MemoPhotoSpotCard spot={row.spot} style={lanes ? styles.laneCard : styles.feedCardGutter} />
     ) : lanes ? (
@@ -750,7 +783,7 @@ export default function FeedList({
       />
     )
   // A tablet's lanes read visibility from their store, so scrolling doesn't change this.
-  ), [likedMap, lanes ? null : visibleIds, openPost, openGroupItem, grid, tileWidth, openTile, lanes, laneVisibleStore]);
+  ), [likedMap, lanes ? null : visibleIds, openPost, openGroupItem, grid, tileWidth, openTile, lanes, laneVisibleStore, navigation]);
 
   const renderItem = useCallback(({ item: row }: { item: FeedRow }) => {
     if (row.kind !== 'lanes') return renderRow(row);
@@ -889,8 +922,10 @@ const styles = StyleSheet.create({
   lane:          { flex: 1, minWidth: 0, gap: LANE_CARD_GAP },
   // A route or spot in a column: its width, like the posts beside it.
   laneCard:      { marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },
+  // Over ProVideoTile's own fixed width: the column's.
+  fullWidth:     { width: '100%' },
   // The non-post cards' wider inset; posts are full-bleed.
   // Net of the route card's own 6 above and below: the same gap under it as
   // the other cards, and a little less room above.
-  feedCardGutter: { paddingHorizontal: FEED_CARD_GUTTER, marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },
+  feedCardGutter: { paddingHorizontal: PAGE_EDGE, marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },
 });

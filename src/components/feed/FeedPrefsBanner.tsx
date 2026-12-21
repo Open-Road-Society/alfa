@@ -6,7 +6,7 @@ import { Text } from '../../theme/Text';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { FONT_INTER } from '../../theme/fonts';
-import { FEED_CARD_GUTTER } from '../../constants/config';
+import { PAGE_EDGE } from '../ui/headerMetrics';
 import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
 import { FilterDivider, FilterLabel } from '../../filters/FilterSummaryRow';
 import {
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     alignSelf: 'flex-end', maxWidth: '100%',
-    marginHorizontal: FEED_CARD_GUTTER, marginTop: 6,
+    marginHorizontal: PAGE_EDGE, marginTop: 6,
     paddingHorizontal: 4, paddingVertical: 0,
   },
   // Shrinks (and cuts off) only if it would run past the screen.

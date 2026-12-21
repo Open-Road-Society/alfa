@@ -4,6 +4,8 @@ import {
   type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
 } from 'react-native';
 import EmptyState from '../ui/EmptyState';
+import ActionSheet, { type ActionSheetOption } from '../ui/ActionSheet';
+import { HeartOff } from 'lucide-react-native';
 import { SkeletonGrid } from '../ui/Skeleton';
 import { useColors } from '../../hooks/useColors';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
@@ -140,8 +142,9 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
  * One find, as gandini's ListingCard: the photo in its own shape with the
  * price on it (beside the place, on a phone), the title, where it is, the note, and who found it and when.
  * The finder's face on the photo, the price a pill at its foot, and a small
- * row of like, comment and bookmark under where it is; opens its pane. Your
- * own find has a ⋯ to remove it.
+ * row of like, comment and bookmark under where it is; opens its pane. The ⋮
+ * is where a like is taken back (Unlike) and your own find removed — the heart
+ * only likes, so a stray tap on a liked find can't unlike it.
  */
 function FindCard({ find, onPress, onRemove }: {
   find: MarketplaceFind;
@@ -152,6 +155,11 @@ function FindCard({ find, onPress, onRemove }: {
   const brand = useBrandColor();
   const like = useFindLike(find);
   const [toggleBookmark] = useToggleFindBookmarkMutation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOptions: ActionSheetOption[] = [
+    ...(like.liked && !like.mine ? [{ label: 'Unlike', Icon: HeartOff, onPress: () => { if (like.liked) like.toggle(); } }] : []),
+    ...(onRemove ? [{ label: 'Remove find', destructive: true, onPress: onRemove }] : []),
+  ];
   const finder = find.found_by?.username ? find.found_by : null;
   const place = [find.location, find.distance_miles != null ? `${Math.round(find.distance_miles)} mi` : null].filter(Boolean).join(' · ');
   return (
@@ -168,17 +176,21 @@ function FindCard({ find, onPress, onRemove }: {
       seller={finder ? toPerson(finder as any) : null}
       time={find.shared_at ? shortTimeAgo(find.shared_at) : undefined}
       hideActions
-      // Under where it is: like (your own find's heart opens it, to see who),
-      // comment (opens it, the thread at its foot) and bookmark.
+      // Under where it is: like (your own find's heart, or one you've liked,
+      // opens it, to see who — unliking is the ⋮'s), comment (opens it, the
+      // thread at its foot) and bookmark.
       footActions={[
-        { key: 'like', icon: 'heart', count: like.count, on: like.liked, label: like.liked ? 'Unlike' : 'Like', onPress: () => (like.mine ? onPress() : like.toggle()) },
+        { key: 'like', icon: 'heart', count: like.count, on: like.liked, label: like.liked ? 'Liked' : 'Like', onPress: () => (like.mine || like.liked ? onPress() : like.toggle()) },
         { key: 'comment', icon: 'comment', count: find.comment_count ?? 0, label: 'Comments', onPress: () => onPress() },
         { key: 'bookmark', icon: 'bookmark', count: find.bookmark_count ?? 0, on: !!find.bookmarked, tint: brand, label: find.bookmarked ? 'Remove bookmark' : 'Bookmark', onPress: () => { toggleBookmark(find.internal_id); } },
       ]}
-      menu={onRemove ? (
-        <Tap onPress={onRemove} label="Find options" pad="xs">
-          <MenuDots horizontal />
-        </Tap>
+      menu={menuOptions.length ? (
+        <>
+          <Tap onPress={() => setMenuOpen(true)} label="Find options" pad="xs">
+            <MenuDots />
+          </Tap>
+          <ActionSheet visible={menuOpen} onClose={() => setMenuOpen(false)} options={menuOptions} />
+        </>
       ) : undefined}
       onPress={onPress}
     />

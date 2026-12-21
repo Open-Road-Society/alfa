@@ -37,7 +37,9 @@ export default function PostOptionsButton({ postId, author, size = 18, color, re
           onPress: () => navigation.navigate('UserDetail', { userId: author.user_id, username: author.username }),
         }]
       : []),
-    ...(reportable ? [{ label: 'Report as inappropriate', destructive: true, onPress: report }] : []),
+    // Opens the "why?" sheet once this menu has slid away (ActionSheet runs a
+    // choice after it's dismissed, so the second sheet can present).
+    ...(reportable ? [{ label: 'Report', destructive: true, onPress: report.open }] : []),
   ];
 
   return (
@@ -54,6 +56,7 @@ export default function PostOptionsButton({ postId, author, size = 18, color, re
         <MenuDots size={size} color={color} />
       </TouchableOpacity>
       <ActionSheet visible={open} onClose={() => setOpen(false)} options={options} />
+      {report.sheet}
     </>
   );
 }

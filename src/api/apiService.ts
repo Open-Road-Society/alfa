@@ -3616,6 +3616,18 @@ export const apiService = createApi({
      * for a member their own too. Anyone can list them; for someone who isn't
      * Pro they come back `locked`, with no playback id.
      */
+    /**
+     * The newest Pro videos from people you follow — the home feed's Pro
+     * video cards. Pro only (the server's proOnly; skip it for anyone else).
+     */
+    getFollowingProVideos: builder.query<ProVideoPage, { limit?: number } | void>({
+      query: (a) => ({ url: 'api/pro-videos', params: { following: '1', limit: (a && a.limit) || 12 } }),
+      providesTags: (result) => [
+        { type: 'ProVideo', id: 'LIST' },
+        ...(result?.entries ?? []).map((v) => ({ type: 'ProVideo' as const, id: v.internal_id })),
+      ],
+    }),
+
     getTaggedProVideos: builder.query<ProVideoPage & { locked: boolean }, ProVideoTaggedParams & { limit?: number }>({
       query: (params) => ({ url: 'api/pro-videos/tagged', params: { limit: 12, ...params } }),
       providesTags: (result) => [
@@ -4276,6 +4288,7 @@ export const {
   // Pro videos
   useGetProVideoMetaQuery,
   useGetProVideosInfiniteQuery,
+  useGetFollowingProVideosQuery,
   useGetProVideoQuery,
   useGetTaggedProVideosQuery,
   useUpdateProVideoMutation,

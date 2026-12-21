@@ -32,7 +32,7 @@ import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, COLOR_COUNT_BADGE, APP_
 import { colors, withAlpha } from '../../constants/colors';
 import { useCountBadge } from '../../hooks/useCountBadge';
 import HomeMessageBanner, { useHomeMessageInset, collapseLift } from '../homeMessages/HomeMessageBanner';
-import { Tabs, TABS_HEIGHT, Button, SPACE, SIZE, useLayout, usePalette } from 'gandini';
+import { Tabs, TABS_HEIGHT, Button, SPACE, SIZE, SearchField, useLayout, usePalette } from 'gandini';
 import type { TabItem, IconName } from 'gandini';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -789,6 +789,16 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         </FloatingButton>
         </View>
 
+        {/* Search, as a field across the room between the logo and the
+            buttons — murray's header has it the same. A tap opens the search
+            screen; the typing happens there. A tablet on its side has its tabs
+            in this room, so it keeps the round button on the right instead. */}
+        {!inlineTabs ? (
+          <View style={styles.searchField}>
+            <SearchField onPress={openSearch} clear placeholder="Search" a11yLabel="Search" />
+          </View>
+        ) : null}
+
         </View>
 
         {/* A tablet on its side: the main tabs here, in the room between. */}
@@ -800,26 +810,23 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
           </View>
         ) : null}
 
-        {/* Right — notifications unfilled, then search, the garage and menu.
-            Search moved to the tab bar: it's something you do *while* looking
-            at something, and the bar is on screen at all times where this row
-            scrolls away with the header. */}
+        {/* Right — notifications, then the garage and menu (and search, as a
+            button, only on a tablet on its side — elsewhere it's the field). */}
         <View style={styles.rightActions}>
-          {/* Leads the row, and unfilled. The four buttons after it are places
-              you choose to go; this one is the app telling you something, and
-              a fifth identical pill made that indistinguishable. Always
-              present — only its count bubble comes and goes. */}
-          <NotificationsBell />
+          {inlineTabs ? (
+            <FloatingButton
+              label="Search"
+              tint={tint}
+              bare round flat
+              onPress={openSearch}
+            >
+              <Search size={headerIcon(22)} color={p.ink} strokeWidth={2.4} />
+            </FloatingButton>
+          ) : null}
 
-          {/* Search. */}
-          <FloatingButton
-            label="Search"
-            tint={tint}
-            bare round flat
-            onPress={openSearch}
-          >
-            <Search size={headerIcon(22)} color={p.ink} strokeWidth={2.4} />
-          </FloatingButton>
+          {/* Where search was, now the field has the room. Always present —
+              only its count bubble comes and goes. */}
+          <NotificationsBell />
 
 
           {/* Your garage. Opens in place, like the bell — measured off its
@@ -976,6 +983,12 @@ const styles = StyleSheet.create({
   // Over what's beside it — zIndex for iOS, a higher elevation for Android,
   // which stacks siblings by elevation.
   logoOnTop:    { zIndex: 2, elevation: 8 },
+  // The search field (gandini's SearchField, as every list's search): the
+  // room left between the logo and the buttons, the field centred in it.
+  searchField: {
+    flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center',
+    marginLeft: HEADER_TABLET ? 16 : 12, marginRight: HEADER_TABLET ? 12 : 6,
+  },
   garageDoorNudge: { marginTop: -2 },
   // The notice dot, on the door's top-right corner, ringed in the tab's fill (inline).
   garageDot: {
@@ -988,7 +1001,8 @@ const styles = StyleSheet.create({
   // reaches its neighbour, so there's no dead space between targets.
   // Never squeezed: on a tablet the tabs between give way instead, so the
   // bell has room to appear when something's waiting.
-  rightActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: HEADER_TABLET ? 14 : 8 },
+  // Close-set, so the search field before them gets the room.
+  rightActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: HEADER_TABLET ? 10 : 2 },
   // The full button's width, so the larger photo is a circle, not clipped to the bare 38.
   // Set off from the glyphs before it by more than they are from each other.
 

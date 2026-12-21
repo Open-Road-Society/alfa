@@ -3,17 +3,16 @@ import {
   View, TouchableOpacity, StyleSheet, Modal, Pressable, FlatList, Keyboard, Platform,
 } from 'react-native';
 import { Text } from '../../theme/Text';
-import { TextField, usePalette } from 'gandini';
+import { SearchField, Tabs, usePalette, RADIUS } from 'gandini';
 import { useNavigation } from '@react-navigation/native';
 import { useGroupSummary } from '../../providers/GroupSummaryProvider';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MainTabs from '../ui/MainTabs';
 import { useSearchQuery } from '../../api/apiService';
 import KeyboardAvoidingView from '../../keyboard/KeyboardAvoidingView';
-import MemberCard from '../members/MemberCard';
-import CarPosterCard from '../cards/CarPosterCard';
+import MemberRow from '../members/MemberRow';
+import { GandiniGarageCarCard } from '../gandini/feedCards';
 import FeedItemCard from '../cards/FeedItemCard';
 import EventGridCard from '../society/EventGridCard';
 import RallyCard from '../rallys/RallyCard';
@@ -33,7 +32,7 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
 type Hit = {
   id: string;
   kind: string;
-  /** Title and subtitle are what ranking reads — see score. */
+  /** What the row is called, and what goes under it. */
   title: string;
   subtitle?: string;
   /** The record itself, for its type's card. */
@@ -155,38 +154,6 @@ const SECTIONS: {
   },
 ];
 
-/** Rows per collection while results are still grouped by type. */
-const PER_SECTION = 4;
-
-/** Below this the query is too short for ranking to mean anything. */
-const RANK_FROM = 3;
-
-/**
- * How well a row answers what was typed.
- *
- * The server returns each collection separately and in its own order, so
- * without this the list reads by type — every member, then every car — and the
- * best answer sits wherever its collection happens to fall. Scoring on the
- * title and re-sorting puts "911" the car above a post that merely mentions it.
- *
- * Deliberately crude and title-first. The subtitle is a tiebreak, not evidence:
- * a body that happens to contain the word is a much weaker match than a name
- * that starts with it, and weighting them evenly buries the obvious answers.
- */
-function score(hit: Hit, q: string): number {
-  const title = hit.title.toLowerCase().replace(/^@/, '');
-  const query = q.toLowerCase();
-
-  if (title === query) return 100;
-  if (title.startsWith(query)) return 80;
-  // A match at a word boundary — "carrera" in "911 Carrera" — beats one buried
-  // mid-word, which is usually a coincidence.
-  if (new RegExp(`\\b${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(title)) return 60;
-  if (title.includes(query)) return 40;
-  if (hit.subtitle?.toLowerCase().includes(query)) return 20;
-  return 10;
-}
-
 /**
  * Search, over whatever you were already looking at.
  *
@@ -196,9 +163,9 @@ function score(hit: Hit, q: string): number {
  * The blur keeps that place visible behind the answer, so dismissing puts you
  * back exactly where you were instead of re-entering.
  *
- * Results are interleaved by collection rather than grouped under headings —
- * at four rows apiece the headings would outnumber the answers, and the type is
- * already on every row.
+ * One type at a time, picked with the tabs (the types this search turned
+ * up, the first shown to begin with) — each in the card it wears everywhere
+ * else, gandini's where there is one.
  */
 export default function SearchOverlay({
   visible,
@@ -214,7 +181,10 @@ export default function SearchOverlay({
 
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
-  /** Null is "everything" — the tabs narrow rather than choose. */
+  /**
+   * The type being shown — one at a time, picked with the tabs. Null until
+   * picked: then the first type this search turned up (see `shown`).
+   */
   const [kind, setKind] = useState<string | null>(null);
 
   // Typing is faster than the network. Without this every keystroke is a
@@ -252,31 +222,6 @@ export default function SearchOverlay({
   const ready = debounced.length >= 2;
   const { data, isFetching } = useSearchQuery(debounced, { skip: !ready });
 
-  const hits = useMemo<Hit[]>(() => {
-    if (!data) return [];
-    const all = SECTIONS
-      // Narrowed to one type, the cap comes off — the whole point of picking
-      // "Cars" is to see more than four of them.
-      .filter((section) => !kind || section.kind === kind)
-      .flatMap((section) => {
-        const rows = Array.isArray(data[section.key]) ? data[section.key] : [];
-        // Ranked, the per-type cap would throw away good answers before they
-        // could be compared; grouped, it stops one type filling the screen.
-        const ranking = !kind && debounced.length >= RANK_FROM;
-        return (kind || ranking ? rows : rows.slice(0, PER_SECTION)).map(section.toHit);
-      });
-
-    if (kind || debounced.length < RANK_FROM) return all;
-
-    return [...all]
-      .map((hit) => ({ hit, s: score(hit, debounced) }))
-      // Ties keep the order they came in, which is the section order — so an
-      // equally good member and post still read people-first.
-      .sort((a, b) => b.s - a.s)
-      .map(({ hit }) => hit)
-      .slice(0, 40);
-  }, [data, kind, debounced]);
-
   /** How many of each type the current search found, for the tab labels. */
   const counts = useMemo<Record<string, number>>(() => {
     const out: Record<string, number> = {};
@@ -287,6 +232,26 @@ export default function SearchOverlay({
     }
     return out;
   }, [data]);
+
+  /**
+   * The type on screen: the one picked, while this search still has it, else
+   * the first it turned up, in SECTIONS' order (members, then cars …). No
+   * "All": each type reads as its own list, in its own cards, and the tabs
+   * move between them.
+   */
+  const present = SECTIONS.filter((sec) => counts[sec.kind]);
+  const shown = kind && counts[kind] ? kind : present[0]?.kind ?? null;
+
+  const hits = useMemo<Hit[]>(() => {
+    if (!data || !shown) return [];
+    const section = SECTIONS.find((sec) => sec.kind === shown)!;
+    const rows = Array.isArray(data[section.key]) ? data[section.key] : [];
+    // The server's order: newest first, and for members, the ones the search
+    // names before the ones with that make in their garage. (Re-ranking by
+    // title here used to undo the recency — the newest Porsche could sit
+    // anywhere among the rest.)
+    return rows.map(section.toHit);
+  }, [data, shown]);
 
   const dismiss = (then?: () => void) => {
     Keyboard.dismiss();
@@ -302,9 +267,11 @@ export default function SearchOverlay({
           expo-blur degrades to a flat wash there and the feed stays legible
           straight through the results. */}
       <Pressable
-        // Dark: the card grey (unchanged). Light: the page tone, so the white
-        // result cards still stand off it.
-        style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(p.name === 'dark' ? p.card : p.page, 0.88) }]}
+        // The page tone, nearly solid: the screen behind is only a hint. Dark,
+        // that's near-black (it was the card grey at 0.88, and the feed read
+        // through), so the card-grey results stand off it; light, the white
+        // result cards do the same.
+        style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(p.page, 0.95) }]}
         onPress={() => dismiss()}
       />
 
@@ -314,11 +281,17 @@ export default function SearchOverlay({
         style={[styles.sheet, { paddingTop: insets.top + 14 }]}
         pointerEvents="box-none"
       >
-        {/* ── Close ──
-            Its own control in the corner, rather than only the ✕ inside the
-            field — that one turns into "clear" the moment you've typed
-            anything, leaving no way out but the backdrop. */}
+        {/* ── The field, and the way out beside it ──
+            gandini's SearchField, as every list's search. The ✕ is its own
+            control at the end of the row, not only the field's clear — that
+            one turns into "clear" the moment you've typed anything. */}
         <View style={styles.topBar}>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Search"
+            autoFocus
+          />
           <TouchableOpacity
             style={styles.closeBtn}
             onPress={() => dismiss()}
@@ -331,37 +304,23 @@ export default function SearchOverlay({
           </TouchableOpacity>
         </View>
 
-        {/* ── The field ── */}
-        <TextField
-          value={query}
-          onChange={setQuery}
-          icon="search"
-          busy={isFetching && ready}
-          keyboard="search"
-          autoFocus
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-
         {/* ── Filters ──
             Only the types this search actually turned up. A tab that leads to
             "nothing found" is a dead end, and which types are even present
             changes with every query. Main tabs, as on home: picking a type is
             choosing a kind of thing. The row scrolls, bled past the sheet's
             padding so it runs off the edge rather than stopping short of it. */}
-        {ready && Object.keys(counts).length > 1 && (
-          <MainTabs
-            tabs={[
-              { key: 'all', label: 'All' },
-              ...SECTIONS.filter((sec) => counts[sec.kind]).map((sec) => ({
-                key: sec.kind, label: sec.kind, count: counts[sec.kind],
-              })),
-            ]}
-            value={kind ?? 'all'}
-            onChange={(k) => setKind(k === 'all' ? null : k)}
-            inset={SHEET_PAD}
-            style={styles.tabs}
-          />
+        {ready && present.length > 0 && (
+          <View style={styles.tabs}>
+            {/* The home header's tabs (gandini's Tabs, on the buttons' corner). */}
+            <Tabs
+              items={present.map((sec) => ({ key: sec.kind, label: plural(sec.kind), count: counts[sec.kind] }))}
+              value={shown ?? ''}
+              onChange={setKind}
+              inset={SHEET_PAD}
+              corner="soft"
+            />
+          </View>
         )}
 
         {/* ── Results ── */}
@@ -400,9 +359,19 @@ export default function SearchOverlay({
  */
 function ResultCard({ hit, open }: { hit: Hit; open: () => void }) {
   const it = hit.item;
+  const p = usePalette();
   switch (hit.kind) {
-    case 'Member':  return <MemberCard member={it} onPress={open} style={styles.memberCard} />;
-    case 'Car':     return <CarPosterCard car={it} onPress={open} showOwner />;
+    // A member row's fill is a faint wash, made for a plain page. Over this
+    // sheet the screen behind read straight through it, so here it sits on a
+    // solid card.
+    case 'Member':  return (
+      <View style={[styles.solid, { backgroundColor: p.card }]}>
+        {/* No margin of its own: the row fills the card exactly, one surface. */}
+        <MemberRow user={it} onPress={open} style={styles.bare} />
+      </View>
+    );
+    // A car as a garage shows it — not the feed's "@someone added a car" card.
+    case 'Car':     return <GandiniGarageCarCard car={it} hideByline onPress={open} style={styles.flush} />;
     case 'Post':    return <FeedItemCard post={it} onPress={open} />;
     case 'Event':   return <EventGridCard event={it} onPress={open} />;
     case 'Rally':   return <RallyCard rally={it} onPress={open} />;
@@ -412,6 +381,11 @@ function ResultCard({ hit, open }: { hit: Hit; open: () => void }) {
     case 'Article': return <ArticleCard article={it} onPress={open} />;
     default:        return null;
   }
+}
+
+/** A tab's name for its type: "Cars", "Members" — "Rallys" as the app spells it. */
+function plural(kind: string): string {
+  return kind === 'Rally' ? 'Rallys' : `${kind}s`;
 }
 
 /** The sheet's side padding — the tab row bleeds back out past it. */
@@ -438,17 +412,20 @@ const styles = StyleSheet.create({
   scrimAndroid: {},
 
   sheet: { flex: 1, paddingHorizontal: SHEET_PAD },
-  topBar:   { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 },
+  // The field takes the row; the ✕ after it.
+  topBar:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
   closeBtn: { padding: 4 },
 
 
   listFlex: { flex: 1 },
   list: { paddingTop: 12, gap: 12 },
-  // Members' cards are photo cards with no width of their own; here, the list's.
-  memberCard: { width: '100%' },
+  // The feed's car card, without the feed's side inset — the sheet has its own.
+  flush: { marginHorizontal: 0 },
+  solid: { borderRadius: RADIUS.card, overflow: 'hidden' },
+  bare: { margin: 0 },
 
-  // 'auto' over MainTabs' own 100%, which would stop short at the sheet's right padding.
-  tabs: { width: 'auto', marginHorizontal: -SHEET_PAD, flexGrow: 0, marginTop: 14, marginBottom: 4 },
+  // Bled past the sheet's padding, so the row scrolls off the edge rather than stopping short.
+  tabs: { marginHorizontal: -SHEET_PAD, marginTop: 14, marginBottom: 4 },
 
   empty: {
     textAlign: 'center', marginTop: 40,
