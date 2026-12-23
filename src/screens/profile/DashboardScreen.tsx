@@ -7,7 +7,7 @@ import { View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, Alert 
 import { Text } from '../../theme/Text';
 import { useGetPhotoSpotUsageQuery } from '../../api/orsApi';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UserX, Car, CarFront, FileText, Users, UserPlus, Flag, UserCheck, X, Trash2, ShieldAlert, RotateCcw, ExternalLink, MessageSquare, Bell, Star, Archive, ArrowRightLeft, ShoppingBag, BellRing, ListOrdered, ChevronRight, Settings, Ban, Clapperboard } from 'lucide-react-native';
+import { UserX, Car, CarFront, FileText, Users, UserPlus, Flag, UserCheck, X, Trash2, ShieldAlert, RotateCcw, Eye, MessageSquare, Bell, Star, Archive, ArrowRightLeft, ShoppingBag, BellRing, ListOrdered, ChevronRight, Settings, Ban, Clapperboard } from 'lucide-react-native';
 import { Image } from '../../components/ui/AppImage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -48,6 +48,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import AppHeader from '../../components/ui/AppHeader';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import FeedItemCard from '../../components/cards/FeedItemCard';
+import FlaggedReview, { flaggedContextLine, flaggedKind, flaggedReporterLine } from '../../components/admin/FlaggedReview';
 import FeaturedManager from '../../components/admin/FeaturedManager';
 import CarPosterCard from '../../components/cards/CarPosterCard';
 import SharedButton from '../../components/ui/SharedButton';
@@ -336,16 +337,17 @@ const archivedStyles = StyleSheet.create({
 });
 
 function FlaggedRow({
-  colors, thumb, thumbRound, title, titleLines = 1, user, reportCount,
+  colors, item, thumb, thumbRound, title, titleLines = 1, user,
   onView, onMessage, onRestore, onRemove, restoreLabel = 'Restore', removeLabel = 'Remove',
 }: {
   colors: ReturnType<typeof useColors>;
+  /** The queue's own entry — what a comment was left on, and who reported it. */
+  item: any;
   thumb: string | null;
   thumbRound?: boolean;
   title: string;
   titleLines?: number;
   user?: { username?: string; gallery?: any[] } | null;
-  reportCount?: number;
   onView?: () => void;
   onRestore: () => void;
   onRemove?: () => void;
@@ -353,6 +355,8 @@ function FlaggedRow({
   restoreLabel?: string;
   removeLabel?: string;
 }) {
+  const onLine = flaggedContextLine(item);
+  const reporters = flaggedReporterLine(item);
   return (
     <View style={[flaggedStyles.item, { borderBottomColor: colors.border }]}>
       <View style={flaggedStyles.topRow}>
@@ -370,17 +374,21 @@ function FlaggedRow({
             size={16}
             gap={6}
             fallback="unknown"
-            meta={reportCount ? `${reportCount} report${reportCount !== 1 ? 's' : ''}` : null}
             color={colors.muted}
             nameStyle={flaggedStyles.itemMeta}
           />
+          {/* What a comment was left on; a tap looks closer, as Review does. */}
+          {onLine ? (
+            <Text style={[flaggedStyles.itemMeta, flaggedStyles.link, { color: colors.fg }]} numberOfLines={2} onPress={onView}>{onLine}</Text>
+          ) : null}
+          {reporters ? <Text style={[flaggedStyles.itemMeta, { color: colors.muted }]} numberOfLines={2}>{reporters}</Text> : null}
         </View>
       </View>
       <View style={flaggedStyles.actions}>
         {onView && (
           <TouchableOpacity style={[flaggedStyles.actionBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }]} onPress={onView}>
-            <ExternalLink size={14} color={colors.fg} />
-            <Text style={[flaggedStyles.actionBtnText, { color: colors.fg }]}>View</Text>
+            <Eye size={14} color={colors.fg} />
+            <Text style={[flaggedStyles.actionBtnText, { color: colors.fg }]}>Review</Text>
           </TouchableOpacity>
         )}
         {onMessage && (
@@ -566,6 +574,9 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
     return [...incoming, ...(archivedData?.entries ?? []).filter((c) => !seen.has(c.internal_id))];
   }, [pendingData, archivedData]);
 
+  /** The flagged thing being looked at, by id: it goes back to the queue by itself once decided and gone from it. */
+  const [reviewId, setReviewId] = useState<string | null>(null);
+
   if (isLoading) return <Spinner fullScreen />;
   if (!user) return null;
 
@@ -582,6 +593,10 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
   const flaggedCars = flaggedData?.cars ?? [];
   const flaggedComments = flaggedData?.comments ?? [];
   const flaggedUsers = flaggedData?.users ?? [];
+  const reviewing = reviewId
+    ? [...flaggedPosts, ...flaggedCars, ...flaggedComments, ...flaggedUsers].find((i) => i.internal_id === reviewId) ?? null
+    : null;
+  const reviewType: FlaggedContentType = reviewing?._content_type === 'garagecar' ? 'car' : reviewing?._content_type ?? 'post';
   const totalFlagged = flaggedPosts.length + flaggedCars.length + flaggedComments.length + flaggedUsers.length;
 
   const handleUnblock = (blockedId: string, username: string) => {
@@ -1084,7 +1099,33 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
 
       {/* Admin: flagged content sheet */}
       {isAdmin && (
-        <SheetModal visible={sheet === 'flagged'} title="Content Moderation" onClose={() => setSheet(null)} colors={colors}>
+        <SheetModal visible={sheet === 'flagged'} title={reviewing ? `Reported ${flaggedKind(reviewing)}` : 'Content Moderation'}
+          // Looking at one: the ✕ goes back to the queue, and from there out.
+          onClose={() => (reviewing ? setReviewId(null) : setSheet(null))}
+          colors={colors}
+        >
+          {reviewing ? (
+            <FlaggedReview
+              item={reviewing}
+              onOpen={(target) => { setReviewId(null); setSheet(null); (navigation as any).navigate(target.name, target.params); }}
+              actions={
+                <View style={flaggedStyles.actions}>
+                  <TouchableOpacity style={[flaggedStyles.actionBtn, { backgroundColor: colors.primaryAlt + '20' }]} onPress={() => handleRestoreContent(reviewType, reviewing.internal_id)}>
+                    <RotateCcw size={14} color={colors.primaryAlt} />
+                    <Text style={[flaggedStyles.actionBtnText, { color: colors.primaryAlt }]}>
+                      {reviewType !== 'user' ? 'Restore' : reviewing._banned ? 'Unban' : 'Dismiss'}
+                    </Text>
+                  </TouchableOpacity>
+                  {reviewing._banned ? null : (
+                    <TouchableOpacity style={[flaggedStyles.actionBtn, { backgroundColor: colors.red + '20' }]} onPress={() => handleRemoveContent(reviewType, reviewing.internal_id)}>
+                      <Trash2 size={14} color={colors.red} />
+                      <Text style={[flaggedStyles.actionBtnText, { color: colors.red }]}>{reviewType === 'user' ? 'Ban' : 'Remove'}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              }
+            />
+          ) : (
           <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
             {flaggedPosts.length > 0 && (
               <>
@@ -1098,8 +1139,8 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
                     thumb={firstGalleryUrl(p.gallery, 'thumb')}
                     title={p.title || (p.body ? p.body.slice(0, 60) : 'Untitled post')}
                     user={p.user}
-                    reportCount={p.report_count}
-                    onView={() => { setSheet(null); (navigation as any).navigate('PostDetailModal', { postId: p.internal_id }); }}
+                    item={p}
+                    onView={() => setReviewId(p.internal_id)}
                     onRestore={() => handleRestoreContent('post', p.internal_id)}
                     onRemove={() => handleRemoveContent('post', p.internal_id)}
                   />
@@ -1118,8 +1159,8 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
                     thumb={carHeroUrl(c, 'thumb')}
                     title={[c.year, c.make, c.model].filter(Boolean).join(' ') || 'Untitled car'}
                     user={c.user}
-                    reportCount={c.report_count}
-                    onView={() => { setSheet(null); (navigation as any).navigate('CarDetail', { carId: c.internal_id }); }}
+                    item={c}
+                    onView={() => setReviewId(c.internal_id)}
                     onRestore={() => handleRestoreContent('car', c.internal_id)}
                     onRemove={() => handleRemoveContent('car', c.internal_id)}
                   />
@@ -1132,7 +1173,6 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
                   Comments ({flaggedComments.length})
                 </Text>
                 {flaggedComments.map((c) => {
-                  const parentPostId = c.post_id ?? c.entity_id;
                   return (
                     <FlaggedRow
                       key={c.internal_id ?? c._id}
@@ -1141,8 +1181,8 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
                       title={c.body || 'No text'}
                       titleLines={2}
                       user={c.user}
-                      reportCount={c.report_count}
-                      onView={parentPostId ? () => { setSheet(null); (navigation as any).navigate('PostDetailModal', { postId: parentPostId }); } : undefined}
+                      item={c}
+                      onView={() => setReviewId(c.internal_id)}
                       onRestore={() => handleRestoreContent('comment', c.internal_id ?? c._id)}
                       onRemove={() => handleRemoveContent('comment', c.internal_id ?? c._id)}
                     />
@@ -1166,8 +1206,8 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
                       thumbRound
                       title={`@${u.username || 'Unknown user'}${banned ? '  ·  BANNED' : ''}`}
                       user={u}
-                      reportCount={u.report_count}
-                      onView={() => { setSheet(null); (navigation as any).navigate('UserDetail', { userId: uid }); }}
+                      item={u}
+                      onView={() => setReviewId(u.internal_id)}
                       onMessage={() => { setSheet(null); (navigation as any).navigate('ComposeMessage', { userId: uid, username: u.username }); }}
                       onRestore={() => handleRestoreContent('user', uid)}
                       onRemove={banned ? undefined : () => handleRemoveContent('user', uid)}
@@ -1182,6 +1222,7 @@ export default function DashboardScreen({ onClose }: { onClose?: () => void } = 
               <EmptyState title="No flagged content" message="Content reported by users will appear here." />
             )}
           </ScrollView>
+          )}
         </SheetModal>
       )}
 
@@ -1267,6 +1308,7 @@ const flaggedStyles = StyleSheet.create({
   body:      { flex: 1, gap: 4 },
   itemTitle: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   itemMeta:  { fontSize: 12, fontFamily: FONT_INTER.regular },
+  link:      { textDecorationLine: 'underline' },
   actions:   { flexDirection: 'row', gap: 8 },
   actionBtn: {
     flex: 1,

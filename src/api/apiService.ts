@@ -335,7 +335,7 @@ export const apiService = createApi({
     // state in the member's cityState and composes with the search term.
     getUsers: builder.query<
       PaginatedResponse<User>,
-      ({ page?: number; limit?: number; q?: string } & EventLocationParams) | void
+      ({ page?: number; limit?: number; q?: string; /** Each member's cars and posts counts with them. */ counts?: 1 } & EventLocationParams) | void
     >({
       query: (args = {}) => {
         const { page = 0, limit = 20, q, ...location } = args ?? {};
@@ -3801,6 +3801,15 @@ export function patchProVideoCaches(
         if (v) change(v);
       }
     })));
+  }
+  // The plain lists: the feed's, and a member's, car's, model's or event's page.
+  for (const endpoint of ['getFollowingProVideos', 'getTaggedProVideos'] as const) {
+    for (const arg of apiService.util.selectCachedArgsForQuery(state, endpoint)) {
+      patches.push(dispatch(apiService.util.updateQueryData(endpoint, arg as any, (draft: ProVideoPage) => {
+        const v = draft.entries.find((e) => e.internal_id === id);
+        if (v) change(v);
+      })));
+    }
   }
   return () => patches.forEach((p) => p.undo());
 }

@@ -105,7 +105,8 @@ export default function CarSummaryModal({
   // A car can be shared. The payload carries the owner, but only an id for the
   // second person, so they need their own lookup — cached, and skipped
   // entirely on the cars that have nobody.
-  const { data: coowner } = useGetUserCardQuery(car?.coowner_id ?? '', { skip: !car?.coowner_id });
+  // currentData, not data: data keeps the last car's co-owner when this car has none.
+  const { currentData: coowner } = useGetUserCardQuery(car?.coowner_id ?? '', { skip: !car?.coowner_id });
   // A count tapped on the photo: the car's activity, opened over this panel
   // rather than after it — a second modal presented while the first is still
   // fading out freezes iOS. Forgotten when this panel closes.

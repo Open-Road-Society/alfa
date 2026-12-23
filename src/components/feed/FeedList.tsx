@@ -514,8 +514,12 @@ export default function FeedList({
   const [signalLoading, setSignalLoading] = useState(false);
   const signalStartedAt = useRef(0);
 
+  // Only a change is a refresh: a list built again (Android's tabs are, each
+  // visit) finds the signal where an earlier one left it.
+  const seenSignal = useRef(refreshSignal);
   useEffect(() => {
-    if (!refreshSignal) return;
+    if (seenSignal.current === refreshSignal) return;
+    seenSignal.current = refreshSignal;
     signalStartedAt.current = Date.now();
     // Android draws its own spinner for a refresh however it started.
     if (Platform.OS === 'ios') setSignalLoading(true);
@@ -761,7 +765,7 @@ export default function FeedList({
       <View style={lanes ? styles.laneCard : styles.feedCardGutter}>
         <ProVideoTile
           video={row.video}
-          style={styles.fullWidth}
+          wide
           onPress={() => navigation.navigate('ProVideo', { videoId: row.video.internal_id })}
         />
       </View>
@@ -922,8 +926,6 @@ const styles = StyleSheet.create({
   lane:          { flex: 1, minWidth: 0, gap: LANE_CARD_GAP },
   // A route or spot in a column: its width, like the posts beside it.
   laneCard:      { marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },
-  // Over ProVideoTile's own fixed width: the column's.
-  fullWidth:     { width: '100%' },
   // The non-post cards' wider inset; posts are full-bleed.
   // Net of the route card's own 6 above and below: the same gap under it as
   // the other cards, and a little less room above.

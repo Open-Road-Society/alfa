@@ -39,6 +39,9 @@ export interface ModelBookmark {
 
 export interface User {
   _id?: string;
+  /** On a member list asked for with `counts` — an older server leaves them out. */
+  cars_count?: number;
+  posts_count?: number;
   user_id: string;
   username: string;
   firstName: string;

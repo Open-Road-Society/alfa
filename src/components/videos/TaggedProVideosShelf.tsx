@@ -9,8 +9,8 @@ import { useGetTaggedProVideosQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import type { ProVideo, ProVideoTaggedParams } from '../../types/proVideos';
 
-/** The tiles here: a little narrower than the Pro screen's 160, so a third peeks in. */
-const TILE_W = 150;
+/** The tiles here: a little narrower than the Pro screen's 180. */
+const TILE_W = 170;
 
 /**
  * "Pro Videos" on a member's, a car's or an event's page: the Pro videos

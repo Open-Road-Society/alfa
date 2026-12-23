@@ -20,7 +20,7 @@ export interface OrsNotification {
   read_status?: boolean;
   archived?: boolean;
   createdAt?: string;
-  sender?: Pick<User, 'user_id' | 'firstName' | 'lastName' | 'username' | 'gallery' | 'avatarColor'>;
+  sender?: Pick<User, 'user_id' | 'firstName' | 'lastName' | 'username' | 'gallery' | 'profilePicture' | 'accountType' | 'avatarColor'>;
   metadata?: Record<string, any>;
 }
 

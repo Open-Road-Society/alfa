@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  View, StyleSheet, FlatList, TouchableOpacity, ScrollView, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+  View, StyleSheet, FlatList, TouchableOpacity, ScrollView, type ViewStyle, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {MapPin, Users} from 'lucide-react-native';
@@ -37,6 +37,23 @@ import { useLayout } from 'gandini';
 import { useToolsWidth } from '../../hooks/useToolsWidth';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
+
+/**
+ * One row, drawn again only when something of its own changes. Unmemoised,
+ * every page that loaded (and every batch of follow states after it) redrew
+ * every row above it — the further down the list, the more each page cost.
+ */
+const ListRow = React.memo(function ListRow({ user, isFollowing, style, onOpen }: {
+  user: User;
+  isFollowing?: boolean;
+  style?: ViewStyle;
+  onOpen: (userId: string, origin: SummaryOrigin | null) => void;
+}) {
+  const press = useCallback((origin?: SummaryOrigin | null) => onOpen(user.user_id, origin ?? null), [onOpen, user.user_id]);
+  // A summary first, as the home feed's suggestions do — the profile is one
+  // button inside the panel. No style on a phone: the row's own margins.
+  return <MemberRow user={user} isFollowing={isFollowing} onPress={press} style={style} />;
+});
 
 const LIMIT = 20;
 /** Between a tablet's two columns of rows. */
@@ -84,10 +101,12 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
   const location = useLocationFilter(region ?? 'near');
   const [page, setPage] = useState(0);
   const [allUsers, setAllUsers] = useState<User[]>([]);
+  /** Bumped by every restart, so the list refills even when the answer is one already held. */
+  const [run, setRun] = useState(0);
   const [summary, setSummary] = useState<{ userId: string; origin: SummaryOrigin | null } | null>(null);
 
-  const { data, isLoading, isFetching } = useGetUsersQuery({
-    page, limit: LIMIT, q: query || undefined, ...location.params,
+  const { data, currentData, isFetching, refetch } = useGetUsersQuery({
+    page, limit: LIMIT, q: query || undefined, counts: 1, ...location.params,
   });
 
   // Near me with no zip to measure from falls back to everyone, saying why.
@@ -104,29 +123,38 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
   });
 
   /**
+   * Start the list again from the top. The new question can be the one already
+   * answered — near me came back empty and widened to everyone, then "All
+   * members" asks for everyone — and the same data coming back wouldn't re-run
+   * the effect that refills the list. `run` does.
+   */
+  const restart = useCallback(() => {
+    setPage(0);
+    setAllUsers([]);
+    setRun((n) => n + 1);
+  }, []);
+
+  /**
    * Any filter change starts the list again — page 2 of the old filter isn't
    * page 2 of the new one.
-   *
-   * Only a *change*, though. Apply with nothing different would clear the list
-   * and ask for a page the cache already holds, and with the same data coming
-   * back the effect that refills the list never runs — an empty screen.
    */
   const applyLocation = useCallback((next: string) => {
     if (next === location.choice) return;
     location.choose(next);
-    setPage(0);
-    setAllUsers([]);
-  }, [location]);
+    restart();
+  }, [location, restart]);
 
+  // currentData, not data: while a new question loads, data is still the old
+  // one's answer.
   React.useEffect(() => {
-    if (data?.entries) {
-      if (page === 0) setAllUsers(data.entries);
+    if (currentData?.entries) {
+      if (page === 0) setAllUsers(currentData.entries);
       else setAllUsers((prev) => {
         const ids = new Set(prev.map((u) => u.user_id));
-        return [...prev, ...data.entries.filter((u) => !ids.has(u.user_id))];
+        return [...prev, ...currentData.entries.filter((u) => !ids.has(u.user_id))];
       });
     }
-  }, [data, page]);
+  }, [currentData, page, run]);
 
   /**
    * Follow state for everyone on screen, in one request.
@@ -145,18 +173,50 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
 
   const handleQueryChange = useCallback((text: string) => {
     setQuery(text);
-    setPage(0);
-    setAllUsers([]);
-  }, []);
+    restart();
+  }, [restart]);
 
   const handleLoadMore = useCallback(() => {
-    if (!isFetching && data && allUsers.length < data.total) setPage((p) => p + 1);
-  }, [isFetching, data, allUsers.length]);
+    // Not from an empty list: one that's just been cleared counts as scrolled
+    // to its end, and asked for page after page past the last — left blank.
+    if (!allUsers.length || isFetching || !currentData || allUsers.length >= currentData.total) return;
+    // The page after this answer's, not one more than the last ask: a burst of
+    // these asks once.
+    setPage(page + 1);
+  }, [isFetching, currentData, allUsers.length, page]);
 
+  /**
+   * Pulled to refresh: back to the first page and asked for again, the rows
+   * staying up until the new ones land. Asked once the page is the first —
+   * `refetch` is whichever page's it was made for.
+   */
+  const wantFresh = useRef(false);
   const handleRefresh = useCallback(() => {
+    wantFresh.current = true;
     setPage(0);
-    setAllUsers([]);
+    setRun((n) => n + 1);
   }, []);
+  useEffect(() => {
+    if (!wantFresh.current || page !== 0) return;
+    wantFresh.current = false;
+    refetch();
+  }, [run, page, refetch]);
+
+  const openSummary = useCallback((userId: string, origin: SummaryOrigin | null) => setSummary({ userId, origin }), []);
+  const renderItem = useCallback(({ item, index }: { item: User; index: number }) => (
+    <>
+      <ListRow
+        user={item}
+        isFollowing={item.username ? followStatuses?.[item.username] : undefined}
+        style={columns > 1 ? styles.cell : undefined}
+        onOpen={openSummary}
+      />
+      {/* A lone last row keeps to its column rather than stretching across both. */}
+      {columns > 1 && index === allUsers.length - 1 && allUsers.length % columns !== 0 && (
+        <View style={styles.cell} />
+      )}
+    </>
+  ), [followStatuses, columns, allUsers.length, openSummary]);
 
   const toTop = useSearchToTop(scrollRef, headerPad + MAIN_SCREEN_TOP_GAP);
 
@@ -204,26 +264,16 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
         keyExtractor={(u) => u.user_id}
         ListHeaderComponent={ListHeader}
         numColumns={columns}
+        // About three screens of rows either side, not the default ten: a fling
+        // was mounting a hundred rows it had already passed.
+        windowSize={7}
+        initialNumToRender={10}
+        maxToRenderPerBatch={6}
         columnWrapperStyle={columns > 1 ? styles.columnRow : undefined}
-        renderItem={({ item, index }) => (
-          <>
-            <MemberRow
-              user={item}
-              isFollowing={item.username ? followStatuses?.[item.username] : undefined}
-              // A summary first, as the home feed's suggestions do — the
-              // profile is one button inside the panel.
-              onPress={(origin) => setSummary({ userId: item.user_id, origin: origin ?? null })}
-              // Undefined on a phone: the row's own margins, as before.
-              style={columns > 1 ? styles.cell : undefined}
-            />
-            {/* A lone last row keeps to its column rather than stretching across both. */}
-            {columns > 1 && index === allUsers.length - 1 && allUsers.length % columns !== 0 && (
-              <View style={styles.cell} />
-            )}
-          </>
-        )}
+        renderItem={renderItem}
         ListEmptyComponent={
-          isLoading ? (
+          // Any load, not only the first: a new filter isn't "No members found" yet.
+          isFetching ? (
             columns > 1 ? (
               <View style={styles.skeletonColumns}>
                 <SkeletonPeople count={8} style={styles.cell} />

@@ -25,7 +25,6 @@ import {
   useDeclineCarTransferMutation,
   useDeclineGroupInviteMutation,
 } from '../../api/apiService';
-import Avatar from '../ui/Avatar';
 import Spinner from '../ui/Spinner';
 import EmptyState from '../ui/EmptyState';
 import { colors } from '../../constants/colors';
@@ -44,7 +43,9 @@ import {
   COLOR_SUCCESS,
   COLOR_WHITE,
 } from '../../constants/config';
-import { makeStyles } from 'gandini';
+import { Avatar, makeStyles } from 'gandini';
+import { AVATAR_SIZE } from 'gandini/tokens';
+import { toPerson } from '../../utils/person';
 import { FONT_INTER } from '../../constants/fonts';
 import PanelEmpty from '../ui/PanelEmpty';
 
@@ -223,11 +224,12 @@ function NotificationRow({
    */
   const fromApp = !notification.sender && notification.type === 'system';
   /**
-   * About something of Pro's — a new Pro video from someone you follow. The
-   * Pro wheel, on a Pro-red disc, rides the face's corner so the row reads as
-   * Pro's at a glance.
+   * About something of Pro's — a new Pro video from someone you follow. Its
+   * face wears gandini's Pro ring and wheel whether or not the server said the
+   * sender is Pro (an older one doesn't).
    */
   const isPro = notification.metadata?.pro === true || notification.content_type === 'provideo';
+  const sender = toPerson(notification.sender);
   const colon = message && !fromApp ? message.indexOf(': ') : -1;
   const action = colon > 0 ? message.slice(0, colon) : message;
   const subject = colon > 0 ? message.slice(colon + 2) : null;
@@ -311,17 +313,7 @@ function NotificationRow({
           <SteeringWheel size={20} color={contrastText(brand)} strokeWidth={2.4} />
         </View>
       ) : (
-        <View>
-          <Avatar
-            user={notification.sender}
-            size={38}
-          />
-          {isPro ? (
-            <View style={[styles.proMark, t.proMark]} accessibilityLabel="Pro">
-              <SteeringWheel size={11} color={COLOR_BLACK} strokeWidth={2.6} />
-            </View>
-          ) : null}
-        </View>
+        <Avatar person={sender && isPro ? { ...sender, pro: true } : sender} size="list" />
       )}
       <View style={styles.rowContent}>
         <Text style={[styles.message, isUnread ? t.messageUnread : t.messageRead]} numberOfLines={fromApp ? undefined : 2}>
@@ -811,14 +803,7 @@ const styles = StyleSheet.create({
 
   rowContent:  { flex: 1 },
   // The Avatar's size and shape, for a notice from the app itself.
-  appMark:     { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  // The Pro wheel on the face's bottom-right corner, ringed in the card's own grey.
-  proMark: {
-    position: 'absolute', right: -4, bottom: -4,
-    width: 20, height: 20, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.pro, borderWidth: 2,
-  },
+  appMark:     { width: AVATAR_SIZE.list, height: AVATAR_SIZE.list, borderRadius: AVATAR_SIZE.list / 2, alignItems: 'center', justifyContent: 'center' },
   message:     { fontSize: 13, lineHeight: 18 },
   senderName:  { fontFamily: FONT_INTER.extrabold },
   action:      { fontFamily: FONT_INTER.medium },
@@ -843,8 +828,6 @@ const styles = StyleSheet.create({
 /** A row's theme-dependent colours, laid over the static layout above. */
 const useRowTheme = makeStyles((p) => StyleSheet.create({
   cardRead:      { backgroundColor: p.card, borderColor: p.faint },
-  // The Pro wheel's ring: the card's own ground.
-  proMark:       { borderColor: p.card },
   // The action's ink: a step back from the name either way, further on read rows.
   messageUnread: { color: p.inkSoft },
   messageRead:   { color: p.muted },

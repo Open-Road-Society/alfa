@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Alert, Linking } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Alert, Linking } from 'react-native';
 import { useStore } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,6 +8,7 @@ import { Button as GButton, Byline, COLOR_GREEN, shortTimeAgo, usePalette } from
 import { toPerson } from '../../utils/person';
 import { Text } from '../../theme/Text';
 import SharedModal from '../ui/SharedModal';
+import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
 import PostMediaCarousel from '../media/PostMediaCarousel';
 import PostActionRail from '../social/PostActionRail';
 import InlineComments from '../social/InlineComments';
@@ -109,6 +110,9 @@ export function useFindLike(find: MarketplaceFind) {
   });
 }
 
+/** The comment box's own edge under its text — so the gap is measured from the box, not the words in it. */
+const COMPOSER_FOOT = 16;
+
 function FindBody({ find }: { find: MarketplaceFind }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -138,11 +142,13 @@ function FindBody({ find }: { find: MarketplaceFind }) {
   const specs = (find.specs ?? []).filter((s) => !/^(vin)$/i.test(s.label));
 
   return (
-    <ScrollView
+    // A FormScrollView for the comment field at the foot: focused, it's
+    // scrolled up to sit clear of the keyboard.
+    <FormScrollView
       showsVerticalScrollIndicator={false}
+      bottomOffset={KEYBOARD_GAP + COMPOSER_FOOT}
       // Clear of the home indicator (the pane is edgeToEdge), with room to spare.
       contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-      keyboardShouldPersistTaps="handled"
     >
       {media.length ? (
         <View style={styles.gallery}>
@@ -243,7 +249,7 @@ function FindBody({ find }: { find: MarketplaceFind }) {
       ) : null}
 
       <InlineComments documentId={find.internal_id} entryType={FIND_ENTRY_TYPE} />
-    </ScrollView>
+    </FormScrollView>
   );
 }
 

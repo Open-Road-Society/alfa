@@ -59,6 +59,8 @@ export interface ProVideo {
   // The viewer's side of it.
   like_count: number;
   has_liked: boolean;
+  /** The last three to like it, newest first — user_ids. An older server leaves it out. */
+  likers?: string[];
   comment_count: number;
   bookmark_count: number;
   bookmarked: boolean;

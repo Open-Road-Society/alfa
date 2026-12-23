@@ -135,7 +135,7 @@ function VideoCard({ video, first, active, z, onPress }: {
   return (
     <Animated.View style={[!first && styles.cardUnder, { zIndex: z, elevation: z, transform: [{ scale }] }]}>
     {/* The card itself is shared with PRO › Videos (ProVideoTile). */}
-    <ProVideoTile video={video} onPress={onPress} />
+    <ProVideoTile video={video} onPress={onPress} rail={active} />
     </Animated.View>
   );
 }

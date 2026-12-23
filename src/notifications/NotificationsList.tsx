@@ -2,10 +2,10 @@ import React, { useCallback } from 'react';
 import { View, FlatList, TouchableOpacity, StyleSheet, RefreshControl } from 'react-native';
 import { Text } from '../theme/Text';
 import { formatDistanceToNowStrict } from 'date-fns';
-import Avatar from '../components/Avatar';
+import { toPerson } from '../utils/person';
 import { EmptyState, Spinner } from '../components/Spinner';
 import { useColors, useBrandColor } from '../theme/useColors';
-import { usePalette } from 'gandini';
+import { Avatar, usePalette } from 'gandini';
 import { withAlpha } from '../theme/colors';
 import {
   useGetNotificationsQuery,
@@ -85,7 +85,7 @@ export default function NotificationsList({
           onPress={() => open(item)}
           activeOpacity={0.75}
         >
-          <Avatar user={item.sender ?? null} size={40} />
+          <Avatar person={toPerson(item.sender)} size="list" />
           <View style={styles.copy}>
             <Text style={[styles.message, { color: colors.fg }]} numberOfLines={3}>{item.message}</Text>
             {item.createdAt ? (

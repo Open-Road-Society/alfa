@@ -45,8 +45,11 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
   const navigation = useNavigation();
   const myId = useAppSelector((s: any) => s.auth.userInfo?.user_id);
   const isMe = !!myId && user.user_id === myId;
-  const { data: carsData, isLoading: carsLoading } = useGetCarsQuery({ user_id: user.user_id, limit: 1 }, { skip: !user.user_id || !showStats || compact });
-  const { data: postsData, isLoading: postsLoading } = useGetPostsQuery({ user_id: user.user_id, limit: 1 }, { skip: !user.user_id || !showStats || compact });
+  // The list usually sends the counts along; a row only asks for its own when it didn't.
+  const counted = user.cars_count != null && user.posts_count != null;
+  const askCounts = !!user.user_id && showStats && !compact && !counted;
+  const { data: carsData, isLoading: carsLoading } = useGetCarsQuery({ user_id: user.user_id, limit: 1 }, { skip: !askCounts });
+  const { data: postsData, isLoading: postsLoading } = useGetPostsQuery({ user_id: user.user_id, limit: 1 }, { skip: !askCounts });
   const { data: status, isLoading: statusLoading } = useGetFollowStatusQuery(user.username!, { skip: known !== undefined || !user.username || isMe });
   /**
    * Held back until its follow state and counts are in: drawn straight away,
@@ -94,7 +97,7 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
         dense={dense}
         // Your own row has no follow control; its ⋯ carries what you can do to it (Unlike).
         onMenu={isMe && extraOptions?.length ? () => setMenu(true) : undefined}
-        counts={showStats ? { cars: carsData?.total ?? 0, posts: postsData?.total ?? 0 } : undefined}
+        counts={showStats ? { cars: user.cars_count ?? carsData?.total ?? 0, posts: user.posts_count ?? postsData?.total ?? 0 } : undefined}
         follow={isMe || !user.username ? undefined : {
           following: isFollowing,
           accent,

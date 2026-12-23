@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
-import { View, StyleSheet, Animated, Easing, ScrollView, type FlatList } from 'react-native';
+import React, { useEffect, useState, useRef, useMemo, useCallback, useDeferredValue } from 'react';
+import { View, StyleSheet, Animated, Easing, ScrollView, Platform, type FlatList } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp, useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -97,6 +97,19 @@ function migrateHomeTab(tab: string, sub: string | null | undefined): { tab: str
   if (tab !== 'events') return { tab, sub: sub ?? null };
   return sub === 'rallies' ? { tab: 'rallies', sub: null } : { tab, sub: null };
 }
+/**
+ * How many tabs' panes Android keeps alive: the one showing and the last two
+ * before it. All of them, as iOS keeps, came to eight full screens — five
+ * thousand views and some 780 MB — on phones that haven't got it. Only the
+ * one showing halved that, but built a whole screen again on every tap, which
+ * cost several times the work of showing a kept one. A tab let go opens
+ * again from the cache, at its top, as any tab does.
+ *
+ * iOS keeps them all: it has the room (see paneAnim).
+ */
+const ANDROID = Platform.OS === 'android';
+const PANES_KEPT = 3;
+
 /** Whether a tab is PRO's — PRO itself, or December's FREE PRO. */
 const isProTab = (t: string) => t === 'pro' || t === FREE_PRO_TAB;
 
@@ -239,7 +252,13 @@ export default function FeedScreen() {
   }, [homeFocused, tab]);
   /** Bumped by the logo on the feed tab — FeedList refreshes on each change. */
   const [feedRefresh, setFeedRefresh] = useState(0);
-  const [mounted, setMounted] = useState<ReadonlySet<FeedTab>>(() => new Set<FeedTab>(['feed', tab]));
+  const [kept, setMounted] = useState<ReadonlySet<FeedTab>>(() => new Set<FeedTab>(['feed', tab]));
+  // A beat behind the tap, so the tab lights at once and its pane is built
+  // after, without holding the screen up while it is.
+  const lateTab = useDeferredValue(tab);
+  const paneTab = ANDROID ? lateTab : tab;
+  /** Android: the panes kept, latest first (PANES_KEPT). */
+  const recent = useRef<FeedTab[]>([tab]);
   /**
    * The pane arriving on a switch starts invisible and TAB_ENTER_RISE points
    * low, then fades up and rises into place. Only the incoming pane moves —
@@ -289,6 +308,19 @@ export default function FeedScreen() {
   const [sub, setSub] = useState<string | null>(null);
   /** Sub-screens opened so far, as "section:key" — mounted on first pick and kept, as the panes are. */
   const [mountedSubs, setMountedSubs] = useState<ReadonlySet<string>>(() => new Set<string>(sub ? [`${tab}:${sub}`] : []));
+  const mounted = useMemo<ReadonlySet<FeedTab>>(() => {
+    if (!ANDROID) return kept;
+    recent.current = [paneTab, ...recent.current.filter((t) => t !== paneTab)].slice(0, PANES_KEPT);
+    return new Set<FeedTab>(recent.current);
+  }, [paneTab, kept]);
+  // A section let go takes its sub-screens with it.
+  useEffect(() => {
+    if (!ANDROID) return;
+    setMountedSubs((m) => {
+      const left = [...m].filter((id) => mounted.has(id.split(':')[0] as FeedTab));
+      return left.length === m.size ? m : new Set(left);
+    });
+  }, [mounted]);
   const subRef = useRef(sub);
   subRef.current = sub;
   /** Whether a section's own landing pane is the one showing. */
@@ -298,7 +330,8 @@ export default function FeedScreen() {
   tabRef.current = tab;
   const switched = useRef(false);
   useEffect(() => {
-    if (!switched.current) return;
+    // `paneTab`: once its pane is there to fade up.
+    if (!switched.current || paneTab !== tab) return;
     // Now it's showing: a hidden list can ignore a scroll on Android.
     scrollToTop(tab);
     Animated.timing(enter[tab], {
@@ -307,22 +340,24 @@ export default function FeedScreen() {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [tab, enter]);
+  }, [tab, paneTab, enter]);
   /**
    * The panes a tap is likeliest to ask for, mounted while nothing else is
    * going on. A pane's first visit used to mount the whole thing on the tap
-   * — the marketplace, the groups list — and the fade couldn't start until
+   * — the events, the groups list — and the fade couldn't start until
    * that was done, so the first tap on each tab was the slow one.
    */
   useEffect(() => {
+    // Android builds a tab when it's asked for: what's kept is counted (PANES_KEPT).
+    if (ANDROID) return undefined;
     // After launch has settled, then when JS is next idle (requestIdleCallback
     // — InteractionManager is deprecated).
     let idle: number | null = null;
     const timer = setTimeout(() => {
       idle = requestIdleCallback(() => {
         setMounted((m) => {
-          if (m.has('events') && m.has('market') && m.has('groups')) return m;
-          return new Set([...m, 'events', 'market', 'groups']);
+          if (m.has('events') && m.has('groups')) return m;
+          return new Set([...m, 'events', 'groups']);
         });
       });
     }, 1500);
@@ -372,6 +407,8 @@ export default function FeedScreen() {
     // Parked at the start while still hidden, so it's there when it shows.
     enter[next].setValue(0);
     switched.current = true;
+    // Built afresh, it starts at its top: the home message banner opens with it.
+    if (ANDROID && next === 'feed') feedY.current = 0;
     if (!mounted.has(next)) setMounted((m) => new Set(m).add(next));
     setTab(next);
     recordFeedTab(next);
@@ -628,6 +665,7 @@ export default function FeedScreen() {
       {/* PRO's photos, once, behind every PRO screen — Pro Home, Videos,
           Games… — held at the top while each page scrolls over them. */}
       {isProTab(tab) ? <ProBackdrop /> : null}
+      {mounted.has('feed') && (
       <View style={tab === 'feed' ? paneShown : paneHidden} pointerEvents={tab === 'feed' ? 'auto' : 'none'}>
       <Animated.View style={[ss.fill, paneAnim.feed]}>
         {/* No `onPostPress`: a tap on a card opens its own text in place rather
@@ -646,6 +684,7 @@ export default function FeedScreen() {
         />
       </Animated.View>
       </View>
+      )}
       {mounted.has('pro') && (
         <View style={landing('pro') ? paneShown : paneHidden} pointerEvents={landing('pro') ? 'auto' : 'none'}>
         <Animated.View style={[ss.fill, paneAnim.pro]}>

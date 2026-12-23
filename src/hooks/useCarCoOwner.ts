@@ -9,6 +9,6 @@ import type { GarageCar, User } from '../types/api';
  */
 export function useCarCoOwner(car?: Pick<GarageCar, 'coowner_id' | 'coowner'> | null): User | null {
   const sent = car?.coowner?.username ? car.coowner : null;
-  const { data } = useGetUserCardQuery(car?.coowner_id ?? '', { skip: !!sent || !car?.coowner_id });
+  const { currentData: data } = useGetUserCardQuery(car?.coowner_id ?? '', { skip: !!sent || !car?.coowner_id });
   return sent ?? (car?.coowner_id ? (data as User | undefined) ?? null : null);
 }

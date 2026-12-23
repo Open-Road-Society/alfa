@@ -738,7 +738,8 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const { data: commentCount } = useGetCommentCountQuery(
     car?.internal_id ? { id: car.internal_id } : skipToken,
   );
-  const { data: coOwnerData } = useGetUserByIdQuery(car?.coowner_id ?? '', { skip: !car?.coowner_id });
+  // currentData, not data: data keeps the last car's co-owner when this car has none.
+  const { currentData: coOwnerData } = useGetUserByIdQuery(car?.coowner_id ?? '', { skip: !car?.coowner_id });
   // The active list carries both done and outstanding items — only archiving
   // removes one — so completion is a count over what's already loaded.
   const { data: tasksData } = useGetCarTasksQuery(carId, { skip: !car });
