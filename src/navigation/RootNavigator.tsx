@@ -77,6 +77,12 @@ const linking = {
     'https://www.openroadsociety.co',
   ],
   config: {
+    /**
+     * Home goes under whatever a link opens. A link that launches the app
+     * builds only the screens it names, so without this a post was the whole
+     * stack: swiped away, it had nothing to go back to and left a blank screen.
+     */
+    initialRouteName: 'MainTabs',
     screens: {
       MainTabs: {
         screens: {
