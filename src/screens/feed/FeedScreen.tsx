@@ -221,7 +221,8 @@ export default function FeedScreen() {
   /** Pro members' PRO tab is Home with its options row (Videos, Games, Marketplace); everyone else's is the sign-up. */
   const isPro = useIsPro();
   // PRO › Home's rows, fetched ahead so the tab opens with them.
-  useWarmProHome(isPro);
+  // Not on Android, where opening the app is enough to be getting on with.
+  useWarmProHome(isPro && !ANDROID);
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   // Pro video uploads left part-sent when the app was last closed carry on
   // from here — the home screen is the first thing mounted once signed in.
@@ -310,7 +311,9 @@ export default function FeedScreen() {
   const [mountedSubs, setMountedSubs] = useState<ReadonlySet<string>>(() => new Set<string>(sub ? [`${tab}:${sub}`] : []));
   const mounted = useMemo<ReadonlySet<FeedTab>>(() => {
     if (!ANDROID) return kept;
-    recent.current = [paneTab, ...recent.current.filter((t) => t !== paneTab)].slice(0, PANES_KEPT);
+    // PRO goes when it's left: its shelves of cars and videos are the most
+    // photos of any screen, and held behind Home they took its room to draw.
+    recent.current = [paneTab, ...recent.current.filter((t) => t !== paneTab && !isProTab(t))].slice(0, PANES_KEPT);
     return new Set<FeedTab>(recent.current);
   }, [paneTab, kept]);
   // A section let go takes its sub-screens with it.

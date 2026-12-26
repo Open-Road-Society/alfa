@@ -8,6 +8,15 @@ import { useAppSelector } from '../store/store';
  * month, set in App Store Connect and the Play Console. What's shown here is
  * the store's own localised price, never a number of ours.
  *
+ * ## Not in use (since December 2026)
+ *
+ * Pro isn't being sold. App.tsx doesn't mount this, so nothing asks horacio
+ * about purchases or talks to a store, and `useProPurchase()` answers
+ * "unavailable" everywhere, whatever the server says. react-native-iap is also
+ * left out of the native builds (package.json, expo.autolinking.exclude).
+ * To sell again: take it off that list, wrap the app in this again in
+ * App.tsx, make a new native build, then switch the server on.
+ *
  * ## The flow
  *
  * The store takes the money and reports a purchase to the listener below,

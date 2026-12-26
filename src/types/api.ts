@@ -291,6 +291,10 @@ export interface CarTransferEntry {
 }
 
 export interface GarageCar {
+  /** How much is logged against it — sent with a list of cars; an older server leaves them out. */
+  mods_count?: number;
+  galleries_count?: number;
+  tagged_posts_count?: number;
   _id?: string;
   internal_id: string;
   user_id: string;
@@ -454,6 +458,8 @@ export interface Post {
   featured?: boolean;
   created_at?: string;
   updated_at?: string;
+  /** Posted by an admin as ORS itself — see horacio's helpers/adminPost. */
+  admin_post?: boolean;
   // populated
   user?: User;
   user_objectid?: User;
@@ -637,8 +643,19 @@ export interface SpotFeedToday {
   /** 'YYYY-MM-DD' in the game's timezone. */
   date: string;
   /** Pro members who've shared at least one of today's games, only those games, the latest share first. */
-  players: (SpotDayGames & { user: User; played_at: string | null })[];
-  me: SpotDayGames;
+  players: (SpotDayGames & SpotDayEngagement & { user: User; played_at: string | null })[];
+  me: SpotDayGames & SpotDayEngagement;
+}
+
+/** A member's day as something to like and comment on, filed under 'dailyplay'. Left out by an older server. */
+export interface SpotDayEngagement {
+  /** The day's own id, made from the date and the member. */
+  internal_id?: string;
+  like_count?: number;
+  isLiked?: boolean;
+  /** Who's liked it, by user_id — the first dozen. */
+  likers?: string[];
+  comment_count?: number;
 }
 
 // ── Polls ────────────────────────────────────────────────────────────────────
@@ -1711,6 +1728,8 @@ export interface RouteListParams {
   sort?: RouteSort;
   user_id?: string;
   scope?: 'protected';
+  /** The home feed's order, for its routes: only from people you follow when the feed is. */
+  feed_scope?: 'auto' | 'following';
   surface?: string;
   car_id?: string;
   /** Routes shared into this group — powers the group's Routes section. */

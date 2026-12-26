@@ -10,7 +10,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ShopifyCheckoutSheetProvider, ColorScheme } from '@shopify/checkout-sheet-kit';
-import { ProPurchaseProvider } from './src/providers/ProPurchaseProvider';
 import { ThemeRoot } from './src/theme/ThemeRoot';
 import { PortalHost } from './src/components/Portal';
 import { enableAppFonts } from './src/theme/Text';
@@ -65,9 +64,9 @@ export default function App() {
           <ThemeRoot>
           {/* Floating lists (autocompletes) draw here, over the screens; each
               Modal has a host of its own. */}
-          {/* In-app purchase of Pro — off until horacio's iap config says
-              otherwise. See providers/ProPurchaseProvider. */}
-          <ProPurchaseProvider>
+          {/* Pro isn't sold, so ProPurchaseProvider is deliberately not
+              mounted: no store connection and no billing requests. How to
+              bring it back is in that file. */}
           {/* The app slides left as the main menu comes in from the right — see SlidePanel. */}
           <AppPushView>
           <PortalHost>
@@ -78,7 +77,6 @@ export default function App() {
           </AppPushView>
           {/* gandini's header notices ("Following @…"), over whatever screen is up. */}
           <HeaderNoticeHost />
-          </ProPurchaseProvider>
           {/* Last child, so it covers the navigator rather than being covered
               by it — an outage has to be answerable from whatever screen the
               app happens to be on. */}

@@ -299,9 +299,13 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const bookmarkCount = useBookmarkCount();
   // Every car's tasks, for the All Car Tasks pill — how many open, and the pie.
-  const taskTotals = useAllCarTasksTally(isLoggedIn && isPro);
+  // Not until the menu's first opened: it's on every screen, and these ask for
+  // two lists a car — a dozen requests each time the app started.
+  const [seen, setSeen] = useState(visible);
+  if (visible && !seen) setSeen(true);
+  const taskTotals = useAllCarTasksTally(seen && isLoggedIn && isPro);
   // And their parts lists — how many parts are still to buy.
-  const partTotals = useAllCarTasksTally(isLoggedIn && isPro, 'part');
+  const partTotals = useAllCarTasksTally(seen && isLoggedIn && isPro, 'part');
   const [proOpen, setProOpen] = useState(false);
   /** Open when non-null; the origin is the row the panel grows out of. */
   const [invite, setInvite] = useState<{ origin: SummaryOrigin | null } | null>(null);

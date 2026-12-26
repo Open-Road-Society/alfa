@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
-import { PostCard, postBadges, shortTimeAgo, type MediaItem } from 'gandini';
+import { ORS_PERSON, PostCard, postBadges, shortTimeAgo, type MediaItem } from 'gandini';
 import { usePostLike } from '../../hooks/usePostLike';
 import { useLikeState } from '../../hooks/useLikeState';
 import { useBrandColor } from '../../hooks/useBrandColor';
@@ -122,18 +122,18 @@ export default function FeedItemCard({
   const { poll, extras: pollExtras } = usePoll(post);
   const { place, extras: placeExtras } = usePlaceLine(post.place);
 
-  if (hiddenIds.includes(post.internal_id) || (post.user_id && blockedUserIds.includes(post.user_id))) return null;
+  if (hiddenIds.includes(post.internal_id) || (!post.admin_post && post.user_id && blockedUserIds.includes(post.user_id))) return null;
 
   const menu = mineToo ? (
     <PostOwnerMenu postId={post.internal_id} post={post} onEdit={onEdit} onDeleted={onDeleted} />
   ) : (
-    <PostOptionsButton postId={post.internal_id} author={user} size={18} />
+    <PostOptionsButton postId={post.internal_id} author={post.admin_post ? null : user} size={18} />
   );
 
   return (
     <View style={record && !bare && !noInset ? { marginHorizontal: inset } : undefined}>
       <PostCard
-        author={toPerson(user)}
+        author={post.admin_post ? ORS_PERSON : toPerson(user)}
         time={shortTimeAgo(post.created_at)}
         menu={menu}
         title={post.title || undefined}
@@ -164,7 +164,8 @@ export default function FeedItemCard({
           const m: any = media[i];
           if (m?.kind === 'video') { if (m.videoId) setVideo(m.videoId); } else onPress?.();
         }}
-        onPressAuthor={(o) => user?.user_id && openUser(user.user_id, o, userPreview(user))}
+        // ORS isn't a member: there's no profile behind an admin post.
+        onPressAuthor={post.admin_post ? undefined : (o) => user?.user_id && openUser(user.user_id, o, userPreview(user))}
         onLike={(o) => (like.mine || like.liked ? setReactions({ tab: 'likes', origin: o }) : like.toggle())}
         onPressLikers={(o) => setReactions({ tab: 'likes', origin: o })}
         onComment={(o) => (onCommentPress ? onCommentPress() : setReactions({ tab: 'comments', origin: o }))}

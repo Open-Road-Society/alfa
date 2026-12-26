@@ -107,10 +107,14 @@ export type Text = RNText;
  * no switch for "suggestions above the keyboard but no corrections": its
  * suggestion bar goes with autocorrect.
  *
- * Android is left as each field asks: there `autoCorrect={false}` also hides
- * the suggestion strip, which is worth keeping.
+ * Android: `autoCorrect` is never sent as true. There it sets a flag telling the
+ * keyboard to replace words as they're typed, which a plain Android field
+ * doesn't; unset, the suggestion strip stays and the member's own keyboard
+ * settings decide. `false` goes through, and hides the strip too. gandini's
+ * Field does the same.
  */
 function keyboardProps(props: TextInputProps): TextInputProps {
+  if (Platform.OS === 'android') return props.autoCorrect ? { ...props, autoCorrect: undefined } : props;
   if (Platform.OS !== 'ios') return props;
   return {
     ...props,

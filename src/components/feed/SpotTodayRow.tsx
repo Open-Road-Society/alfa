@@ -13,6 +13,7 @@ import { FEED_LANE_INSET } from './FeedList';
 import SpotDaySummaryModal from './SpotDaySummaryModal';
 import { useColors } from '../../hooks/useColors';
 import { useGetSpotFeedTodayQuery } from '../../api/apiService';
+import { useDailyPlay } from '../../hooks/useDailyPlay';
 import { useIsPro } from '../../hooks/useBrandColor';
 import { useAppSelector } from '../../store/store';
 import { openDailyGames } from '../games/openDailyGames';
@@ -27,6 +28,26 @@ const todayLabel = () =>
 
 const CARD_GAP = 12;
 
+/**
+ * One member's card: gandini's, as wide as its chips, with its like and
+ * comments at the foot. The comment button opens the day, where the thread is
+ * — and so does the heart on your own.
+ */
+function PlayerCard({ player, mine, onOpen }: {
+  player: Player; mine: boolean; onOpen: (origin: SummaryOrigin | null) => void;
+}) {
+  const open = (origin: unknown) => onOpen(origin as SummaryOrigin | null);
+  const { actions } = useDailyPlay(player, { onOpenLikers: open, onComment: open });
+  return (
+    <DailyPlayCard
+      person={toPerson(player.user as any) ?? {}}
+      chips={dailyChips(player)}
+      label={mine ? 'Your Daily Games today' : `${player.user.username}'s Daily Games today`}
+      onPress={open}
+      actions={actions}
+    />
+  );
+}
 
 /**
  * The top of the home feed: the Pro members who've shared today's Daily
@@ -60,21 +81,15 @@ export default function SpotTodayRow() {
   // finished goes on it, as it does on everyone else's.
   const me = data?.me;
   const mine: Player | null = myself && me && played
-    ? { user: myself, car: me.car, hard: me.hard ?? null, auction: me.auction, played_at: null }
+    ? { ...me, user: myself, hard: me.hard ?? null, played_at: null }
     : null;
   const others = data?.players ?? [];
   const players = mine ? [mine, ...others.filter((p) => p.user.user_id !== mine.user.user_id)] : others;
   const isMine = (p: Player) => p === mine;
   if (!isPro || !players.length) return null;
 
-  // gandini's card: as wide as its chips and name.
   const card = (p: Player) => (
-    <DailyPlayCard
-      person={toPerson(p.user as any) ?? {}}
-      chips={dailyChips(p)}
-      label={isMine(p) ? 'Your Daily Games today' : `${p.user.username}'s Daily Games today`}
-      onPress={(origin) => setOpen({ player: p, origin: origin as SummaryOrigin | null, self: isMine(p) })}
-    />
+    <PlayerCard player={p} mine={isMine(p)} onOpen={(origin) => setOpen({ player: p, origin, self: isMine(p) })} />
   );
 
   return (

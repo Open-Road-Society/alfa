@@ -24,7 +24,8 @@ import type { User } from '../../types/api';
 export default function MemberRow({ user, onPress, isFollowing: known, showStats = true, compact = false, small = false, dense = false, admin = false, end, extraOptions, style }: {
   user: User;
   onPress: (origin?: SummaryOrigin | null) => void;
-  isFollowing?: boolean;
+  /** Null: the list is asking for everyone at once, and hasn't heard yet — the row waits rather than asks. */
+  isFollowing?: boolean | null;
   showStats?: boolean;
   /** No place or counts — see gandini's MemberRow. */
   compact?: boolean;
@@ -57,7 +58,7 @@ export default function MemberRow({ user, onPress, isFollowing: known, showStats
    * beat later. Kept in place, invisible, rather than left out, so the list
    * doesn't reflow as rows arrive. A lookup that fails ends the wait too.
    */
-  const ready = !statusLoading && !carsLoading && !postsLoading;
+  const ready = known !== null && !statusLoading && !carsLoading && !postsLoading;
   const [follow, { isLoading: following }] = useFollowUserMutation();
   const [unfollow, { isLoading: unfollowing }] = useUnfollowUserMutation();
   const [pending, setPending] = useState<boolean | null>(null);

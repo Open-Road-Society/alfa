@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Car, CarFront, ChevronRight, Gavel, Target } from 'lucide-react-native';
 import SummaryModal, { useSummaryPanel, type SummaryOrigin } from '../ui/SummaryModal';
 import Avatar from '../ui/Avatar';
-import { usePalette } from 'gandini';
+import InlineComments from '../social/InlineComments';
+import LikersSheet from '../social/LikersSheet';
+import { ActionRail, usePalette } from 'gandini';
+import { DAILY_PLAY_TYPE, useDailyPlay } from '../../hooks/useDailyPlay';
 import { useColors } from '../../hooks/useColors';
 import { colors as palette } from '../../constants/colors';
 import { openDailyGames } from '../games/openDailyGames';
@@ -199,6 +202,40 @@ function GameCard({ game, them, me, theirUser, myUser, theirName, self = false }
   );
 }
 
+// ── Likes and comments ───────────────────────────────────────────────────────
+
+/**
+ * The day's like — the heart, how many and their faces, which open the full
+ * list — over its comments. The box for writing is pinned to the panel's foot.
+ * Nothing from a server that doesn't name the day yet.
+ */
+function DayReactions({ player }: { player: SpotFeedToday['players'][number] }) {
+  const p = usePalette();
+  // Undefined while closed: null is open, from no place in particular.
+  const [likers, setLikers] = useState<SummaryOrigin | null | undefined>(undefined);
+  const { actions, extras } = useDailyPlay(player, {
+    onOpenLikers: (origin) => setLikers(origin as SummaryOrigin | null),
+    faces: true,
+  });
+  const id = player.internal_id;
+  if (!id) return null;
+  return (
+    <>
+      <View style={styles.rail}><ActionRail actions={actions} /></View>
+      {extras}
+      <InlineComments
+        documentId={id}
+        entryType={DAILY_PLAY_TYPE}
+        variant="panel"
+        backgroundColor="transparent"
+        pinComposer
+        pinnedBackground={p.raised}
+      />
+      <LikersSheet entryId={id} visible={likers !== undefined} origin={likers} onClose={() => setLikers(undefined)} />
+    </>
+  );
+}
+
 // ── The panel ────────────────────────────────────────────────────────────────
 
 /**
@@ -207,7 +244,8 @@ function GameCard({ game, them, me, theirUser, myUser, theirName, self = false }
  * played yet.
  *
  * Spoiler-free like a shared result: no puzzle photo, no auction listing, no
- * trivia answer — only how each of you did.
+ * trivia answer — only how each of you did. Under the games, the day's like
+ * and comments (DayReactions).
  */
 export default function SpotDaySummaryModal({ player, me, onClose, origin, self = false }: {
   player: SpotFeedToday['players'][number] | null;
@@ -229,6 +267,7 @@ export default function SpotDaySummaryModal({ player, me, onClose, origin, self 
   return (
     <SummaryModal visible={!!player} onClose={onClose} origin={origin}>
       {player && user ? (
+        <>
         <View style={styles.body}>
           <View style={styles.head}>
             <Avatar user={user} size={52} />
@@ -247,6 +286,9 @@ export default function SpotDaySummaryModal({ player, me, onClose, origin, self 
           ))}
 
         </View>
+        {/* Outside the body: the thread pads its own sides. */}
+        <DayReactions key={player.internal_id} player={player} />
+        </>
       ) : null}
     </SummaryModal>
   );
@@ -254,6 +296,7 @@ export default function SpotDaySummaryModal({ player, me, onClose, origin, self 
 
 const styles = StyleSheet.create({
   body: { padding: 16, paddingTop: 20, gap: 12 },
+  rail: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 36 },
   headText: { flex: 1, minWidth: 0 },
   name: { fontSize: 18, fontFamily: FONT_INTER.extrabold },

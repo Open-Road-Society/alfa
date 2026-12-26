@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { withAlpha } from '../../theme/colors';
 import { usePalette } from 'gandini';
 import { StackActions } from '@react-navigation/native';
@@ -196,10 +196,11 @@ export default function MessageThreadScreen({ route, navigation }: AppScreenProp
     </View>
   );
 
-  // Sort oldest first for display
-  const sorted = [...messages].sort(
+  // Sort oldest first for display. Kept between renders: typing a reply
+  // renders this screen on every letter.
+  const sorted = useMemo(() => [...messages].sort(
     (a, b) => new Date(a.created_at ?? 0).getTime() - new Date(b.created_at ?? 0).getTime(),
-  );
+  ), [messages]);
 
   // Only the newest message from each side carries a timestamp. Stamping every
   // bubble turns a quick back-and-forth into a column of "about 15 hours ago";

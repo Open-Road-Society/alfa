@@ -620,9 +620,10 @@ export const apiService = createApi({
       // the stats, the board and the home row, and brings the day's answer.
       invalidatesTags: (result, _e, arg) => {
         if (!result) return [];
-        const tags: ({ type: 'CarGame'; id: string } | 'SpotFeed')[] = [{ type: 'CarGame', id: 'DAYS' }];
+        const tags: ({ type: 'CarGame'; id: string } | 'SpotFeed' | 'Comment')[] = [{ type: 'CarGame', id: 'DAYS' }];
         if (result.play.status !== 'playing') {
-          tags.push({ type: 'CarGame', id: 'STATS' }, { type: 'CarGame', id: 'BOARD' }, 'SpotFeed');
+          // 'Comment': the answer was blocked out of the cards' comments until now.
+          tags.push({ type: 'CarGame', id: 'STATS' }, { type: 'CarGame', id: 'BOARD' }, 'SpotFeed', 'Comment');
         }
         return tags;
       },
@@ -700,9 +701,9 @@ export const apiService = createApi({
       },
       invalidatesTags: (result) => {
         if (!result) return [];
-        const tags: ({ type: 'HardGame'; id: string } | 'SpotFeed')[] = [{ type: 'HardGame', id: 'DAYS' }];
+        const tags: ({ type: 'HardGame'; id: string } | 'SpotFeed' | 'Comment')[] = [{ type: 'HardGame', id: 'DAYS' }];
         if (result.play.status !== 'playing') {
-          tags.push({ type: 'HardGame', id: 'STATS' }, { type: 'HardGame', id: 'BOARD' }, 'SpotFeed');
+          tags.push({ type: 'HardGame', id: 'STATS' }, { type: 'HardGame', id: 'BOARD' }, 'SpotFeed', 'Comment');
         }
         return tags;
       },

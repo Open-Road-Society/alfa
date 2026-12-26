@@ -272,6 +272,16 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
         },
       };
 
+    /**
+     * A like or a comment on a member's Daily Games. Their card is at the top
+     * of the home feed for the day it's about, and has no screen of its own.
+     */
+    case 'dailyplay':
+      return {
+        name: 'MainTabs',
+        params: { screen: 'FeedTab', params: { screen: 'Feed', params: { tab: 'feed', at: Date.now() } } },
+      };
+
     /** A video message from ORS — its list, playing that one. */
     case 'homemessage':
       return { name: 'HomeMessages', params: id ? { messageId: id } : undefined };

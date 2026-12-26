@@ -111,6 +111,8 @@ export const orsApi = createApi({
       ids?: string;
       /** 1: each spot's like and comment counts and the viewer's like — the feed cards' rail. */
       counts?: 1;
+      /** The home feed's order, for its spots: only from people you follow when the feed is. */
+      feed_scope?: 'auto' | 'following';
     } & EventLocationParams) | void>({
       query: (params) => ({ url: 'api/photospot', params: params ?? {} }),
       providesTags: ['PhotoSpot'],

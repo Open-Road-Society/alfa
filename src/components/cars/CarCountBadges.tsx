@@ -65,9 +65,10 @@ export default function CarCountBadges({ car, followers, onOpen, only, bookmark 
   });
   const heartRef = useRef<View>(null);
   const off = (key: CarActivityTab) => !carId || (!!only && !only.includes(key));
-  const { data: mods } = useGetCarModsPageQuery({ carId, page: 0, limit: 1 }, { skip: off('mods') });
-  const { data: albums } = useGetCarGalleriesPageQuery({ carId, page: 0, limit: 1 }, { skip: off('galleries') });
-  const { data: tagged } = useGetCarTaggedPostsQuery({ carId, page: 0, limit: 1 }, { skip: off('posts') });
+  // The list sends these with the car; a row asks for its own only when it didn't.
+  const { data: mods } = useGetCarModsPageQuery({ carId, page: 0, limit: 1 }, { skip: car.mods_count != null || off('mods') });
+  const { data: albums } = useGetCarGalleriesPageQuery({ carId, page: 0, limit: 1 }, { skip: car.galleries_count != null || off('galleries') });
+  const { data: tagged } = useGetCarTaggedPostsQuery({ carId, page: 0, limit: 1 }, { skip: car.tagged_posts_count != null || off('posts') });
   // The live comment count once a comment's been posted or deleted here — the
   // comment mutations fetch it for this car — over the car payload's snapshot,
   // which stayed at its old number after you commented. As CommentButton does.
@@ -76,9 +77,9 @@ export default function CarCountBadges({ car, followers, onOpen, only, bookmark 
   useGetCommentCountQuery(countArg, { skip: liveComments === undefined });
   type Count = { key: CarActivityTab; Icon: typeof Wrench; n: number; label: (n: number) => string };
   const counts: Count[] = ([
-    { key: 'mods', Icon: Wrench, n: mods?.total ?? 0, label: (n: number) => (n === 1 ? 'mod' : 'mods') },
-    { key: 'galleries', Icon: Images, n: albums?.total ?? 0, label: (n: number) => (n === 1 ? 'gallery' : 'galleries') },
-    { key: 'posts', Icon: Tag, n: tagged?.total ?? 0, label: (n: number) => (n === 1 ? 'post' : 'posts') },
+    { key: 'mods', Icon: Wrench, n: car.mods_count ?? mods?.total ?? 0, label: (n: number) => (n === 1 ? 'mod' : 'mods') },
+    { key: 'galleries', Icon: Images, n: car.galleries_count ?? albums?.total ?? 0, label: (n: number) => (n === 1 ? 'gallery' : 'galleries') },
+    { key: 'posts', Icon: Tag, n: car.tagged_posts_count ?? tagged?.total ?? 0, label: (n: number) => (n === 1 ? 'post' : 'posts') },
   ] as Count[]).filter((c) => c.n > 0).concat([
     { key: 'followers', Icon: Users, n: followers, label: (n: number) => (n === 1 ? 'follower' : 'followers') },
     { key: 'comments', Icon: MessageCircle, n: liveComments ?? car.comment_count ?? 0, label: (n: number) => (n === 1 ? 'comment' : 'comments') },

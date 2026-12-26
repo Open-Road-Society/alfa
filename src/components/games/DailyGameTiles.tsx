@@ -1,4 +1,5 @@
-import type React from 'react';
+import React, { useEffect } from 'react';
+import { Image as ExpoImage } from 'expo-image';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -77,6 +78,10 @@ export default function DailyGameTiles({ title, titleNode, stacked = false, exce
     auction: auction?.puzzle?.images?.[0] ? imageUrl(auction.puzzle.images[0], 'medium') : null,
     hard: hard?.puzzle?.image ? imageUrl(hard.puzzle.image, 'medium') : null,
   };
+  // The car games draw their photo from a much bigger copy (ZoomedPuzzleImage).
+  // Fetched while the tile's in front of you, so it's there when it's opened.
+  const toFetch = [car, hard].map((g) => (g?.puzzle?.image && (!g.play || g.play.status === 'playing') ? imageUrl(g.puzzle.image, 'zoom') : null)).filter(Boolean).join('\n');
+  useEffect(() => { if (toFetch) ExpoImage.prefetch(toFetch.split('\n'), 'disk').catch(() => {}); }, [toFetch]);
   const open = (game: DailyGameKind) => (replace
     ? navigation.replace('DailyGame', { game })
     : navigation.navigate('DailyGame', { game }));

@@ -1,0 +1,65 @@
+diff --git a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageView.kt b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageView.kt
+index 3cdf437..766fb23 100644
+--- a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageView.kt
++++ b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageView.kt
+@@ -2,6 +2,7 @@ package expo.modules.image
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.graphics.Bitmap
+ import android.graphics.Canvas
+ import android.graphics.PorterDuff
+ import android.graphics.RectF
+@@ -126,4 +127,34 @@ class ExpoImageView(
+     }
+     super.draw(canvas)
+   }
++
++  // ORS: a hardware bitmap (see ExpoImageViewWrapper) can't be drawn by the CPU,
++  // and throws. Android draws that way whenever a view with a layer is on its way
++  // out - a screen being covered - so there, draw a copy it can read. Kept for as
++  // long as the photo's the same, since a transition asks on every frame.
++  private var softwareCopy: Pair<Bitmap, Bitmap>? = null
++
++  override fun onDraw(canvas: Canvas) {
++    val source = drawable as? BitmapDrawable
++    val bitmap = source?.bitmap
++    if (canvas.isHardwareAccelerated || bitmap == null || bitmap.config != Bitmap.Config.HARDWARE) {
++      if (canvas.isHardwareAccelerated) {
++        softwareCopy = null
++      }
++      super.onDraw(canvas)
++      return
++    }
++    val copy = softwareCopy?.takeIf { it.first === bitmap }?.second
++      ?: bitmap.copy(Bitmap.Config.ARGB_8888, false)?.also { softwareCopy = bitmap to it }
++      ?: return
++    val count = canvas.save()
++    canvas.concat(imageMatrix)
++    BitmapDrawable(resources, copy).apply {
++      bounds = source.bounds
++      alpha = source.alpha
++      colorFilter = this@ExpoImageView.colorFilter
++      draw(canvas)
++    }
++    canvas.restoreToCount(count)
++  }
+ }
+diff --git a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
+index 7abe582..4f09297 100644
+--- a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
++++ b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
+@@ -446,6 +446,13 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
+       .customize(blurRadius) {
+         transform(BlurTransformation(min(it, 25), 4))
+       }
++      // ORS: let Glide decode to hardware bitmaps. Left unset, every photo was an
++      // ordinary bitmap the renderer uploads to the GPU, all of them (hidden
++      // screens' too) sharing one small budget; past it, they were uploaded
++      // again on every frame. Not with a blur, which reads the pixels.
++      .customize(`when` = (blurRadius ?: 0) <= 0) {
++        set(com.bumptech.glide.load.resource.bitmap.Downsampler.ALLOW_HARDWARE_CONFIG, true)
++      }
+   }
+ 
+   fun onViewDestroys() {

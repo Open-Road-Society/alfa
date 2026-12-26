@@ -85,6 +85,15 @@ export default function ZoomedPuzzleImage({
   const cdnUri = imageUrl(image, 'zoom') ?? undefined;
   const [direct, setDirect] = useState(false);
   useEffect(() => { setDirect(false); }, [cdnUri]);
+  const quick = imageUrl(image, 'medium');
+  /** Either copy is on screen: take its shape, and start the clock — the car can be seen. */
+  const shown = (width: number, height: number) => {
+    // Kept from the first to land: the two are one shape, give or take a pixel's rounding.
+    if (width > 0 && height > 0) {
+      setPhoto((p) => (p && Math.abs(p.w / p.h - width / height) < 0.01 ? p : { w: width, h: height }));
+    }
+    onReady?.();
+  };
   const uri = direct && image && !/^(https?|file):/.test(image) ? `${appConfig().S3_BASE_URL}/${image}` : cdnUri;
 
   return (
@@ -101,6 +110,23 @@ export default function ZoomedPuzzleImage({
       }}
     >
       <Animated.View style={[StyleSheet.absoluteFill, zoomed]}>
+        {/* The everyday copy of the same photo, under the big one: the CDN
+            can take seconds to make a 3840 the first time it's asked, and the
+            game's tile has usually fetched this one already. Softer under the
+            zoom, and the big one sharpens over it. */}
+        {quick ? (
+          <Image
+            source={{ uri: quick }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            contentPosition="center"
+            enforceEarlyResizing={false}
+            allowDownscaling={false}
+            blurRadius={blurRadius}
+            onLoad={(e) => shown(e.source.width, e.source.height)}
+            accessibilityIgnoresInvertColors
+          />
+        ) : null}
         <Image
           source={{ uri }}
           style={StyleSheet.absoluteFill}
@@ -113,11 +139,7 @@ export default function ZoomedPuzzleImage({
           enforceEarlyResizing={false}
           blurRadius={blurRadius}
           onLoad={(e) => {
-            const { width, height } = e.source;
-            if (width > 0 && height > 0) {
-              setPhoto((p) => (p && p.w === width && p.h === height ? p : { w: width, h: height }));
-            }
-            onReady?.();
+            shown(e.source.width, e.source.height);
           }}
           // Try the bucket's copy once; a photo that can't load at all
           // mustn't hold the clock back for good.

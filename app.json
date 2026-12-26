@@ -2,7 +2,7 @@
   "expo": {
     "name": "Open Road Society",
     "slug": "alfa",
-    "version": "2.32",
+    "version": "2.33",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,9 +17,9 @@
         "aps-environment": "production"
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "Used to take photos and record videos for stories, posts, and profile.",
-        "NSMicrophoneUsageDescription": "Required to record video stories with audio.",
-        "NSPhotoLibraryUsageDescription": "Used to select photos for posts, cars, and profile.",
+        "NSCameraUsageDescription": "Open Road Society uses your camera to take the photos and videos you choose to share. For example, you can photograph your car to add it to your garage, or record a clip for a post or story.",
+        "NSMicrophoneUsageDescription": "Open Road Society uses your microphone to record sound with the videos you take in the app. For example, the sound of your car in a clip you share as a post or story.",
+        "NSPhotoLibraryUsageDescription": "Open Road Society uses your photo library so you can choose photos and videos to share. For example, you can add pictures of your car to your garage or to a post.",
         "NSPhotoLibraryAddUsageDescription": "Used to save photos from the app.",
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
@@ -92,8 +92,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Open Road Society to access your photos to share them with the community.",
-          "cameraPermission": "Allow Open Road Society to use your camera to take photos."
+          "photosPermission": "Open Road Society uses your photo library so you can choose photos and videos to share. For example, you can add pictures of your car to your garage or to a post.",
+          "cameraPermission": "Open Road Society uses your camera to take the photos and videos you choose to share. For example, you can photograph your car to add it to your garage, or record a clip for a post or story."
         }
       ],
       "expo-video",

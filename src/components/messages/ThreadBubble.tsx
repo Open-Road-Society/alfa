@@ -54,7 +54,7 @@ function Linked({ text, linkStyle }: { text: string; linkStyle: object }) {
   );
 }
 
-export default function ThreadBubble({ body, gallery, createdAt, isMe, sender, showTime }: {
+function ThreadBubble({ body, gallery, createdAt, isMe, sender, showTime }: {
   body?: string;
   gallery?: GalleryItem[] | null;
   createdAt?: string;
@@ -153,3 +153,6 @@ const styles = StyleSheet.create({
   // Two to a row once there's more than one.
   photoSmall: { width: 120, height: 120 },
 });
+
+/** Memoised: the reply is typed in the screen above, and every letter redrew every message. */
+export default React.memo(ThreadBubble);

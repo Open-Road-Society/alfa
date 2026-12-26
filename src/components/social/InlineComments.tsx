@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useState, useRef, useEffect } from 'react';
+import React, { useCallback, useLayoutEffect, useState, useRef, useEffect } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import {
   View, StyleSheet, Alert, Keyboard, Platform, TouchableOpacity,
@@ -6,7 +6,7 @@ import {
 import { X } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { useCreateCommentMutation, useSearchUsersQuery } from '../../api/apiService';
-import { useCommentThread } from '../../hooks/useCommentThread';
+import { useCommentThread, type CommentRowItem } from '../../hooks/useCommentThread';
 import { useAppSelector } from '../../store/store';
 import Avatar from '../ui/Avatar';
 import CommentRow from './CommentRow';
@@ -240,6 +240,17 @@ export default function InlineComments({
   const composerEl = <View style={styles.composer}><CommentComposer {...composerProps} /></View>;
 
   const pinned = pinComposer && !!panel;
+
+  // Both kept between renders, so typing a comment doesn't redraw the thread (see ThreadItem).
+  const openUser = useCallback(
+    (userId: string, origin: SummaryOrigin | null) => setUserSummary({ userId, origin }), [],
+  );
+  const toggleReply = useCallback((rowId: string, wasOpen: boolean, threadId: string, username: string) => {
+    if (wasOpen) { setReplyingTo(null); return; }
+    setReplyingTo({ rowId, threadId, username });
+    setFocusKey((k) => k + 1);
+    if (!pinned) panel?.scrollToEnd();
+  }, [pinned, panel]);
   useLayoutEffect(() => {
     if (pinned) panel!.setFooter(
       // Over the thread's foot, which scrolls on under it to the panel's edge:
@@ -267,28 +278,17 @@ export default function InlineComments({
           empty={variant === 'panel' ? 'No comments yet' : 'No comments yet. Be first!'}
           comments={rows.map((item: any) => ({ id: rowKey(item), isReply: item.isReply, removed: item.comment.removed }))}
           item={(c) => {
-            const item: any = rows.find((r: any) => rowKey(r) === c.id);
-            const replyOpen = replyingTo?.rowId === c.id;
-            return (
-              <View ref={(v) => { rowViews.current.set(c.id, v); }} collapsable={false}>
-                <CommentRow
-                  comment={item.comment}
-                  currentUserId={userInfo?.user_id}
-                  isReply={item.isReply}
-                  isThreadStart={item.isThreadStart}
-                  isThreadEnd={item.isThreadEnd}
-                  threadId={item.threadId}
-                  onOpenUser={(userId, origin) => setUserSummary({ userId, origin })}
-                  replyOpen={replyOpen}
-                  onReply={(threadId, username) => {
-                    if (replyOpen) { setReplyingTo(null); return; }
-                    setReplyingTo({ rowId: c.id, threadId, username });
-                    setFocusKey((k) => k + 1);
-                    if (!pinned) panel?.scrollToEnd();
-                  }}
-                />
-              </View>
-            );
+            const item = rows.find((r) => rowKey(r) === c.id);
+            return item ? (
+              <ThreadItem
+                item={item}
+                currentUserId={userInfo?.user_id}
+                replyOpen={replyingTo?.rowId === c.id}
+                onOpenUser={openUser}
+                onToggleReply={toggleReply}
+                views={rowViews}
+              />
+            ) : null;
           }}
           composer={pinned ? null : composerProps}
         />
@@ -302,6 +302,38 @@ export default function InlineComments({
     </View>
   );
 }
+
+/**
+ * One comment in the thread. Memoised: the comment being written lives in
+ * InlineComments, so every letter typed renders it, and without this redrew
+ * every comment too — slow enough on Android to feel in the keyboard.
+ */
+const ThreadItem = React.memo(function ThreadItem({ item, currentUserId, replyOpen, onOpenUser, onToggleReply, views }: {
+  item: CommentRowItem;
+  currentUserId?: string;
+  replyOpen: boolean;
+  onOpenUser: (userId: string, origin: SummaryOrigin | null) => void;
+  onToggleReply: (rowId: string, wasOpen: boolean, threadId: string, username: string) => void;
+  /** Where its view is kept, for scrolling to it. */
+  views: React.RefObject<Map<string, View | null>>;
+}) {
+  const id = rowKey(item);
+  return (
+    <View ref={(v) => { views.current.set(id, v); }} collapsable={false}>
+      <CommentRow
+        comment={item.comment}
+        currentUserId={currentUserId}
+        isReply={item.isReply}
+        isThreadStart={item.isThreadStart}
+        isThreadEnd={item.isThreadEnd}
+        threadId={item.threadId}
+        onOpenUser={onOpenUser}
+        replyOpen={replyOpen}
+        onReply={(threadId, username) => onToggleReply(id, replyOpen, threadId, username)}
+      />
+    </View>
+  );
+});
 
 /** A row's id — the comment's, whichever key the server used. */
 function rowKey(item: { comment: any }): string {

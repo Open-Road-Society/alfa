@@ -332,6 +332,12 @@ export default function FeedList({
   // "All recent" and "Most popular" are about everyone, so the side rows widen
   // past the people and cars you follow. "Auto" and "Following" keep them yours.
   const sideScope = sort === 'recent' || sort === 'popular' ? { scope: 'all' as const } : {};
+  /**
+   * Routes and photo spots are everyone's newest, except where the feed is
+   * only people you follow — then they are too. On "Auto" the server decides,
+   * by the same test it gives the posts (horacio's helpers/homeFeedRank).
+   */
+  const discoveryScope = sort === 'auto' || sort === 'following' ? { feed_scope: sort } as const : {};
   const showPosts = !home || feedContent.posts;
 
   const { data: garageAdditions } = useGetFollowingGarageQuery(
@@ -342,11 +348,11 @@ export default function FeedList({
   const garageCars = useMemo(() => garageAdditions?.entries ?? [], [garageAdditions]);
 
   // Routes ride the same feed. Unlike garage additions — which are scoped to
-  // people you follow — these are the newest public routes, because routes are
-  // a discovery feature: the point is finding roads you haven't driven, not
-  // seeing what your friends did.
+  // people you follow — these can be anyone's newest public routes, because
+  // routes are a discovery feature: the point is finding roads you haven't
+  // driven. Not in a feed that's only who you follow (discoveryScope).
   const { data: routeData } = useGetRoutesQuery(
-    { sort: 'recent', limit: 20 },
+    { sort: 'recent', limit: 20, ...discoveryScope },
     { skip: !home || !feedContent.routes },
   );
   const newRoutes = useMemo(() => routeData?.entries ?? [], [routeData]);
@@ -362,10 +368,10 @@ export default function FeedList({
   const proVideos = useMemo(() => (isPro ? proVideoData?.entries ?? [] : []), [isPro, proVideoData]);
 
   // Photo spots ride it the same way, for the same reason: the newest public
-  // pins, a discovery row — a place to shoot you haven't been, from anyone.
+  // pins, a discovery row — a place to shoot you haven't been.
   const { data: spotData } = useGetPhotoSpotsQuery(
     // With counts: the cards carry a like and comment rail.
-    { limit: 20, counts: 1 },
+    { limit: 20, counts: 1, ...discoveryScope },
     { skip: !home || !feedContent.spots },
   );
   const newSpots = useMemo(() => spotData?.entries ?? [], [spotData]);
@@ -610,8 +616,7 @@ export default function FeedList({
 
     const oldestPost = postRows.length ? Math.min(...postRows.map((r) => r.time)) : 0;
     const inWindow = (created?: string) => recent(created) && (!hasMorePosts || timeOf(created) >= oldestPost);
-    // Routes and photo spots are discovery rows — the newest from anyone —
-    // and new ones are rare, so the month would often leave none: they skip
+    // Routes and photo spots are discovery rows, and new ones are rare, so the month would often leave none: they skip
     // it, keeping only the hold-back behind the loaded posts.
     const inDiscovery = (created?: string) => !hasMorePosts || timeOf(created) >= oldestPost;
 

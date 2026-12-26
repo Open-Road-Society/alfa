@@ -45,7 +45,7 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
  */
 const ListRow = React.memo(function ListRow({ user, isFollowing, style, onOpen }: {
   user: User;
-  isFollowing?: boolean;
+  isFollowing?: boolean | null;
   style?: ViewStyle;
   onOpen: (userId: string, origin: SummaryOrigin | null) => void;
 }) {
@@ -168,7 +168,7 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
     () => allUsers.map((u) => u.username).filter(Boolean) as string[],
     [allUsers],
   );
-  const { data: followData } = useGetFollowStatusesQuery(usernames, { skip: usernames.length === 0 });
+  const { data: followData, isError: followFailed } = useGetFollowStatusesQuery(usernames, { skip: usernames.length === 0 });
   const followStatuses = followData?.statuses;
 
   const handleQueryChange = useCallback((text: string) => {
@@ -207,7 +207,8 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
     <>
       <ListRow
         user={item}
-        isFollowing={item.username ? followStatuses?.[item.username] : undefined}
+        // Waits for the list's one answer (null); asks for itself only if that failed.
+        isFollowing={item.username ? followStatuses?.[item.username] ?? (followFailed ? undefined : null) : undefined}
         style={columns > 1 ? styles.cell : undefined}
         onOpen={openSummary}
       />
@@ -216,7 +217,7 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
         <View style={styles.cell} />
       )}
     </>
-  ), [followStatuses, columns, allUsers.length, openSummary]);
+  ), [followStatuses, followFailed, columns, allUsers.length, openSummary]);
 
   const toTop = useSearchToTop(scrollRef, headerPad + MAIN_SCREEN_TOP_GAP);
 

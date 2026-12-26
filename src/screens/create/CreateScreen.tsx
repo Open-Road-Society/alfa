@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
 import {
   View, StyleSheet, TouchableOpacity, Alert, Keyboard, Platform,
 } from 'react-native';
@@ -118,6 +118,7 @@ type CreateDraft = {
   optional: OptionalFieldValues;
   selectedGroupIds: string[];
   isPublic: boolean;
+  asAdmin: boolean;
   poll: PollDraft;
   taggedUsers: TagItem[];
   taggedCars: TagItem[];
@@ -215,6 +216,10 @@ export default function CreateScreen() {
     restored?.selectedGroupIds ?? (route.params?.groupId ? [route.params.groupId] : []),
   );
   const [isPublic, setIsPublic]                 = useState(restored?.isPublic ?? true);
+
+  /** Posting as ORS itself — an admin post. Offered to admins only. */
+  const isAdmin = userInfo?.accountType === 'admin';
+  const [asAdmin, setAsAdmin] = useState(restored?.asAdmin ?? false);
 
   // Poll — off until the author switches it on; the editor owns the shape.
   const [poll, setPoll] = useState<PollDraft>(restored?.poll ?? emptyPollDraft);
@@ -461,7 +466,7 @@ export default function CreateScreen() {
     };
     const formDraft: CreateDraft = {
       kind, postType, category, title, body, mentionedUserIds, media: current, optional,
-      selectedGroupIds, isPublic, poll, taggedUsers, taggedCars, taggedEvents, place, sentVideos: sent,
+      selectedGroupIds, isPublic, asAdmin, poll, taggedUsers, taggedCars, taggedEvents, place, sentVideos: sent,
     };
 
     const buildFormData = () => {
@@ -492,6 +497,7 @@ export default function CreateScreen() {
 
       // The place, the same way: one JSON field — a post's or a poll's.
       if (place) fd.append('place', JSON.stringify(place));
+      if (isAdmin && asAdmin) fd.append('admin_post', 'true');
       return fd;
     };
 
@@ -596,7 +602,7 @@ export default function CreateScreen() {
     });
     close();
   }, [
-    kind, postType, category, title, body, mentionedUserIds, optional, selectedGroupIds, isPublic, poll,
+    kind, postType, category, title, body, mentionedUserIds, optional, selectedGroupIds, isPublic, isAdmin, asAdmin, poll,
     taggedUsers, taggedCars, taggedEvents, media, place, appNav,
   ]);
 
@@ -612,6 +618,42 @@ export default function CreateScreen() {
     Keyboard.dismiss();
     setOpen(false);
   }, []);
+
+  /**
+   * The form's other halves, kept between renders. The words live in this
+   * screen, so every letter typed renders it; an unchanged element here is
+   * one React skips, and the pickers aren't redrawn under the keyboard.
+   */
+  const typePicker = useMemo(() => (
+    // Your own types, "+ New" and long-press to rename or delete live in here.
+    <PostTypePicker
+      type={postType}
+      category={category}
+      onChange={(next) => { setPostType(next.type); setCategory(next.category); }}
+    />
+  ), [postType, category]);
+  const details = useMemo(() => (
+    <PostFormSections
+      optional={optional}
+      onOptionalChange={(patch) => setOptional((prev) => ({ ...prev, ...patch }))}
+      showOptional={kind === 'post'}
+      showPrice={showPrice}
+      users={taggedUsers}
+      cars={taggedCars}
+      events={taggedEvents}
+      onToggleTag={toggleTag}
+      place={place}
+      onPlaceChange={setPlace}
+      isPublic={isPublic}
+      onTogglePublic={() => setIsPublic((v) => !v)}
+      groups={userGroups}
+      selectedGroupIds={selectedGroupIds}
+      onToggleGroup={toggleGroup}
+    />
+  ), [
+    optional, kind, showPrice, taggedUsers, taggedCars, taggedEvents, toggleTag, place,
+    isPublic, userGroups, selectedGroupIds, toggleGroup,
+  ]);
 
   // The Done footer is only there while the keyboard is — see below.
   const keyboardUp = useKeyboardState((st) => st.isVisible);
@@ -657,16 +699,10 @@ export default function CreateScreen() {
           importing={importing}
           onAddMedia={pickImage}
           onRemoveMedia={removeMedia}
+          asAdmin={isAdmin ? { value: asAdmin, onChange: setAsAdmin } : undefined}
           pro={isPro}
           onSubmit={handleSubmit}
-          typePicker={
-            // Your own types, "+ New" and long-press to rename or delete live in here.
-            <PostTypePicker
-              type={postType}
-              category={category}
-              onChange={(next) => { setPostType(next.type); setCategory(next.category); }}
-            />
-          }
+          typePicker={typePicker}
           poll={<PollEditor draft={poll} onChange={setPoll} fixed />}
           words={kind === 'poll' ? (
             <MentionField
@@ -684,25 +720,7 @@ export default function CreateScreen() {
               onMentionUser={tagMentioned}
             />
           )}
-          details={
-            <PostFormSections
-              optional={optional}
-              onOptionalChange={(patch) => setOptional((prev) => ({ ...prev, ...patch }))}
-              showOptional={kind === 'post'}
-              showPrice={showPrice}
-              users={taggedUsers}
-              cars={taggedCars}
-              events={taggedEvents}
-              onToggleTag={toggleTag}
-              place={place}
-              onPlaceChange={setPlace}
-              isPublic={isPublic}
-              onTogglePublic={() => setIsPublic((v) => !v)}
-              groups={userGroups}
-              selectedGroupIds={selectedGroupIds}
-              onToggleGroup={toggleGroup}
-            />
-          }
+          details={details}
           listingNav={listingNav ? <View style={styles.pinnedNav}>{listingNav}</View> : null}
           listing={
             /* The marketplace's own flow, with the photos taken so far. It
