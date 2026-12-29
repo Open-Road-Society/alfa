@@ -198,7 +198,7 @@ export default function CommentRow({
           id: commentId,
           person: toPerson(user),
           time: comment.created_at ? shortTimeAgo(comment.created_at) : '',
-          body: editing ? undefined : shownBody ? (isSingleEmoji(shownBody) ? shownBody : <MentionText text={shownBody} style={[styles.text, { color: p.inkSoft }]} />) : undefined,
+          body: editing ? undefined : shownBody ? (isSingleEmoji(shownBody) ? shownBody : <MentionText text={shownBody} selectable style={[styles.text, { color: p.inkSoft }]} />) : undefined,
           photos,
           removed: comment.removed,
           isReply,

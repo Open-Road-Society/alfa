@@ -49,7 +49,7 @@ export type FeedStackParamList = {
    * the tab already showing still takes you back to its top.
    */
   Feed: {
-    tab?: 'feed' | 'pro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies';
+    tab?: 'feed' | 'pro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies' | 'finds';
     at?: number;
     /** With `tab: 'photography'`: a spot to open on the map. */
     spotId?: string;
@@ -57,6 +57,8 @@ export type FeedStackParamList = {
     sub?: string;
     /** With `tab: 'pro'`: a marketplace find to show in a panel over PRO — a "New marketplace find" push. */
     findId?: string;
+    /** With `tab: 'pro'`: a find to open in its own pane, comments and all — a notice about one on it. */
+    findThreadId?: string;
     /** With `tab: 'pro'`: the daily digest's "New finds" modal — its bell row's id, or '' for the last day's. */
     digestId?: string;
   } | undefined;

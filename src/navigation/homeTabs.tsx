@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { Home, Calendar, Users, Camera, Car, User, Eye, Flag } from 'lucide-react-native';
+import { Home, Tag, Calendar, Users, Camera, Car, User, Eye, Flag } from 'lucide-react-native';
 import { Text } from '../theme/Text';
 import SteeringWheel from '../components/ui/SteeringWheel';
 import type { HeaderTab } from '../components/ui/AppHeader';
@@ -33,6 +33,16 @@ export const FEED_TABS: HeaderTab[] = [
   { key: 'rallies',     label: 'ORS Rallys',  Icon: Flag },
 ];
 
+/** The latest few marketplace finds, for members without Pro — PRO has them all (FindsTeaser). */
+export const FINDS_TAB = 'finds';
+const BASIC_TABS: HeaderTab[] = FEED_TABS.flatMap((t) => (t.key === 'events'
+  ? [t, { key: FINDS_TAB, label: 'Marketplace Finds', Icon: Tag }] : [t]));
+
+/** The header's tab row, for this member. */
+export function useFeedTabs(): HeaderTab[] {
+  return useIsPro() ? FEED_TABS : BASIC_TABS;
+}
+
 /**
  * PRO's place on the home page, which lives in the bottom bar now
  * (BottomBar), not the header's row — one of the two, by account.
@@ -58,7 +68,7 @@ export function useProTab(): HeaderTab {
  */
 export function useHomeTabs(): { tabs: HeaderTab[]; onTabPress: (key: string) => void } {
   const navigation = useNavigation<any>();
-  const tabs = FEED_TABS;
+  const tabs = useFeedTabs();
   const onTabPress = React.useCallback((key: string) => {
     navigation.navigate('MainTabs', { screen: 'FeedTab', params: { screen: 'Feed', params: { tab: key, at: Date.now() } } });
   }, [navigation]);

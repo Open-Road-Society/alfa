@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Platform, ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../theme/Text';
@@ -11,7 +11,7 @@ import { MapPin, ChevronRight, X } from 'lucide-react-native';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import { categoryFor, parseDayKey } from '../../constants/eventTypes';
 import { firstGalleryUrl } from '../../utils/image';
-import { useLayout } from 'gandini';
+import { clusterSpots, useLayout, type MapCamera } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { useCardWidth } from '../../hooks/useCardWidth';
 import { COMMON_RADIUS, COLOR_BLACK, COLOR_GRAY_38, COLOR_GRAY_90, COLOR_WHITE, GUTTER, SURFACE_BLACK, COLOR_DARK_GREY } from '../../constants/config';
@@ -135,7 +135,16 @@ function cameraOn(center: { lat: number; lng: number; miles: number }) {
 const spotKey = (e: SocietyEvent) =>
   `${(e.location_lat as number).toFixed(5)},${(e.location_lng as number).toFixed(5)}`;
 
+interface Spot { key: string; at: SocietyEvent[]; lat: number; lng: number }
+/** Marks a pin that stands for an area, not a spot. */
+const GROUP_ID = 'group:';
+
 const PEEK_GAP = 10;
+
+/** More spots than this and they're grouped by area (All events), or the map can't keep up. */
+const GROUP_OVER = 150;
+/** How long the camera is still before the groups are worked out again. */
+const SETTLE_MS = 180;
 
 /**
  * The upcoming events as pins, in a sheet that slides up over the Events
@@ -215,6 +224,7 @@ export function EventsMapView({ events, center, onOpenEvent, tools, overlay, top
   // The map's own width, to centre the carousel in; the window's until it's laid out.
   const { width: screenWidth } = useLayout();
   const [mapW, setMapW] = useState(0);
+  const [mapH, setMapH] = useState(0);
   const rowW = mapW || screenWidth;
   // The tapped pin's spot, and every event at it.
   const [selectedSpot, setSelectedSpot] = useState<string | null>(null);
@@ -228,25 +238,77 @@ export function EventsMapView({ events, center, onOpenEvent, tools, overlay, top
     () => (center ? cameraOn(center) : events.length ? cameraFor(events) : null),
     [center?.lat, center?.lng, center?.miles, events], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  /** Every place with an event, however many are at it. */
+  const spots = useMemo(() => {
+    const bySpot = new Map<string, Spot>();
+    for (const e of events) {
+      const key = spotKey(e);
+      const had = bySpot.get(key);
+      if (had) had.at.push(e);
+      else bySpot.set(key, { key, at: [e], lat: e.location_lat as number, lng: e.location_lng as number });
+    }
+    return [...bySpot.values()];
+  }, [events]);
+  const grouped = spots.length > GROUP_OVER;
+  const mapRef = useRef<any>(null);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Where the map is now; until it's moved, where it was put.
+  const [live, setLive] = useState<MapCamera | null>(null);
+  const shownFrom = useMemo<MapCamera | null>(
+    () => live ?? (camera ? { lat: camera.coordinates.latitude, lng: camera.coordinates.longitude, zoom: camera.zoom } : null),
+    [live, camera],
+  );
+
   // One pin per spot, however many events are at it — stacked pins only ever
   // gave up the top one. Coloured for the spot's first event.
   const markers = useMemo(() => {
-    const bySpot = new Map<string, SocietyEvent[]>();
-    for (const e of events) bySpot.set(spotKey(e), [...(bySpot.get(spotKey(e)) ?? []), e]);
-    return [...bySpot.entries()].map(([key, at]) => ({
+    const pinFor = ({ key, at, lat, lng }: Spot) => ({
       id: key,
-      coordinates: { latitude: at[0].location_lat as number, longitude: at[0].location_lng as number },
+      coordinates: { latitude: lat, longitude: lng },
       title: at.length > 1 ? `${at.length} events` : at[0].title,
       ...(Platform.OS === 'ios'
         ? { systemImage: 'calendar', tintColor: categoryFor(at[0].category).color }
         : {}),
-    }));
-  }, [events]);
+    });
+    if (!grouped || !shownFrom) return spots.map(pinFor);
+    return clusterSpots(spots, shownFrom, mapW || screenWidth, mapH || screenWidth * 2).map((c) => {
+      if (c.items.length === 1) return pinFor(c.items[0]);
+      const n = c.items.reduce((sum, s) => sum + s.at.length, 0);
+      return {
+        id: `${GROUP_ID}${c.lat},${c.lng}`,
+        coordinates: { latitude: c.lat, longitude: c.lng },
+        title: `${n} events`,
+        // Apple's pin has room for the count; Google's says it when tapped.
+        ...(Platform.OS === 'ios' ? { monogram: n > 999 ? '1k+' : String(n), tintColor: COLOR_DARK_GREY } : {}),
+      };
+    });
+  }, [spots, grouped, shownFrom, mapW, mapH, screenWidth]);
+
+  const onCameraMove = useCallback((e: { coordinates: { latitude?: number; longitude?: number }; zoom: number }) => {
+    const { latitude, longitude } = e.coordinates;
+    if (latitude == null || longitude == null) return;
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(() => setLive({ lat: latitude, lng: longitude, zoom: e.zoom }), SETTLE_MS);
+  }, []);
+  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
+
+  /** A group tapped: in on it, until its pins come apart. */
+  const zoomTo = (id: string) => {
+    const [latitude, longitude] = id.slice(GROUP_ID.length).split(',').map(Number);
+    const next = { coordinates: { latitude, longitude }, zoom: Math.min((shownFrom?.zoom ?? 4) + 2.5, 15) };
+    setSelectedSpot(null);
+    try { Promise.resolve(mapRef.current?.setCameraPosition(next)).catch(() => {}); } catch { /* not mounted yet */ }
+  };
 
   const mapProps = {
     style: StyleSheet.absoluteFill,
     cameraPosition: camera ?? undefined,
-    onMarkerClick: (m: { id?: string }) => { if (m.id) setSelectedSpot(m.id); },
+    onMarkerClick: (m: { id?: string }) => {
+      if (!m.id) return;
+      if (m.id.startsWith(GROUP_ID)) zoomTo(m.id); else setSelectedSpot(m.id);
+    },
+    // Only worth following when it regroups the pins.
+    onCameraMove: grouped ? onCameraMove : undefined,
     // A tap on the map itself puts the card away.
     onMapClick: () => setSelectedSpot(null),
   };
@@ -305,12 +367,13 @@ export function EventsMapView({ events, center, onOpenEvent, tools, overlay, top
   );
 
   return (
-    <View style={[styles.mapWrap, style]} onLayout={(e) => setMapW(e.nativeEvent.layout.width)}>
+    <View style={[styles.mapWrap, style]} onLayout={(e) => { setMapW(e.nativeEvent.layout.width); setMapH(e.nativeEvent.layout.height); }}>
       {camera && (Platform.OS === 'ios'
         // Photography's look (mapLook), so the two maps read as one place.
-        ? <AppleMaps.View {...mapProps} markers={markers as any} properties={APPLE_MAP_LOOK} />
+        ? <AppleMaps.View ref={mapRef} {...mapProps} markers={markers as any} properties={APPLE_MAP_LOOK} />
         : (
           <GoogleMaps.View
+            ref={mapRef}
             {...mapProps}
             markers={markers as any}
             properties={GOOGLE_MAP_LOOK}

@@ -7,7 +7,7 @@ import { useColors } from '../../hooks/useColors';
 import { useLazyGetPublicUserQuery } from '../../api/apiService';
 import { parseMentions } from '../../utils/mentions';
 import { Linking } from 'react-native';
-import { LINK_LABEL, LINK_MARKER_RE } from '../../utils/linkify';
+import { LINK_LABEL, LINK_MARKER_RE, splitLinks } from '../../utils/linkify';
 
 type AppNav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -33,6 +33,8 @@ interface MentionTextProps {
    * Each marker is drawn as an underlined "View More" that opens its URL.
    */
   links?: string[];
+  /** Press and hold to copy. */
+  selectable?: boolean;
 }
 
 function UserSegment({ username, textStyle }: { username: string; textStyle?: any }) {
@@ -42,9 +44,12 @@ function UserSegment({ username, textStyle }: { username: string; textStyle?: an
 
   const handlePress = async () => {
     try {
-      const user = await fetchUser(username).unwrap();
+      // "@matt-nice car" reads as one handle: nobody by it, and it's @matt.
+      const start = username.match(/^\w+/)?.[0] ?? username;
+      const user = await fetchUser(username).unwrap()
+        .catch((err) => { if (start === username) throw err; return fetchUser(start).unwrap(); });
       if (user?.user_id) {
-        navigation.navigate('UserDetail', { userId: user.user_id, username });
+        navigation.navigate('UserDetail', { userId: user.user_id, username: user.username ?? username });
       }
     } catch {
       // User not found — no-op
@@ -76,14 +81,21 @@ function CarSegment({ label, carId, textStyle }: { label: string; carId: string;
   );
 }
 
-export default function MentionText({ text, style, numberOfLines, onTextLayout, trailing, links }: MentionTextProps) {
+export default function MentionText({ text, style, numberOfLines, onTextLayout, trailing, links, selectable }: MentionTextProps) {
   const segments = parseMentions(text);
   // Which URL the next marker opens — markers are numbered in reading order
   // across every plain run.
   let linkIndex = 0;
   /** A plain run, with any link markers in it drawn as links. */
   const plain = (s: string, key?: number) => {
-    if (!links?.length || !s.includes(LINK_LABEL)) return key == null ? s : <Text key={key}>{s}</Text>;
+    if (!links?.length || !s.includes(LINK_LABEL)) {
+      // Addresses still in the words (a comment's): links where they stand.
+      const bits = splitLinks(s);
+      const words = bits.some((b) => b.url) ? bits.map((b, j) => (b.url ? (
+        <Text key={j} style={LINK_STYLE} onPress={() => { Linking.openURL(b.url!).catch(() => {}); }} accessibilityRole="link">{b.text}</Text>
+      ) : b.text)) : s;
+      return key == null ? words : <Text key={key}>{words}</Text>;
+    }
     const parts = s.split(LINK_MARKER_RE);
     return (
       <Text key={key}>
@@ -107,7 +119,7 @@ export default function MentionText({ text, style, numberOfLines, onTextLayout, 
 
   if (segments.length <= 1 && segments[0]?.kind !== 'car' && segments[0]?.kind !== 'user') {
     return (
-      <Text style={style} numberOfLines={numberOfLines} onTextLayout={onTextLayout}>
+      <Text style={style} numberOfLines={numberOfLines} onTextLayout={onTextLayout} selectable={selectable}>
         {plain(text)}
         {trailing}
       </Text>
@@ -115,7 +127,7 @@ export default function MentionText({ text, style, numberOfLines, onTextLayout, 
   }
 
   return (
-    <Text style={style} numberOfLines={numberOfLines} onTextLayout={onTextLayout}>
+    <Text style={style} numberOfLines={numberOfLines} onTextLayout={onTextLayout} selectable={selectable}>
       {segments.map((seg, i) => {
         if (seg.kind === 'user') {
           return <UserSegment key={i} username={seg.username} textStyle={style} />;

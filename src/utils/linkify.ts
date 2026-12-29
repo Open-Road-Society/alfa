@@ -18,6 +18,19 @@ export const LINK_MARKER_RE = new RegExp(`${MARK}${LINK_LABEL}${MARK}`, 'g');
 /** http(s) and bare www. addresses, stopping short of trailing punctuation. */
 const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]}]/gi;
 
+/** Text with its web addresses picked out, for drawing them as links where they stand. */
+export function splitLinks(text: string): { text: string; url?: string }[] {
+  const out: { text: string; url?: string }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    out.push({ text: m[0], url: /^https?:\/\//i.test(m[0]) ? m[0] : `https://${m[0]}` });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}
+
 export function linkify(text: string): { text: string; urls: string[] } {
   const urls: string[] = [];
   const out = text.replace(URL_RE, (m) => {

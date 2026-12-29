@@ -13,6 +13,7 @@ import Composer, { type ComposerHandle } from '../../components/social/Composer'
 import { useComposerPhotos } from '../../hooks/useComposerPhotos';
 import PostEditSheet from '../../components/social/PostEditSheet';
 import Spinner from '../../components/ui/Spinner';
+import EmptyState from '../../components/ui/EmptyState';
 import SharedModal, { PANE_GRABBER_H } from '../../components/ui/SharedModal';
 import FeedItemCard from '../../components/cards/FeedItemCard';
 import { useColors } from '../../hooks/useColors';
@@ -100,7 +101,7 @@ export function PostDetailPane({ postId, edit = false, onDismissed: dismissed }:
   const p = usePalette();
   const surfaceBg = p.page;
 
-  const { data: postData, isLoading, refetch } = useGetPostQuery(postId);
+  const { data: postData, isLoading, isError, refetch } = useGetPostQuery(postId);
   const refreshControl = useRefreshControl(refetch);
   const post = postData ? { ...postData.entry, user: postData.entry.user ?? postData.user } : undefined;
   const { rows: commentRows } = useCommentThread(post?.entry_type ?? 'post', postId, { skip: !post });
@@ -177,7 +178,10 @@ export function PostDetailPane({ postId, edit = false, onDismissed: dismissed }:
       hideHeader
       fullHeight
     >
-      {isLoading || !post ? (
+      {isError && !post ? (
+        // Usually a notification or a link to a post that's since been deleted.
+        <View style={styles.loading}><EmptyState title="This post is no longer available" /></View>
+      ) : isLoading || !post ? (
         <View style={styles.loading}><Spinner /></View>
       ) : (
       <View style={styles.flex}>

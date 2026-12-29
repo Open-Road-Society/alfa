@@ -28,7 +28,7 @@ export default function HardGame({ puzzle, play, ...shell }: GuessGameFrame & {
   const locked = play?.locked;
   const make = (solved?.make ? locked?.make : null) ?? values.make;
   const model = (solved?.model ? locked?.model : null) ?? values.model;
-  const generations = useHardGenerations(play, values.make, values.model);
+  const generations = useHardGenerations(play, values.make, values.model, puzzle.asks_generation !== false);
   const year = solved?.year && locked?.year != null ? locked.year : Number(values.year) || null;
   // The generation is wanted only where the model has a choice of them —
   // and the Guess button waits while that's still being looked up.
@@ -51,6 +51,8 @@ export default function HardGame({ puzzle, play, ...shell }: GuessGameFrame & {
       sendGuess={async (meta) => (await guess({
         make, model, generation: generation || null, year, ...meta,
       }).unwrap()).play}
+      sendSkip={async (meta) => (await guess({ skip: true, ...meta }).unwrap()).play}
+      skips={play?.guesses.filter((g) => g.skipped).length ?? 0}
       // Whatever wasn't found was wrong: the form starts over, found fields locked.
       onGuessed={() => setValues(EMPTY)}
       revealHint={(meta) => revealHint(meta).unwrap()}

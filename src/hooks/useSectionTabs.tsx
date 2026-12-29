@@ -18,6 +18,16 @@ const ROW_PAD_TOP = 14;
  * can see the whole of — a tab row over it is chrome for nothing.
  */
 const MIN_SECTIONS = 3;
+/**
+ * How far over empty a section must measure to count as having something.
+ * Android lays out to whole pixels, so the same 12pt of padding measures
+ * 11.8 or 12.2 depending on where it falls on the page (at 2.625x, 2.8125x
+ * and 3.5x: many Pixels and Galaxys). Without the slack, an empty section
+ * that rounded up brought in the tab row, which moved it down to where it
+ * rounded the other way, which took the row out again — for as long as the
+ * page was open.
+ */
+const ROUNDING = 1;
 
 /**
  * A long page's sections as sub tabs — the profile's, a car's.
@@ -72,7 +82,7 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
     setLayout((prev) => (prev[key]?.y === y && prev[key]?.h === height ? prev : { ...prev, [key]: { y, h: height } }));
   };
 
-  const tabs = sections.filter((sec) => has?.[sec.key] !== false && (layout[sec.key]?.h ?? 0) > emptyHeight);
+  const tabs = sections.filter((sec) => has?.[sec.key] !== false && (layout[sec.key]?.h ?? 0) > emptyHeight + ROUNDING);
   const enough = tabs.filter((sec) => !sec.minor).length >= MIN_SECTIONS;
   const value = active ?? tabs[0]?.key;
 

@@ -14,7 +14,7 @@ import { ListingCard, Tap, MenuDots, shortTimeAgo, usePalette } from 'gandini';
 import { toPerson } from '../../utils/person';
 import { imageUrl, originalImageUrl } from '../../utils/image';
 import MasonryGrid from '../ui/MasonryGrid';
-import FindPane, { findPrice, useFindLike } from './FindPane';
+import FindPane, { findPrice, useFindBookmarks, useFindLike } from './FindPane';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { GUTTER } from '../../constants/config';
 import type { MarketplaceFind, MarketplaceFindParams } from '../../types/finds';
@@ -146,13 +146,14 @@ export default function FindsFeed({ header, params, onNearUnavailable, onScroll,
  * is where a like is taken back (Unlike) and your own find removed — the heart
  * only likes, so a stray tap on a liked find can't unlike it.
  */
-function FindCard({ find, onPress, onRemove }: {
+export function FindCard({ find, onPress, onRemove }: {
   find: MarketplaceFind;
   onPress: () => void;
   onRemove?: () => void;
 }) {
   const photo = imageUrl(find.image, 'small');
   const brand = useBrandColor();
+  const canBookmark = useFindBookmarks();
   const like = useFindLike(find);
   const [toggleBookmark] = useToggleFindBookmarkMutation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -182,7 +183,7 @@ function FindCard({ find, onPress, onRemove }: {
       footActions={[
         { key: 'like', icon: 'heart', count: like.count, on: like.liked, label: like.liked ? 'Liked' : 'Like', onPress: () => (like.mine || like.liked ? onPress() : like.toggle()) },
         { key: 'comment', icon: 'comment', count: find.comment_count ?? 0, label: 'Comments', onPress: () => onPress() },
-        { key: 'bookmark', icon: 'bookmark', count: find.bookmark_count ?? 0, on: !!find.bookmarked, tint: brand, label: find.bookmarked ? 'Remove bookmark' : 'Bookmark', onPress: () => { toggleBookmark(find.internal_id); } },
+        ...(!canBookmark ? [] : [{ key: 'bookmark', icon: 'bookmark' as const, count: find.bookmark_count ?? 0, on: !!find.bookmarked, tint: brand, label: find.bookmarked ? 'Remove bookmark' : 'Bookmark', onPress: () => { toggleBookmark(find.internal_id); } }]),
       ]}
       menu={menuOptions.length ? (
         <>

@@ -3,9 +3,9 @@ import { View, StyleSheet } from 'react-native';
 import { ArrowDown, ArrowUp } from 'lucide-react-native';
 import { Text } from '../../theme/Text';
 import { COLOR_BLACK } from '../../constants/config';
-import type { CarGuess, HardGuess, HardResult } from '../../types/games';
+import { SKIP_PENALTY_MS, type CarGuess, type HardGuess, type HardResult } from '../../types/games';
 import ModelLabel from './ModelLabel';
-import { GUESS_ROW_H, HIT, MISS, RECORD_LINE, RECORD_RADIUS, resultColor } from './game';
+import { GUESS_ROW_H, HIT, MISS, RECORD_LINE, RECORD_RADIUS, formatElapsed, resultColor } from './game';
 
 /** One half of a guess: what was said, green or red — the colour is the verdict. */
 function Chip({ label, value, correct }: { label: string; value: string; correct: boolean }) {
@@ -44,12 +44,27 @@ export function GuessTable({ guesses }: { guesses: CarGuess[] }) {
   if (!guesses.length) return null;
   return (
     <View style={styles.table} accessibilityRole="summary" accessibilityLabel="Your guesses">
-      {guesses.map((g, i) => (
+      {guesses.map((g, i) => (g.skipped ? <SkippedRow key={i} below={i > 0} /> : (
         <View key={i} style={styles.tr}>
           <Cell label="Make" value={g.make} color={g.make_correct ? HIT : MISS} verdict={verdict(g.make_correct)} below={i > 0} />
           <Cell label="Model" value={g.model} color={g.model_correct ? HIT : MISS} verdict={verdict(g.model_correct)} next below={i > 0} />
         </View>
-      ))}
+      )))}
+    </View>
+  );
+}
+
+/** A guess passed on: one red cell the width of the table, with what it cost on the clock. */
+function SkippedRow({ below }: { below: boolean }) {
+  const cost = `+${formatElapsed(SKIP_PENALTY_MS)}`;
+  return (
+    <View
+      style={[styles.tr, styles.cell, styles.skipped, below && styles.cellBelow]}
+      accessible
+      accessibilityLabel={`Skipped, ${SKIP_PENALTY_MS / 1000} seconds added`}
+    >
+      <Text style={styles.chipValue}>Skipped</Text>
+      <Text style={[styles.chipValue, styles.smallValue]}>{cost}</Text>
     </View>
   );
 }
@@ -71,6 +86,7 @@ export function HardGuessTable({ guesses }: { guesses: HardGuess[] }) {
   return (
     <View style={styles.table} accessibilityRole="summary" accessibilityLabel="Your guesses">
       {guesses.map((g, i) => {
+        if (g.skipped) return <SkippedRow key={i} below={i > 0} />;
         const dir = g.year_result === 'hit' ? null : g.year_dir;
         const Arrow = dir === 'up' ? ArrowUp : dir === 'down' ? ArrowDown : null;
         const later = dir === 'up' ? ', later' : dir === 'down' ? ', earlier' : '';
@@ -195,6 +211,7 @@ const styles = StyleSheet.create({
   tr: { flexDirection: 'row' },
 
   cell: { flex: 1, minHeight: GUESS_ROW_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  skipped: { backgroundColor: MISS, justifyContent: 'space-between' },
   cellSmall: { paddingHorizontal: 8 },
   smallValue: { fontSize: 13 },
   // The year: a set width, the number then its arrow.

@@ -14,6 +14,13 @@ export type DailyGameKind = 'car' | 'auction' | 'hard';
 
 export const MAX_ATTEMPTS = 5;
 
+/**
+ * What passing on a guess puts on the clock, over spending the guess — as
+ * horacio's (helpers/carSpot SKIP_PENALTY_MS), which adds it to the time it
+ * keeps. Here it's only for the stopwatch on screen.
+ */
+export const SKIP_PENALTY_MS = 30 * 1000;
+
 /** A member as the game endpoints send them — enough for an avatar and a name. */
 export interface GameUserLite {
   user_id: string;
@@ -33,6 +40,8 @@ export interface CarGuess {
   model: string;
   make_correct: boolean;
   model_correct: boolean;
+  /** Passed on: wrong on both, nothing named. */
+  skipped?: boolean;
   at?: string;
 }
 
@@ -62,6 +71,8 @@ export interface CarPuzzle {
   zoom: number;
   /** Whether there's a hint to ask for. The text itself comes with the play, once used. */
   has_hint?: boolean;
+  /** The hard car only: false when this one doesn't ask for a generation. */
+  asks_generation?: boolean;
   hint?: string | null;
 }
 
@@ -203,6 +214,8 @@ export interface HardGuess {
   year_result: HardResult;
   /** Where the answer's years are from this guess: "up" is later. Null on a hit. */
   year_dir: 'up' | 'down' | null;
+  /** Passed on: a miss across the row, nothing named. */
+  skipped?: boolean;
   at?: string;
 }
 

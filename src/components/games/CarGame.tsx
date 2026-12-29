@@ -14,7 +14,7 @@ import { useBrandColor, useBrandTextColor } from '../../hooks/useBrandColor';
 import { useGuessCarGameMutation, useRevealCarGameHintMutation } from '../../api/apiService';
 import { COLOR_BLACK, COLOR_WHITE, COMMON_RADIUS } from '../../constants/config';
 import {
-  MAX_ATTEMPTS, type CarCredit, type CarMode, type CarPhotoCredit, type CarPlay, type CarPuzzle, type CarStatus,
+  MAX_ATTEMPTS, SKIP_PENALTY_MS, type CarCredit, type CarMode, type CarPhotoCredit, type CarPlay, type CarPuzzle, type CarStatus,
 } from '../../types/games';
 import ZoomedPuzzleImage from './ZoomedPuzzleImage';
 import GuessForm, { AttemptBar } from './GuessForm';
@@ -223,6 +223,28 @@ function HintButton({ busy, used, onUse }: { busy: boolean; used: boolean; onUse
 }
 
 /**
+ * Passing on this guess to see more of the photo, at the cost of the guess
+ * and time on the clock. Asks the first time in a game (`ask`), so a stray
+ * tap beside Guess costs nothing; after that they know.
+ */
+function SkipButton({ busy, disabled, ask, timed, onSkip }: {
+  busy: boolean; disabled: boolean; ask: boolean; timed: boolean; onSkip: () => void;
+}) {
+  const press = () => {
+    if (!ask) { onSkip(); return; }
+    Alert.alert(
+      'Skip this guess?',
+      `The photo zooms out a step. It counts as a wrong guess${timed ? ` and adds ${SKIP_PENALTY_MS / 1000} seconds to your time` : ''}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Skip', onPress: onSkip },
+      ],
+    );
+  };
+  return <GButton label="Skip" variant="outlined" onPress={press} busy={busy} disabled={disabled} />;
+}
+
+/**
  * One day's car, played: the photo, the guesses so far and the form for the
  * next, in a scroll that keeps the field above the keyboard — and the Guess
  * button pinned to the bottom, riding up on the keyboard. Today's car and a
@@ -271,6 +293,8 @@ export default function CarGame({
       ready={!!finalMake.trim() && !!finalModel.trim()}
       guessing={guessing}
       sendGuess={async (meta) => (await guess({ make: finalMake, model: finalModel, ...meta }).unwrap()).play}
+      sendSkip={async (meta) => (await guess({ skip: true, ...meta }).unwrap()).play}
+      skips={guesses.filter((g) => g.skipped).length}
       // A wrong guess clears the open half for the next try.
       onGuessed={() => { setMake(''); setModel(''); }}
       revealHint={(meta) => revealHint(meta).unwrap()}
@@ -311,7 +335,7 @@ export interface GuessGameFrame {
  */
 export function GuessGame({
   puzzle, play, answer, credit, onStale, above, below, resetsAt, refreshing, onRefresh, timed = false, children, doneFooter, afterResult, topPad = 0,
-  table, form, ready, guessing, sendGuess, onGuessed, revealHint, revealing, clockKey,
+  table, form, ready, guessing, sendGuess, sendSkip, skips, onGuessed, revealHint, revealing, clockKey,
 }: GuessGameFrame & {
   /**
    * Where this game's stopwatch start is kept on the phone — its own per
@@ -330,6 +354,10 @@ export function GuessGame({
   guessing: boolean;
   /** Sends the guess in the form; resolves to the play after it, or throws (the server's `data.error`). */
   sendGuess: (meta: { play_date: string; mode: CarMode; elapsed_ms?: number }) => Promise<{ status: CarStatus }>;
+  /** Passes on this guess, as sendGuess sends one. */
+  sendSkip: (meta: { play_date: string; mode: CarMode }) => Promise<unknown>;
+  /** How many have been passed on: each is SKIP_PENALTY_MS on the clock. */
+  skips: number;
   /** The guess went through: clear the form for the next. */
   onGuessed: () => void;
   revealHint: (meta: { play_date: string; mode: CarMode }) => Promise<unknown>;
@@ -355,7 +383,7 @@ export function GuessGame({
     try {
       const elapsed = timed && clockStart != null ? Date.now() - clockStart : undefined;
       const next = await sendGuess({ play_date: puzzle.play_date, mode, elapsed_ms: elapsed });
-      if (next.status !== 'playing' && elapsed != null) setEndedAt(elapsed);
+      if (next.status !== 'playing' && elapsed != null) setEndedAt(elapsed + skips * SKIP_PENALTY_MS);
       if (next.status === 'won') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       else if (next.status === 'lost') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -366,7 +394,21 @@ export function GuessGame({
       onStale();
       return false;
     }
-  }, [sendGuess, puzzle.play_date, mode, onStale, timed, clockStart]);
+  }, [sendGuess, puzzle.play_date, mode, onStale, timed, clockStart, skips]);
+
+  const [skipping, setSkipping] = useState(false);
+  const skip = useCallback(async () => {
+    setSkipping(true);
+    try {
+      await sendSkip({ play_date: puzzle.play_date, mode });
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    } catch (err: any) {
+      Alert.alert('Error', err?.data?.error || "That didn't go through. Please try again.");
+      onStale();
+    } finally {
+      setSkipping(false);
+    }
+  }, [sendSkip, puzzle.play_date, mode, onStale]);
 
   const askForHint = useCallback(async () => {
     try {
@@ -419,7 +461,7 @@ export function GuessGame({
         {!finished && (
           <View style={styles.progressRow}>
             <View style={styles.progress}><AttemptBar attempt={Math.min(attempts + 1, MAX_ATTEMPTS)} /></View>
-            {timed ? <Stopwatch start={clockStart} /> : null}
+            {timed ? <Stopwatch start={clockStart} added={skips * SKIP_PENALTY_MS} /> : null}
           </View>
         )}
 
@@ -460,6 +502,10 @@ export function GuessGame({
             {/* The hint at the left, the guess — gandini's, in the member's colour — at the right. */}
             <View style={styles.footerRow} onLayout={(e) => setPairWidth(e.nativeEvent.layout.width)}>
               {hasHint ? <HintButton busy={revealing} used={!!play?.hint_used} onUse={askForHint} /> : null}
+              {/* Not on the last: there's no next step to see. */}
+              {attempts < MAX_ATTEMPTS - 1
+                ? <SkipButton busy={skipping} disabled={guessing} ask={!skips} timed={timed} onSkip={skip} />
+                : null}
               <View style={styles.guessCol}>
                 <GButton
                   label={`Guess ${Math.min(attempts + 1, MAX_ATTEMPTS)} of ${MAX_ATTEMPTS}`}
@@ -467,7 +513,7 @@ export function GuessGame({
                   tone={isPro ? 'pro' : undefined}
                   grow
                   onPress={submit}
-                  disabled={!ready}
+                  disabled={!ready || skipping}
                   busy={guessing}
                 />
               </View>

@@ -568,6 +568,8 @@ export default function ProfileScreen() {
     headerPad,
     has: {
       activity: !!postsData?.entries?.length,
+      // Only a Pro member's page draws the shelf; undefined leaves theirs to its height.
+      proVideos: viewedIsPro ? undefined : false,
       garage: !!carsData?.entries?.length,
       polls: !!pollsData?.entries?.length,
       routes: !!routesData?.entries?.length,

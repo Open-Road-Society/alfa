@@ -104,7 +104,7 @@ function ThreadBubble({ body, gallery, createdAt, isMe, sender, showTime }: {
               ? styles.bubbleContentMe
               : { backgroundColor: c.card, alignSelf: 'flex-start', borderBottomLeftRadius: 4 },
           ]}>
-            <Text style={[styles.bubbleText, { color: c.fg }, isMe && styles.bubbleTextMe]}>
+            <Text selectable style={[styles.bubbleText, { color: c.fg }, isMe && styles.bubbleTextMe]}>
               <Linked text={body} linkStyle={isMe || p.name === 'light' ? styles.linkMe : styles.linkThem} />
             </Text>
           </View>

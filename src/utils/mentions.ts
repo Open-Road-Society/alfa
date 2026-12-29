@@ -18,9 +18,11 @@ import type { GarageCar } from '../types/api';
 const CAR_TOKEN = /@\[([^\]]+)\]\(car:([A-Za-z0-9_-]+)\)/;
 /** Same, global, for replacing every token in a string. */
 const CAR_TOKEN_G = new RegExp(CAR_TOKEN.source, 'g');
-/** Splits a body into text, car tokens and user handles, keeping all three. */
-const SPLIT = new RegExp(`(${CAR_TOKEN.source}|@\\w+)`, 'g');
-const USER_TOKEN = /^@(\w+)$/;
+/** A handle: letters, numbers, and the dots and dashes a username may hold — not a sentence's full stop. */
+const HANDLE = '[A-Za-z0-9_](?:[\\w.-]*\\w)?';
+/** Splits a body into text, car tokens and user handles, keeping all three. A web address is text, whatever @ is in it. */
+const SPLIT = new RegExp(`(${CAR_TOKEN.source}|(?:https?://|www\\.)\\S+|@${HANDLE})`, 'gi');
+const USER_TOKEN = new RegExp(`^@(${HANDLE})$`);
 
 /** A car's display name — its title, else year/make/model. */
 export function carDisplayName(car: Partial<GarageCar>): string {

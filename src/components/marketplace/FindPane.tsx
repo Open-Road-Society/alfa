@@ -14,7 +14,9 @@ import PostActionRail from '../social/PostActionRail';
 import InlineComments from '../social/InlineComments';
 import { usePostLike } from '../../hooks/usePostLike';
 import { useColors } from '../../hooks/useColors';
-import { useBrandColor } from '../../hooks/useBrandColor';
+import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
+import { freeProOpen } from '../games/openDailyGames';
+import Spinner from '../ui/Spinner';
 import { useAppDispatch } from '../../store/store';
 import { useGetMarketplaceFindQuery, useToggleFindBookmarkMutation, patchFind } from '../../api/apiService';
 import { imageUrl } from '../../utils/image';
@@ -55,22 +57,33 @@ const SITE: Record<NonNullable<MarketplaceFind['source']>, string> = {
  *
  * Drawn from the card's copy at once, then the detail's (GET api/finds/:id)
  * once it's in — the counts as of now rather than as of the list.
+ *
+ * Or by id alone (`findId`), from a notification about a comment, a mention
+ * or a like on one: read, then drawn — or a line saying why it can't be.
  */
-export default function FindPane({ find: given, onClose }: {
+export default function FindPane({ find: given = null, findId = null, onClose }: {
   /** The card's find; null closes the pane. */
-  find: MarketplaceFind | null;
+  find?: MarketplaceFind | null;
+  /** A find with no card to hand; null closes the pane. */
+  findId?: string | null;
   onClose: () => void;
 }) {
   // The find stays drawn while the pane slides away.
   const last = useRef<MarketplaceFind | null>(given);
   if (given) last.current = given;
-  const id = last.current?.internal_id ?? '';
-  const { data: fresh } = useGetMarketplaceFindQuery(id, { skip: !given });
-  const find = fresh ?? last.current;
+  const lastId = useRef<string | null>(findId);
+  if (findId) lastId.current = findId;
+  const open = !!given || !!findId;
+  const id = last.current?.internal_id ?? lastId.current ?? '';
+  // currentData: another find's never stands in while this one loads.
+  const { currentData: fresh, error } = useGetMarketplaceFindQuery(id, { skip: !open || !id });
+  const kept = useRef<MarketplaceFind | null>(null);
+  if (fresh) kept.current = fresh;
+  const find = fresh ?? last.current ?? (kept.current?.internal_id === id ? kept.current : null);
 
   return (
     <SharedModal
-      visible={!!given}
+      visible={open}
       onClose={onClose}
       title={find?.title ?? 'Find'}
       fullHeight
@@ -81,9 +94,33 @@ export default function FindPane({ find: given, onClose }: {
       // The scroller runs to the screen's foot; the content pads past the home indicator itself.
       edgeToEdge
     >
-      {find ? <FindBody key={find.internal_id} find={find} /> : null}
+      {find ? <FindBody key={find.internal_id} find={find} />
+        : error ? <FindMissing error={error as FindError} />
+          : <View style={styles.wait}><Spinner /></View>}
     </SharedModal>
   );
+}
+
+type FindError = { status?: number; data?: { removed?: boolean } };
+
+/** Why a find asked for by id can't be shown. */
+function FindMissing({ error }: { error: FindError }) {
+  const colors = useColors();
+  return (
+    <View style={styles.wait}>
+      <Text style={[styles.body, { color: colors.grey, textAlign: 'center' }]}>
+        {error.data?.removed
+          ? 'This find has been taken down — it may have sold.'
+          : error.status === 403 ? 'Marketplace finds are for PRO members.' : 'Couldn’t load this find.'}
+      </Text>
+    </View>
+  );
+}
+
+/** Whether you can bookmark a find: Pro's, as the bookmarks list is — or anyone's while Pro is free. */
+export function useFindBookmarks(): boolean {
+  const isPro = useIsPro();
+  return isPro || freeProOpen();
 }
 
 /**
@@ -124,6 +161,7 @@ function FindBody({ find }: { find: MarketplaceFind }) {
     .filter((m) => m.url);
 
   const like = useFindLike(find);
+  const canBookmark = useFindBookmarks();
 
   const openListing = () => {
     Linking.openURL(find.url).catch(() => Alert.alert('Couldn’t open that listing'));
@@ -167,7 +205,8 @@ function FindBody({ find }: { find: MarketplaceFind }) {
                 entryType={FIND_ENTRY_TYPE}
                 like={like}
                 likers={find.likers ?? []}
-                bookmarkSlot={<FindBookmark find={find} />}
+                bookmark={canBookmark}
+            bookmarkSlot={<FindBookmark find={find} />}
               />
             </View>
             </>
@@ -198,6 +237,7 @@ function FindBody({ find }: { find: MarketplaceFind }) {
             like={like}
             likers={find.likers ?? []}
             vertical={false}
+            bookmark={canBookmark}
             bookmarkSlot={<FindBookmark find={find} horizontal />}
           />
         </View>
@@ -311,6 +351,7 @@ function FindBookmark({ find, horizontal }: { find: MarketplaceFind; horizontal?
 const FOOT_FADE = ['rgba(0,0,0,0.7)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0)'] as const;
 
 const styles = StyleSheet.create({
+  wait: { flex: 1, minHeight: 240, padding: 32, alignItems: 'center', justifyContent: 'center' },
   // The photos' foot rounded off where the words begin.
   gallery: { overflow: 'hidden', borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   footFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },

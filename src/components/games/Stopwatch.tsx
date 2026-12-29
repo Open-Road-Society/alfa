@@ -43,8 +43,9 @@ export function useStopwatchStart(day: string, running: boolean, _fresh?: boolea
 /**
  * The time since the photo first showed, ticking. Display only — the reading
  * sent with a guess is worked out from the same start when it's sent.
+ * `added` is time put on it — skipped guesses' penalty.
  */
-export default function Stopwatch({ start }: { start: number | null }) {
+export default function Stopwatch({ start, added = 0 }: { start: number | null; added?: number }) {
   const styles = useStyles();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -53,9 +54,9 @@ export default function Stopwatch({ start }: { start: number | null }) {
     return () => clearInterval(t);
   }, [start]);
   return (
-    <View style={styles.wrap} accessibilityLabel={start == null ? 'Timer' : `Time ${formatElapsed(now - start)}`}>
+    <View style={styles.wrap} accessibilityLabel={start == null ? 'Timer' : `Time ${formatElapsed(now - start + added)}`}>
       <Timer size={14} color={styles.icon.color} />
-      <Text style={styles.text}>{start == null ? '0:00' : formatElapsed(now - start)}</Text>
+      <Text style={styles.text}>{start == null ? '0:00' : formatElapsed(now - start + added)}</Text>
     </View>
   );
 }

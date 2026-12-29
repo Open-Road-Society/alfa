@@ -21,9 +21,10 @@ export type HardValues = Record<HardField, string>;
  * asks and what the Guess button waits on. Only a model with two or more
  * has the field (the server judges "none named" right for the rest). Held by
  * the game, which needs to know whether a generation is still to pick.
+ * `wanted` false: this puzzle doesn't ask for one (its `asks_generation`).
  */
-export function useHardGenerations(play: HardPlay | null, make: string, model: string) {
-  const solved = !!play?.solved.generation;
+export function useHardGenerations(play: HardPlay | null, make: string, model: string, wanted = true) {
+  const solved = !wanted || !!play?.solved.generation;
   const mk = play?.locked.make ?? make;
   const md = play?.locked.model ?? model;
   const { currentData, isFetching, isError, refetch } = useGetCarGenerationsQuery(

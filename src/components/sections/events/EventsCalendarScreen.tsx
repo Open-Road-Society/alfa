@@ -26,11 +26,11 @@ export default function EventsCalendarScreen({ headerPad, onScroll, bottomPad, t
   filter: EventsFilter;
 }) {
   const { openEventSheet } = useEventSheet();
-  const { location, category, upcoming, matches } = filter;
+  const { location, category, refetch, matches } = filter;
   const [day, setDay] = useState<{ date: Date; events: SocietyEvent[] } | null>(null);
   // The calendar holds its own month query; a pull refreshes the filter's
   // list, and the calendar's goes with it (both provide 'SocietyEvent').
-  const refreshControl = useRefreshControl(upcoming.refetch, headerPad);
+  const refreshControl = useRefreshControl(refetch, headerPad);
   // A tablet's month fills the pane, edge to edge less a gutter, top to bottom.
   const { isPhone } = useLayout();
   const fill = !isPhone;

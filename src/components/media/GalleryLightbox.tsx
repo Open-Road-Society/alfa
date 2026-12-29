@@ -6,7 +6,7 @@ import { Text } from '../../theme/Text';
 import { PortalHost } from '../Portal';
 import { Image } from '../ui/AppImage';
 import { X, MoreHorizontal } from 'lucide-react-native';
-import { useSafeAreaInsets, SafeAreaView as RNSafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, initialWindowMetrics } from 'react-native-safe-area-context';
 import { GestureHandlerRootView, FlatList as GHFlatList } from 'react-native-gesture-handler';
 import PinchZoom from './PinchZoom';
 import { imageUrl } from '../../utils/image';
@@ -53,7 +53,7 @@ function Lightbox({
   images, initialIndex, title, onClose, onManage,
 }: { images: GalleryItem[]; initialIndex: number; title?: string; onClose: () => void; onManage?: () => void }) {
   const [index, setIndex] = useState(initialIndex);
-  const { height: windowHeight } = useLayout();
+  const { width: windowWidth, height: windowHeight } = useLayout();
   const [listHeight, setListHeight] = useState(windowHeight - 80);
   // The list holds still while a photo is pinched, so a pinch that drifts
   // sideways doesn't page.
@@ -62,34 +62,46 @@ function Lightbox({
   const listRef = useRef<any>(null);
   // Pages are the list's own width, kept on the same photo through a resize.
   const pager = usePagerWidth({ ref: listRef, index });
-  // RN's SafeAreaView only pads on iOS. On Android the modal is
-  // `statusBarTranslucent`, so the header — close button included — was drawn
-  // under the status bar, where its taps go to the system instead. The app's
-  // insets reach in here through context; `currentHeight` backs them up if
-  // they come through as zero.
+  /**
+   * The bars' room, padded by hand rather than by a SafeAreaView. In a Modal
+   * one has no provider above it, so on iOS it reads the insets as it lands on
+   * screen and is never told of a change: read too early they're zero, and
+   * the header sat under the status bar, where the system takes the taps — an
+   * X that shows but does nothing, on a screen with no other way out.
+   *
+   * The app's own insets reach in here through context. An upright phone's
+   * never less than what it launched with, nor Android's status bar, should
+   * they come through as zero.
+   */
   const insets = useSafeAreaInsets();
-  const androidTop = Platform.OS === 'android' ? Math.max(insets.top, StatusBar.currentHeight ?? 0) : 0;
+  const upright = windowHeight > windowWidth;
+  const top = Math.max(
+    insets.top,
+    upright ? initialWindowMetrics?.insets.top ?? 0 : 0,
+    Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
+  );
+  const pad = Platform.OS === 'ios'
+    ? { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }
+    : null;
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={{ flex: 1 }}>
       {/* The pinch draws its growing copy into a portal; a Modal is its own
           window, so it needs a host of its own or the copy lands under it. */}
       <PortalHost>
-      {/* safe-area-context's (RN's own is deprecated), padded on iOS only as
-          RN's was — Android's top is handled by hand. */}
-      <RNSafeAreaView style={styles.lightboxSafe} edges={Platform.OS === 'ios' ? ['top', 'bottom', 'left', 'right'] : []}>
+      <View style={[styles.lightboxSafe, pad]}>
         <StatusBar barStyle="light-content" backgroundColor={COLOR_BLACK} />
-        <View style={[styles.lightboxHeader, androidTop > 0 && { paddingTop: 12 + androidTop }]}>
+        <View style={[styles.lightboxHeader, { paddingTop: 12 + top }]}>
           <View style={{ flex: 1 }}>
             {title ? <Text style={styles.lightboxTitle}>{title}</Text> : null}
             <Text style={styles.lightboxCount}>{index + 1} / {images.length}</Text>
           </View>
           {onManage && (
-            <TouchableOpacity onPress={onManage} style={styles.lightboxClose} hitSlop={6}>
+            <TouchableOpacity onPress={onManage} style={styles.lightboxClose} hitSlop={6} accessibilityRole="button" accessibilityLabel="More">
               <MoreHorizontal size={22} color={COLOR_WHITE} />
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={onClose} style={styles.lightboxClose}>
+          <TouchableOpacity onPress={onClose} style={styles.lightboxClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
             <X size={22} color={COLOR_WHITE} />
           </TouchableOpacity>
         </View>
@@ -110,7 +122,7 @@ function Lightbox({
             <LightboxPage item={item} width={pager.width} height={listHeight} listRef={listRef} onPinchChange={setPinching} />
           )}
         />
-      </RNSafeAreaView>
+      </View>
       </PortalHost>
       </GestureHandlerRootView>
     </Modal>

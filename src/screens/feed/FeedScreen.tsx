@@ -44,7 +44,9 @@ import ProPage from '../../components/pro/ProPage';
 import ProHomeScreen from '../../components/sections/pro/ProHomeScreen';
 import ProBackdrop from '../../components/pro/ProBackdrop';
 import { freeProOpen, FREE_PRO_TAB } from '../../components/games/openDailyGames';
-import { FEED_TABS } from '../../navigation/homeTabs';
+import { useFeedTabs, FINDS_TAB } from '../../navigation/homeTabs';
+import FindsTeaser from '../../components/marketplace/FindsTeaser';
+import FindPane from '../../components/marketplace/FindPane';
 import { setActiveHomeTab, clearActiveHomeTab } from '../../navigation/activeHomeTab';
 import { Text } from '../../theme/Text';
 import { FONT_INTER } from '../../constants/fonts';
@@ -69,7 +71,7 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
 // Photography too: its Map / List switch is on the page. Events likewise —
 // List · Map · Calendar by its heading (EventsSection) — and ORS Rallys, once
 // one of its options, is a main tab with none of its own.
-const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'members', 'spotting', 'photography', 'events', 'rallies']);
+const NO_SUB_TABS: ReadonlySet<FeedTab> = new Set<FeedTab>(['groups', 'members', 'spotting', 'photography', 'events', 'rallies', 'finds']);
 /** The sub-tab key for a section's own landing pane. */
 const LANDING = '__landing';
 /** What each section's landing is called in its row of options. */
@@ -84,9 +86,10 @@ const SECTION_LANDING_LABEL: Record<Exclude<FeedTab, 'feed'>, string> = {
   members: 'Everyone',
   spotting: 'Spotted',
   rallies: 'ORS Rallys',
+  finds: 'Marketplace Finds',
 };
 
-type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies';
+type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies' | 'finds';
 
 /**
  * A home tab and option kept from an older build, or asked for by an older
@@ -131,6 +134,7 @@ const FEED_TOP_GAP = 8;
  */
 const MemoFeedList = React.memo(FeedList);
 const MemoEventsSection = React.memo(EventsSection);
+const MemoFindsTeaser = React.memo(FindsTeaser);
 const MemoRallies = React.memo(EventsRalliesScreen);
 const MemoMarketplaceBrowse = React.memo(MarketplaceBrowse);
 const MemoGroupsView = React.memo(GroupsView);
@@ -207,6 +211,7 @@ export default function FeedScreen() {
   // Events has no options row now (NO_SUB_TABS): its panes sit where the feed's do.
   const onEventsScroll = useHeaderScroll(headerPad);
   const onRalliesScroll = useHeaderScroll(headerPad);
+  const onFindsScroll = useHeaderScroll(headerPad);
   const onMarketScroll = useHeaderScroll(sectionPad);
   // Groups has no options row (see NO_SUB_TABS), so its pane sits where the feed's does.
   const onGroupsScroll = useHeaderScroll(headerPad);
@@ -241,7 +246,7 @@ export default function FeedScreen() {
   // in its place PRO: its sign-up page is at the foot of FREE PRO's Home.
   const showFreePro = !isPro && freeProOpen();
   // PRO isn't in the header's row: it's in the bottom bar (BottomBar).
-  const feedTabs = FEED_TABS;
+  const feedTabs = useFeedTabs();
   // Always opens on the feed — not where you were last time.
   const [tab, setTab] = useState<FeedTab>('feed');
   // The section on screen, for the bottom bar's PRO — none while another screen is in front.
@@ -282,6 +287,7 @@ export default function FeedScreen() {
     members: new Animated.Value(1),
     spotting: new Animated.Value(1),
     rallies: new Animated.Value(1),
+    finds: new Animated.Value(1),
   }).current;
   /**
    * Each pane's entry animation, built once. A hidden pane is kept in the
@@ -374,6 +380,7 @@ export default function FeedScreen() {
     else if (pane === 'cars') carsScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'members') membersScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'spotting') spottingScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+    else if (pane === 'finds') findsScrollRef.current?.scrollTo({ y: 0, animated: false });
     else if (pane === 'pro') proScrollRef.current?.scrollTo({ y: 0, animated: false });
     else if (pane === 'freepro') freeProScrollRef.current?.scrollTo({ y: 0, animated: false });
     // The photography map doesn't scroll — nothing to reset. ORS Rallys'
@@ -462,6 +469,8 @@ export default function FeedScreen() {
     if (tab === FREE_PRO_TAB && !showFreePro) selectTabRef.current('pro');
     else if (tab === 'pro' && showFreePro) selectTabRef.current(FREE_PRO_TAB);
   }, [tab, showFreePro]);
+  // Went Pro while on Marketplace Finds: its tab's gone from the row, and PRO has them all.
+  useEffect(() => { if (isPro && tab === FINDS_TAB) selectTabRef.current('pro'); }, [isPro, tab]);
   const onSubTabRef = useRef<(key: string) => void>(() => {});
   const onSubTab = (key: string) => {
     // The landing: selectTab on the section you're in brings it back (or to its top).
@@ -490,6 +499,8 @@ export default function FeedScreen() {
    * goes on to PRO › Finds.
    */
   const [openFindId, setOpenFindId] = useState<string | null>(null);
+  /** A find opened from a notice about it — a comment, a mention, a like — in its own pane. */
+  const [findThreadId, setFindThreadId] = useState<string | null>(null);
   /** The finds digest's "New finds" modal: its id, '' for the last day's, null closed. */
   const [openDigestId, setOpenDigestId] = useState<string | null>(null);
   const { data: focusSpot } = useGetPhotoSpotQuery(focusSpotId ?? '', { skip: !focusSpotId });
@@ -512,8 +523,9 @@ export default function FeedScreen() {
       groups: gate('groups', onGroupsScroll), cars: gate('cars', onCarsScroll), members: gate('members', onMembersScroll),
       pro: gate('pro', onProScroll), freepro: gate('freepro', onFreeProScroll),
       spotting: gate('spotting', onSpottingScroll), rallies: gate('rallies', onRalliesScroll),
+      finds: gate('finds', onFindsScroll),
     };
-  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onFreeProScroll, onSpottingScroll, onRalliesScroll]);
+  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onFreeProScroll, onSpottingScroll, onRalliesScroll, onFindsScroll]);
   /**
    * The banner collapses with the feed's scroll — gone by the time the feed
    * has moved its height — and stays collapsed on every other tab and section.
@@ -564,6 +576,7 @@ export default function FeedScreen() {
     setEventsView(next);
   }, []);
   const proScrollRef = useRef<ScrollView>(null);
+  const findsScrollRef = useRef<ScrollView>(null);
   const freeProScrollRef = useRef<ScrollView>(null);
   const marketScrollRef = useRef<FlatList<Listing>>(null);
   const groupsScrollRef = useRef<FlatList<any>>(null);
@@ -575,7 +588,10 @@ export default function FeedScreen() {
     // Events › ORS Rallys from an older link is the ORS Rallys tab now.
     const { tab: askedTab, sub: askedSub } = migrateHomeTab(route.params.tab, route.params.sub);
     // PRO, asked for by someone without it, while it's free: FREE PRO is where it's open.
-    const asked = askedTab === 'pro' && !isPro && freeProOpen() ? FREE_PRO_TAB : askedTab;
+    // Once it isn't free, its finds are the latest few under Marketplace Finds.
+    const asked = askedTab === 'pro' && !isPro
+      ? (freeProOpen() ? FREE_PRO_TAB : askedSub === 'finds' ? FINDS_TAB : askedTab)
+      : askedTab === FINDS_TAB && isPro ? 'pro' : askedTab;
     selectTab(asked);
     // One of the section's options, straight away — the home feed's Play
     // asks for PRO › Games (openDailyGames). Set here rather than through
@@ -589,11 +605,13 @@ export default function FeedScreen() {
     // A photo spot to open on the map — a notification about one.
     if (asked === 'photography' && route.params?.spotId) setFocusSpotId(route.params.spotId);
     // A marketplace find to show over PRO (or FREE PRO) — a push about one.
-    if (isProTab(asked) && route.params?.findId) setOpenFindId(route.params.findId);
+    if ((isProTab(asked) || asked === FINDS_TAB) && route.params?.findId) setOpenFindId(route.params.findId);
+    // One somebody commented on, or mentioned you on: its own pane, comments and all.
+    if (route.params?.findThreadId) setFindThreadId(route.params.findThreadId);
     // The daily digest of them, as a list over PRO.
     if (isProTab(asked) && route.params?.digestId !== undefined) setOpenDigestId(route.params.digestId);
     // Spent: cleared, so it can't fire again when the screen re-renders.
-    navigation.setParams({ tab: undefined, at: undefined, spotId: undefined, sub: undefined, findId: undefined, digestId: undefined } as never);
+    navigation.setParams({ tab: undefined, at: undefined, spotId: undefined, sub: undefined, findId: undefined, findThreadId: undefined, digestId: undefined } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.at]);
 
@@ -818,6 +836,14 @@ export default function FeedScreen() {
         </Animated.View>
         </View>
       )}
+      {mounted.has('finds') && !isPro && (
+        <View style={landing('finds') ? paneShown : paneHidden} pointerEvents={landing('finds') ? 'auto' : 'none'}>
+        <Animated.View style={[ss.fill, paneAnim.finds]}>
+          {/* Members without Pro: the latest few finds, and where the rest are. */}
+          <MemoFindsTeaser headerPad={headerPad} bottomPad={bottomPad} onScroll={gated.finds} scrollRef={findsScrollRef} />
+        </Animated.View>
+        </View>
+      )}
       {/* The sections' sub-screens, each mounted on its first pick and kept. */}
       {Object.entries(SECTION_SUBS).flatMap(([section, subs]) => subs.map((s) => {
         const id = `${section}:${s.key}`;
@@ -845,6 +871,7 @@ export default function FeedScreen() {
           if ((tab === 'pro' && isPro) || tab === FREE_PRO_TAB) selectSub('finds');
         }}
       />
+      <FindPane findId={findThreadId} onClose={() => setFindThreadId(null)} />
       <FindDetailModal
         findId={openFindId}
         onClose={() => setOpenFindId(null)}

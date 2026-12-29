@@ -262,13 +262,17 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
         ? { name: 'MainTabs', params: { screen: 'FeedTab', params: { screen: 'ProVideo', initial: false, params: { videoId: id } } } }
         : null;
 
-    /** A like or a comment on a marketplace find: PRO › Finds, the find in a panel over it. */
+    /**
+     * A like, a comment or a mention on a marketplace find: the find's own
+     * pane, its comments at the foot, over PRO › Finds — or, without Pro, over
+     * the home header's Marketplace Finds (FeedScreen does the swap).
+     */
     case 'marketplacefind':
       return {
         name: 'MainTabs',
         params: {
           screen: 'FeedTab',
-          params: { screen: 'Feed', params: { tab: 'pro', sub: 'finds', ...(id ? { findId: id } : null), at: Date.now() } },
+          params: { screen: 'Feed', params: { tab: 'pro', sub: 'finds', ...(id ? { findThreadId: id } : null), at: Date.now() } },
         },
       };
 

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { useGetUpcomingEventsQuery, useGetEventRegionsQuery } from '../../../api/apiService';
+import {
+  useGetUpcomingEventsQuery, useGetEventRegionsQuery, useGetAllEventsInfiniteQuery, useGetEventPinsQuery,
+} from '../../../api/apiService';
+import { useDebounced } from '../../../hooks/useDebounced';
 import { useLocationFilter, useNearFallback } from '../../../hooks/useLocationFilter';
 import { categoryFor } from '../../../constants/eventTypes';
 import type { SocietyEvent } from '../../../types/api';
@@ -30,8 +33,13 @@ export const rangeLabel = (days: number) => (days === 180 ? 'Next 6 months' : `N
  *
  * Near me falls back, and shows everything when nothing's near, as it does
  * everywhere else.
+ *
+ * All events (`everywhere`) is the whole country's, thousands of them, so it
+ * asks differently: the List a page at a time (`loadMore`), each event once,
+ * the type and the search applied by the server; the Map every one of them,
+ * as pins. `view` says which is wanted.
  */
-export function useEventsFilter() {
+export function useEventsFilter(view: 'list' | 'map' | 'calendar' = 'list') {
   // Nothing near: the closest events, up to 100 miles further out — not all.
   const location = useLocationFilter('near', { othersReach: 100 });
   const [category, setCategory] = useState<string | null>(null);
@@ -41,30 +49,42 @@ export function useEventsFilter() {
   // State codes with something coming up; undefined (every state) until the
   // server says, or from a server that predates states.
   const states = regionsData?.states?.map((s) => s.code);
-  const upcoming = useGetUpcomingEventsQuery({ limit: 100, days: UPCOMING_DAYS, ...location.params });
+  const everywhere = location.choice === 'all';
+  const upcoming = useGetUpcomingEventsQuery(everywhere ? skipToken : { limit: 100, days: UPCOMING_DAYS, ...location.params });
   const { data, isFetching } = upcoming;
   // Another range: its own fetch (100 is the server's cap for a month; a
   // longer window asks for more).
   const ranged = useGetUpcomingEventsQuery(
-    days === UPCOMING_DAYS ? skipToken : { limit: days > UPCOMING_DAYS ? 300 : 100, days, ...location.params },
+    everywhere || days === UPCOMING_DAYS ? skipToken : { limit: days > UPCOMING_DAYS ? 300 : 100, days, ...location.params },
   );
+
+  const q = useDebounced(query.trim());
+  const pages = useGetAllEventsInfiniteQuery(
+    everywhere && view !== 'map' ? { days, category: category ?? undefined, q: q || undefined } : skipToken,
+  );
+  const pins = useGetEventPinsQuery(everywhere && view === 'map' ? { days } : skipToken);
 
   const { fallBack } = location;
   useEffect(() => {
     if (data?.near_unavailable) fallBack();
   }, [data?.near_unavailable, fallBack]);
   useNearFallback(location, {
-    settled: !!data && !isFetching && !data.near_unavailable,
+    settled: !everywhere && !!data && !isFetching && !data.near_unavailable,
     empty: (data?.entries?.length ?? 0) === 0,
   });
 
   /** The range's events, before the type and the search. */
   const all = useMemo(
-    () => (days === UPCOMING_DAYS ? data?.entries : ranged.data?.entries ?? data?.entries) ?? [],
-    [days, data, ranged.data],
+    () => (everywhere ? (view === 'map' ? pins.data?.entries : pages.data?.pages.flatMap((p) => p.entries)) : days === UPCOMING_DAYS ? data?.entries : ranged.data?.entries ?? data?.entries) ?? [],
+    [days, data, ranged.data, everywhere, view, pins.data, pages.data],
   );
   // Only types with something in the range — EventFilters keeps the selected one.
-  const presentCategories = useMemo(() => new Set(all.map((e) => categoryFor(e.category).key)), [all]);
+  // All events holds only the pages scrolled to, so there the server says.
+  const types = everywhere && view !== 'map' ? pages.data?.pages[0]?.categories : undefined;
+  const presentCategories = useMemo(
+    () => new Set(types ? types.map((c) => categoryFor(c).key) : all.map((e) => categoryFor(e.category).key)),
+    [all, types],
+  );
 
   const term = query.trim().toLowerCase();
   /** Whether an event matches the search: its title, its venue or its town. */
@@ -79,13 +99,17 @@ export function useEventsFilter() {
   );
 
   const ranging = days !== UPCOMING_DAYS;
+  const asked = view === 'map' ? pins : pages;
+  const loadMore = () => { if (everywhere && pages.hasNextPage && !pages.isFetching) pages.fetchNextPage(); };
   return {
     location, category, setCategory, states, presentCategories, all, shown, upcoming,
-    query, setQuery, matches, days, setDays,
+    query, setQuery, matches, days, setDays, everywhere, loadMore,
+    /** More of All events is on its way. */
+    loadingMore: everywhere && pages.isFetchingNextPage,
     /** The range's first load — nothing to show yet. */
-    isLoading: ranging ? ranged.isLoading || (!ranged.data && upcoming.isLoading) : upcoming.isLoading,
-    isFetching: ranging ? ranged.isFetching : isFetching,
-    refetch: () => (ranging ? Promise.all([upcoming.refetch(), ranged.refetch()]) : upcoming.refetch()),
+    isLoading: everywhere ? asked.isLoading : ranging ? ranged.isLoading || (!ranged.data && upcoming.isLoading) : upcoming.isLoading,
+    isFetching: everywhere ? asked.isFetching && !pages.isFetchingNextPage : ranging ? ranged.isFetching : isFetching,
+    refetch: (): Promise<unknown> => (everywhere ? asked.refetch() : ranging ? Promise.all([upcoming.refetch(), ranged.refetch()]) : upcoming.refetch()),
   };
 }
 

@@ -155,6 +155,15 @@ function writeHardPlay(dispatch: (action: any) => any, playDate: string, play: H
   }));
 }
 
+/** A page of "All events". */
+interface AllEventsPage {
+  entries: SocietyEvent[];
+  total: number;
+  has_more?: boolean;
+  /** Every type in the range, whatever's narrowed. */
+  categories?: string[];
+}
+
 export const apiService = createApi({
   reducerPath: 'apiService',
   baseQuery,
@@ -605,7 +614,7 @@ export const apiService = createApi({
      */
     guessCarGame: builder.mutation<
       { play: CarPlay; credit?: CarCredit | null },
-      { make: string; model: string; play_date: string; mode?: string; elapsed_ms?: number }
+      ({ make: string; model: string } | { skip: true }) & { play_date: string; mode?: string; elapsed_ms?: number }
     >({
       query: (body) => ({ url: 'api/carspot/guess', method: 'POST', body }),
       async onQueryStarted(arg, { dispatch, queryFulfilled }) {
@@ -685,10 +694,8 @@ export const apiService = createApi({
      */
     guessHardGame: builder.mutation<
       { play: HardPlay; credit?: CarCredit | null },
-      {
-        make: string; model: string; generation?: string | null; year: number | null;
-        play_date: string; mode?: string; elapsed_ms?: number;
-      }
+      ({ make: string; model: string; generation?: string | null; year: number | null } | { skip: true })
+      & { play_date: string; mode?: string; elapsed_ms?: number }
     >({
       query: (body) => ({ url: 'api/carspot/hard/guess', method: 'POST', body }),
       async onQueryStarted(arg, { dispatch, queryFulfilled }) {
@@ -1460,6 +1467,23 @@ export const apiService = createApi({
       ({ limit?: number; category?: string; days?: number } & EventLocationParams) | void
     >({
       query: (params) => ({ url: 'api/events/upcoming', params: params ?? {} }),
+      providesTags: ['SocietyEvent'],
+    }),
+
+    /** "All events": every upcoming event once, on its next date, a page at a time — searched and narrowed by the server. */
+    getAllEvents: builder.infiniteQuery<AllEventsPage, { days: number; category?: string; q?: string }, number>({
+      infiniteQueryOptions: {
+        initialPageParam: 0,
+        // A server that predates `once` sends no `has_more`: one page.
+        getNextPageParam: (lastPage, _all, lastPageNo) => (lastPage.has_more ? lastPageNo + 1 : undefined),
+      },
+      query: ({ queryArg, pageParam }) => ({ url: 'api/events/upcoming', params: { ...queryArg, once: 1, limit: 24, page: pageParam } }),
+      providesTags: ['SocietyEvent'],
+    }),
+
+    /** The same events, all of them, as just what the map draws. */
+    getEventPins: builder.query<{ entries: SocietyEvent[]; total: number }, { days: number }>({
+      query: (params) => ({ url: 'api/events/upcoming', params: { ...params, pins: 1 } }),
       providesTags: ['SocietyEvent'],
     }),
 
@@ -3525,7 +3549,13 @@ export const apiService = createApi({
       providesTags: [{ type: 'MarketplaceFind', id: 'LIST' }],
     }),
 
-    /** One find — what a "New marketplace find" push opens (FindDetailModal). */
+    /** The latest few finds, for members without Pro (FindsTeaser). */
+    getMarketplaceFindsPreview: builder.query<{ entries: MarketplaceFind[] }, void>({
+      query: () => 'api/finds/preview',
+      providesTags: [{ type: 'MarketplaceFind', id: 'LIST' }],
+    }),
+
+    /** One find — what a push or a notification about one opens (FindDetailModal, FindPane). */
     getMarketplaceFind: builder.query<MarketplaceFind, string>({
       query: (id) => `api/finds/${encodeURIComponent(id)}`,
       providesTags: (_r, _e, id) => [{ type: 'MarketplaceFind', id }],
@@ -3862,6 +3892,11 @@ export function patchFind(
     }));
     undos.push(() => patch.undo());
   }
+  const preview = dispatch(apiService.util.updateQueryData('getMarketplaceFindsPreview', undefined, (draft) => {
+    const f = draft.entries?.find((e) => e.internal_id === id);
+    if (f) update(f);
+  }));
+  undos.push(() => preview.undo());
   const detail = dispatch(apiService.util.updateQueryData('getMarketplaceFind', id, (draft) => { update(draft); }));
   undos.push(() => detail.undo());
   return () => undos.forEach((undo) => undo());
@@ -4088,6 +4123,8 @@ export const {
   useUpdateCarTaskPositionsMutation,
   useDeleteCarTaskMutation,
   useGetUpcomingEventsQuery,
+  useGetAllEventsInfiniteQuery,
+  useGetEventPinsQuery,
   useGetEventCalendarQuery,
   useGetSocietyEventQuery,
   useGetEventRegionsQuery,
@@ -4290,6 +4327,7 @@ export const {
   useGetMarketplaceFindsInfiniteQuery,
   useToggleFindBookmarkMutation,
   useGetMarketplaceFindQuery,
+  useGetMarketplaceFindsPreviewQuery,
   useGetMarketplaceFindDigestQuery,
   useSubmitMarketplaceFindMutation,
   useGetFindAlertsQuery,

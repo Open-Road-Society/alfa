@@ -73,7 +73,7 @@ export default function EventsSection({ view, onView, headerPad, bottomPad, onSc
   /** Whether the pane is on screen. */
   active?: boolean;
 }) {
-  const filter = useEventsFilter();
+  const filter = useEventsFilter(view);
   const overMap = view === 'map';
   const top = (
     <>

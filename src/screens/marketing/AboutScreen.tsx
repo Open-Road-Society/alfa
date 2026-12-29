@@ -1,11 +1,11 @@
 import React, { useState, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, StatusBar, Platform, type ImageSourcePropType,
+  View, StyleSheet, ScrollView, TouchableOpacity, Modal, FlatList, StatusBar, type ImageSourcePropType,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView, SafeAreaView as RNSafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { X, ChevronRight } from 'lucide-react-native';
 import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
@@ -108,15 +108,16 @@ function FounderBlock({ founder, flipped }: { founder: (typeof FOUNDERS)[number]
 function Lightbox({ index, onClose }: { index: number; onClose: () => void }) {
   const [current, setCurrent] = useState(index);
   const { height } = useLayout();
+  const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList>(null);
   // Pages are the list's own width, kept on the same photo through a resize.
   const pager = usePagerWidth({ ref: listRef, index: current });
 
   return (
     <Modal visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      {/* safe-area-context's (RN's own is deprecated), padded on iOS only as
-          RN's was — Android's top is handled by hand. */}
-      <RNSafeAreaView style={styles.lightboxSafe} edges={Platform.OS === 'ios' ? ['top', 'bottom', 'left', 'right'] : []}>
+      {/* Padded by hand: a SafeAreaView in a Modal can read no insets on iOS and
+          leave the X under the status bar. See GalleryLightbox. */}
+      <View style={[styles.lightboxSafe, { paddingTop: Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0), paddingBottom: insets.bottom }]}>
         <StatusBar barStyle="light-content" backgroundColor={COLOR_BLACK} />
         <View style={styles.lightboxHeader}>
           <Text style={styles.lightboxCount}>{current + 1} / {HISTORY_IMAGES.length}</Text>
@@ -143,7 +144,7 @@ function Lightbox({ index, onClose }: { index: number; onClose: () => void }) {
             />
           )}
         />
-      </RNSafeAreaView>
+      </View>
     </Modal>
   );
 }

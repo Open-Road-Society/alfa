@@ -1,5 +1,5 @@
 import React, { useCallback, useRef } from 'react';
-import { View, ScrollView, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, View, ScrollView, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import EmptyState from '../../components/ui/EmptyState';
@@ -15,7 +15,7 @@ import { useGridColumns } from '../../hooks/useGridColumns';
 import { rangeLabel, type EventsFilter } from '../sections/events/useEventsFilter';
 import { GUTTER } from '../../constants/config';
 
-/** Cards in the grid, once filtered. */
+/** Cards in the grid, once filtered — All events goes on as you scroll. */
 const UPCOMING_SHOWN = 20;
 
 /**
@@ -53,9 +53,14 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef, top, filt
   const laneGap = cols > 2 ? { gap: 16 } : null;
 
   const { openEventSheet } = useEventSheet();
-  const { location, shown, query, days, isLoading, isFetching, refetch } = filter;
+  const { location, shown, query, days, isLoading, isFetching, refetch, everywhere, loadMore, loadingMore } = filter;
   const refreshControl = useRefreshControl(refetch, headerPad);
-  const upcoming = collapseMultiDay(shown).slice(0, UPCOMING_SHOWN);
+  const upcoming = everywhere ? shown : collapseMultiDay(shown).slice(0, UPCOMING_SHOWN);
+  // Asked as the finger lifts or the scroll settles, not on every frame of it.
+  const nearEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    if (contentSize.height - contentOffset.y - layoutMeasurement.height < layoutMeasurement.height * 2) loadMore();
+  };
   const term = query.trim();
 
   // Stable, so the memoised cards don't all re-render with every change here.
@@ -73,6 +78,8 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef, top, filt
       showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}
+      onScrollEndDrag={nearEnd}
+      onMomentumScrollEnd={nearEnd}
     >
       {top}
       {/* Nothing near you: said once, then everything, wherever it is. */}
@@ -109,6 +116,7 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef, top, filt
           ))}
         </View>
       )}
+      {loadingMore ? <ActivityIndicator style={styles.more} /> : null}
     </ScrollView>
     {interest.sheet}
     </>
@@ -119,6 +127,7 @@ export function EventsView({ headerPad, onScroll, scrollRef: givenRef, top, filt
 const TABLET_GUTTER = 16;
 
 const styles = StyleSheet.create({
+  more: { marginTop: 20 },
   nearEmpty: { paddingHorizontal: GUTTER - 8, marginTop: 24 },
   // Top-aligned, so a card is never stretched to a neighbour's height.
   // The cars mosaic's spacing (CarColumns), a little room under the tools.

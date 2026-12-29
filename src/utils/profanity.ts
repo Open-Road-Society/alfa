@@ -1,27 +1,66 @@
 import { Alert } from 'react-native';
-import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from 'obscenity';
+import { DataSet, RegExpMatcher, englishDataset, englishRecommendedTransformers, parseRawPattern } from 'obscenity';
 
 /**
  * The app's side of the profanity check.
  *
  * horacio is what refuses (middleware/profanityGuard, with the same library and
- * the same allowances): nothing with profanity in it is written, whatever sent
+ * the same lists): nothing with one of these in it is written, whatever sent
  * it. This is the same check run early — on a multi-step form's Next, and on a
  * submit that would upload photos or a video first — so a member hears about
  * it on the step that has the word, not after an upload, and edits it there.
  *
- * Keep `ALLOWED` in step with horacio's helpers/profanity.js.
+ * Keep both lists in step with horacio's helpers/profanity.js.
  */
+/** On the library's list, but fine here. */
+const PERMITTED = ['ass'];
+/** Ordinary uses of a refused word: cockpits, ignition timing. */
+// On the library's list, but its own patterns miss them: most doubled letters
+// are made single before matching.
+const MISSED = ['butplug', 'finger[ ]bang|', 'finger[ ]banging', '|jiz'];
+// Read as written: with its f's made single it's "a jerk of a driver".
+const JERK_OFF = /\bjerk(s|ed|ing)?[\s-]*off\b/i;
 const ALLOWED = [
-  'assess', 'assessed', 'assessing', 'assessment', 'assessments', 'assessor',
-  'cockpit', 'cockpits',
-  'dickinson', 'dickens',
+  'cummins',
+  'scat pack',
+  'scatpack',
+  'hooker headers',
+  'hooker header',
+  'dick cepek',
+  'dick landy',
+  'moby dick',
+  'cockpit',
+  'cockpits',
+  'dickinson',
+  'dickens',
   'shiitake',
   'pussycat',
-  'cum laude', 'magna cum laude', 'summa cum laude',
+  'cum laude',
+  'magna cum laude',
+  'summa cum laude',
+  'retard timing',
+  'retard the timing',
+  'retard your timing',
+  'retard my timing',
+  'timing retard',
+  'retarded timing',
+  'timing retarded',
+  'timing is retarded',
+  'retard ignition',
+  'retard the ignition',
+  'ignition retard',
+  'retard the spark',
+  'spark retard',
+  'knock retard',
+  'retard the cam',
+  'cam retard',
 ];
 
-const built = englishDataset.build();
+const built = new DataSet<{ originalWord: string }>()
+  .addAll(englishDataset)
+  .removePhrasesIf((phrase) => PERMITTED.includes(phrase.metadata?.originalWord ?? ''))
+  .addPhrase((phrase) => MISSED.reduce((p, m) => p.addPattern(parseRawPattern(m)), phrase.setMetadata({ originalWord: 'missed' })))
+  .build();
 const matcher = new RegExpMatcher({
   ...built,
   whitelistedTerms: [...(built.whitelistedTerms ?? []), ...ALLOWED],
@@ -30,7 +69,7 @@ const matcher = new RegExpMatcher({
 
 /** True when this text contains something on the list. */
 export const isProfane = (value?: string | null): boolean =>
-  !!value && value.trim() !== '' && matcher.hasMatch(value);
+  !!value && value.trim() !== '' && (JERK_OFF.test(value) || matcher.hasMatch(value));
 
 /**
  * The first field with profanity in it, by the name a member knows it by —

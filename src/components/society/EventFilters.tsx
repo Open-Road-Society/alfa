@@ -97,6 +97,7 @@ export default function EventFilters({
               states={states}
               allLabel="All events"
               allIcon="calendar"
+              allChoice
             />
 
             {/* When — the map's date window, once tabs over the map. */}
