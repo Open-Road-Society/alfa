@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { originalOf } from 'gandini';
 import { AppState, Platform } from 'react-native';
 import { Image as ExpoImage, type ImageProps } from 'expo-image';
 import { TABLET_DEVICE } from '../../constants/config';
@@ -17,6 +18,9 @@ import { TABLET_DEVICE } from '../../constants/config';
  *   bytes a pixel instead of four. Halves its memory; the banding that costs
  *   shows in a sky across a full-width photo, not in a 60px circle, so it's
  *   only for the small ones. Not for anything with transparency.
+ *
+ * - One the image CDN won't give (its resizer turns some away when many are
+ *   asked for at once) is drawn from the upload itself instead.
  */
 export function Image({ small, ...props }: ImageProps & { small?: boolean }) {
   const uri = sourceUri(props.source);
@@ -28,7 +32,10 @@ export function Image({ small, ...props }: ImageProps & { small?: boolean }) {
   const seenRef = useRef<{ uri: string | null; seen: boolean } | null>(null);
   if (seenRef.current?.uri !== uri) seenRef.current = { uri, seen: uri ? shownUris.has(uri) : false };
   const { seen } = seenRef.current;
-  const { onLoad } = props;
+  const { onLoad, onError } = props;
+  const [failed, setFailed] = useState<string | null>(null);
+  const original = uri ? originalOf(uri) : null;
+  const backup = original && failed === uri ? original : null;
   return (
     <ExpoImage
       enforceEarlyResizing={Platform.OS === 'ios'}
@@ -38,6 +45,8 @@ export function Image({ small, ...props }: ImageProps & { small?: boolean }) {
       // every load in, even one straight from memory, so a feed card rebuilt
       // as you scroll back to it flashed every photo and face on it.
       transition={seen ? 0 : props.transition}
+      {...(backup ? { source: { uri: backup } } : null)}
+      onError={(e) => { if (original && !backup) setFailed(uri); else onError?.(e); }}
       onLoad={uri ? (e) => { rememberShown(uri); onLoad?.(e); } : onLoad}
     />
   );

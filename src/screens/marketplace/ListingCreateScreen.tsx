@@ -12,6 +12,7 @@ import PhotoPickerField from '../../components/ui/PhotoPickerField';
 import SubTabs from '../../components/ui/SubTabs';
 import PostToSelector from '../../components/social/PostToSelector';
 import MakeModelFields from '../../components/cars/MakeModelFields';
+import GenerationField from '../../components/cars/GenerationField';
 import GarageCarStrip from '../../components/social/GarageCarStrip';
 import {
   useCreateListingMutation, useUpdateListingMutation,
@@ -86,6 +87,7 @@ interface ListingForm {
   car_id: string;
   make: string;
   model: string;
+  generation: string;
   year: string;
   trim: string;
   color: string;
@@ -113,7 +115,7 @@ const emptyForm = (kind: ListingKind, groupId?: string): ListingForm => ({
   title: '', category: 'part', body: '', images: [],
   condition: null, price_mode: 'amount', price: '', obo: false,
   willing_to_pay: '', shipping: 'pickup',
-  car_id: '', make: '', model: '', year: '', trim: '', color: '', vin: '',
+  car_id: '', make: '', model: '', generation: '', year: '', trim: '', color: '', vin: '',
   mileage: '', part_number: '',
   diecast_brand: '', diecast_rarity: '', in_packaging: false,
   is_limited_edition: false, estimated_value_low: '', estimated_value_high: '',
@@ -290,6 +292,7 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
       car_id: entry.car_id ?? '',
       make: entry.make ?? '',
       model: entry.model ?? '',
+      generation: entry.generation ?? '',
       year: entry.year ?? '',
       trim: entry.trim ?? '',
       color: entry.color ?? '',
@@ -363,6 +366,8 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
       car_id: carId,
       make: car?.make ?? prev.make,
       model: car?.model ?? prev.model,
+      // The car's, or none: the last car's mustn't carry over (the year picks one below).
+      generation: car ? car.generation ?? '' : prev.generation,
       year: car?.year ?? prev.year,
       trim: car?.trim ?? prev.trim,
       // Not the colour: a part or a want ad isn't the car's colour, so it
@@ -436,6 +441,7 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
     if (isVehicleCategory(form.category)) {
       fd.append('make', form.make);
       fd.append('model', form.model);
+      fd.append('generation', form.generation);
       fd.append('year', form.year);
       fd.append('trim', form.trim);
       fd.append('color', form.color);
@@ -754,6 +760,17 @@ export function ListingCreateSheet({ listingId, initialKind, initialGroupId, ini
                     model={form.model}
                     onMakeChange={set('make')}
                     onModelChange={set('model')}
+                  />
+                  {/* Only for a model with more than one — what matches it to
+                      the right cars. Keyed on the picked car, so one that
+                      brings its own generation keeps it. */}
+                  <GenerationField
+                    key={form.car_id || 'typed'}
+                    make={form.make}
+                    model={form.model}
+                    year={form.year}
+                    value={form.generation}
+                    onChange={set('generation')}
                   />
                 </View>
                 <View style={styles.pairRow}>

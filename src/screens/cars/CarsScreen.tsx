@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
-  View, FlatList, StyleSheet, RefreshControl, ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+  View, FlatList, StyleSheet, ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { useNavigation } from '@react-navigation/native';
 
@@ -22,7 +23,6 @@ import FeaturedCarsRow from '../../components/cars/FeaturedCarsRow';
 import { useGetCarsQuery } from '../../api/apiService';
 import { useScrollWindow, WindowGate } from '../../components/ui/ScrollWindow';
 import CarGridItem from '../../components/cars/CarGridItem';
-import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import EmptyState from '../../components/ui/EmptyState';
 import type { CarsScreenProps } from '../../navigation/types';
@@ -78,6 +78,8 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
   const colors = useColors();
   const tabBarHeight = useBottomTabBarHeight();
   const [page, setPage] = useState(0);
+  /** Counts restarts, so the list refills even when the new filter's answer is the one already here. */
+  const [run, setRun] = useState(0);
   const [allCars, setAllCars] = useState<GarageCar[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
@@ -87,7 +89,7 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
   // A car is where its owner is, so this filters on the member behind it —
   // near me by default, measured from the zip on your profile.
   const location = useLocationFilter();
-  const { data, isFetching, isLoading } = useGetCarsQuery({ page, limit: 12, ...location.params });
+  const { data, currentData, isFetching, isLoading } = useGetCarsQuery({ page, limit: 12, ...location.params });
 
   const { fallBack } = location;
   useEffect(() => {
@@ -100,26 +102,28 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
   });
 
   /**
-   * Any filter change starts the list again — but only a change. Apply with
-   * nothing different would empty the list and get the same cached page back,
-   * which never re-runs the effect that fills it.
+   * Any filter change starts the list again. It can ask the same question as
+   * before ("All cars" when near me had already widened to every car), which
+   * brings no new answer — `run` is what refills the list then.
    */
   const applyLocation = useCallback((next: string) => {
     if (next === location.choice) return;
     location.choose(next);
     setPage(0);
     setAllCars([]);
+    setRun((n) => n + 1);
   }, [location]);
 
+  // currentData, not data: while a new question loads, data is still the old one's answer.
   React.useEffect(() => {
-    if (data?.entries) {
-      if (page === 0) setAllCars(data.entries);
+    if (currentData?.entries) {
+      if (page === 0) setAllCars(currentData.entries);
       else setAllCars((prev) => {
         const ids = new Set(prev.map((c) => c.internal_id));
-        return [...prev, ...data.entries.filter((c) => !ids.has(c.internal_id))];
+        return [...prev, ...currentData.entries.filter((c) => !ids.has(c.internal_id))];
       });
     }
-  }, [data, page]);
+  }, [currentData, page, run]);
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
@@ -194,7 +198,7 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
                 compact
               >
                 {(choice, setDraft) => (
-                  <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All cars" allIcon="car" />
+                  <LocationFilterRow choice={choice} onChoose={setDraft} allLabel="All cars" allIcon="car" allChoice />
                 )}
               </FilterSummaryRow>
               </View>
@@ -240,7 +244,7 @@ export function CarsView({ headerPad, onScroll, scrollRef: givenRef }: {
           ) : null
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primaryAlt} />
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
         }
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.3}

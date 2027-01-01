@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, StyleSheet, FlatList, TouchableOpacity, RefreshControl,
+  View, StyleSheet, FlatList, TouchableOpacity,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +13,6 @@ import EmptyState from '../../components/ui/EmptyState';
 import UserByline from '../../components/members/UserByline';
 import CarSummaryModal from '../../components/cars/CarSummaryModal';
 import { SummaryTouchable, type SummaryOrigin } from '../../components/ui/SummaryModal';
-import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import type { GroupsScreenProps } from '../../navigation/types';
 import type { GarageCar } from '../../types/api';
@@ -50,7 +50,6 @@ function CarRow({ car, onPress }: { car: GarageCar; onPress: (origin: SummaryOri
 
 export default function GroupCarsScreen({ route }: GroupsScreenProps<'GroupCars'>) {
   const { groupId } = route.params;
-  const colors = useColors();
   const [page, setPage] = useState(0);
   const [allCars, setAllCars] = useState<GarageCar[]>([]);
   // Tapping a car summarises it here rather than pushing the car's page — see
@@ -90,7 +89,7 @@ export default function GroupCarsScreen({ route }: GroupsScreenProps<'GroupCars'
           />
         )}
         ListEmptyComponent={<EmptyState title="No cars in this group yet" />}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} tintColor={colors.primaryAlt} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} />}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.3}
         showsVerticalScrollIndicator={false}

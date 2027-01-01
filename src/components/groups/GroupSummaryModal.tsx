@@ -210,7 +210,7 @@ export default function GroupSummaryModal({
             </View>
 
             {body ? (
-              <Text style={[styles.about, { color: inkSoft }]} numberOfLines={6}>{body}</Text>
+              <Text style={[styles.about, { color: inkSoft }]}>{body}</Text>
             ) : null}
 
             {/* The ways in and the way to ask, on one row: Join (or

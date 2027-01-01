@@ -1,3 +1,4 @@
+import { COLOR_WHITE } from 'gandini';
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
@@ -47,6 +48,6 @@ const styles = StyleSheet.create({
   },
   wheel: { width: 18, height: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0A0A0A' },
   wheelNext: { borderLeftWidth: 1, borderLeftColor: '#2A2A2A' },
-  digit: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  digit: { color: COLOR_WHITE, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   unit: { color: '#A0A0A0', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
 });

@@ -12,7 +12,7 @@ import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-ar
 import { Settings, Warehouse, Plus, X, Camera } from 'lucide-react-native';
 import { useNavigation, useRoute, useIsFocused } from '@react-navigation/native';
 import { setActiveHomeTab, clearActiveHomeTab } from '../../navigation/activeHomeTab';
-import { Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField, ActionRail, useLayout, usePalette, signInPhotoAt } from 'gandini';
+import { Grain, Avatar as GAvatar, Button as GButton, Tabs, SectionHeader, formatLabel, TextField, ActionRail, useLayout, usePalette, signInPhotoAt } from 'gandini';
 import FollowsSummaryModal, { type FollowsTab } from '../../components/members/FollowsSummaryModal';
 import { toPerson } from '../../utils/person';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -197,7 +197,7 @@ const BANNER_RADIUS = 28;
 /** How much of a bio shows before "… more". */
 const BIO_LINES = 3;
 /** Characters taken off the last kept line to make room for "… more". */
-const BIO_MORE_ROOM = 8;
+const BIO_MORE_ROOM = 14;
 
 /** The garage row's inset and the gap between its cards: the page's one left edge. */
 const GARAGE_GUTTER = PAGE_EDGE;
@@ -716,6 +716,8 @@ export default function ProfileScreen() {
   const featuredCar = cars.find((c) => c.featured);
   const restCars = featuredCar ? cars.filter((c) => c.internal_id !== featuredCar.internal_id) : cars;
 
+  // Straight to the car's page: on a profile you've already picked the person.
+  const openGarageCar = (car: GarageCar) => (navigation as any).navigate('CarDetail', { carId: car.internal_id });
   const garageCarousel = (list: GarageCar[], cardWidth: number) => (
     <ScrollView
       horizontal
@@ -734,7 +736,7 @@ export default function ProfileScreen() {
           {/* Wide (near the screen's width on a phone), so it takes the full
               plate and just drops its margins — `compact` scales the name down
               for half-width grids, which these aren't. */}
-          <GarageCarCard car={car} style={styles.garageCarouselCard} />
+          <GarageCarCard car={car} onPress={() => openGarageCar(car)} style={styles.garageCarouselCard} />
         </View>
       ))}
       <RowEndSpacer width={GARAGE_GUTTER} />
@@ -764,12 +766,12 @@ export default function ProfileScreen() {
       ) : (
         <>
           {/* On the page's edge, a clear step under the heading. */}
-          {featuredCar && <View style={styles.garageLead}><GarageCarCard car={featuredCar} /></View>}
+          {featuredCar && <View style={styles.garageLead}><GarageCarCard car={featuredCar} onPress={() => openGarageCar(featuredCar)} /></View>}
           {/* A lone card gets the full width. In the carousel it stopped short
               to hint at a next card that doesn't exist, and the row it sat in
               had nowhere to scroll to. Covers a featured car plus one other,
               too — that carousel would hold the same single card. */}
-          {restCars.length === 1 && <View style={[styles.garageLead, featuredCar && styles.garageNext]}><GarageCarCard car={restCars[0]} /></View>}
+          {restCars.length === 1 && <View style={[styles.garageLead, featuredCar && styles.garageNext]}><GarageCarCard car={restCars[0]} onPress={() => openGarageCar(restCars[0])} /></View>}
           {restCars.length > 1 && garageCarousel(restCars, garageCardWidth)}
         </>
       )}
@@ -798,7 +800,7 @@ export default function ProfileScreen() {
                     {bioLines.slice(0, BIO_LINES - 1).join('')}
                     {bioLines[BIO_LINES - 1].trimEnd().slice(0, -BIO_MORE_ROOM).trimEnd()}
                     {'… '}
-                    <Text style={styles.moreLink} onPress={() => setBioExpanded(true)}>More</Text>
+                    <Text style={styles.moreLink} onPress={() => setBioExpanded(true)}>see more</Text>
                   </>
                 ) : (
                   <>
@@ -806,7 +808,7 @@ export default function ProfileScreen() {
                     {bioLines && bioLines.length > BIO_LINES ? (
                       <>
                         {' '}
-                        <Text style={styles.moreLink} onPress={() => setBioExpanded(false)}>Less</Text>
+                        <Text style={styles.moreLink} onPress={() => setBioExpanded(false)}>see less</Text>
                       </>
                     ) : null}
                   </>
@@ -862,6 +864,7 @@ export default function ProfileScreen() {
         {/* The stand-in, dimmed — it's a placeholder, and shouldn't be the
             brightest thing on a profile that hasn't chosen a cover. */}
         {!bannerUri && <View style={styles.bannerDim} pointerEvents="none" />}
+        <Grain />
         {/* Darkens the top of the cover so the floating header reads over it. */}
         <LinearGradient
           colors={['rgba(0,0,0,0.6)', 'rgba(0,0,0,0)']}
@@ -1637,7 +1640,7 @@ const styles = StyleSheet.create({
   bioWrap:    { marginTop: 8, marginBottom: 14 },
   bio:        { fontSize: 14, lineHeight: 20 },
   // Inherits the bio's colour, size and weight — only the underline marks it.
-  moreLink:   { textDecorationLine: 'underline' },
+  moreLink:   { fontFamily: FONT_INTER.bold, textDecorationLine: 'underline' },
   location:   { fontSize: 13, marginTop: 4 },
   // Across the screen, the pills sharing it — and up toward the header.
   activityCol:   { paddingHorizontal: PAGE_EDGE, paddingTop: 16 },

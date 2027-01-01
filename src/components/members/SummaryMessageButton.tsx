@@ -22,10 +22,13 @@ export default function SummaryMessageButton({
   label = 'Message',
   style,
   outlined = false,
+  grow,
 }: {
   userId: string;
   /** gandini's outlined Button at its natural width — the user summary's pair with Follow. */
   outlined?: boolean;
+  /** Outlined, and taking its share of the row. */
+  grow?: boolean;
   username?: string;
   label?: string;
   /** Onto the button — a host matching it to a neighbour's height. */
@@ -38,7 +41,7 @@ export default function SummaryMessageButton({
   const compose = () => nav.navigate('ComposeMessage', { userId, username });
   const onPress = () => (panel ? panel.closeThen(compose) : compose());
 
-  if (outlined) return <GButton label={label} icon="message" variant="outlined" size="sm" onPress={onPress} />;
+  if (outlined) return <GButton label={label} icon="message" variant="outlined" size="sm" grow={grow} onPress={onPress} />;
 
   return (
     <TouchableOpacity

@@ -5,7 +5,8 @@ import {
 import { Text } from '../../theme/Text';
 import { Image } from './AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { makeStyles, usePalette, type Palette } from 'gandini';
+import { GarageRow, makeStyles, usePalette, type Palette } from 'gandini';
+import { imageUrl, firstGalleryUrl } from '../../utils/image';
 import { withAlpha } from '../../theme/colors';
 import {
   Car, Users, X, Calendar, ChevronRight, UserRound, Bell, BellRing, CalendarCheck, CheckSquare, Mail, Settings, Bookmark, Sparkles, Package, ClipboardList,
@@ -18,7 +19,7 @@ import { LogOut } from 'lucide-react-native';
 import type { GrowOrigin } from './GrowPanel';
 import SlidePanel from './SlidePanel';
 import { useAppSelector, useAppDispatch } from '../../store/store';
-import { useGetBadgesQuery, useGetMyEventsCountQuery } from '../../api/apiService';
+import { useGetBadgesQuery, useGetMyEventsCountQuery, useGetUserGarageQuery } from '../../api/apiService';
 import { useIsAppActive } from '../../hooks/useIsAppActive';
 import MyEventsSheet from '../society/MyEventsSheet';
 import MyGroupsSheet, { useMyGroupsCount } from '../groups/MyGroupsSheet';
@@ -57,7 +58,7 @@ type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
 /** How far the header's fade runs below its logo row. */
 const HEADER_FADE_H = 10;
-/** The header's fade: the panel's colour (the theme's page — PANE_BG, #121212, on dark) to clear. */
+/** The header's fade: the panel's colour (the theme's page — PANE_BG on dark) to clear. */
 const headerFade = (page: string) =>
   [withAlpha(page, 0.96), withAlpha(page, 0.8), withAlpha(page, 0)] as const;
 /**
@@ -71,6 +72,7 @@ const PRO_MENU: { label: string; sub?: string }[] = [
   { label: 'Videos', sub: 'videos' },
   { label: 'Games', sub: 'games' },
   { label: 'Finds', sub: 'finds' },
+  { label: 'Routes', sub: 'routes' },
   { label: 'Marketplace', sub: 'market' },
 ];
 
@@ -113,8 +115,6 @@ const drawerTones = (p: Palette) => ({
   TEXT_MID:   p.muted,
   TEXT_FAINT: withAlpha(p.ink, 0.45),
   CHIP_BG:    withAlpha(p.ink, 0.1),
-  /** The inbox circles and the main buttons — a well in the panel, darker than it. */
-  CIRCLE_BG:  withAlpha(p.sunk, 0.6),
 });
 /**
  * The wheel's own off-white, sampled from assets/logo.png.
@@ -245,11 +245,13 @@ interface NavDrawerProps {
    * grows out of that rectangle, the way the notifications bell's does.
    */
   origin?: GrowOrigin | null;
+  /** My Garage: the header's own garage panel, once the menu's gone. */
+  onOpenGarage: () => void;
 }
 /** The menu button's corner radius, which the growing box starts from. */
 const BTN_RADIUS = 14;
 
-export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) {
+export default function NavDrawer({ visible, onClose, origin, onOpenGarage }: NavDrawerProps) {
   const navigation = useNavigation<NavProp>();
   const styles = useStyles();
   const p = usePalette();
@@ -277,6 +279,9 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
     pollingInterval: appActive ? CONFIG.NOTIFICATION_POLL_INTERVAL : 0,
   });
   const notifCount = badges?.notifications ?? 0;
+  // The same request the header's garage button makes.
+  const { data: garage } = useGetUserGarageQuery(undefined, { skip: !isLoggedIn });
+  const garageCars = garage?.entries ?? [];
 
   /**
    * Marketplace messages waiting on you.
@@ -460,6 +465,18 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
                   />
                 )}
               </View>
+
+              {/* Your garage: your cars' photos, opening the header's own garage
+                  panel. Two frames on, as Notices above. */}
+              {garage ? (
+                <View style={styles.garageRow}><GarageRow
+                  cars={garageCars.map((car) => ({
+                    key: car.internal_id,
+                    photoUri: (car.profile_image ? imageUrl(car.profile_image, 'small') : firstGalleryUrl(car.gallery, 'small')) ?? null,
+                  }))}
+                  onPress={() => closeThen(() => requestAnimationFrame(() => requestAnimationFrame(onOpenGarage)))}
+                /></View>
+              ) : null}
 
               {/* Under the circles, the Settings list's shape: titled groups of
                   rows on rounded cards. Yours first, then the places to
@@ -738,7 +755,7 @@ export default function NavDrawer({ visible, onClose, origin }: NavDrawerProps) 
 }
 
 const useStyles = makeStyles((p) => {
-  const { TEXT_HI, TEXT_MID, TEXT_FAINT, CHIP_BG, CIRCLE_BG } = drawerTones(p);
+  const { TEXT_HI, TEXT_MID, TEXT_FAINT, CHIP_BG } = drawerTones(p);
   return StyleSheet.create({
   // The Pro sheet: clear of its floating grabber, inset like the PRO tab.
   proSheet: { paddingTop: 40, paddingBottom: 40, paddingHorizontal: PANE_GUTTER + 12 },
@@ -790,10 +807,11 @@ const useStyles = makeStyles((p) => {
   circleRow:   {
     flexDirection: 'row', marginTop: 4,
     borderRadius: COMMON_RADIUS, overflow: 'hidden',
-    backgroundColor: CIRCLE_BG,
+    backgroundColor: p.postCard, borderWidth: 1, borderColor: p.postLine,
   },
+  garageRow:   { marginTop: 10 },
   circleBtn:   { flex: 1, alignItems: 'center', gap: 7, paddingVertical: 14 },
-  circleRule:  { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: p.edge },
+  circleRule:  { borderLeftWidth: 1, borderLeftColor: p.postLine },
   // Just the icon now, holding the count on its corner.
   circle:      { alignItems: 'center', justifyContent: 'center' },
   circleCount: { position: 'absolute', top: -8, right: -14 },

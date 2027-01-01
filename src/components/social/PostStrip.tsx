@@ -13,7 +13,7 @@ import RecordSentence from './RecordSentence';
 import Avatar from '../ui/Avatar';
 import RowEndSpacer from '../ui/RowEndSpacer';
 import { useColors } from '../../hooks/useColors';
-import { SectionHeader, usePalette } from 'gandini';
+import { COLOR_WHITE, SectionHeader, usePalette } from 'gandini';
 import { useBrandColor } from '../../hooks/useBrandColor';
 import { postMediaList } from '../../utils/postMedia';
 import PostMediaCarousel from '../media/PostMediaCarousel';
@@ -107,7 +107,8 @@ export default function PostStrip({
   /** A bigger caption, still two lines — for a shelf that's more read than scanned. */
   largeCaption?: boolean;
   onPostPress: (post: Post) => void;
-  onViewAll: () => void;
+  /** Left off where the shelf loads the rest in place. */
+  onViewAll?: () => void;
   /**
    * Show "View all" even when everything is already on the shelf — for a page
    * whose full list is also where things get added, like a car's records.
@@ -145,7 +146,7 @@ export default function PostStrip({
   naturalText?: boolean;
   /**
    * What kind of post it is, as a colour-coded pill on the picture's top-left —
-   * its category where it has one (Maintenance, Restoration…), else its type.
+   * its category where it has one (Service, Restoration…), else its type.
    */
   kindBadge?: boolean;
   /**
@@ -202,7 +203,7 @@ export default function PostStrip({
   // Except to the owner, who gets the heading and its Add.
   const empty = posts.length === 0;
   if (empty && !onAdd) return null;
-  const hasMore = !empty && (alwaysViewAll || (total ?? posts.length) > posts.length);
+  const hasMore = !empty && !!onViewAll && (alwaysViewAll || (total ?? posts.length) > posts.length);
   const headless = !title && !titleNode && !onAdd && !hasMore;
 
   return (
@@ -491,7 +492,7 @@ export function PostCard({
       ) : null}
       {/* The author, on the picture — whose story the car turned up in. */}
       {bylineOnImage && post.user ? (
-        <UserByline user={post.user} size={20} gap={6} color="#FFFFFF" nameStyle={styles.bylinePillText} style={styles.bylinePill} />
+        <UserByline user={post.user} size={20} gap={6} color={COLOR_WHITE} nameStyle={styles.bylinePillText} style={styles.bylinePill} />
       ) : null}
       {/* Just who posted it, as their photo on the picture's corner. */}
       {avatarOnImage && post.user && (lead || spot) ? (
@@ -594,7 +595,7 @@ const styles = StyleSheet.create({
   bylinePillText: { fontSize: 12, fontFamily: FONT_INTER.semibold },
   captionOver: {
     position: 'absolute', left: 10, right: 10, bottom: 9,
-    fontSize: 14, fontFamily: FONT_INTER.semibold, lineHeight: 18, color: '#FFFFFF',
+    fontSize: 14, fontFamily: FONT_INTER.semibold, lineHeight: 18, color: COLOR_WHITE,
   },
   mediaClip: { borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS, overflow: 'hidden' },
   // A guessing game's picture, shaded back — a bright share card outshone
@@ -605,7 +606,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
     alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12,
   },
-  spotTitle: { color: '#FFFFFF', fontSize: 15, fontFamily: FONT_INTER.bold, textAlign: 'center' },
+  spotTitle: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold, textAlign: 'center' },
   spotDate:  { alignSelf: 'flex-start' },
   imageBlank: { alignItems: 'center', justifyContent: 'center' },
   // A post's body under its title.

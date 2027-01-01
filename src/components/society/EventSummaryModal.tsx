@@ -139,7 +139,7 @@ export default function EventSummaryModal({ eventId, origin, onClose }: {
             ) : null}
 
             {body ? (
-              <Text style={[styles.about, { color: colors.muted }]} numberOfLines={5}>{body}</Text>
+              <Text style={[styles.about, { color: colors.muted }]}>{body}</Text>
             ) : null}
 
             {/* Attend and Add only for a series with a date still ahead (see

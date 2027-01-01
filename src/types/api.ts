@@ -804,6 +804,9 @@ export interface Listing {
   model?: string | null;
   make_handle?: string | null;
   model_handle?: string | null;
+  /** One generation of the model ("993"), when it has more than one. */
+  generation?: string | null;
+  generation_handle?: string | null;
   year?: string | null;
   trim?: string | null;
   color?: string | null;
@@ -883,6 +886,10 @@ export interface ListingBrowseParams extends EventLocationParams {
   shipping?: ListingShipping;
   group_id?: string;
   user_id?: string;
+  /** One make, a model of it, a generation of that — names or handles. */
+  make?: string;
+  model?: string;
+  generation?: string;
   /** Omitted excludes sold; 'true' shows only sold; 'all' shows both. */
   sold?: 'true' | 'all';
   sort?: ListingSort;

@@ -16,7 +16,7 @@ import HideSuggestionsDialog from '../../components/feed/HideSuggestionsDialog';
 import { useFeedPreferences, type SuggestionRow } from '../../hooks/useFeedPreferences';
 import AppHeader, { useHeaderPad, TABS_STUCK_RISE, type HeaderTab } from '../../components/ui/AppHeader';
 import { useHomeMessageInset, homeMessageCollapse, HOME_MESSAGE_INSET } from '../../components/homeMessages/HomeMessageBanner';
-import { FAB_BOTTOM, FAB_RIGHT } from '../../components/ui/CreateFab';
+import { aboveBar, FAB_RIGHT } from '../../components/ui/CreateFab';
 import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import { useHeaderScroll, showHeader, headerBottom } from '../../hooks/useHeaderScroll';
 import EventsSection, { type EventsViewKey } from '../../components/sections/events/EventsSection';
@@ -39,17 +39,13 @@ import { setBlockedUsers } from '../../store/moderationSlice';
 import { useColors } from '../../hooks/useColors';
 import { useIsPro } from '../../hooks/useBrandColor';
 import { useWarmProHome } from '../../hooks/useWarmProHome';
-import SteeringWheel from '../../components/ui/SteeringWheel';
 import ProPage from '../../components/pro/ProPage';
 import ProHomeScreen from '../../components/sections/pro/ProHomeScreen';
 import ProBackdrop from '../../components/pro/ProBackdrop';
-import { freeProOpen, FREE_PRO_TAB } from '../../components/games/openDailyGames';
 import { useFeedTabs, FINDS_TAB } from '../../navigation/homeTabs';
 import FindsTeaser from '../../components/marketplace/FindsTeaser';
 import FindPane from '../../components/marketplace/FindPane';
 import { setActiveHomeTab, clearActiveHomeTab } from '../../navigation/activeHomeTab';
-import { Text } from '../../theme/Text';
-import { FONT_INTER } from '../../constants/fonts';
 import { resumeProVideoUploads } from '../../utils/proVideoUpload';
 import { colors } from '../../constants/colors';
 import type { AppStackParamList, FeedStackParamList } from '../../navigation/types';
@@ -77,7 +73,6 @@ const LANDING = '__landing';
 /** What each section's landing is called in its row of options. */
 const SECTION_LANDING_LABEL: Record<Exclude<FeedTab, 'feed'>, string> = {
   pro: 'Home',
-  freepro: 'Home',
   events: 'Upcoming',
   market: 'Browse',
   groups: 'All Groups',
@@ -89,7 +84,7 @@ const SECTION_LANDING_LABEL: Record<Exclude<FeedTab, 'feed'>, string> = {
   finds: 'Marketplace Finds',
 };
 
-type FeedTab = 'feed' | 'pro' | 'freepro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies' | 'finds';
+type FeedTab = 'feed' | 'pro' | 'events' | 'market' | 'groups' | 'photography' | 'cars' | 'members' | 'spotting' | 'rallies' | 'finds';
 
 /**
  * A home tab and option kept from an older build, or asked for by an older
@@ -113,8 +108,7 @@ function migrateHomeTab(tab: string, sub: string | null | undefined): { tab: str
 const ANDROID = Platform.OS === 'android';
 const PANES_KEPT = 3;
 
-/** Whether a tab is PRO's — PRO itself, or December's FREE PRO. */
-const isProTab = (t: string) => t === 'pro' || t === FREE_PRO_TAB;
+const isProTab = (t: string) => t === 'pro';
 
 /** How far below its place an arriving tab's content starts, in points. */
 const TAB_ENTER_RISE = 16;
@@ -220,14 +214,13 @@ export default function FeedScreen() {
   const onMembersScroll = useHeaderScroll(headerPad);
   const onSpottingScroll = useHeaderScroll(headerPad);
   const onProScroll = useHeaderScroll(proPad);
-  const onFreeProScroll = useHeaderScroll(proPad);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   /** Pro members' PRO tab is Home with its options row (Videos, Games, Marketplace); everyone else's is the sign-up. */
   const isPro = useIsPro();
   // PRO › Home's rows, fetched ahead so the tab opens with them.
-  // Not on Android, where opening the app is enough to be getting on with.
-  useWarmProHome(isPro && !ANDROID);
+  // On Android once the feed has had time to settle: opening the app is enough at first.
+  useWarmProHome(isPro, ANDROID ? 5000 : 0);
   const myId = useAppSelector((s) => s.auth.userInfo?.user_id);
   // Pro video uploads left part-sent when the app was last closed carry on
   // from here — the home screen is the first thing mounted once signed in.
@@ -242,9 +235,6 @@ export default function FeedScreen() {
    * so going back to one finds it where you left it rather than reloaded at
    * the top — but a tap on a tab takes it back to its top (see selectTab).
    */
-  // FREE PRO only for members without Pro, and only through December — and
-  // in its place PRO: its sign-up page is at the foot of FREE PRO's Home.
-  const showFreePro = !isPro && freeProOpen();
   // PRO isn't in the header's row: it's in the bottom bar (BottomBar).
   const feedTabs = useFeedTabs();
   // Always opens on the feed — not where you were last time.
@@ -278,7 +268,6 @@ export default function FeedScreen() {
   const enter = useRef<Record<FeedTab, Animated.Value>>({
     feed: new Animated.Value(1),
     pro: new Animated.Value(1),
-    freepro: new Animated.Value(1),
     events: new Animated.Value(1),
     market: new Animated.Value(1),
     groups: new Animated.Value(1),
@@ -382,7 +371,6 @@ export default function FeedScreen() {
     else if (pane === 'spotting') spottingScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     else if (pane === 'finds') findsScrollRef.current?.scrollTo({ y: 0, animated: false });
     else if (pane === 'pro') proScrollRef.current?.scrollTo({ y: 0, animated: false });
-    else if (pane === 'freepro') freeProScrollRef.current?.scrollTo({ y: 0, animated: false });
     // The photography map doesn't scroll — nothing to reset. ORS Rallys'
     // list keeps no ref here; it opens at its top the first time anyway.
     else if (pane === 'photography' || pane === 'rallies') return;
@@ -463,12 +451,6 @@ export default function FeedScreen() {
   useEffect(() => {
     if (!isPro && tab === 'pro' && sub !== null) setSub(null);
   }, [isPro, tab, sub]);
-  // FREE PRO gone from the row — went Pro, or December ended — while on it: PRO is the same place.
-  // And the other way: PRO hidden while FREE PRO stands in for it.
-  useEffect(() => {
-    if (tab === FREE_PRO_TAB && !showFreePro) selectTabRef.current('pro');
-    else if (tab === 'pro' && showFreePro) selectTabRef.current(FREE_PRO_TAB);
-  }, [tab, showFreePro]);
   // Went Pro while on Marketplace Finds: its tab's gone from the row, and PRO has them all.
   useEffect(() => { if (isPro && tab === FINDS_TAB) selectTabRef.current('pro'); }, [isPro, tab]);
   const onSubTabRef = useRef<(key: string) => void>(() => {});
@@ -521,11 +503,11 @@ export default function FeedScreen() {
     return {
       feed: gate('feed', onScroll), events: gate('events', onEventsScroll), market: gate('market', onMarketScroll),
       groups: gate('groups', onGroupsScroll), cars: gate('cars', onCarsScroll), members: gate('members', onMembersScroll),
-      pro: gate('pro', onProScroll), freepro: gate('freepro', onFreeProScroll),
+      pro: gate('pro', onProScroll),
       spotting: gate('spotting', onSpottingScroll), rallies: gate('rallies', onRalliesScroll),
       finds: gate('finds', onFindsScroll),
     };
-  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onFreeProScroll, onSpottingScroll, onRalliesScroll, onFindsScroll]);
+  }, [onScroll, onEventsScroll, onMarketScroll, onGroupsScroll, onCarsScroll, onMembersScroll, onProScroll, onSpottingScroll, onRalliesScroll, onFindsScroll]);
   /**
    * The banner collapses with the feed's scroll — gone by the time the feed
    * has moved its height — and stays collapsed on every other tab and section.
@@ -555,7 +537,7 @@ export default function FeedScreen() {
   const marketStickyTop = useMemo(() => headerBottom(sectionPad, insets.top, TABS_STUCK_RISE), [sectionPad, insets.top]);
   // No options row (NO_SUB_TABS): the toggle sits just under the tabs.
   const photoHeader = useMemo(() => <View style={{ height: headerPad }} />, [headerPad]);
-  const photoZoom = useMemo(() => ({ bottom: insets.bottom + FAB_BOTTOM, left: FAB_RIGHT }), [insets.bottom]);
+  const photoZoom = useMemo(() => ({ bottom: aboveBar(insets.bottom), left: FAB_RIGHT }), [insets.bottom]);
   const onDropPin = useCallback((point: { lat: number; lng: number; name?: string; address?: string }) => (navigation as any).navigate('PhotoSpotCreate', {
     lat: point.lat, lng: point.lng, name: point.name, address: point.address,
   }), [navigation]);
@@ -577,7 +559,6 @@ export default function FeedScreen() {
   }, []);
   const proScrollRef = useRef<ScrollView>(null);
   const findsScrollRef = useRef<ScrollView>(null);
-  const freeProScrollRef = useRef<ScrollView>(null);
   const marketScrollRef = useRef<FlatList<Listing>>(null);
   const groupsScrollRef = useRef<FlatList<any>>(null);
   const carsScrollRef = useRef<FlatList<any>>(null);
@@ -587,10 +568,9 @@ export default function FeedScreen() {
     if (!route.params?.tab) return;
     // Events › ORS Rallys from an older link is the ORS Rallys tab now.
     const { tab: askedTab, sub: askedSub } = migrateHomeTab(route.params.tab, route.params.sub);
-    // PRO, asked for by someone without it, while it's free: FREE PRO is where it's open.
-    // Once it isn't free, its finds are the latest few under Marketplace Finds.
+    // PRO's finds, asked for by someone without it: the latest few, under Marketplace Finds.
     const asked = askedTab === 'pro' && !isPro
-      ? (freeProOpen() ? FREE_PRO_TAB : askedSub === 'finds' ? FINDS_TAB : askedTab)
+      ? (askedSub === 'finds' ? FINDS_TAB : askedTab)
       : askedTab === FINDS_TAB && isPro ? 'pro' : askedTab;
     selectTab(asked);
     // One of the section's options, straight away — the home feed's Play
@@ -604,7 +584,7 @@ export default function FeedScreen() {
     }
     // A photo spot to open on the map — a notification about one.
     if (asked === 'photography' && route.params?.spotId) setFocusSpotId(route.params.spotId);
-    // A marketplace find to show over PRO (or FREE PRO) — a push about one.
+    // A marketplace find to show over PRO — a push about one.
     if ((isProTab(asked) || asked === FINDS_TAB) && route.params?.findId) setOpenFindId(route.params.findId);
     // One somebody commented on, or mentioned you on: its own pane, comments and all.
     if (route.params?.findThreadId) setFindThreadId(route.params.findThreadId);
@@ -717,22 +697,6 @@ export default function FeedScreen() {
           ) : (
             <ProPane scrollRef={proScrollRef} headerPad={headerPad} bottomPad={bottomPad} />
           )}
-        </Animated.View>
-        </View>
-      )}
-      {mounted.has('freepro') && (
-        <View style={landing('freepro') ? paneShown : paneHidden} pointerEvents={landing('freepro') ? 'auto' : 'none'}>
-        <Animated.View style={[ss.fill, paneAnim.freepro]}>
-          {/* PRO's Home, for everyone — with December's banner over it. */}
-          <ProHomeScreen
-            scrollRef={freeProScrollRef}
-            headerPad={proPad}
-            bottomPad={bottomPad}
-            onScroll={gated.freepro}
-            active={landing('freepro')}
-            notice={<FreeProNotice />}
-            footer={<ProPage />}
-          />
         </Animated.View>
         </View>
       )}
@@ -849,7 +813,7 @@ export default function FeedScreen() {
         const id = `${section}:${s.key}`;
         if (!mountedSubs.has(id)) return null;
         // PRO's options are Pro's: videos, games and the marketplace never show
-        // for anyone else under PRO. FREE PRO's are everyone's, through December.
+        // for anyone else.
         if (section === 'pro' && !isPro) return null;
         return (
           <SubPane
@@ -868,7 +832,7 @@ export default function FeedScreen() {
         onClose={() => setOpenDigestId(null)}
         onSeeAll={() => {
           setOpenDigestId(null);
-          if ((tab === 'pro' && isPro) || tab === FREE_PRO_TAB) selectSub('finds');
+          if (tab === 'pro' && isPro) selectSub('finds');
         }}
       />
       <FindPane findId={findThreadId} onClose={() => setFindThreadId(null)} />
@@ -877,9 +841,8 @@ export default function FeedScreen() {
         onClose={() => setOpenFindId(null)}
         onViewInMarketplace={() => {
           setOpenFindId(null);
-          // PRO › Finds — where PRO's options show: Pro members, or FREE PRO
-          // while it's open. Anyone else stays on the Pro pitch.
-          if ((tab === 'pro' && isPro) || tab === FREE_PRO_TAB) selectSub('finds');
+          // PRO › Finds, for Pro members. Anyone else stays where they are.
+          if (tab === 'pro' && isPro) selectSub('finds');
         }}
       />
     </SafeAreaView>
@@ -947,31 +910,7 @@ function ProPane({ scrollRef, headerPad, bottomPad, onScroll }: {
   );
 }
 
-/**
- * Over FREE PRO's Home: in the Pro red, why PRO is open to everyone this
- * month — said up front, so the change in January isn't a surprise.
- */
-function FreeProNotice() {
-  return (
-    <View style={styles.notice} accessibilityRole="text">
-      <SteeringWheel size={18} color={COLOR_BLACK} strokeWidth={2.4} />
-      <View style={styles.noticeWords}>
-        <Text style={styles.noticeBody}>
-          For the month of December, while we're setting up our PRO subscription, we are offering everyone access.
-        </Text>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  notice: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14,
-    backgroundColor: colors.pro,
-  },
-  noticeWords: { flex: 1, gap: 2 },
-  noticeBody: { fontSize: 12.5, lineHeight: 17, fontFamily: FONT_INTER.medium, color: COLOR_BLACK },
   feedHeader: { paddingBottom: 8 },
   // Every pane fills the space under the header; the showing one is on top.
   pane: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },

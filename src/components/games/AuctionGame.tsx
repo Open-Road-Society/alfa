@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, FlatList, StyleSheet, Alert, RefreshControl, Linking, Keyboard, TouchableOpacity } from 'react-native';
+import { View, FlatList, StyleSheet, Alert, Linking, Keyboard, TouchableOpacity } from 'react-native';
+import RefreshControl from '../ui/RefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, CalendarDays } from 'lucide-react-native';
-import { makeStyles, usePalette } from 'gandini';
+import { COLOR_WHITE, makeStyles, usePalette } from 'gandini';
 import { Text, TextInput } from '../../theme/Text';
 import FormScrollView, { KEYBOARD_GAP } from '../../keyboard/FormScrollView';
 import Button from '../ui/Button';
@@ -219,7 +220,7 @@ export default function AuctionGame({
         contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: insets.bottom + footerH + 16 }, side ? { paddingHorizontal: GUTTER + side } : null]}
         scrollIndicatorInsets={{ top: topPad }}
         bottomOffset={KEYBOARD_GAP + footerH}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={p.ink} progressViewOffset={topPad} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={topPad} />}
       >
         {/* Right on top of the photos: the content's gap taken back. */}
         {above ? <View style={{ marginBottom: -CONTENT_GAP }}>{above}</View> : null}
@@ -369,7 +370,7 @@ const useStyles = makeStyles((p) => StyleSheet.create({
     paddingHorizontal: 8, height: 18, borderRadius: 9, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)',
   },
   photoDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.45)' },
-  photoDotOn: { backgroundColor: '#FFFFFF' },
+  photoDotOn: { backgroundColor: COLOR_WHITE },
   heading: { gap: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   titleCopy: { flex: 1, minWidth: 0, gap: 4 },
@@ -400,7 +401,7 @@ const useStyles = makeStyles((p) => StyleSheet.create({
   viewText: { color: '#000000', fontSize: 12, fontWeight: '700' },
   pricePill: { alignSelf: 'flex-start', height: 22, paddingHorizontal: 9, borderRadius: 11, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.15)' },
   pricePillOut: { backgroundColor: 'rgba(0,0,0,0.15)' },
-  pricePillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  pricePillText: { color: COLOR_WHITE, fontSize: 12, fontWeight: '700' },
   priceInk: { color: '#000000' },
   // The width of the card, as large as it'll go.
   price: { color: '#000000', fontSize: 44, lineHeight: 50, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },

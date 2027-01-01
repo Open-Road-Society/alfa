@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { View, Animated, StyleSheet, type ScrollView, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Tabs, TABS_HEIGHT, SIZE, SPACE } from 'gandini';
+import { Tabs, TABS_HEIGHT, PINNED_WASH, usePalette } from 'gandini';
+import { withAlpha } from '../theme/colors';
 import { headerBottom, holdHeader } from './useHeaderScroll';
 import { GUTTER } from '../constants/config';
 
@@ -57,6 +58,7 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
   emptyHeight?: number;
 }) {
   const insets = useSafeAreaInsets();
+  const p = usePalette();
   const [layout, setLayout] = useState<Partial<Record<K, { y: number; h: number }>>>({});
   const [rowY, setRowY] = useState<number | null>(null);
   const [stuck, setStuck] = useState(false);
@@ -132,9 +134,11 @@ export function useSectionTabs<K extends string>({ sections, scrollRef, headerPa
     </View>
   );
 
-  // Its black track straight over the page, no strip behind it.
+  // Over a see-through strip of the page's colour (PINNED_WASH) that runs on
+  // up behind the status bar, the page showing through as it passes.
   const pinned = stuck && tabsEl ? (
     <Animated.View style={[styles.pinned, { top: pinTop, transform: [{ translateY: pinShift }] }]} pointerEvents="box-none">
+      <View pointerEvents="none" style={[styles.wash, { top: -insets.top, backgroundColor: withAlpha(p.page, PINNED_WASH) }]} />
       {tabsEl}
     </Animated.View>
   ) : null;
@@ -150,4 +154,6 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 0, right: 0, zIndex: 19,
     height: BAR_H, justifyContent: 'center',
   },
+  // A little past the tabs' foot.
+  wash: { position: 'absolute', left: 0, right: 0, bottom: -6 },
 });

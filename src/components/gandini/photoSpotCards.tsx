@@ -53,14 +53,14 @@ export function photoSpotCardProps(spot: PhotoSpot): Omit<PhotoSpotCardProps, 'o
 }
 
 /**
- * "@someone pinned a photo spot" — gandini's PhotoSpotCard. A tap opens the
+ * "@someone added a photography spot" — gandini's PhotoSpotCard. A tap opens the
  * spot's summary (where its like and comments are), unless `onPress` takes it.
  */
 export function GandiniPhotoSpotCard({ spot, onPress, shelf = false, style }: {
   spot: PhotoSpot;
   /** Where a tap goes; left out, the spot's summary opens. */
   onPress?: () => void;
-  /** A card on a shelf: no "pinned a photo spot" line, stretched to the row. */
+  /** A card on a shelf: no "added a photography spot" line, stretched to the row. */
   shelf?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {

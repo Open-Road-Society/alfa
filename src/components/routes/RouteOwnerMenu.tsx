@@ -1,8 +1,7 @@
 import React from 'react';
 import { TouchableOpacity, Alert } from 'react-native';
-import { Ellipsis, EllipsisVertical } from 'lucide-react-native';
+import { MenuDots } from 'gandini';
 import { useDeleteRouteMutation } from '../../api/apiService';
-import { useColors } from '../../hooks/useColors';
 
 interface Props {
   routeId: string;
@@ -24,7 +23,6 @@ interface Props {
  * a group's Routes section included, so it's gone wherever you go back to.
  */
 export default function RouteOwnerMenu({ routeId, size = 20, color, onEdit, onDeleted, vertical = false }: Props) {
-  const colors = useColors();
   const [deleteRoute] = useDeleteRouteMutation();
 
   const confirmDelete = () => {
@@ -60,9 +58,7 @@ export default function RouteOwnerMenu({ routeId, size = 20, color, onEdit, onDe
       accessibilityRole="button"
       accessibilityLabel="Route options"
     >
-      {vertical
-        ? <EllipsisVertical size={size} color={color ?? colors.grey} />
-        : <Ellipsis size={size} color={color ?? colors.grey} />}
+      <MenuDots horizontal={!vertical} size={size} color={color} />
     </TouchableOpacity>
   );
 }

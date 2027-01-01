@@ -1,3 +1,4 @@
+import { COLOR_WHITE } from 'gandini';
 import { COLOR_BLACK, COLOR_GLOBAL_BG, COLOR_DARK_GREY, COLOR_LIGHT_GREY, BRAND_BASIC, BRAND_PRO, TINT, PALETTES } from 'gandini/tokens';
 
 /**
@@ -101,6 +102,6 @@ export function perceivedBrightness(color: string): number {
 }
 
 /** Readable text for something sitting on `bg`: black on gold, white on dark. */
-export function contrastText(bg: string): '#FFFFFF' | '#000000' {
-  return perceivedBrightness(bg) < 140 ? '#FFFFFF' : '#000000';
+export function contrastText(bg: string): string {
+  return perceivedBrightness(bg) < 140 ? COLOR_WHITE : '#000000';
 }

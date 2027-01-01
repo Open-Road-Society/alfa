@@ -54,6 +54,24 @@ const ALLOWED = [
   'knock retard',
   'retard the cam',
   'cam retard',
+  // Parts, tools, makers and places.
+  'drain cock',
+  'fuel cock',
+  'air cock',
+  'coolant cock',
+  'ball cock',
+  'hooker exhaust',
+  'dickies',
+  'scat crank',
+  'scat rods',
+  'wankel',
+  'retarder',
+  'bastard file',
+  'fk8',
+  'fkk',
+  'fagor',
+  'fukuoka',
+  'fukui',
 ];
 
 const built = new DataSet<{ originalWord: string }>()
@@ -67,9 +85,19 @@ const matcher = new RegExpMatcher({
   ...englishRecommendedTransformers,
 });
 
+/**
+ * A web address without its ?query and #hash: a shop's tracking codes are long
+ * runs of random letters, and spell something on the list by chance. The rest
+ * of the address is still read.
+ */
+const LINK_CODES = /(\b(?:https?:\/\/|www\.)[^\s?#]+)[?#]\S*/gi;
+
 /** True when this text contains something on the list. */
-export const isProfane = (value?: string | null): boolean =>
-  !!value && value.trim() !== '' && (JERK_OFF.test(value) || matcher.hasMatch(value));
+export const isProfane = (value?: string | null): boolean => {
+  if (!value || value.trim() === '') return false;
+  const text = value.replace(LINK_CODES, '$1');
+  return JERK_OFF.test(text) || matcher.hasMatch(text);
+};
 
 /**
  * The first field with profanity in it, by the name a member knows it by —

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { usePalette } from 'gandini';
-import { View, FlatList, TouchableOpacity, StyleSheet, RefreshControl, Linking } from 'react-native';
+import { View, FlatList, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
@@ -146,7 +147,7 @@ export default function VideosScreen() {
           contentContainerStyle={{ paddingTop: headerPad, paddingBottom: insets.bottom + 110, paddingHorizontal: GUTTER, gap: 14 }}
           onScroll={onScroll}
           scrollEventThrottle={16}
-          refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} tintColor={colors.grey} />}
+          refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} />}
           showsVerticalScrollIndicator={false}
         />
       )}

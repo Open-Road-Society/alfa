@@ -24,4 +24,4 @@ export const BAR_PAD_H = HEADER_TABLET ? 18 : GUTTER;
 export const PAGE_EDGE = BAR_PAD_H + 4;
 
 /** The header's glyphs (bell, bookmark, search, menu), scaled for a tablet. */
-export const headerIcon = (size: number) => (HEADER_TABLET ? Math.round(size * 1.2) : size);
+export const headerIcon = (size: number) => (HEADER_TABLET ? size * 1.2 : size);

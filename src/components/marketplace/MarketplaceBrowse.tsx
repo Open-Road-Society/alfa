@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SubTabs from '../ui/SubTabs';
 import UnderlineTabs, { ActionPill, type UnderlineTabsAction } from '../ui/UnderlineTabs';
 import {
-  View, StyleSheet, Animated, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
+  View, StyleSheet, Animated, FlatList, TouchableOpacity, ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
 } from 'react-native';
 import { Text } from '../../theme/Text';
 import { Tag } from 'lucide-react-native';
@@ -17,7 +17,9 @@ import ManageListingsEntry from './ManageListingsEntry';
 import ListingSummaryModal from './ListingSummaryModal';
 import { categoryLabel } from './listingFormat';
 import type { SummaryOrigin } from '../ui/SummaryModal';
-import { useGetListingsQuery, useGetListingMetaQuery, useGetUsageQuery } from '../../api/apiService';
+import { useAppDispatch } from '../../store/store';
+import { useRefreshControl } from '../../hooks/useRefreshControl';
+import { apiService, useGetListingsQuery, useGetListingMetaQuery, useGetUsageQuery } from '../../api/apiService';
 import { ProUpsellModal } from '../pro/ProUpsell';
 import {
   LISTING_LIMIT_UPSELL,
@@ -261,7 +263,7 @@ export default function MarketplaceBrowse({
     sort: filters.sort,
   }), [kind, page, location.params, groupId, activeSearch, filters]);
 
-  const { data, isFetching, isLoading, refetch } = useGetListingsQuery(params);
+  const { data, isFetching, isLoading } = useGetListingsQuery(params);
 
   // Near me couldn't be answered — the server sent everything instead, and the
   // note under the row says why rather than leaving an empty-looking market.
@@ -345,10 +347,19 @@ export default function MarketplaceBrowse({
     if (!isFetching && data && entries.length < data.total) setPage((p) => p + 1);
   }, [isFetching, data, entries.length]);
 
-  const handleRefresh = useCallback(() => {
-    restart();
-    refetch();
-  }, [restart, refetch]);
+  /**
+   * Pull to refresh: the first page again, fresh from the server, with what's
+   * on screen kept until it's in and the spinner up (clear of the header)
+   * while it loads.
+   */
+  const dispatch = useAppDispatch();
+  const refreshControl = useRefreshControl(async () => {
+    const fresh = await dispatch(apiService.endpoints.getListings.initiate(
+      { ...params, page: 0 }, { forceRefetch: true, subscribe: false },
+    )).unwrap();
+    setPage(0);
+    setEntries(fresh.entries);
+  }, padTop);
 
   /**
    * What the row shows as applied: where, then each filter that's on, and
@@ -665,9 +676,7 @@ export default function MarketplaceBrowse({
             <ActivityIndicator size="small" color={colors.grey} style={{ padding: 20 }} />
           ) : null
         }
-        refreshControl={
-          <RefreshControl refreshing={false} onRefresh={handleRefresh} tintColor={colors.primaryAlt} />
-        }
+        refreshControl={refreshControl}
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
       />

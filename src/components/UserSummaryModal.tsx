@@ -86,7 +86,7 @@ export default function UserSummaryModal({
           {renderStats?.(user)}
 
           {user.bio ? (
-            <Text style={[styles.bio, { color: colors.muted }]} numberOfLines={6}>{user.bio}</Text>
+            <Text style={[styles.bio, { color: colors.muted }]}>{user.bio}</Text>
           ) : null}
 
           {/* Nothing to follow or send when it's you. */}

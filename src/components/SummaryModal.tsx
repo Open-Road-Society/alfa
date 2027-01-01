@@ -169,12 +169,8 @@ const CLOSE_SIZE = 44;
 const CLOSE_GAP = 10;
 
 const PANEL_RADIUS = 32;
-/**
- * The panel's border: none — the black panel sits straight on the black 90%
- * backdrop. Kept as a value (0) since the panel's height math counts it.
- */
-const PANEL_BORDER = 0;
-const PANEL_EDGE = '#2A2A2A';
+/** The panel's border, in the post card's line — the panel's height math counts it. */
+const PANEL_BORDER = 1;
 /** Height to assume before the content has been measured. */
 const UNMEASURED_RATIO = 0.55;
 /** How long the panel waits for a burst of measurements to finish before re-fitting. */
@@ -319,6 +315,7 @@ export default function SummaryModal({
   scrimColor,
   blurIntensity,
   closeColor,
+  closeEdge,
   surfaceColor,
   children,
 }: {
@@ -333,6 +330,8 @@ export default function SummaryModal({
   blurIntensity?: number;
   /** The close button's fill, in place of solid black. */
   closeColor?: string;
+  /** A 1px edge round it, in this colour. */
+  closeEdge?: string;
   /** The panel's own ground, in place of solid black — an app sets its page colour. */
   surfaceColor?: string;
   /** Rect to grow out of. The centre of the screen when omitted. */
@@ -414,7 +413,7 @@ export default function SummaryModal({
    * grey 92% scrim, as ever. Light: the theme's raised (white) panel on its
    * scrim — a black slab would be the one dark thing on a light screen.
    */
-  const defaultSurface = p.name === 'dark' ? COLOR_BLACK : p.raised;
+  const defaultSurface = p.postCard;
   const defaultScrim = p.name === 'dark' ? 'rgba(42,42,42,0.92)' : p.scrim;
   const brand = useBrandColor();
   const { width: screenW, height: screenH } = useWindowDimensions();
@@ -989,7 +988,7 @@ export default function SummaryModal({
           <Animated.View
             style={[
               styles.box,
-              { borderColor: PANEL_EDGE },
+              { borderColor: p.postLine },
               { backgroundColor: surfaceColor || defaultSurface },
               { left: 0, top: 0, width: panelW, height: Animated.subtract(heightAnim, shrink), borderRadius: PANEL_RADIUS },
               topLeftRadius != null && { borderTopLeftRadius: topLeftRadius }, topRightRadius != null && { borderTopRightRadius: topRightRadius }, bottomRadius != null && { borderBottomLeftRadius: bottomRadius, borderBottomRightRadius: bottomRadius },
@@ -1035,7 +1034,7 @@ export default function SummaryModal({
       >
         <Animated.View style={fadeStyles.closeBtn}>
           <TouchableOpacity
-            style={[styles.closeBtn, closeColor ? { backgroundColor: closeColor } : null]}
+            style={[styles.closeBtn, closeColor ? { backgroundColor: closeColor } : null, closeEdge ? { borderWidth: 1, borderColor: closeEdge } : null]}
             onPress={onClose}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityRole="button"

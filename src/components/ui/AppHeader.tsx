@@ -11,16 +11,14 @@ import { openHaptic } from '../../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { headerOffset, resetHeader } from '../../hooks/useHeaderScroll';
 import { goBackToTop } from '../../hooks/useScrollTopOnBack';
-import { ChevronLeft, Search } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { useSearch } from '../../providers/SearchProvider';
-import Svg, { Line } from 'react-native-svg';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import NavDrawer from './NavDrawer';
 import NotificationsBell from './NotificationsBell';
 import { setHeaderTabsBox } from './headerTabsBox';
 import { HEADER_TABLET, headerIcon, BAR_PAD_H, PAGE_EDGE } from './headerMetrics';
-import GarageDoor from './GarageDoor';
 import GaragePanel from '../cars/GaragePanel';
 import { useAppSelector } from '../../store/store';
 import { useGetUserGarageQuery, useGetLoggedInUserQuery } from '../../api/apiService';
@@ -28,16 +26,18 @@ import SharedModal, { PANE_GRABBER_H } from './SharedModal';
 import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
 import MainTabs, { DENSE_TRACK_H, type MainTab } from './MainTabs';
 import type { AppStackParamList } from '../../navigation/types';
-import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, COLOR_COUNT_BADGE, APP_BG, SURFACE_BLACK, COLOR_DARK_GREY, TAB_IDLE_FG } from '../../constants/config';
+import { GUTTER, COLOR_BLACK, COLOR_WHITE, COLOR_BORDER, APP_BG, SURFACE_BLACK, COLOR_DARK_GREY, TAB_IDLE_FG } from '../../constants/config';
 import { colors, withAlpha } from '../../constants/colors';
 import { useCountBadge } from '../../hooks/useCountBadge';
 import HomeMessageBanner, { useHomeMessageInset, collapseLift } from '../homeMessages/HomeMessageBanner';
-import { Tabs, TABS_HEIGHT, Button, SPACE, SIZE, SearchField, useLayout, usePalette } from 'gandini';
+import { Tabs, TABS_HEIGHT, Button, SPACE, SIZE, HeaderGlyph, HeaderSearch, useLayout, usePalette } from 'gandini';
 import type { TabItem, IconName } from 'gandini';
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
 
 const BTN = HEADER_TABLET ? 54 : 46;          // floating button edge length
+/** The logo's wheel: smaller than its button, which stays a full target. */
+const LOGO = HEADER_TABLET ? 40 : 32;
 /** A bare button's drawn width: narrower than BTN, so the glyphs in the right-hand row sit closer. */
 const BARE_W = HEADER_TABLET ? 46 : 38;
 /** Your photo in the right-hand row: inside a bare button's width. */
@@ -184,20 +184,6 @@ export type HeaderTab = MainTab;
  * that carry a label.
  */
 /**
- * The menu glyph: two bars rather than lucide's three. Drawn on lucide's
- * 24-unit grid with its bar length and round caps, so it sits beside the
- * other header icons at the same weight — just one bar lighter.
- */
-function MenuBars({ size, color, strokeWidth }: { size: number; color: string; strokeWidth: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Line x1={4} y1={8} x2={20} y2={8} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
-      <Line x1={4} y1={16} x2={20} y2={16} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-/**
  * The tab row under the header's buttons.
  *
  * It rides the same `headerOffset` as the buttons, but only for the first
@@ -232,7 +218,9 @@ const TINT_ALPHAS = [0.7, 0.62, 0] as const;
 /** Room the docked header's band leaves under the tab row. */
 const GROUND_MARGIN = 8;
 
-function HeaderGround({ height, inset = 0, backdrop, tint, rise = TABS_STUCK_RISE }: {
+function HeaderGround({ height, inset = 0, backdrop, tint, rise = TABS_STUCK_RISE, leaves = false }: {
+  /** Goes off the top with the buttons, leaving nothing behind the status bar. */
+  leaves?: boolean;
   height: number; inset?: number; backdrop?: React.ReactNode; tint?: string;
   /**
    * How far it rides up with the header. A tab row's screen: as far as the
@@ -243,9 +231,10 @@ function HeaderGround({ height, inset = 0, backdrop, tint, rise = TABS_STUCK_RIS
   rise?: number;
 }) {
   const p = usePalette();
+  // Leaving, it covers its own margin past the header's foot in the same trip.
   const lift = headerOffset.interpolate({
-    inputRange: [-rise, 0],
-    outputRange: [-rise, 0],
+    inputRange: [-(leaves ? height : rise), 0],
+    outputRange: [-(leaves ? height + GROUND_MARGIN : rise), 0],
     extrapolate: 'clamp',
   });
   // Up by the home message banner's collapse too, so its foot stays under the tabs.
@@ -596,9 +585,11 @@ interface AppHeaderProps {
    * other screens' do.
    */
   ground?: boolean;
+  /** That ground slides away with the buttons, so the page runs to the top of the screen — a car's, under its pinned tabs. */
+  groundLeaves?: boolean;
 }
 
-export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, onLogoPress, homeMessage = false, clearGround = false, groundBackdrop, groundTint, ground = false }: AppHeaderProps = {}) {
+export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs, activeSubTab, onSubTabPress, subTabsAction, proSubTabs = false, onLogoPress, homeMessage = false, clearGround = false, groundBackdrop, groundTint, ground = false, groundLeaves = false }: AppHeaderProps = {}) {
   const p = usePalette();
   /** How much the options row adds under the tabs, when there is one. */
   const subRowH = subTabs?.length ? (proSubTabs ? PRO_SUB_TABS_HEIGHT : HEADER_SUB_TABS_HEIGHT) : 0;
@@ -714,6 +705,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         <HeaderGround
           height={insets.top + APP_HEADER_HEIGHT + messageInset + (tabs?.length ? tabsRowH + subRowH : 0)}
           rise={tabs?.length ? TABS_STUCK_RISE : APP_HEADER_HEIGHT}
+          leaves={groundLeaves}
           inset={messageInset}
           backdrop={groundBackdrop}
           tint={groundTint}
@@ -771,8 +763,9 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         <FloatingButton
           flat
           label={isPro ? 'Home feed, Pro member' : 'Home feed'}
-          // The brand colour: Pro red for a Pro account, blue otherwise.
-          tint={tint}
+          // The bare wheel, no circle behind it, in the brand colour: Pro red
+          // for a Pro account, blue otherwise.
+          tint="transparent"
           onPress={() => {
             // A tap you can feel — no permissions or native setup behind it,
             // and a no-op on a device without a haptic engine.
@@ -784,7 +777,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
           <Image
             source={require('../../../assets/logo.png')}
             style={styles.logo}
-            tintColor={ICON}
+            tintColor={tint}
           />
         </FloatingButton>
         </View>
@@ -795,7 +788,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
             in this room, so it keeps the round button on the right instead. */}
         {!inlineTabs ? (
           <View style={styles.searchField}>
-            <SearchField onPress={openSearch} clear placeholder="Search" a11yLabel="Search" />
+            <HeaderSearch onPress={openSearch} />
           </View>
         ) : null}
 
@@ -820,7 +813,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
               bare round flat
               onPress={openSearch}
             >
-              <Search size={headerIcon(22)} color={p.ink} strokeWidth={2.4} />
+              <HeaderGlyph name="search" scale={headerIcon(1)} />
             </FloatingButton>
           ) : null}
 
@@ -833,12 +826,8 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
               own button. */}
           <View ref={garageRef} collapsable={false}>
             <FloatingButton label="Garage" tint={tint} bare round flat onPress={openGarage}>
-              {/* Up a touch: the door's roofline makes it read low when centred. */}
-              <View style={styles.garageDoorNudge}>
-                <GarageDoor size={headerIcon(22)} color={p.ink} strokeWidth={2.4} />
-                {/* No cars yet: a notice dot, the nudge to add the first. */}
-                {garageEmpty && <View style={[styles.garageDot, { backgroundColor: badge.bg, borderColor: p.page }]} />}
-              </View>
+              {/* No cars yet: a notice dot, the nudge to add the first. */}
+              <HeaderGlyph name="garage" dot={garageEmpty ? badge.bg : null} scale={headerIcon(1)} />
             </FloatingButton>
           </View>
 
@@ -855,7 +844,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
               bare round flat
               onPress={openDrawer}
             >
-              <MenuBars size={headerIcon(24)} color={p.ink} strokeWidth={2.2} />
+              <HeaderGlyph name="menu" scale={headerIcon(1)} />
             </FloatingButton>
           </View>
         </View>
@@ -883,7 +872,7 @@ export default function AppHeader({ spacer, tabs, activeTab, onTabPress, subTabs
         <HomeMessageBanner top={insets.top + APP_HEADER_HEIGHT} fadeOver={APP_HEADER_HEIGHT + messageInset} />
       ) : null}
 
-      <NavDrawer visible={drawerOpen} origin={drawerOrigin} onClose={() => setDrawerOpen(false)} />
+      <NavDrawer visible={drawerOpen} origin={drawerOrigin} onClose={() => setDrawerOpen(false)} onOpenGarage={openGarage} />
       <GaragePanel visible={garageOpen} origin={garageOrigin} onClose={() => setGarageOpen(false)} drop />
     </>
   );
@@ -982,20 +971,13 @@ const styles = StyleSheet.create({
   inlineTabsTrack: { maxWidth: '100%' },
   // Over what's beside it — zIndex for iOS, a higher elevation for Android,
   // which stacks siblings by elevation.
-  logoOnTop:    { zIndex: 2, elevation: 8 },
-  // The search field (gandini's SearchField, as every list's search): the
+  // The button is wider than the wheel; what's over runs into the gap before the search.
+  logoOnTop:    { zIndex: 2, elevation: 8, marginRight: LOGO - BTN },
+  // The search field (gandini's HeaderSearch, as murray's header has): the
   // room left between the logo and the buttons, the field centred in it.
   searchField: {
     flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center',
     marginLeft: HEADER_TABLET ? 16 : 12, marginRight: HEADER_TABLET ? 12 : 6,
-  },
-  garageDoorNudge: { marginTop: -2 },
-  // The notice dot, on the door's top-right corner, ringed in the tab's fill (inline).
-  garageDot: {
-    position: 'absolute', top: -4, right: -6,
-    width: 10, height: 10, borderRadius: 5,
-    backgroundColor: COLOR_COUNT_BADGE,
-    borderWidth: 1.5,
   },
   // A small gap between the unfilled glyphs; each button's hitSlop still
   // reaches its neighbour, so there's no dead space between targets.
@@ -1047,6 +1029,7 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
 
-  logo: { width: HEADER_TABLET ? 38 : 32, height: HEADER_TABLET ? 38 : 32 },
+  // At the button's left, so the wheel keeps the page's edge.
+  logo: { width: LOGO, height: LOGO, alignSelf: 'flex-start' },
 
 });

@@ -7,14 +7,14 @@ import { Plus } from 'lucide-react-native';
 import { usePalette, Avatar as GAvatar, COLOR_BLACK, COLOR_WHITE, COLOR_LIGHT_GREY, COLOR_GLOBAL_BG } from 'gandini';
 import { useColors } from '../../hooks/useColors';
 import { Text } from '../../theme/Text';
-import { FONT_INTER } from '../../constants/fonts';
+import { FONT_HEADING } from '../../constants/fonts';
 import { toPerson } from '../../utils/person';
 import { useAppSelector } from '../../store/store';
 import { withAlpha } from '../../theme/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { selectionHaptic } from '../../utils/haptics';
-import { useProTab } from '../../navigation/homeTabs';
+import { PRO_TAB } from '../../navigation/homeTabs';
 import { useActiveHomeTab } from '../../navigation/activeHomeTab';
 import { GUTTER } from '../../constants/config';
 
@@ -33,16 +33,21 @@ const CIRCLE_INSET = (ITEM_H - CIRCLE) / 2;
 const BAR_PAD = s(6);
 /** The bar's height. */
 const BAR_H = ITEM_H + BAR_PAD * 2;
+/** The bar's width, or the screen's less its gutters if that's narrower. */
+const BAR_MAX_W = 334;
 /** The fade behind the bar, up from the screen's foot. */
 const FADE_H = 110;
 
 /**
- * Up from the safe-area inset. Android draws edge to edge (SDK 57), so the
- * inset is the system's own bottom UI — the gesture pill's strip, or the
- * taller 3-button bar — and the bar sits just clear of either. On iOS it sits
- * into the home indicator's inset, which is mostly empty above the indicator.
+ * How far the bar sits up from the screen's foot, given the safe-area inset.
+ * Android draws edge to edge (SDK 57), so the inset is the system's own bottom
+ * UI — the gesture pill's strip, or the taller 3-button bar — and the bar
+ * always sits clear of it. On iOS the inset (34) is mostly empty: the home
+ * indicator ends 13 up, so the bar sits just over that. An iPhone with a home
+ * button has no inset, and gets a small gap.
  */
-export const FAB_BOTTOM = Platform.OS === 'android' ? 8 : 0;
+export const barBottom = (inset: number) =>
+  Platform.OS === 'android' ? inset + 4 : inset > 0 ? Math.min(inset, 18) : 8;
 const ANDROID = Platform.OS === 'android';
 /**
  * iOS's liquid glass for the bar's ground, where the system has it (iOS 26
@@ -55,17 +60,16 @@ const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffect
 export const FAB_BOX = BAR_H;
 /** In from the side, for what pins itself to a corner (the photo map's zoom). */
 export const FAB_RIGHT = Platform.OS === 'android' ? GUTTER + 4 : 12;
-/** Height the bar takes at the foot, over the inset — what floats above it clears this. */
-export const BOTTOM_BAR_CLEAR = FAB_BOTTOM + BAR_H + 10;
+/** How far up something floating above the bar sits, to clear it. */
+export const aboveBar = (inset: number) => barBottom(inset) + BAR_H + 10;
 /** The tab navigator's lane: none now — the bar is centred, not in a corner. */
 export const FAB_LANE = 0;
 
 /**
  * The bottom bar: a solid grey pill, centred low at the foot of the screen
- * over a soft fade, holding three pills — near-black with white type, each a
+ * over a soft fade, holding three equal pills — near-black with white type, each a
  * filled circle, then its name, inline. PRO (all Pro red, the app's wheel in
- * black, a touch smaller than the photo; FREE PRO's tree through December
- * without Pro), Profile (your photo) and New (a black + in white). None is
+ * black, a touch smaller than the photo), Profile (your photo) and New (a black + in white). None is
  * lit for the screen you're on.
  *
  * PRO and your photo moved here from the header; New was a circle in the corner.
@@ -81,12 +85,10 @@ export default function CreateFab() {
   // On the light theme Profile and New are white with black words (PRO keeps its red).
   const light = p.name === 'light';
   const plainPill = light ? { fill: COLOR_WHITE, ink: COLOR_BLACK } : {};
-  const pro = useProTab();
   const active = useActiveHomeTab();
-  const proLit = active === pro.key;
+  const proLit = active === PRO_TAB.key;
   const profileLit = active === 'profile';
   const userInfo = useAppSelector((st) => st.auth.userInfo);
-  const ProIcon = pro.Icon;
   const dark = p.name === 'dark';
   const brandPro = useColors().pro;
 
@@ -103,7 +105,7 @@ export default function CreateFab() {
   const openProfile = () => navigation.navigate('MainTabs', { screen: 'FeedTab', params: { screen: 'Profile' } });
   const openPro = () => navigation.navigate('MainTabs', {
     screen: 'FeedTab',
-    params: { screen: 'Feed', params: { tab: pro.key, at: Date.now() } },
+    params: { screen: 'Feed', params: { tab: PRO_TAB.key, at: Date.now() } },
   });
 
   if (keyboard) return null;
@@ -118,7 +120,7 @@ export default function CreateFab() {
         colors={[withAlpha(p.page, 0), withAlpha(p.page, light ? 0.42 : 0.85)]}
         style={[styles.fade, { height: FADE_H + insets.bottom }]}
       />
-      <View style={[styles.anchor, { bottom: insets.bottom + FAB_BOTTOM }]} pointerEvents="box-none">
+      <View style={[styles.anchor, { bottom: barBottom(insets.bottom) }]} pointerEvents="box-none">
         {/* Glass carries its own edge and depth, so no drop shadow under it. */}
         <View style={[styles.bar, GLASS ? styles.barGlass : { shadowColor: p.shadow }]}>
           {GLASS ? (
@@ -136,23 +138,21 @@ export default function CreateFab() {
               <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? withAlpha(COLOR_LIGHT_GREY, 0.3) : withAlpha(p.ink, 0.12) }]} />
             </View>
           )}
-          <BarPill label={pro.label} strong lit={proLit} onPress={openPro} role="tab" circle="transparent" fill={brandPro} ink={COLOR_BLACK} snug={pro.key !== 'pro'}>
-            {/* The app's own wheel; FREE PRO keeps its tree through December. */}
-            {pro.key === 'pro'
-              ? <Image source={require('../../../assets/logo.png')} style={styles.logo} tintColor={COLOR_BLACK} />
-              : ProIcon ? <ProIcon size={s(16)} color={COLOR_BLACK} /> : null}
+          <BarPill label={PRO_TAB.label} strong lit={proLit} onPress={openPro} role="tab" circle="transparent" fill={brandPro} ink={COLOR_BLACK}>
+            {/* The app's own wheel. */}
+            <Image source={require('../../../assets/logo.png')} style={styles.logo} tintColor={COLOR_BLACK} />
           </BarPill>
           {userInfo ? (
-            <BarPill label="Profile" a11y="Your profile" circle={COLOR_BLACK} ring={p.fieldEdge} lit={profileLit} onPress={openProfile} role="tab" {...plainPill}>
+            <BarPill label="Profile" a11y="Your profile" circle={COLOR_BLACK} lit={profileLit} onPress={openProfile} role="tab" edge={p.postLine} {...plainPill}>
               {/* Your face plain — no Pro ring or wheel, which crowd it at this
-                  size and repeat the PRO pill beside it — in a thin grey edge. */}
+                  size and repeat the PRO pill beside it. */}
               <GAvatar person={{ ...toPerson(userInfo as any), pro: false }} size="list" />
             </BarPill>
           ) : null}
           {/* Inverted: a black + on a white circle, so it stands out of the
               near-black pill — and the other way about on the light theme's
               white pill. */}
-          <BarPill label="New" a11y="New post" circle={light ? COLOR_BLACK : COLOR_WHITE} onPress={() => navigation.navigate('Create')} {...plainPill}>
+          <BarPill label="New" a11y="New post" circle={light ? COLOR_BLACK : COLOR_WHITE} onPress={() => navigation.navigate('Create')} edge={p.postLine} {...plainPill}>
             <Plus size={s(20)} color={light ? COLOR_WHITE : COLOR_BLACK} strokeWidth={2.8} />
           </BarPill>
         </View>
@@ -171,13 +171,8 @@ export default function CreateFab() {
  * NativeWind's wrapper can drop that function's result, which left the pills
  * with no ground or row — the circle stacked over the name.
  */
-function BarPill({ label, a11y, lit = false, strong = false, role = 'button', circle, ring, fill = COLOR_GLOBAL_BG, ink = COLOR_WHITE, snug = false, onPress, children }: {
+function BarPill({ label, a11y, lit = false, strong = false, role = 'button', circle, edge, fill = COLOR_GLOBAL_BG, ink = COLOR_WHITE, onPress, children }: {
   label: string;
-  /**
-   * The circle only as wide as what's in it — FREE PRO's tree, which draws
-   * narrower than the circle and left a wide gap before its label.
-   */
-  snug?: boolean;
   /** For a screen reader, when the name on the pill says less. */
   a11y?: string;
   lit?: boolean;
@@ -186,8 +181,8 @@ function BarPill({ label, a11y, lit = false, strong = false, role = 'button', ci
   role?: 'tab' | 'button';
   /** The circle's fill. */
   circle: string;
-  /** A 1pt edge round the circle, in this colour. */
-  ring?: string;
+  /** A 1pt edge round the pill, in this colour. */
+  edge?: string;
   /** The pill's own fill, if not the near-black — PRO's red. */
   fill?: string;
   /** Its type's colour, if not white. */
@@ -200,13 +195,13 @@ function BarPill({ label, a11y, lit = false, strong = false, role = 'button', ci
       // A tick you can feel, as every tab row gives.
       onPress={() => { selectionHaptic(); onPress(); }}
       activeOpacity={0.7}
-      style={[styles.item, { backgroundColor: fill }]}
+      style={[styles.item, { backgroundColor: fill }, edge ? { borderWidth: 1, borderColor: edge } : null]}
       accessibilityRole={role}
       accessibilityState={role === 'tab' ? { selected: lit } : undefined}
       accessibilityLabel={a11y ?? label}
       hitSlop={4}
     >
-      <View style={[styles.circle, snug && styles.circleSnug, { backgroundColor: circle }, ring ? { borderWidth: 1, borderColor: ring } : null]}>{children}</View>
+      <View style={[styles.circle, { backgroundColor: circle }]}>{children}</View>
       <Text style={[styles.itemText, strong && styles.itemStrong, { color: ink }]} numberOfLines={1}>{label}</Text>
     </TouchableOpacity>
   );
@@ -216,11 +211,12 @@ const styles = StyleSheet.create({
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 29 },
   // Full width at the foot, the bar centred in it; taps either side go through.
   anchor: {
-    position: 'absolute', left: 0, right: 0,
+    position: 'absolute', left: 0, right: 0, paddingHorizontal: GUTTER,
     alignItems: 'center',
     zIndex: 30,
   },
   bar: {
+    width: '100%', maxWidth: BAR_MAX_W,
     height: BAR_H, padding: BAR_PAD, borderRadius: BAR_H / 2,
     flexDirection: 'row', alignItems: 'center', gap: s(6),
     shadowOffset: { width: 0, height: 6 }, shadowOpacity: 1, shadowRadius: 16,
@@ -229,21 +225,20 @@ const styles = StyleSheet.create({
   },
   barGlass: { shadowOpacity: 0, elevation: 0 },
   barGround: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: BAR_H / 2, overflow: 'hidden' },
-  // A pill: the circle flush to its left end, then the name, inline.
+  // A pill: an equal share of the bar, the circle at its left end, the name centred in the rest.
   item: {
-    height: ITEM_H, paddingLeft: CIRCLE_INSET, paddingRight: s(13), borderRadius: ITEM_H / 2,
-    flexDirection: 'row', alignItems: 'center', gap: s(7),
+    flex: 1,
+    height: ITEM_H, paddingHorizontal: CIRCLE_INSET, borderRadius: ITEM_H / 2,
+    flexDirection: 'row', alignItems: 'center', gap: 2,
   },
   // Round, and clipping what's in it — the photo fills it.
   circle: {
     width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, overflow: 'hidden',
     alignItems: 'center', justifyContent: 'center',
   },
-  // Sized to its content, with a hair of room — see BarPill's `snug`.
-  // The emoji carries its own side bearing, so it's pulled in past the pill's gap.
-  circleSnug: { width: undefined, paddingLeft: s(6), marginRight: -s(5), overflow: 'visible' },
-  itemText: { fontSize: 14 * BAR_SCALE, fontFamily: FONT_INTER.medium },
-  itemStrong: { fontFamily: FONT_INTER.extrabold },
+  // The headings' face, a little larger than Inter was: it draws smaller.
+  itemText: { flex: 1, textAlign: 'center', fontSize: 17, fontFamily: FONT_HEADING.medium },
+  itemStrong: { fontFamily: FONT_HEADING.semibold },
   // No circle behind it: the wheel stands in the circle's room, a touch smaller than the photo.
   logo: { width: CIRCLE - 4, height: CIRCLE - 4 },
 });

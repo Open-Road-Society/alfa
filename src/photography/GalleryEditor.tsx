@@ -1,3 +1,4 @@
+import { COLOR_WHITE } from 'gandini';
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { Text } from '../theme/Text';
@@ -107,7 +108,7 @@ export default function GalleryEditor({ images, onChange, max = 10 }: Props) {
             accessibilityRole="button"
             accessibilityLabel="Remove image"
           >
-            <X size={17} color="#FFFFFF" />
+            <X size={17} color={COLOR_WHITE} />
           </TouchableOpacity>
         </TouchableOpacity>
       </ScaleDecorator>

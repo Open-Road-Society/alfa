@@ -2,6 +2,7 @@ import React from 'react';
 import {
   View, StyleSheet, FlatList,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatDistanceToNow } from 'date-fns';
@@ -10,11 +11,11 @@ import { useGetGroupNewsQuery } from '../../api/apiService';
 import UserByline from '../../components/members/UserByline';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
-import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { firstGalleryUrl } from '../../utils/image';
 import type { GroupsScreenProps } from '../../navigation/types';
 import type { GroupNewsPost } from '../../types/api';
+import { ExpandText } from 'gandini';
 import { stripHtml } from '../../utils/text';
 import { ss } from '../../styles/shared';
 import { COMMON_RADIUS, COLOR_BLACK } from '../../constants/config';
@@ -34,7 +35,7 @@ function NewsCard({ post, cell }: { post: GroupNewsPost; cell?: boolean }) {
       <View style={styles.cardBody}>
         <Text style={[styles.cardTitle, { color: colors.fg }]} numberOfLines={2}>{post.title}</Text>
         {post.body && (
-          <Text style={[styles.cardText, { color: colors.muted }]} numberOfLines={3}>{stripHtml(post.body)}</Text>
+          <View style={styles.cardText}><ExpandText role="body" tone="muted" lines={3} text={stripHtml(post.body)} /></View>
         )}
         <UserByline user={post.user} size={20} gap={6} meta={timeAgo} color={colors.grey} nameStyle={styles.metaText} />
       </View>
@@ -66,8 +67,7 @@ export default function GroupNewsScreen({ route }: GroupsScreenProps<'GroupNews'
         ListEmptyComponent={<EmptyState title="No news yet" />}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.list, grid && styles.gridList]}
-        onRefresh={refetch}
-        refreshing={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} />}
       />
     </SafeAreaView>
   );
@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
   gridCell:  { flex: 1, minWidth: 0, marginHorizontal: 0, marginTop: 16 },
   cardBody:  { padding: 12 },
   cardTitle: { fontSize: 16, fontFamily: FONT_INTER.bold, marginBottom: 6, lineHeight: 22 },
-  cardText:  { fontSize: 14, lineHeight: 20, marginBottom: 10 },
+  cardText:  { marginBottom: 10 },
   metaText:  { fontSize: 12, fontFamily: FONT_INTER.regular },
 });

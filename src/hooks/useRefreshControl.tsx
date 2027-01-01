@@ -1,12 +1,12 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { RefreshControl, type RefreshControlProps } from 'react-native';
-import { useColors } from './useColors';
+import { type RefreshControlProps } from 'react-native';
+import RefreshControl from '../components/ui/RefreshControl';
 
 /**
  * Pull-to-refresh, as one line per screen.
  *
  * Every scrollable screen wants the same three things — a `refreshing` flag, an
- * async handler that clears it, and a `RefreshControl` tinted to the brand — and
+ * async handler that clears it, and the app's `RefreshControl` (its white spinner) — and
  * hand-rolling them screen by screen is how half of them ended up without any.
  * This returns the finished element:
  *
@@ -31,7 +31,6 @@ export function useRefreshControl(
   // Typed as a RefreshControl element specifically — `ReactElement` on its own
   // is not what FlatList/ScrollView's `refreshControl` prop accepts.
 ): React.ReactElement<RefreshControlProps> {
-  const colors = useColors();
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(refetch);
   latest.current = refetch;
@@ -53,8 +52,6 @@ export function useRefreshControl(
     <RefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
-      tintColor={colors.primaryAlt}
-      colors={[colors.primaryAlt]}
       {...(offset ? { progressViewOffset: offset } : {})}
     />
   );

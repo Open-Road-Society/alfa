@@ -8,7 +8,7 @@ import ActionSheet from '../ui/ActionSheet';
 import {
   usePostUploads, retryPostUpload, discardPostUpload, type PostUpload,
 } from '../../utils/postUpload';
-import { BOTTOM_BAR_CLEAR } from '../ui/CreateFab';
+import { aboveBar } from '../ui/CreateFab';
 
 /** How far down a drag has to go (or how fast) before the bar is put away. */
 const DISMISS_DY = 40;
@@ -78,7 +78,7 @@ export default function PostUploadBanner() {
       {showing ? (
         <Animated.View
           {...pan.panHandlers}
-          style={[styles.wrap, { bottom: insets.bottom + BOTTOM_BAR_CLEAR, transform: [{ translateY: drag }] }]}
+          style={[styles.wrap, { bottom: aboveBar(insets.bottom), transform: [{ translateY: drag }] }]}
         >
           {visible.map((u) => (
             <UploadBar key={u.id} upload={u} onPress={() => u.status === 'failed' && setMenuFor(u.id)} />

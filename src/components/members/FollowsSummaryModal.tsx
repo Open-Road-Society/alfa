@@ -66,7 +66,7 @@ export default function FollowsSummaryModal({ userId, tab: openOn, origin, onClo
       stacked={stacked}
     >
       <View style={styles.tabs}>
-        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as FollowsTab)} fill />
+        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as FollowsTab)} fill boxed />
       </View>
       <View style={styles.body}>
         {/* Only once there's a list worth searching. */}

@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
+import RefreshControl from '../../ui/RefreshControl';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useGetUserGroupsQuery } from '../../../api/apiService';
 import { useAppSelector } from '../../../store/store';
-import { useColors } from '../../../hooks/useColors';
 import GroupCard from '../../groups/GroupCard';
 import EmptyState from '../../ui/EmptyState';
 import { SkeletonList } from '../../ui/Skeleton';
@@ -23,7 +23,6 @@ const BANNER_RATIO = 2;
  */
 export default function MyGroupsScreen({ headerPad, onScroll, bottomPad }: SectionScreenProps) {
   const navigation = useNavigation<any>();
-  const colors = useColors();
   const { userInfo } = useAppSelector((s) => s.auth);
   const { data: rawUserGroups, isLoading, refetch } = useGetUserGroupsQuery(
     userInfo?.user_id ?? '',
@@ -69,7 +68,7 @@ export default function MyGroupsScreen({ headerPad, onScroll, bottomPad }: Secti
       onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} tintColor={colors.primaryAlt} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} />}
     />
   );
 }

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { View, StyleSheet, TouchableOpacity, Alert, Linking } from 'react-native';
 import { useStore } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +15,6 @@ import InlineComments from '../social/InlineComments';
 import { usePostLike } from '../../hooks/usePostLike';
 import { useColors } from '../../hooks/useColors';
 import { useBrandColor, useIsPro } from '../../hooks/useBrandColor';
-import { freeProOpen } from '../games/openDailyGames';
 import Spinner from '../ui/Spinner';
 import { useAppDispatch } from '../../store/store';
 import { useGetMarketplaceFindQuery, useToggleFindBookmarkMutation, patchFind } from '../../api/apiService';
@@ -117,10 +116,9 @@ function FindMissing({ error }: { error: FindError }) {
   );
 }
 
-/** Whether you can bookmark a find: Pro's, as the bookmarks list is — or anyone's while Pro is free. */
+/** Whether you can bookmark a find: Pro's, as the bookmarks list is. */
 export function useFindBookmarks(): boolean {
-  const isPro = useIsPro();
-  return isPro || freeProOpen();
+  return useIsPro();
 }
 
 /**
@@ -304,21 +302,10 @@ function Spec({ label, value, wide }: { label: string; value: string; wide?: boo
   );
 }
 
-/** The seller's words: a few lines, then More — a dealer's posting runs long. */
+/** The seller's words, all of them. */
 function Description({ text }: { text: string }) {
   const colors = useColors();
-  const [open, setOpen] = useState(false);
-  const long = text.length > 400 || text.split('\n').length > 8;
-  return (
-    <>
-      <Text style={[styles.body, { color: colors.fg }]} numberOfLines={open || !long ? undefined : 8} selectable>{text}</Text>
-      {long ? (
-        <TouchableOpacity onPress={() => setOpen((o) => !o)} accessibilityRole="button" hitSlop={8}>
-          <Text style={[styles.more, { color: colors.grey }]}>{open ? 'Less' : 'More'}</Text>
-        </TouchableOpacity>
-      ) : null}
-    </>
-  );
+  return <Text style={[styles.body, { color: colors.fg }]} selectable>{text}</Text>;
 }
 
 /**
@@ -377,7 +364,6 @@ const styles = StyleSheet.create({
   specLabel: { fontSize: 12 },
   specValue: { fontSize: 15, fontFamily: FONT_INTER.semibold },
   body: { fontSize: 14, lineHeight: 21 },
-  more: { fontSize: 14, fontFamily: FONT_INTER.semibold },
   bookmarkV: {
     alignItems: 'center', gap: 3, padding: 4,
     shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 1 },

@@ -1,4 +1,5 @@
 import React from 'react';
+import { usePalette } from 'gandini';
 import {
   View, Modal, Pressable, TouchableOpacity, StyleSheet,
 } from 'react-native';
@@ -25,6 +26,7 @@ interface Props {
 
 export default function HideSuggestionsDialog({ visible, rowTitle, onClose, onChoose }: Props) {
   const colors = useColors();
+  const p = usePalette();
 
   const choose = (mode: 'temporary' | 'permanent') => {
     onChoose(mode);
@@ -35,7 +37,7 @@ export default function HideSuggestionsDialog({ visible, rowTitle, onClose, onCh
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.borderDark }]}>
+        <View style={[styles.card, { backgroundColor: p.postCard, borderColor: p.postLine }]}>
           <Text style={[styles.heading, { color: colors.fg }]}>Hide {rowTitle}</Text>
           <Text style={[styles.blurb, { color: colors.grey }]}>
             {rowTitle} will stop showing on your feed.

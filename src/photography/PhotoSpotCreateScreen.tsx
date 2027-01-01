@@ -3,7 +3,7 @@ import {
   View, StyleSheet, TouchableOpacity, Platform, Alert, ActivityIndicator,
 } from 'react-native';
 import { Text } from '../theme/Text';
-import { TextField } from 'gandini';
+import { COLOR_WHITE, TextField } from 'gandini';
 import FormScrollView from '../keyboard/FormScrollView';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import * as Location from 'expo-location';
@@ -317,8 +317,8 @@ export default function PhotoSpotCreateScreen({
           accessibilityLabel="Use my location"
         >
           {locating
-            ? <ActivityIndicator size="small" color="#FFFFFF" />
-            : <Crosshair size={16} color="#FFFFFF" />}
+            ? <ActivityIndicator size="small" color={COLOR_WHITE} />
+            : <Crosshair size={16} color={COLOR_WHITE} />}
         </TouchableOpacity>
 
         <View pointerEvents="none" style={styles.hint}>
@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 8,
     paddingHorizontal: 10, paddingVertical: 7,
   },
-  hintText: { color: '#FFFFFF', fontSize: 11, fontFamily: FONT_INTER.semibold, fontVariant: ['tabular-nums'] },
+  hintText: { color: COLOR_WHITE, fontSize: 11, fontFamily: FONT_INTER.semibold, fontVariant: ['tabular-nums'] },
 
   section: { marginTop: 14 },
   label:   { fontSize: 13, fontFamily: FONT_INTER.bold, marginBottom: 7 },

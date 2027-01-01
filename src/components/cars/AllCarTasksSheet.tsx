@@ -10,7 +10,7 @@ import { Image } from '../ui/AppImage';
 import SharedModal, { PANE_GRABBER_H } from '../ui/SharedModal';
 import EmptyState from '../ui/EmptyState';
 import Spinner from '../ui/Spinner';
-import TaskProgressPie from './TaskProgressPie';
+import { Pie } from 'gandini';
 import { usePosterRatio } from '../../hooks/usePosterRatio';
 import CarTaskList, { taskTally } from './CarTaskList';
 import { useGetUserGarageQuery } from '../../api/apiService';
@@ -187,7 +187,7 @@ function CarTasksAccordion({ car, kind, open, onToggle }: { car: GarageCar; kind
         {/* How many are open, then the pie of how much is done. */}
         <Reanimated.View style={[styles.tally, tallyStyle]}>
           {left > 0 && <Text style={[styles.count, { color: colors.fg }]}>{left}</Text>}
-          {total > 0 && <TaskProgressPie completed={done} total={total} size={26} color={colors.pro} />}
+          {total > 0 && <Pie completed={done} total={total} size={26} color={colors.pro} />}
         </Reanimated.View>
         {/* Where the count and pie were, once they've stepped aside. */}
         <Reanimated.View style={[styles.closeWrap, closeStyle]} pointerEvents={open ? 'auto' : 'none'}>

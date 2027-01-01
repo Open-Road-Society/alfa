@@ -454,7 +454,7 @@ export const apiService = createApi({
     /**
      * A car's records, newest first — the posts made on it and the ones that
      * tagged it (horacio's getCarFeed). Pages by `page`/`limit`, and narrows to
-     * one `category` (Restoration, Maintenance…) when given.
+     * one `category` (Restoration, Service…) when given.
      */
     getCarFeed: builder.query<PaginatedResponse<Post>, {
       carId: string; page?: number; limit?: number; category?: string;
@@ -958,7 +958,7 @@ export const apiService = createApi({
     // against the handle forms (`make_handle`) rather than the display names.
     getCars: builder.query<
       PaginatedResponse<GarageCar>,
-      { page?: number; limit?: number; filter?: string; make?: string; model?: string; generation?: string; username?: string; user_id?: string; search?: string } & EventLocationParams
+      { page?: number; limit?: number; filter?: string; make?: string; model?: string; generation?: string; username?: string; user_id?: string; search?: string; /** A car to leave out, and out of the total. */ omit?: string } & EventLocationParams
     >({
       query: (params = {}) => ({
         url: 'api/garage',

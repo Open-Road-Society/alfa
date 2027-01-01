@@ -276,9 +276,8 @@ export default function CarSummaryModal({
               </View>
             )}
 
-            {/* More of it than the phone's two lines — the same spare height. */}
             {description ? (
-              <Text style={[styles.body, { color: colors.muted }]} numberOfLines={8}>
+              <Text style={[styles.body, { color: colors.muted }]}>
                 {description}
               </Text>
             ) : null}
@@ -365,11 +364,10 @@ export default function CarSummaryModal({
             </ScrollView>
           )}
 
-          {/* The first couple of lines of it — the rest is the car's page.
-              Stored as HTML by the web editor — unstripped it arrives as a
+          {/* The whole of it. Stored as HTML by the web editor — unstripped it arrives as a
               paragraph of tags. */}
           {description ? (
-            <Text style={[styles.body, { color: colors.muted }]} numberOfLines={2}>
+            <Text style={[styles.body, { color: colors.muted }]}>
               {description}
             </Text>
           ) : null}

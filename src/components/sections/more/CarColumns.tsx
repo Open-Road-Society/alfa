@@ -1,11 +1,11 @@
 import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import RefreshControl from '../../ui/RefreshControl';
 import CarGridItem from '../../cars/CarGridItem';
 import { carPreview } from '../../../utils/carPreview';
 import EmptyState from '../../ui/EmptyState';
 import { SkeletonGrid } from '../../ui/Skeleton';
 import { useSummary } from '../../../providers/SummaryProvider';
-import { useColors } from '../../../hooks/useColors';
 import { GUTTER, MAIN_SCREEN_TOP_GAP } from '../../../constants/config';
 import { Lanes } from '../../ui/Lanes';
 import { useGridColumns } from '../../../hooks/useGridColumns';
@@ -30,7 +30,6 @@ export default function CarColumns({ cars, isLoading, emptyTitle, onRefresh, hea
   emptyTitle: string;
   onRefresh: () => void;
 }) {
-  const colors = useColors();
   const { openCar } = useSummary();
   // One column on a phone; a tablet's 3 upright, 4 on its side, inside the screen's gutter.
   const cols = useGridColumns(1);
@@ -47,7 +46,7 @@ export default function CarColumns({ cars, isLoading, emptyTitle, onRefresh, hea
       onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={colors.primaryAlt} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} />}
     >
       {cars.length ? (
         // Alternating rather than balanced by height — a card's shape is only

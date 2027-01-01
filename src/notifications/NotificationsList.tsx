@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
-import { View, FlatList, TouchableOpacity, StyleSheet, RefreshControl } from 'react-native';
+import { View, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import RefreshControl from '../components/ui/RefreshControl';
 import { Text } from '../theme/Text';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { toPerson } from '../utils/person';
@@ -61,7 +62,7 @@ export default function NotificationsList({
       keyExtractor={(n) => n.internal_id}
       contentContainerStyle={{ paddingBottom: contentPaddingBottom, flexGrow: onContentHeight ? 0 : 1 }}
       onContentSizeChange={onContentHeight ? (_w, h) => onContentHeight(h) : undefined}
-      refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} tintColor={brand} />}
+      refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} />}
       ListHeaderComponent={showMarkAll && anyUnread ? (
         <TouchableOpacity
           style={styles.markAll}

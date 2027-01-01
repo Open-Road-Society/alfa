@@ -10,7 +10,7 @@ import { useOrsSelector } from '../store/createStore';
 import { HEADER_BTN as BTN, HEADER_BTN_RADIUS as BTN_RADIUS } from '../menu/HeaderButton';
 import { PILL_RADIUS } from '../theme/radius';
 import { FONT_INTER } from '../theme/fonts';
-import { usePalette } from 'gandini';
+import { COLOR_WHITE, usePalette } from 'gandini';
 
 /** The most of the screen the opened panel takes; it scrolls past this. */
 const PANEL_RATIO = 0.9;
@@ -216,7 +216,7 @@ export default function NotificationBell({ onOpen }: {
         accessibilityRole="button"
         accessibilityLabel={count ? `Notifications, ${count} unread` : 'Notifications'}
       >
-        <Bell size={22} color="#FFFFFF" strokeWidth={2.2} />
+        <Bell size={22} color={COLOR_WHITE} strokeWidth={2.2} />
         {/* Not while the panel is up: the copy riding the box carries the
             bubble then, and two badges would chase each other home. */}
         {count > 0 && !open && (
@@ -271,7 +271,7 @@ export default function NotificationBell({ onOpen }: {
           style={[styles.ghostBtn, { left: grow(origin.x, panelX), top: grow(origin.y, panelY) }]}
         >
           <Animated.View style={[styles.ghostFace, { opacity: ghost }]}>
-            <Bell size={22} color="#FFFFFF" strokeWidth={2.2} />
+            <Bell size={22} color={COLOR_WHITE} strokeWidth={2.2} />
             {count > 0 && (
               <Animated.View style={[styles.badge, { transform: [{ scale: badgeScale }] }]}>
                 <Text style={styles.badgeText}>{badgeText}</Text>

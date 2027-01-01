@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View, StyleSheet, FlatList, TouchableOpacity, ScrollView, type ViewStyle, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {MapPin, Users} from 'lucide-react-native';
@@ -296,8 +297,7 @@ export function MembersView({ headerPad, onScroll, scrollRef: givenRef, region }
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onRefresh={handleRefresh}
-        refreshing={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} />}
       />
       </View>
 

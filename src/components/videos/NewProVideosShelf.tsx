@@ -8,7 +8,6 @@ import ProVideoTile from './ProVideoTile';
 import ProVideoDetailsSheet from './ProVideoDetailsSheet';
 import { pickProVideo, type PickedVideo } from '../../utils/proVideoUpload';
 import { useIsPro } from '../../hooks/useBrandColor';
-import { freeProOpen } from '../games/openDailyGames';
 import { useGetProVideosInfiniteQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
 import { navigateFromOutside } from '../../navigation/navigationRef';
@@ -54,8 +53,7 @@ export default function NewProVideosShelf() {
    * the top and brings it to full size; tapping the one on top plays it.
    */
   const [active, setActive] = useState(0);
-  // Pro, or December's free Pro (FREE PRO tab) — uploads are open to everyone then too.
-  const isPro = useIsPro() || freeProOpen();
+  const isPro = useIsPro();
   /** A video picked from the phone, waiting on its details before it goes up. */
   const [picked, setPicked] = useState<PickedVideo | null>(null);
   const onUpload = async () => {

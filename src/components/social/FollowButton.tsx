@@ -100,7 +100,9 @@ export default function FollowButton({ username, isFollowing: known, iconOnly, g
     setPending(null);
   };
 
-  if (!skip && isLoading) return null;
+  // Sharing a row, its place is held, so Message beside it doesn't jump from
+  // the full width to half when the answer lands.
+  if (!skip && isLoading) return grow && !iconOnly ? <GButton label="Follow" variant="outlined" size="sm" grow busy /> : null;
 
   if (iconOnly) {
     const unknown = !skip && isError && resolved === undefined;

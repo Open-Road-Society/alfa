@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import {
   View, StyleSheet, FlatList, TouchableOpacity, Alert,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -275,8 +276,7 @@ export default function MarketplaceMessagesScreen({ route }: AppScreenProps<'Mar
         }
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
-        onRefresh={refetch}
-        refreshing={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} />}
       />
     </SafeAreaView>
   );

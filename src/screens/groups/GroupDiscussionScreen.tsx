@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, FlatList } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGetGroupDiscussionQuery } from '../../api/apiService';
 import GroupThread from '../../components/groups/GroupThread';
@@ -45,8 +46,7 @@ export default function GroupDiscussionScreen({ route }: GroupsScreenProps<'Grou
         ListEmptyComponent={<EmptyState title="No discussion posts yet" />}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.list, grid && styles.gridList]}
-        onRefresh={refetch}
-        refreshing={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} />}
       />
       <GroupItemDetailModal
         item={open}

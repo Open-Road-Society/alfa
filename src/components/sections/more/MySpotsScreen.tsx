@@ -1,11 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
+import RefreshControl from '../../ui/RefreshControl';
 import { useNavigation } from '@react-navigation/native';
 import { useGetPhotoSpotsQuery } from '../../../api/orsApi';
 import { PhotoSpotRow, PhotoSpotSummaryModal } from '../../../photography';
 import SpotActions from '../../photography/SpotActions';
 import { useAppSelector } from '../../../store/store';
-import { useColors } from '../../../hooks/useColors';
 import EmptyState from '../../ui/EmptyState';
 import { SkeletonPeople } from '../../ui/Skeleton';
 import { GUTTER, MAIN_SCREEN_TOP_GAP } from '../../../constants/config';
@@ -23,7 +23,6 @@ const LIMIT = 300;
  */
 export default function MySpotsScreen({ headerPad, onScroll, bottomPad }: SectionScreenProps) {
   const navigation = useNavigation<any>();
-  const colors = useColors();
   const { userInfo } = useAppSelector((s) => s.auth);
   const userId = userInfo?.user_id;
   const { data, isLoading, refetch } = useGetPhotoSpotsQuery({ user_id: userId, limit: LIMIT }, { skip: !userId });
@@ -46,7 +45,7 @@ export default function MySpotsScreen({ headerPad, onScroll, bottomPad }: Sectio
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={false} onRefresh={() => { if (userId) refetch(); }} tintColor={colors.primaryAlt} />
+          <RefreshControl refreshing={false} onRefresh={() => { if (userId) refetch(); }} />
         }
       />
       <PhotoSpotSummaryModal

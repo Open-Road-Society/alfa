@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useLayout, usePalette } from 'gandini';
+import { Grain, useLayout, usePalette } from 'gandini';
 import { Image } from '../ui/AppImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Car } from 'lucide-react-native';
@@ -88,6 +88,7 @@ export default function PageBanner({ photo, overlay, ground, tall, placeholder =
       {/* A shade over the whole photo, so it sits back as a backdrop and the
           page's words read wherever they land on it. */}
       <View style={[StyleSheet.absoluteFill, light ? styles.shadeLight : styles.shade]} pointerEvents="none" />
+      <Grain />
       {/* Dark at the top, for the back button and the status bar — on the
           light theme, white instead… */}
       <LinearGradient

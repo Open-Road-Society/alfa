@@ -35,8 +35,8 @@ import { COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
  * questions it raises — who is this, are they worth following, can I message
  * them — all used to cost a screen push or a menu. This answers them in place.
  *
- * The panel, its animation and its "view more" button are SummaryModal's; this
- * only supplies what a member's summary is.
+ * The panel and its animation are SummaryModal's; this only supplies what a
+ * member's summary is, its buttons at the end.
  */
 /** What a card already knows about a member, for the panel to open with. */
 export type UserPreview = Pick<User, 'user_id' | 'username' | 'gallery' | 'profilePicture' | 'avatarColor' | 'accountType' | 'cityState'>;
@@ -78,8 +78,8 @@ export default function UserSummaryModal({
   const { data: carsData, isLoading: carsLoading } = useGetCarsQuery({ user_id: shownUserId ?? '', limit: GARAGE_PREVIEW }, { skip: !shownUserId });
   const garage = carsData?.entries ?? [];
   // The stand-ins stay up until both have landed: the garage arriving a beat
-  // after the profile made the panel grow twice, the View Profile button
-  // riding its foot each time.
+  // after the profile made the panel grow twice, the buttons at its foot
+  // moving each time.
   const isLoading = userLoading || carsLoading;
 
   /**
@@ -95,7 +95,7 @@ export default function UserSummaryModal({
   };
   /**
    * A tablet: View Profile is its natural width at the right of the
-   * Follow/Message row, not the panel's full-width foot (a phone keeps that).
+   * Follow/Message row, not full width under it as on a phone.
    */
   const { isPhone } = useLayout();
   const openProfile = userId ? () => nav.navigate('UserDetail', { userId, username: user?.username }) : undefined;
@@ -111,13 +111,8 @@ export default function UserSummaryModal({
   // The banner's own shape once it loads, kept within BANNER_RATIO's bounds.
   const [bannerRatio, setBannerRatio] = useState(BANNER_RATIO.initial);
   const p = usePalette();
-  /**
-   * The banner's fade, into black on dark as ever; on light, into the panel's
-   * own ground, so the name over its foot reads in the theme's ink.
-   */
-  const bannerFade: readonly [string, string, ...string[]] = p.name === 'dark'
-    ? BANNER_FADE.colors
-    : [0, 0.08, 0.25, 0.5, 0.75, 0.92, 1].map((a) => withAlpha(p.raised, a)) as unknown as readonly [string, string, ...string[]];
+  /** The banner's fade, into the panel's own ground, so the name over its foot reads. */
+  const bannerFade = [0, 0.08, 0.25, 0.5, 0.75, 0.92, 1].map((a) => withAlpha(p.postCard, a)) as unknown as readonly [string, string, ...string[]];
   useEffect(() => { setBannerRatio(BANNER_RATIO.initial); }, [bannerUri]);
 
   return (
@@ -132,10 +127,7 @@ export default function UserSummaryModal({
       // stays symmetrical.
       topLeftRadius={bannerUri && !isLoading ? undefined : TOP_RADIUS}
       topRightRadius={bannerUri && !isLoading ? undefined : TOP_RADIUS}
-      actionLabel="View Profile"
-      actionIcon="user"
       bottomRadius={BOTTOM_RADIUS}
-      onAction={isPhone ? openProfile : undefined}
     >
       {isLoading || !user ? (
         // Their avatar and handle from the card that was tapped, with grey
@@ -224,22 +216,33 @@ export default function UserSummaryModal({
               />
             )}
 
-          {/* Nothing to follow or send when it's you — but a tablet's row
-              still carries View Profile. */}
-          {(!isMe || (!isPhone && openProfile)) && (
-            <View style={[styles.actions, !isPhone && styles.actionsInline]}>
-              {/* Two outlined buttons, each its natural width, from the left —
-                  a pair of things you can do to this person, not one offer and
-                  one afterthought. Follow's label says which state it's in. */}
+          {/* A phone: Follow and Message sharing the width, View Profile full
+              width beneath, all scrolling with the panel. A tablet: one row,
+              each its natural width, View Profile at the right. Nothing to
+              follow or send when it's you. */}
+          {isPhone ? (
+            <View style={styles.actionsStack}>
+              {!isMe ? (
+                <View style={styles.actions}>
+                  {user.username ? <FollowButton username={user.username} outlined grow /> : null}
+                  <SummaryMessageButton userId={user.user_id} username={user.username} outlined grow />
+                </View>
+              ) : null}
+              <View style={styles.actions}>
+                <GButton label="View Profile" icon="user" grow onPress={openProfile ? () => closeThen(openProfile) : undefined} />
+              </View>
+            </View>
+          ) : (!isMe || openProfile) ? (
+            <View style={[styles.actions, styles.actionsInline]}>
               {!isMe && user.username ? <FollowButton username={user.username} outlined /> : null}
               {!isMe ? <SummaryMessageButton userId={user.user_id} username={user.username} outlined /> : null}
-              {!isPhone && openProfile ? (
+              {openProfile ? (
                 <View style={styles.actionEnd}>
                   <GButton label="View Profile" icon="user" size="sm" onPress={() => closeThen(openProfile)} />
                 </View>
               ) : null}
             </View>
-          )}
+          ) : null}
           </View>
         </FadeIn>
       )}
@@ -428,11 +431,11 @@ const TOP_RADIUS = AVATAR / 2 + BODY_PAD;
 const BOTTOM_RADIUS = 24;
 
 /**
- * The banner's shape: its own, between a 2.4:1 strip and a 5:4 photo — a
- * panorama stays a strip and a portrait shows more than a slice. 16:9 until
- * it loads.
+ * The banner's shape: its own, between a 2.4:1 strip and 16:9 — a panorama
+ * stays a strip, and nothing taller than 16:9, so the panel doesn't grow too
+ * tall. 16:9 until it loads.
  */
-const BANNER_RATIO = { initial: 16 / 9, widest: 2.4, tallest: 5 / 4 };
+const BANNER_RATIO = { initial: 16 / 9, widest: 2.4, tallest: 16 / 9 };
 /**
  * The banner's fade into the panel: long and eased — slow to start, slow to
  * finish — so it never shows an edge. A straight ramp to black over the last
@@ -474,7 +477,7 @@ const styles = StyleSheet.create({
   bannerFade: { position: 'absolute', left: 0, right: 0, bottom: -1, height: '100%' },
   // The avatar and name pulled up onto the banner's faded foot.
   bodyOverBanner: { marginTop: -BANNER_OVERLAP },
-  // No foot padding: the footer's own 14 is the gap down to View Profile.
+  // No foot padding: the buttons carry their own.
   body:    { padding: BODY_PAD, paddingBottom: 0, gap: 14 },
 
   head:     { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -487,11 +490,8 @@ const styles = StyleSheet.create({
 
   bio: { fontSize: 13, lineHeight: 19 },
 
-  // Close over the panel's own "View Profile" footer: the body's foot padding
-  // and the footer's top padding are given back here, down to the same 8 the
-  // pair keep between them, so the two rows of buttons read as one group.
-  // No negative margin: pulled down, the row ran under the View Profile
-  // button and was cut off by it.
+  // A phone's buttons, with the panel's own side padding under them.
+  actionsStack: { gap: 8, marginBottom: BODY_PAD },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8 },
   // Pushed to the row's right end.
   actionEnd: { marginLeft: 'auto' },

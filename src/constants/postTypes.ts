@@ -43,7 +43,7 @@ export const POST_CATEGORIES: Record<PostType, { key: string; label: string }[]>
     { key: 'general',      label: 'General' },
     { key: 'mod',          label: 'Mod' },
     { key: 'restoration',  label: 'Restoration' },
-    { key: 'maintenance',  label: 'Maintenance' },
+    { key: 'service',      label: 'Service' },
     { key: 'detailing',    label: 'Detailing' },
   ],
   listing: [

@@ -8,16 +8,17 @@ import {
   Inter_800ExtraBold,
   Inter_900Black,
 } from '@expo-google-fonts/inter';
+import { Barlow_500Medium, Barlow_600SemiBold } from '@expo-google-fonts/barlow';
 
-import { FONT_INTER } from '../theme/fonts';
+import { FONT_INTER, FONT_HEADING } from '../theme/fonts';
 
 /**
- * The app's face — Inter, for everything: headings, body, labels, inputs.
+ * The app's face — Inter; Barlow in gandini's headings, tabs and fields.
  * The names live in theme/fonts, so the shared components and the screens
  * agree on them; the font files are loaded here. See the note there on why
  * each weight is its own family.
  */
-export { FONT_INTER };
+export { FONT_INTER, FONT_HEADING };
 
 /**
  * Monospace — for the What's New button and panel only, where it reads as
@@ -44,4 +45,6 @@ export const FONT_FILES = {
   [FONT_INTER.bold]: Inter_700Bold,
   [FONT_INTER.extrabold]: Inter_800ExtraBold,
   [FONT_INTER.black]: Inter_900Black,
+  [FONT_HEADING.medium]: Barlow_500Medium,
+  [FONT_HEADING.semibold]: Barlow_600SemiBold,
 };

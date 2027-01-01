@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import {
-  View, StyleSheet, FlatList, ScrollView, TouchableOpacity, RefreshControl,
+  View, StyleSheet, FlatList, ScrollView, TouchableOpacity,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { Image } from '../../components/ui/AppImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -145,7 +146,7 @@ export default function RallysScreen() {
             </View>
           ) : null
         }
-        refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} tintColor={colors.primaryAlt} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} />}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.3}
         showsVerticalScrollIndicator={false}

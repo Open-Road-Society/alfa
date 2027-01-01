@@ -7,12 +7,12 @@ import type {
   FeedPreferences, FeedSort, FeedContent, FeedContentKey, SetupPrompt,
 } from '../types/api';
 
-/** The feed's orders, in the order the panel lists them. See horacio's helpers/feedPrefs. */
+/** The feed's orders, in the order the panel lists them; the label is also the line over the feed. See horacio's helpers/feedPrefs. */
 export const FEED_SORTS: { key: FeedSort; label: string; description?: string }[] = [
-  { key: 'auto',      label: 'Auto',          description: 'People you follow, near you and in your groups' },
-  { key: 'recent',    label: 'All recent',    description: 'Everything, newest first, whoever posted it' },
-  { key: 'popular',   label: 'Most popular' },
-  { key: 'following', label: 'Following' },
+  { key: 'auto',      label: 'Recent activity', description: 'People you follow, near you and in your groups' },
+  { key: 'recent',    label: 'All member activity', description: 'Everything, newest first, whoever posted it' },
+  { key: 'popular',   label: 'Most popular activity' },
+  { key: 'following', label: 'Members you follow' },
 ];
 
 /** The kinds of row the feed mixes, in the order the panel lists them. */

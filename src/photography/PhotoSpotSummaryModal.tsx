@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { usePalette } from 'gandini';
+import { COLOR_WHITE, usePalette } from 'gandini';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator,
 } from 'react-native';
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
   badges:    { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   badge:     { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   // Never uppercase, no letter-spacing — the house rule for every badge.
-  badgeText: { fontSize: 11, fontFamily: FONT_INTER.extrabold, color: '#FFFFFF', letterSpacing: 0 },
+  badgeText: { fontSize: 11, fontFamily: FONT_INTER.extrabold, color: COLOR_WHITE, letterSpacing: 0 },
 
   row:     { flexDirection: 'row', alignItems: 'flex-start', gap: 7, marginTop: 2 },
   rowText: { flex: 1, fontSize: 13, lineHeight: 18 },
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7, paddingVertical: 3,
   },
   creditAvatar: { width: 14, height: 14, borderRadius: 7 },
-  creditText:   { color: '#FFFFFF', fontSize: 10.5, fontFamily: FONT_INTER.bold, flexShrink: 1 },
+  creditText:   { color: COLOR_WHITE, fontSize: 10.5, fontFamily: FONT_INTER.bold, flexShrink: 1 },
 
   addBtn: {
     alignSelf: 'flex-start',

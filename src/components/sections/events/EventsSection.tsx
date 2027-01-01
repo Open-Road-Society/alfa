@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, type ScrollView } from 'react-native';
-import { Tabs, type TabItem } from 'gandini';
+import { useNavigation } from '@react-navigation/native';
+import { Button, Tabs, type TabItem } from 'gandini';
 import { Text } from '../../../theme/Text';
 import { EventsView } from '../../society/EventsView';
 import EventsMapScreen from './EventsMapScreen';
@@ -8,9 +9,12 @@ import EventsCalendarScreen from './EventsCalendarScreen';
 import { useUnderTabsStyle } from '../../ui/headerTabsBox';
 import EventsTools from './EventsTools';
 import { useEventsFilter } from './useEventsFilter';
+import { ProUpsellModal } from '../../pro/ProUpsell';
+import { useGetUsageQuery } from '../../../api/apiService';
+import { useAppSelector } from '../../../store/store';
 import { useColors } from '../../../hooks/useColors';
 import { FONT_INTER } from '../../../constants/fonts';
-import { GUTTER, COLOR_WHITE } from '../../../constants/config';
+import { GUTTER, COLOR_WHITE, EVENT_LIMIT_BASIC, EVENT_LIMIT_PRO } from '../../../constants/config';
 
 export type EventsViewKey = 'list' | 'map' | 'calendar';
 
@@ -26,7 +30,7 @@ const EVENTS_VIEWS: TabItem[] = [
 ];
 
 /**
- * "Upcoming Events", on its own. Over the map its words go white, on the
+ * "Upcoming Events", with Create event at its right. Over the map its words go white, on the
  * dark fade (MapTopFade). The List · Map · Calendar switch moved under the
  * search (EventsViewSwitch, in EventsTools) — beside the title it crowded
  * the row and pushed the search further down the map.
@@ -37,7 +41,40 @@ export function EventsHeading({ overMap = false }: { overMap?: boolean }) {
   return (
     <View style={[styles.head, underTabs]} pointerEvents="box-none">
       <Text style={[styles.title, { color: overMap ? COLOR_WHITE : colors.fg }]} numberOfLines={1}>Upcoming Events</Text>
+      <CreateEventButton />
     </View>
+  );
+}
+
+/**
+ * "Create event", where Photography has its Pin button. Any signed-in member
+ * can put one on the calendar. At a basic member's limit it says so, instead
+ * of opening a form the server would refuse.
+ */
+function CreateEventButton() {
+  const nav = useNavigation();
+  const { userInfo } = useAppSelector((s) => s.auth);
+  const isPro = userInfo?.accountType === 'pro' || userInfo?.accountType === 'admin';
+  const { data: usage } = useGetUsageQuery(undefined, { skip: !userInfo?.user_id || isPro, refetchOnMountOrArgChange: 60 });
+  const [upsell, setUpsell] = useState(false);
+  if (!userInfo?.user_id) return null;
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        tone={isPro ? 'pro' : undefined}
+        icon="plus"
+        label="Create event"
+        onPress={() => (!isPro && usage?.events?.reached ? setUpsell(true) : (nav as any).navigate('SocietyEventCreate'))}
+      />
+      <ProUpsellModal
+        visible={upsell}
+        onClose={() => setUpsell(false)}
+        title="More events with Pro"
+        message={`A basic membership includes ${EVENT_LIMIT_BASIC} event, and you've created yours. Remove it to make room for another, or go Pro for up to ${EVENT_LIMIT_PRO}.`}
+      />
+    </>
   );
 }
 

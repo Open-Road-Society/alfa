@@ -1,7 +1,8 @@
 import React, { useCallback, useState, useRef } from 'react';
 import {
-  View, FlatList, StyleSheet, RefreshControl,
+  View, FlatList, StyleSheet,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -17,7 +18,6 @@ import CarPosterCard from '../../components/cards/CarPosterCard';
 import TasksSheet from '../../components/cars/TasksSheet';
 import EmptyState from '../../components/ui/EmptyState';
 import Spinner from '../../components/ui/Spinner';
-import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import { useIsPro } from '../../hooks/useBrandColor';
 import { GetProButton, ProUpsellModal } from '../../components/pro/ProUpsell';
@@ -56,7 +56,6 @@ export default function GarageScreen() {
   const scrollRef = useRef<FlatList<any>>(null);
   useScrollTopOnBack(scrollRef);
   const navigation = useNavigation<NavProp>();
-  const colors = useColors();
   const isPro = useIsPro();
   const headerPad = useHeaderPad();
   const tabBarHeight = useBottomTabBarHeight();
@@ -135,7 +134,7 @@ export default function GarageScreen() {
           <EmptyState title="No cars yet" />
         }
         refreshControl={
-          <RefreshControl refreshing={false} onRefresh={refetch} tintColor={colors.primaryAlt} />
+          <RefreshControl refreshing={false} onRefresh={refetch} />
         }
         contentContainerStyle={[styles.list, { paddingTop: headerPad, paddingBottom: tabBarHeight + 24 }]}
         onScroll={onScroll}

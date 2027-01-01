@@ -2,10 +2,10 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { withAlpha } from '../../theme/colors';
 import { toPerson } from '../../utils/person';
 import type { Action } from 'gandini';
-import { RADIUS, SIZE } from 'gandini';
+import { ListButton } from 'gandini';
 import { PAGE_EDGE } from '../../components/ui/headerMetrics';
 import PageBanner, { usePageBannerHeight, usePageBannerOverlap } from '../../components/cars/PageBanner';
-import { StatCard, PhotoCard, ActionRail, Avatar as GAvatar, Tabs, CarHeader, CarOwnersRow, RoundButton, Button as GButton, TextField, useLayout, usePalette } from 'gandini';
+import { BadgeRow, carBadges, SEE_MORE, ExpandText, StatCard, PhotoCard, ActionRail, Avatar as GAvatar, Tabs, CarHeader, CarOwnersRow, RoundButton, Button as GButton, TextField, useLayout, usePalette } from 'gandini';
 import { usePostLike } from '../../hooks/usePostLike';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, Pressable, FlatList, Modal, StatusBar, ActivityIndicator, Alert, Animated, Platform, Share,
@@ -15,7 +15,7 @@ import FormScrollView from '../../keyboard/FormScrollView';
 import { Image } from '../../components/ui/AppImage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { X, Camera, Images, Settings, Link2, MoreHorizontal, MoreVertical, Plus, CheckSquare, FileText, UsersRound, Image as ImageIcon, ImageOff, ChevronDown, ChevronUp, ChevronRight, Users, Warehouse, Car, MessageSquarePlus, Wrench, PenSquare, ArrowRightLeft, Trash2, BookOpen, Share as ShareIcon } from 'lucide-react-native';
+import { X, Camera, Images, Settings, Link2, MoreHorizontal, MoreVertical, Plus, Image as ImageIcon, ImageOff, ChevronDown, ChevronUp, ChevronRight, Users, Warehouse, Car, MessageSquarePlus, Wrench, PenSquare, ArrowRightLeft, Trash2, BookOpen, Share as ShareIcon } from 'lucide-react-native';
 import ReportButton from '../../components/ui/ReportButton';
 import CarBookmarkButton from '../../components/cars/CarBookmarkButton';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -36,7 +36,7 @@ import {
   useDeleteCarGalleryMutation,
   useCreateCarGalleryShellMutation, useAddCarGalleryImageMutation,
   useRemoveCarGalleryImagesMutation, useUpdateCarGalleryMetaMutation,
-  useGetCarFollowersQuery, useGetCarGroupsQuery, useGetCarsQuery, useGetCarModelsQuery,
+  useGetCarFollowersQuery, useGetCarGroupsQuery, useGetCarsQuery,
   useGetRoutesQuery, useUpdateCarMutation,
   apiService,
   useGetCommentCountQuery,
@@ -59,12 +59,9 @@ import PostSummaryModal, { PostSheet } from '../../components/social/PostSummary
 import PostMediaCarousel from '../../components/media/PostMediaCarousel';
 import InlineComments, { CommentsHeading } from '../../components/social/InlineComments';
 import CarPosterCard from '../../components/cards/CarPosterCard';
-import CarGridItem from '../../components/cars/CarGridItem';
 import TasksSheet from '../../components/cars/TasksSheet';
 import CarDeleteOptionsModal from '../../components/cars/CarDeleteOptionsModal';
-import TaskProgressPie from '../../components/cars/TaskProgressPie';
 import PostStrip, { PostCard, type PostCardLook } from '../../components/social/PostStrip';
-import SubTabs from '../../components/ui/SubTabs';
 import CarShelf, { ShelfTile, type ShelfCard } from '../../components/cars/CarShelf';
 import TaggedPostsRow from '../../components/cars/TaggedPostsRow';
 import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
@@ -73,6 +70,7 @@ import FeedItemCard from '../../components/cards/FeedItemCard';
 import Button from '../../components/ui/Button';
 import TaggedPostsPane from '../../components/cars/TaggedPostsPane';
 import CarListsRow from '../../components/cars/CarListsRow';
+import { CarGroupsSection, OtherCarsSection, SECTION_PAGE } from '../../components/cars/CarMoreSections';
 import CarSetupCard from '../../components/cars/CarSetupCard';
 import AskForPhotosButton from '../../components/cars/AskForPhotosButton';
 import RouteStrip, { ROUTE_STRIP_PREVIEW_COUNT } from '../../components/routes/RouteStrip';
@@ -155,9 +153,7 @@ function useHeroSize() {
 const STRIP_TALLEST = 4 / 5;
 
 type Sheet = 'mods' | 'gallery' | 'gallery-edit' | null;
-type CarPane = 'journal' | 'posts' | 'mods' | 'galleries' | 'followers' | 'groups' | 'otherGen' | 'otherModel' | 'otherMake' | 'tagged' | 'routes' | null;
-/** The panes that list cars — they run flush to the panel's foot. */
-const CAR_PANES = new Set<CarPane>(['otherGen', 'otherModel', 'otherMake']);
+type CarPane = 'journal' | 'posts' | 'mods' | 'galleries' | 'followers' | 'tagged' | 'routes' | null;
 /** The reactions pill's three icons, in its order — CarActivitySummaryModal's tabs on this page. */
 const REACTION_TABS: CarActivityTab[] = ['followers', 'likes', 'comments'];
 
@@ -184,6 +180,9 @@ const CAR_TYPE_COLORS: Record<string, { bg: string; text: string }> = {
   'other':        { bg: BADGE_SAND, text: COLOR_BLACK },
 };
 
+/** Makes whose cars are one family whatever model they're filed under, by make handle — the web's. */
+const WHOLE_MAKES: Record<string, string> = { 'mini-classic': 'Classic Minis' };
+
 const CAR_TILES: {
   key: Exclude<CarPane, null>;
   label: string;
@@ -192,7 +191,6 @@ const CAR_TILES: {
   noun: [string, string];
 }[] = [
   { key: 'followers',  label: 'Followers', Icon: Users,      noun: ['follower', 'followers'] },
-  { key: 'groups',     label: 'Groups',    Icon: UsersRound, noun: ['group', 'groups'] },
 ];
 
 // ── Full-screen lightbox ─────────────────────────────────────────────────────
@@ -540,7 +538,7 @@ function ModCard({ mod, colors, onOptions, onComments, onPhoto, bare = false }: 
         </View>
         {when ? <Text style={[modStyles.when, { color: colors.grey }]}>{when}</Text> : null}
         {mod.body ? (
-          <Text style={[modStyles.desc, { color: colors.muted }]} numberOfLines={3}>{stripHtml(mod.body)}</Text>
+          <View style={modStyles.desc}><ExpandText role="small" tone="muted" lines={3} text={stripHtml(mod.body)} /></View>
         ) : null}
 
         {/* The same like and comment a mod gets in the feed.
@@ -583,7 +581,7 @@ const modStyles = StyleSheet.create({
   typeText:  { fontSize: 11, fontFamily: FONT_INTER.bold },
   optionsBtn:{ padding: 2, marginLeft: 2 },
   when:      { fontSize: 11, fontStyle: 'italic', marginTop: 2 },
-  desc:      { fontSize: 13, lineHeight: 18, marginTop: 6 },
+  desc:      { marginTop: 6 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 14, marginBottom: 8 },
   groupLabel:{ fontSize: 14, fontFamily: FONT_INTER.bold },
   groupCount:{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: PILL_RADIUS },
@@ -672,12 +670,8 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   // Records pane filter — cleared whenever the pane leaves Records.
   const [recordCategory, setRecordCategory] = useState<string | null>(null);
 
-  // "Other <make>" pane's model filter — "All" again whenever the pane changes.
-  const [makeFilter, setMakeFilter] = useState<{ key: string; label: string; model: string; generation?: string } | null>(null);
-
   useEffect(() => {
     if (pane !== 'posts') setRecordCategory(null);
-    if (pane !== 'otherMake') setMakeFilter(null);
   }, [pane]);
   // Single top-level gallery viewer (lightbox). Opening it from inside the
   // galleries pane is deferred until the pane's modal has fully dismissed —
@@ -746,12 +740,10 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const tasks = tasksData?.entries ?? [];
   const taskTotal = tasks.length;
   const tasksDone = tasks.filter((t) => t.completed).length;
-  const tasksOpen = taskTotal - tasksDone;
   // The parts list's count and pie, as the tasks' — how many still to buy.
   const { data: partsData } = useGetCarPartsQuery(carId, { skip: !car || !isPro });
   const parts = partsData?.entries ?? [];
   const partsDone = parts.filter((t) => t.completed).length;
-  const partsOpen = parts.length - partsDone;
   // The car's build sheet — anyone signed in can read it; the owners make it.
   const { data: sheetData } = useGetCarBuildSheetQuery(carId, { skip: !car || !userInfo });
   const buildSheet = sheetData?.entry ?? null;
@@ -781,7 +773,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const shelfAlbums = albumsData?.entries ?? [];
 
   /**
-   * The Records section — the home feed's cards, two columns, RECORDS_PAGE at
+   * The Recent Activity section — the home feed's cards, two columns, RECORDS_PAGE at
    * a time with "Load more", narrowed by the category pills above them. One
    * wide ask finds which categories the car has, for the pills; the grid then
    * pages through the server's own filter (horacio's getCarFeed), as the web
@@ -806,6 +798,16 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   );
   const records = useAccumulated(recordsPageData?.entries, recordsPage);
   const recordsTotal = recordsPageData?.total ?? recordsLatest?.total ?? 0;
+
+  /** Service History — only the service records, paged as Recent Activity is. */
+  const [servicePage, setServicePage] = useState(0);
+  const {
+    currentData: servicePageData, data: serviceLatest, isFetching: servicePaging, refetch: refetchService,
+  } = useGetCarFeedQuery(
+    { carId, page: servicePage, limit: RECORDS_PAGE, category: 'service' }, { skip: !car },
+  );
+  const service = useAccumulated(servicePageData?.entries, servicePage);
+  const serviceTotal = servicePageData?.total ?? serviceLatest?.total ?? 0;
 
   /**
    * Everything, a page at a time, behind each shelf's "View all" — asked for
@@ -864,29 +866,13 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     { skip: !car },
   );
   const carRoutes = carRoutesData?.entries ?? [];
-  // Info is a phone's alone: a tablet keeps it in the left column. Down here,
-  // after the shelves' queries, so a tab can go by what each holds: an
-  // owner's empty shelf still draws its heading and Add, which isn't content.
-  const sectionTabs = useSectionTabs({
-    sections: phoneLayout ? CAR_SECTIONS : CAR_SECTIONS.filter((x) => x.key !== 'info'),
-    scrollRef: scrollRef as any,
-    headerPad,
-    has: {
-      journal: shelfJournal.length > 0,
-      records: !!(recordsAllData?.entries?.length || shelfPosts.length),
-      mods: shelfMods.length > 0,
-      galleries: shelfAlbums.length > 0,
-      routes: carRoutes.length > 0,
-    },
-  });
-
   // The car, and the three lists the page is made of. The mod and gallery
   // queries are skipped until the car loads, so they only join in once there
   // is one.
   const refreshControl = useRefreshControl(() => Promise.all([
     refetchCar(),
     refetchPosts(),
-    ...(car ? [refetchMods(), refetchGalleries(), refetchCarRoutes(), refetchRecordsAll(), refetchRecordsPage()] : []),
+    ...(car ? [refetchMods(), refetchGalleries(), refetchCarRoutes(), refetchRecordsAll(), refetchRecordsPage(), refetchService()] : []),
   ]));
   const { data: carFollowersData } = useGetCarFollowersQuery(carId, { skip: !car });
   const carFollowers = carFollowersData?.entries ?? [];
@@ -910,73 +896,47 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
    * for "alfa romeo" against a stored "alfa-romeo". `handleize` mirrors the
    * server's own rules, so both halves finally agree.
    */
-  /**
-   * Whether a listed car is this one. By the loaded car's own id as well as
-   * the route's: a car reached by a link can be routed under another form of
-   * its id, and then the route's alone let it into its own "other" lists.
-   */
-  const isThisCar = (c: { internal_id: string }) => c.internal_id === carId || (!!car?.internal_id && c.internal_id === car.internal_id);
   const makeQuery = car?.make_handle ?? (car?.make ? handleize(car.make) : undefined);
   const modelQuery = car?.model_handle ?? (car?.model ? handleize(car.model) : undefined);
-  const { data: otherModelData } = useGetCarsQuery(
-    { make: makeQuery, model: modelQuery, limit: 24 },
-    { skip: !makeQuery || !modelQuery },
-  );
-  const otherModelCars = (otherModelData?.entries ?? []).filter((c) => !isThisCar(c));
-  const { data: otherMakeData } = useGetCarsQuery(
-    { make: makeQuery, limit: 24 },
-    { skip: !makeQuery },
-  );
-  const otherMakeCars = (otherMakeData?.entries ?? []).filter((c) => !isThisCar(c));
-  // The narrowest of the three: the same generation of the same model — the
-  // other 993s, not every 911. Only for a car that has one set.
-  const generationQuery = car?.generation_handle ?? (car?.generation ? handleize(car.generation) : undefined);
-  const { data: otherGenData } = useGetCarsQuery(
-    { make: makeQuery, model: modelQuery, generation: generationQuery, limit: 24 },
-    { skip: !makeQuery || !modelQuery || !generationQuery },
-  );
-  const otherGenCars = (otherGenData?.entries ?? []).filter((c) => !isThisCar(c));
   /**
-   * How many others there are: the server's total, less this car, which
-   * matches its own make, model and generation. Seen in the page it's
-   * certainly counted; past the page it's assumed to be. Never fewer than
-   * the cars actually shown.
+   * Other cars of this model, six at a time, less this one (`omit`, so the
+   * total is the others') — the web's OtherCars. A make whose cars are one
+   * family whatever model they're filed under goes by the make alone.
    */
-  const othersCount = (data: { total?: number; entries?: { internal_id: string }[] } | undefined, shown: number) => {
-    if (!data) return null;
-    const entries = data.entries ?? [];
-    const total = data.total ?? entries.length;
-    const countsSelf = entries.some((c) => c.internal_id === carId) || entries.length < total;
-    return Math.max(shown, countsSelf ? total - 1 : total);
-  };
+  const wholeMake = makeQuery ? WHOLE_MAKES[makeQuery] : undefined;
+  const [othersShown, setOthersShown] = useState(SECTION_PAGE);
+  useEffect(() => { setOthersShown(SECTION_PAGE); }, [carId]);
+  const { currentData: othersNow, data: othersLast, isFetching: othersLoading } = useGetCarsQuery(
+    { make: makeQuery, ...(wholeMake ? {} : { model: modelQuery }), omit: car?.internal_id, limit: othersShown },
+    { skip: !car?.internal_id || !makeQuery || (!wholeMake && !modelQuery) },
+  );
+  // Six more: what's there stays up while they come. Another car: nothing of the last one's.
+  const othersData = othersNow ?? (othersShown > SECTION_PAGE ? othersLast : undefined);
+  const otherCars = othersData?.entries ?? [];
+  const otherCount = othersData?.total ?? otherCars.length;
+  const othersLabel = wholeMake ? `Other ${wholeMake}` : `Other ${[car?.make, car?.model].filter(Boolean).join(' ')}s`;
 
-  /**
-   * The "Other <make>" pane's sub tabs: All, then each of the make's models —
-   * or each generation, for a model that has them — as the make's own page
-   * lays them out, most-owned first. Picking one narrows the list to it.
-   */
-  const { data: makeModels = [] } = useGetCarModelsQuery(car?.make ?? '', { skip: !car?.make || pane !== 'otherMake' });
-  const makeFilters = [...makeModels]
-    .sort((a, b) => b.qty - a.qty || a.model.localeCompare(b.model))
-    .flatMap((m) => (m.generations?.length
-      ? m.generations.map((g) => ({
-        key: `${m.model_handle}-${g.generation_handle}`,
-        // "E30" reads on its own; "Mk2" needs its model.
-        label: g.standalone ? g.generation : `${m.model} ${g.generation}`,
-        model: m.model_handle,
-        generation: g.generation_handle,
-      }))
-      : [{ key: m.model_handle, label: m.model, model: m.model_handle, generation: undefined as string | undefined }]));
-  const { data: filteredMakeData, isFetching: filteringMake } = useGetCarsQuery(
-    { make: makeQuery, model: makeFilter?.model, generation: makeFilter?.generation, limit: 24 },
-    { skip: !makeQuery || !makeFilter },
-  );
-  const makePaneCars = makeFilter
-    ? (filteredMakeData?.entries ?? []).filter((c) => !isThisCar(c))
-    : otherMakeCars;
-  const otherGenCount = othersCount(otherGenData, otherGenCars.length);
-  const otherModelCount = othersCount(otherModelData, otherModelCars.length);
-  const otherMakeCount = othersCount(otherMakeData, otherMakeCars.length);
+  // Info is a phone's alone: a tablet keeps it in the left column. Down here,
+  // after the shelves' queries, so a tab can go by what each holds: an
+  // owner's empty shelf still draws its heading and Add, which isn't content.
+  const sectionTabs = useSectionTabs({
+    sections: CAR_SECTIONS
+      .filter((x) => phoneLayout || x.key !== 'info')
+      // The other-cars tab says which cars: "Other Porsche 944s".
+      .map((x) => (x.key === 'others' ? { ...x, label: othersLabel } : x)),
+    scrollRef: scrollRef as any,
+    headerPad,
+    has: {
+      journal: shelfJournal.length > 0,
+      records: !!(recordsAllData?.entries?.length || shelfPosts.length),
+      mods: shelfMods.length > 0,
+      service: service.length > 0,
+      galleries: shelfAlbums.length > 0,
+      groups: carGroups.length > 0,
+      others: otherCount > 0,
+      routes: carRoutes.length > 0,
+    },
+  });
 
   const isOwner = userInfo?.user_id === (car?.user_id ?? '');
   const isCoOwner = userInfo?.user_id === (car?.coowner_id ?? '');
@@ -1213,8 +1173,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     }
   };
 
-  /** A group tapped in the groups pane, opened once the pane has closed. */
-  const pendingGroupRef = useRef<string | null>(null);
   const { openGroup } = useGroupSummary();
 
   /**
@@ -1228,33 +1186,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     setPane(null);
   };
 
-  /**
-   * The other-cars lists, as the Cars screen shows cars: two columns, each card
-   * its photo's shape, alternating rather than balanced (a card's height is
-   * only known once its photo loads). A card closes the panel, then opens that
-   * car — a second panel can't be presented over this one.
-   */
-  const carMosaic = (cars: GarageCar[]) => (
-    <View style={styles.paneMosaic}>
-      {[0, 1].map((col) => (
-        <View key={col} style={styles.paneMosaicColumn}>
-          {cars.filter((_, i) => i % 2 === col).map((c) => (
-            <CarGridItem
-              key={c.internal_id}
-              item={c}
-              // Back to the top of the page as the panel goes, so the car
-              // that's opened starts at its photo rather than down here.
-              onPress={() => closePaneThen(() => {
-                scrollRef.current?.scrollTo({ y: 0, animated: false });
-                (localNav as any).navigate('CarDetail', { carId: c.internal_id });
-              })}
-            />
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-
   const handlePaneDismissed = () => {
     if (afterPaneRef.current) {
       const run = afterPaneRef.current;
@@ -1264,10 +1195,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     if (pendingViewerRef.current) {
       setViewer(pendingViewerRef.current);
       pendingViewerRef.current = null;
-    }
-    if (pendingGroupRef.current) {
-      openGroup(pendingGroupRef.current);
-      pendingGroupRef.current = null;
     }
   };
 
@@ -1491,9 +1418,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const visibleTiles = (isOwnerOrCoOwner ? CAR_TILES.filter((t) => t.key !== 'followers') : CAR_TILES)
     .map((t) => ({
       ...t,
-      count:
-        t.key === 'followers'  ? (carFollowersData?.total ?? carFollowers.length) :
-        /* groups */             (carGroupsData?.total ?? carGroups.length),
+      count: carFollowersData?.total ?? carFollowers.length,
     }))
     .filter((t) => t.count > 0);
 
@@ -1503,20 +1428,14 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   const shownPane = pane ?? lastPaneRef.current;
 
   const paneTitle =
-    shownPane === 'otherGen'
-      ? `Other ${[car.make, car.generation].filter(Boolean).join(' ')}s`
-      : shownPane === 'otherModel'
-      ? `Other ${[car.make, car.model].filter(Boolean).join(' ')}s`
-      : shownPane === 'otherMake'
-      ? `Other ${car.make} cars`
-      : shownPane === 'tagged'
+    shownPane === 'tagged'
       ? 'Tagged in Posts'
       : shownPane === 'routes'
       ? 'Routes'
       : shownPane === 'journal'
       ? 'Journal'
       : shownPane === 'posts'
-      ? 'Records'
+      ? 'Recent Activity'
       : shownPane === 'mods'
       ? 'Mods'
       : shownPane === 'galleries'
@@ -1624,6 +1543,25 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     </View>
   ) : null;
 
+  /**
+   * Posts as the home feed's cards. One column, each card the full width — a
+   * tablet's grid, its columns top-aligned so a card keeps its own height.
+   */
+  const feedCards = (items: Post[]) => {
+    const card = (item: Post) => (
+      <FeedItemCard key={item.internal_id} post={item} noInset onPress={() => setRecordSummary(item)} />
+    );
+    return gridCols ? (
+      <View style={styles.recordsCols}>
+        {Array.from({ length: gridCols }, (_, col) => (
+          <View key={col} style={styles.recordsCol}>{items.filter((_, i) => i % gridCols === col).map(card)}</View>
+        ))}
+      </View>
+    ) : (
+      <View style={styles.recordsGrid}>{items.map(card)}</View>
+    );
+  };
+
   const renderPane = () => {
     switch (shownPane) {
       case 'tagged':
@@ -1724,40 +1662,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
             onPress={() => closePaneThen(() => (localNav as any).navigate('UserDetail', { userId: u.user_id, username: u.username }))}
           />
         ));
-      case 'otherGen':
-        if (otherGenCars.length === 0) return <EmptyState title={`No other ${[car.make, car.generation].filter(Boolean).join(' ')}s on the site yet`} />;
-        return carMosaic(otherGenCars);
-      case 'otherModel':
-        if (otherModelCars.length === 0) return <EmptyState title={`No other ${[car.make, car.model].filter(Boolean).join(' ')} on the site yet`} />;
-        return carMosaic(otherModelCars);
-      case 'otherMake':
-        if (makeFilter && filteringMake && makePaneCars.length === 0) return <ActivityIndicator color={colors.grey} style={{ paddingVertical: 30 }} />;
-        if (makePaneCars.length === 0) {
-          return <EmptyState title={makeFilter ? `No other ${makeFilter.label}s on the site yet` : `No other ${car.make} cars on the site yet`} />;
-        }
-        return carMosaic(makePaneCars);
-      case 'groups':
-        if (carGroups.length === 0) return <EmptyState title="Not in any group" />;
-        return carGroups.map((g: Group, i) => {
-          const banner = firstGalleryUrl(g.banners) ?? firstGalleryUrl(g.gallery);
-          return (
-            <TouchableOpacity
-              key={g.internal_id}
-              style={[ss.listRow, { borderBottomColor: rowBorder(i, carGroups.length) }]}
-              // Members to the page, everyone else to the summary — once the pane
-              // has gone, since iOS won't present one modal over another that's
-              // still dismissing.
-              onPress={() => { pendingGroupRef.current = g.internal_id; setPane(null); }}
-              activeOpacity={0.7}
-            >
-              {banner
-                ? <Image source={{ uri: banner }} style={styles.recordThumb} contentFit="cover" />
-                : <View style={[styles.recordThumb, { backgroundColor: sheet.placeholder }]} />}
-              <Text style={{ flex: 1, color: sheet.fg, fontSize: 15, fontFamily: FONT_INTER.bold }}>{g.title}</Text>
-              <ChevronRight size={18} color={colors.grey} />
-            </TouchableOpacity>
-          );
-        });
       default:
         return null;
     }
@@ -1847,57 +1751,20 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
     <View>
     {isPro ? (
     <View style={styles.ownerRow}>
-      {isPro ? (
-        // The old pill's checkbox, count and pie, in a button's shape — the
-        // brand fill and gandini's corners (RADIUS.soft), as tall as the rest.
-        <TouchableOpacity
-          style={[styles.tasksBtn, { backgroundColor: brand }]}
-          onPress={() => appNav.navigate('CarTasks', {
-            carId,
-            carTitle: car?.title || [car?.year, car?.make, car?.model].filter(Boolean).join(' '),
-          })}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel={taskTotal > 0 ? `Tasks, ${tasksOpen} open` : 'Tasks'}
-        >
-          <CheckSquare size={16} color={COLOR_BLACK} strokeWidth={2.4} />
-          <Text style={styles.tasksBtnText}>Tasks</Text>
-          {taskTotal > 0 && (
-            <>
-              <Text style={styles.tasksBtnText}>{tasksOpen}</Text>
-              <TaskProgressPie completed={tasksDone} total={taskTotal} size={14} color={COLOR_BLACK} solid />
-            </>
-          )}
-        </TouchableOpacity>
-      ) : null}
+      <ListButton
+        label="Tasks" icon="checkSquare" done={tasksDone} total={tasksData ? taskTotal : undefined}
+        onPress={() => appNav.navigate('CarTasks', { carId, carTitle: sheetCar.carName })}
+      />
       {/* The car's parts list — the same page as its tasks, drawing parts. */}
-      <TouchableOpacity
-        style={[styles.tasksBtn, { backgroundColor: brand }]}
+      <ListButton
+        label="Parts" icon="wrench" done={partsDone} total={partsData ? parts.length : undefined}
         onPress={() => appNav.navigate('CarParts', { carId, carTitle: sheetCar.carName })}
-        activeOpacity={0.75}
-        accessibilityRole="button"
-        accessibilityLabel={parts.length > 0 ? `Parts list, ${partsOpen} to buy` : 'Parts list'}
-      >
-        <Wrench size={16} color={COLOR_BLACK} strokeWidth={2.4} />
-        <Text style={styles.tasksBtnText}>Parts</Text>
-        {parts.length > 0 && (
-          <>
-            <Text style={styles.tasksBtnText}>{partsOpen}</Text>
-            <TaskProgressPie completed={partsDone} total={parts.length} size={14} color={COLOR_BLACK} solid />
-          </>
-        )}
-      </TouchableOpacity>
+      />
       {/* The build sheet: opens it if there is one, starts one if not. */}
-      <TouchableOpacity
-        style={[styles.tasksBtn, { backgroundColor: brand }]}
+      <ListButton
+        label="Build sheet" icon={buildSheet ? 'file' : 'plus'} a11yLabel={buildSheet ? 'Build sheet' : 'Create a build sheet'}
         onPress={() => (buildSheet ? sheetFlows.view(sheetCar) : sheetFlows.edit(sheetCar))}
-        activeOpacity={0.75}
-        accessibilityRole="button"
-        accessibilityLabel={buildSheet ? 'Build sheet' : 'Create a build sheet'}
-      >
-        {buildSheet ? <FileText size={16} color={COLOR_BLACK} strokeWidth={2.4} /> : <Plus size={16} color={COLOR_BLACK} strokeWidth={2.8} />}
-        <Text style={styles.tasksBtnText}>Build sheet</Text>
-      </TouchableOpacity>
+      />
     </View>
     ) : null}
     <View style={styles.ownerRow}>
@@ -1938,7 +1805,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   ];
 
   // Info's own: the owners and reactions (a phone's), your setup card, the
-  // ask for photos, the description.
+  // ask for photos, its type and category, the description.
   const infoPieces = (
     <>
           {/* What's still missing on your own car — a photo, its specs, a first
@@ -1950,6 +1817,9 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           {!isOwnerOrCoOwner && !!userInfo && !car.gallery?.length && !car.profile_image && (
             <AskForPhotosButton carId={car.internal_id} ownerName={(car as any).user?.username} />
           )}
+
+          {/* What kind of car it is, over its description. */}
+          <View style={styles.kindRow}><BadgeRow badges={carBadges(car.type, car.category)} size="md" /></View>
 
           {car.body ? (
             <View style={styles.descWrap}>
@@ -1967,7 +1837,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
                     onPress={() => setDescExpanded((v) => !v)}
                     suppressHighlighting
                   >
-                    {descExpanded ? 'less' : 'more'}
+                    {descExpanded ? 'see less' : SEE_MORE}
                   </Text>
                 );
                 if (!long) {
@@ -2018,10 +1888,11 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           <CarHeader
             title={car.title || [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ')}
             subtitle={car.title ? [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ') || undefined : undefined}
-            type={car.type}
-            category={car.category}
+            // Its type and category are over the description (infoPieces).
+            large
+            railEnd
             pad={{ x: 'xs', t: 'md' }}
-            // A phone: the reactions in a row of their own under the badges,
+            // A phone: the reactions in a row of their own at the right,
             // and the car's own controls down in Info's owners row. A tablet's
             // column keeps the controls here and the rail with its owners.
             actions={split ? carControls : undefined}
@@ -2041,7 +1912,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
   return (
     <SafeAreaView style={ss.fill} edges={[]}>
       {/* Collapses on scroll over the page's fading ground, as the profile's. */}
-      {headerTablet ? <AppHeader tabs={homeTabs.tabs} onTabPress={homeTabs.onTabPress} /> : <AppHeader ground={!bannered || pastBanner} />}
+      {headerTablet ? <AppHeader tabs={homeTabs.tabs} onTabPress={homeTabs.onTabPress} /> : <AppHeader ground={!bannered || pastBanner} groundLeaves />}
       {/* A FormScrollView for the comment field at the foot of the page:
           focused, it's scrolled up to sit on the keyboard. */}
       <FormScrollView
@@ -2101,7 +1972,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         </View>
         <View onLayout={sectionTabs.measure('records')}>
         <PostStrip
-          title="Records"
+          title="Recent Activity"
           sectionHead
           // The shelf's heading, Add and View all — with the home feed's cards
           // two up under it in place of the sideways row.
@@ -2113,7 +1984,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           onViewAll={() => setPane('posts')}
           body={
             <View>
-              {/* Restoration, Maintenance, Show… — only the kinds this car
+              {/* Restoration, Service, Show… — only the kinds this car
                   has, and only when there's more than one to choose between. */}
               {recordKinds.length > 1 && (
                 // gandini's filter: outlined pills, the chosen one filled — the web's.
@@ -2128,27 +1999,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
               )}
               {records.length === 0
                 ? (recordsPaging ? <PaneLoading /> : null)
-                : (
-                  // One column, each card the full width — a tablet's grid,
-                  // its columns top-aligned so a card keeps its own height.
-                  gridCols ? (
-                    <View style={styles.recordsCols}>
-                      {Array.from({ length: gridCols }, (_, col) => (
-                        <View key={col} style={styles.recordsCol}>
-                          {records.filter((_, i) => i % gridCols === col).map((item) => (
-                            <FeedItemCard key={item.internal_id} post={item} noInset onPress={() => setRecordSummary(item)} />
-                          ))}
-                        </View>
-                      ))}
-                    </View>
-                  ) : (
-                  <View style={styles.recordsGrid}>
-                    {records.map((item) => (
-                      <FeedItemCard key={item.internal_id} post={item} noInset onPress={() => setRecordSummary(item)} />
-                    ))}
-                  </View>
-                  )
-                )}
+                : feedCards(records)}
               {records.length > 0 && records.length < recordsTotal && (
                 <View style={styles.recordsMore}>
                   <GButton variant="outlined" label={'Load more'} busy={recordsPaging} onPress={() => setRecordsPage((p) => p + 1)} />
@@ -2168,6 +2019,25 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           onViewAll={() => setPane('mods')}
         />
         </View>
+        <View onLayout={sectionTabs.measure('service')}>
+        <PostStrip
+          title="Service History"
+          sectionHead
+          posts={service}
+          total={serviceTotal}
+          onPostPress={(post) => setRecordSummary(post)}
+          body={
+            <View>
+              {feedCards(service)}
+              {service.length < serviceTotal && (
+                <View style={styles.recordsMore}>
+                  <GButton variant="outlined" label={'Load more'} busy={servicePaging} onPress={() => setServicePage((p) => p + 1)} />
+                </View>
+              )}
+            </View>
+          }
+        />
+        </View>
         <View onLayout={sectionTabs.measure('galleries')}>
         <CarShelf
           title="Galleries"
@@ -2179,7 +2049,28 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
         />
         </View>
 
-        {/* ── Section tiles — open panes like the profile page ── */}
+        {/* The groups that list it, then other cars of its model — sections of
+            their own, each with its tab, as the web's. */}
+        <View onLayout={sectionTabs.measure('groups')}>
+          <CarGroupsSection groups={carGroups as Group[]} columns={gridCols} onOpen={openGroup} />
+        </View>
+        <View onLayout={sectionTabs.measure('others')}>
+          <OtherCarsSection
+            title={othersLabel}
+            cars={otherCars}
+            count={otherCount}
+            columns={gridCols ?? 2}
+            loading={othersLoading}
+            onLoadMore={() => setOthersShown((n) => n + SECTION_PAGE)}
+            // Back to the top first, so the car that's opened starts at its photo.
+            onOpen={(id) => {
+              scrollRef.current?.scrollTo({ y: 0, animated: false });
+              (localNav as any).navigate('CarDetail', { carId: id });
+            }}
+          />
+        </View>
+
+        {/* Who follows it — the one tile left, behind a tap. */}
         {/* Close under the specs when nothing sits between them — no records,
             mods or galleries to show (and, not being yours, none to add). */}
         <View
@@ -2212,42 +2103,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
           </View>
           )}
 
-          {/* ── Discovery tiles — related cars ── */}
-          {/* Same row as the sections above — these are another way to leave
-              this page, so making them a different shape only implied they
-              behaved differently. */}
-          <View style={styles.discoverTilesRow}>
-            {/* Narrowest first: this generation, then the model, then the
-                make. Each with how many others there really are, and gone
-                when there are none — a tile onto "nothing yet" is a dead end. */}
-            {([
-              { key: 'otherGen' as const, show: !!car.generation, label: `Other ${car.make} ${car.generation}s`, count: otherGenCount },
-              { key: 'otherModel' as const, show: !!car.model, label: `Other ${car.make} ${car.model}s`, count: otherModelCount },
-              { key: 'otherMake' as const, show: !!car.make, label: `Other ${car.make}s`, count: otherMakeCount },
-            ]).filter((t) => t.show && t.count !== 0).map((t) => (
-              <TouchableOpacity
-                key={t.key}
-                style={[styles.carTile, { backgroundColor: colors.inputBg, borderColor: colors.borderDark }]}
-                onPress={() => setPane(t.key)}
-                activeOpacity={0.75}
-              >
-                <View style={styles.carTileIcon}>
-                  <Car size={20} color={colors.fg} strokeWidth={2} />
-                </View>
-                <View style={styles.carTileText}>
-                  <Text style={[styles.carTileLabel, { color: colors.fg }]} numberOfLines={1}>
-                    {t.label}
-                  </Text>
-                  <Text style={[styles.carTileCount, { color: colors.grey }]} numberOfLines={1}>
-                    {t.count == null ? ' ' : `${t.count} ${t.count === 1 ? 'car' : 'cars'}`}
-                  </Text>
-                </View>
-                <View style={[styles.carTileGo, { backgroundColor: colors.secondary }]}>
-                  <ChevronRight size={16} color={colors.fg} />
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
         </View>
 
         {/* ── Where this car has turned up in other people's posts ── */}
@@ -2612,16 +2467,6 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
               </TouchableOpacity>
             ) : null}
           </View>
-          {/* The make's models, to narrow the list by — pinned with the title. */}
-          {shownPane === 'otherMake' && makeFilters.length > 1 ? (
-            <View style={styles.paneTabs}>
-              <SubTabs
-                options={[{ key: '', label: 'All' }, ...makeFilters.map((f) => ({ key: f.key, label: f.label }))]}
-                value={makeFilter?.key ?? ''}
-                onChange={(key) => setMakeFilter(makeFilters.find((f) => f.key === key) ?? null)}
-              />
-            </View>
-          ) : null}
           </View>
         )}
         // Stacked inside the panel's own Modal, so editing layers over the list
@@ -2654,7 +2499,7 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
       >
         {/* A list of cars runs to the panel's foot — the last card's photo
             meets the edge rather than floating over a strip of panel. */}
-        <View style={{ paddingBottom: CAR_PANES.has(shownPane as CarPane) ? 0 : 24 }}>
+        <View style={{ paddingBottom: 24 }}>
           {renderPane()}
         </View>
       </SummaryModal>
@@ -2761,15 +2606,18 @@ export default function CarDetailScreen({ route }: { route: { params: { carId: s
 const SHOW_CAR_LISTS = false;
 
 /** The page's sections under the specs, in order — each a sub tab that scrolls to it. */
-const CAR_SECTIONS: { key: 'info' | 'journal' | 'records' | 'mods' | 'galleries' | 'related' | 'tagged' | 'proVideos' | 'routes' | 'lists'; label: string; pro?: boolean; minor?: boolean }[] = [
+const CAR_SECTIONS: { key: 'info' | 'journal' | 'records' | 'mods' | 'service' | 'galleries' | 'groups' | 'others' | 'related' | 'tagged' | 'proVideos' | 'routes' | 'lists'; label: string; pro?: boolean; minor?: boolean }[] = [
   // The owners, description and specs — first, as the profile's. A phone's only.
   { key: 'info',      label: 'Info' },
   { key: 'journal',   label: 'Journal' },
-  { key: 'records',   label: 'Records' },
+  { key: 'records',   label: 'Recent Activity' },
   { key: 'mods',      label: 'Mods' },
+  { key: 'service',   label: 'Service History' },
   { key: 'galleries', label: 'Galleries' },
-  // Other cars like it: a way off the page, not the car's own — a tab when
-  // the page has them, but not one of the sections that earn the page tabs.
+  { key: 'groups',    label: 'Groups' },
+  // Ways off the page, not the car's own: a tab when they're there, but not
+  // one of the sections that earn the page its tabs.
+  { key: 'others',    label: 'Others like it', minor: true },
   { key: 'related',   label: 'More', minor: true },
   { key: 'tagged',    label: 'Tagged' },
   // Pro red with the wheel; only there when Pro videos are tagged with the car.
@@ -2829,7 +2677,7 @@ function PaneLoading() {
 /** Lines of description shown before "… more". */
 const DESC_LINES = 3;
 /** Characters the third line gives up so "… more" fits on the end of it. */
-const MORE_ROOM = 9;
+const MORE_ROOM = 14;
 
 /** The owners pill and the like/comment pill, one height so the row reads as a pair. */
 const PILL_ROW_H = 38;
@@ -2924,11 +2772,6 @@ const styles = StyleSheet.create({
   // Your car's Tasks, Add and Options, sharing the width — under the photos,
   // over the owners.
   ownerRow: { flexDirection: 'row', gap: 8, paddingBottom: 14 },
-  tasksBtn: {
-    flex: 1, height: SIZE.md, borderRadius: RADIUS.soft,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-  },
-  tasksBtnText: { fontSize: 14, fontFamily: FONT_INTER.bold, color: COLOR_BLACK },
   // On the banner: small, see-through black, a little below the middle.
   infoSection: { paddingHorizontal: PAGE_EDGE, paddingTop: 12, paddingBottom: 8 },
   // A bannered car's photos, at the top of Info.
@@ -2974,7 +2817,8 @@ const styles = StyleSheet.create({
   // Under the spec line, the type's colour then the category.
   carBadges:      { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   carBadgeText:   { fontSize: 11, fontFamily: FONT_INTER.bold, textTransform: 'capitalize' },
-  descWrap:       { marginTop: 12 },
+  kindRow:        { marginTop: 14 },
+  descWrap:       { marginTop: 10 },
   carDescription: { fontSize: 14, lineHeight: 20 },
   // Inline after the text: the description's size, a step bolder, underlined.
   moreLink:       { fontFamily: FONT_INTER.semibold, textDecorationLine: 'underline' },
@@ -3088,7 +2932,6 @@ const styles = StyleSheet.create({
     width: 32, height: 32, borderRadius: 16,
     alignItems: 'center', justifyContent: 'center',
   },
-  discoverTilesRow: { gap: 8, marginTop: 8 },
   paneAlbumGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 12 },
   paneAlbumCell:   { width: '47%' },
 

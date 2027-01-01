@@ -9,7 +9,7 @@ import {
   type TextStyle,
   type StyleProp,
 } from 'react-native';
-import { FONT_INTER } from './fonts';
+import { FONT_INTER, FONT_HEADING } from './fonts';
 
 /**
  * Text and TextInput, set in the app's face — Inter — without every style
@@ -52,6 +52,10 @@ const weightOf = (w: TextStyle['fontWeight']): number => {
   const n = Number(w);
   return Number.isFinite(n) ? n : 400;
 };
+
+/** gandini's headingFamily: Barlow, for gandini's own components only — see gandini's HEADING_FONT. */
+export const headingFor = (weight: number): string =>
+  (weight >= 600 ? FONT_HEADING.semibold : FONT_HEADING.medium);
 
 const familyFor = (weight: number): string => {
   if (weight <= 300) return FONT_INTER.light;

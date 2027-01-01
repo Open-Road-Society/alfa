@@ -1,5 +1,5 @@
 import { useHeaderScroll } from '../../hooks/useHeaderScroll';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { withAlpha } from '../../theme/colors';
 import { COLOR_WHITE } from '../../constants/config';
 import { Tabs, useLayout, usePalette } from 'gandini';
@@ -15,6 +15,8 @@ import MakeBookmarkButton from '../../components/cars/MakeBookmarkButton';
 import AppHeader, { useHeaderPad } from '../../components/ui/AppHeader';
 import GarageMatchBadge from '../../components/cars/GarageMatchBadge';
 import { useGarageMatch } from '../../hooks/useGarageMatch';
+import CarListings from '../../components/marketplace/CarListings';
+import { useIsPro } from '../../hooks/useBrandColor';
 import CarGroupsRow from '../../components/cars/CarGroupsRow';
 import { useGetCarsQuery, useGetCarModelsQuery, useGetCarBannerQuery } from '../../api/apiService';
 import { useColors } from '../../hooks/useColors';
@@ -117,6 +119,10 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
   const { height: screenHeight } = useLayout();
   const modelTileW = useCardWidth(0.46);
   const [filter, setFilter] = useState<Filter | null>(null);
+  /** Pro members switch the page between the make's cars and its marketplace listings. */
+  const isPro = useIsPro();
+  const [picked, setSection] = useState<'cars' | 'listings'>('cars');
+  const section = isPro ? picked : 'cars';
   const scrollRef = useRef<ScrollView>(null);
   /**
    * Where the sub tabs sit in the page: their block's top, plus the row's
@@ -126,6 +132,13 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
   const tabsInBlock = useRef(0);
   const [tabsY, setTabsY] = useState(0);
   const noteTabsY = () => setTabsY(carsY.current + tabsInBlock.current);
+  // Each section has its own scroller: the new one starts where the switch is.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: Math.max(0, carsY.current - scrollClearance), animated: false }));
+  }, [section]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data: models = [] } = useGetCarModelsQuery(brand);
   // The make's total, for the bubble beside its name — and its first car,
   // whose photo is the banner.
@@ -270,7 +283,17 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
       {/* The heading and its sub tabs, measured so picking one can bring
           them to the top of the screen, the grid it narrows right under. */}
       <View onLayout={(e) => { carsY.current = e.nativeEvent.layout.y; noteTabsY(); }}>
-        <Text style={[styles.section, { color: colors.fg }]}>All {brand} cars</Text>
+        {isPro ? (
+          <View style={styles.sections}>
+            <Tabs
+              variant="filter"
+              items={[{ key: 'cars', label: 'Cars' }, { key: 'listings', label: 'Listings', red: true }]}
+              value={section}
+              onChange={(key) => { moved.current = key !== section; setSection(key as 'cars' | 'listings'); }}
+            />
+          </View>
+        ) : null}
+        <Text style={[styles.section, { color: colors.fg }]}>All {brand} {section === 'listings' ? 'listings' : 'cars'}</Text>
 
         {filters.length > 1 && (
           <View style={styles.pills} onLayout={(e) => { tabsInBlock.current = e.nativeEvent.layout.y; noteTabsY(); }}>
@@ -292,6 +315,34 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
     </>
   );
 
+  // Always room to bring the tabs to the top: a model with only a car
+  // or two would otherwise run out of page before they got there.
+  const minContentHeight = tabsY ? tabsY - scrollClearance + screenHeight : undefined;
+
+  if (section === 'listings') {
+    return (
+      <View style={[ss.fill, { paddingTop: headerPad }]}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={{ paddingBottom: 120, minHeight: minContentHeight }}
+          showsVerticalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+        >
+          {/* A plain View, which never grows — see CarMosaic. */}
+          <View>{header}</View>
+          <CarListings
+            make={brand}
+            model={filter?.model}
+            generation={filter?.generation}
+            title={filter ? `${brand} ${filter.label}` : brand}
+            gutter={PAGE_GUTTER}
+          />
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={[ss.fill, { paddingTop: headerPad }]}>
       <CarMosaic
@@ -305,9 +356,7 @@ export function BrandDetailView({ brand, onOpenModel, onBackToBrands, headerPad 
         emptyTitle={filter ? `No ${brand} ${filter.label}s yet` : `No ${brand}s yet`}
         onScroll={onScroll}
         scrollRef={scrollRef}
-        // Always room to bring the tabs to the top: a model with only a car
-        // or two would otherwise run out of page before they got there.
-        minContentHeight={tabsY ? tabsY - scrollClearance + screenHeight : undefined}
+        minContentHeight={minContentHeight}
       />
     </View>
   );
@@ -343,6 +392,7 @@ const styles = StyleSheet.create({
   // at once. Two or three cars show as MakeTile's angled, shadowed slices;
   // one fills the photo. Compact: small name, count on the photo.
   // The filter buttons at the page's gutter.
+  sections:  { paddingTop: 16, paddingHorizontal: PAGE_GUTTER },
   pills:     { paddingBottom: 12, paddingHorizontal: PAGE_GUTTER },
   // The count in its own small circle, centred on the label, set off from it.
 });

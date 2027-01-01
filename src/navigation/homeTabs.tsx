@@ -1,18 +1,10 @@
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { Home, Tag, Calendar, Users, Camera, Car, User, Eye, Flag } from 'lucide-react-native';
-import { Text } from '../theme/Text';
 import SteeringWheel from '../components/ui/SteeringWheel';
 import type { HeaderTab } from '../components/ui/AppHeader';
-import { freeProOpen, FREE_PRO_TAB } from '../components/games/openDailyGames';
 import { useIsPro } from '../hooks/useBrandColor';
 import { colors } from '../constants/colors';
-
-/** FREE PRO's icon: a Christmas tree, sized to sit where the other tabs' icons do. */
-function TreeEmoji({ size = 16 }: { size?: number }) {
-  // Bigger than the line icons' box: an emoji draws small for its size.
-  return <Text style={{ fontSize: size + 4, lineHeight: size + 6, marginVertical: -4 }} accessible={false}>🎄</Text>;
-}
 
 /**
  * The header's tab row. Marketplace isn't in it any more, but its section
@@ -45,22 +37,11 @@ export function useFeedTabs(): HeaderTab[] {
 
 /**
  * PRO's place on the home page, which lives in the bottom bar now
- * (BottomBar), not the header's row — one of the two, by account.
+ * (BottomBar), not the header's row. In the Pro red for everyone, with the
+ * wheel. Its pane is the Pro pitch (ProPane), or, for a Pro member, Home with
+ * its options row (ProHomeScreen).
  */
-export const PRO_TABS: HeaderTab[] = [
-  // In the Pro red for everyone, with the wheel. Its pane is the Pro pitch
-  // (ProPane), or, for a Pro member, Home with its options row (ProHomeScreen).
-  { key: 'pro',         label: 'PRO',         Icon: SteeringWheel, color: colors.pro },
-  // PRO for everyone, through December (freeProOpen) — shown only to members
-  // without Pro, and gone in 2027. The Daily Games live under PRO › Games.
-  { key: FREE_PRO_TAB,  label: 'Free PRO',    Icon: TreeEmoji, color: colors.pro },
-];
-
-/** The PRO tab this member sees: FREE PRO through December without Pro, else PRO. */
-export function useProTab(): HeaderTab {
-  const isPro = useIsPro();
-  return PRO_TABS[!isPro && freeProOpen() ? 1 : 0];
-}
+export const PRO_TAB: HeaderTab = { key: 'pro', label: 'PRO', Icon: SteeringWheel, color: colors.pro };
 
 /**
  * The home page's tabs, for a header away from home (a profile): the same

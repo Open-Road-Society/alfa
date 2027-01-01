@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Text } from '../../theme/Text';
-import { TextField, usePalette } from 'gandini';
+import { ExpandText, TextField, usePalette } from 'gandini';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Check, Pencil, X } from 'lucide-react-native';
 import Avatar from '../ui/Avatar';
@@ -185,7 +185,7 @@ export default function DashboardProfileCard({ user }: { user: User }) {
       ) : (
         <TouchableOpacity style={styles.bioTap} onPress={() => start('bio')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Edit bio">
           {user.bio ? (
-            <Text style={[styles.bio, { color: colors.muted }]} numberOfLines={3}>{user.bio}</Text>
+            <View style={styles.bioText}><ExpandText role="small" tone="muted" lines={3} text={user.bio} onPress={() => start('bio')} /></View>
           ) : (
             <Text style={[styles.bio, { color: colors.primaryAlt }]}>+ Add a bio</Text>
           )}
@@ -216,6 +216,7 @@ const styles = StyleSheet.create({
   usernameInput: { flex: 1 },
   error:         { fontSize: 12, marginTop: 4 },
   bioTap:        { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  bioText:       { flex: 1 },
   bio:           { flex: 1, fontSize: 13, lineHeight: 18 },
   // The pencil, in a see-through circle (editDisc).
   editBtn:       { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

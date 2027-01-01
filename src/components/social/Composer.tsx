@@ -181,7 +181,7 @@ function AttachButton({ photos, tint, onPress, size = 22, style }: {
 }
 
 /** The "take or choose" question the attach button asks. */
-function PhotoSourceSheet({ visible, onClose, onPick }: {
+export function PhotoSourceSheet({ visible, onClose, onPick }: {
   visible: boolean;
   onClose: () => void;
   onPick: (from: PhotoSource) => void;

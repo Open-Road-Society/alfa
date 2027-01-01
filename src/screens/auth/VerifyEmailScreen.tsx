@@ -254,5 +254,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 14,
   },
-  helpLink: { color: '#FFFFFF', textDecorationLine: 'underline' },
+  helpLink: { color: COLOR_WHITE, textDecorationLine: 'underline' },
 });

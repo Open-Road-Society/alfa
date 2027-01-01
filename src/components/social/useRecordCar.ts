@@ -5,8 +5,8 @@ import { carHeroUrl } from '../../utils/image';
 import type { Post } from '../../types/api';
 
 /**
- * A car record (maintenance, restoration…) about a tagged car: the line that
- * says so — "added a maintenance record for their 2017 Subaru Forester" —
+ * A car record (service, restoration…) about a tagged car: the line that
+ * says so — "added a service record for their 2017 Subaru Forester" —
  * and the car's photo, which the cards tuck behind the author's. `carId` is
  * the tag the card's tagged row should leave out, since the header names it.
  *
@@ -37,7 +37,7 @@ export function useRecordCar(post: Pick<Post, 'internal_id' | 'type' | 'category
 
 /** The sentence's pieces, for a card that styles them: the kind of record, "their " or not, and the car. */
 
-/** "added a maintenance record for their 2017 Subaru Forester" — "their" only when it's the author's own car. */
+/** "added a service record for their 2017 Subaru Forester" — "their" only when it's the author's own car. */
 export function recordSentence(category: string | null | undefined, car: Parameters<typeof recordParts>[1], authorId?: string | null): string {
   const { kind, whose, name } = recordParts(category, car, authorId);
   return `added a ${kind} for ${whose}${name}`;

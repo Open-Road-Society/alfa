@@ -46,7 +46,7 @@ import { postThumb } from '../../utils/postMedia';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import type { AppStackParamList } from '../../navigation/types';
 import { stripHtml } from '../../utils/text';
-import { RouteTrace, TextField, usePalette } from 'gandini';
+import { Grain, RouteTrace, TextField, usePalette } from 'gandini';
 import { formatDistance, curvinessLabel } from '../../utils/routeGeometry';
 import { ss } from '../../styles/shared';
 import { calendarDate } from '../../utils/calendarDate';
@@ -349,6 +349,7 @@ export default function GroupSectionScreen() {
       {/* Wash + fade to the card colour the tab bar sits on, so the image
           resolves into the chrome instead of stopping at a hard edge. */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.card, 0.22) }]} pointerEvents="none" />
+      <Grain />
       {/* Darkens under the status bar so the clock and indicators stay legible
           over a bright cover. */}
       <LinearGradient

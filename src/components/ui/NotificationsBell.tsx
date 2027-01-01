@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HEADER_TABLET, headerIcon } from './headerMetrics';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../../theme/Text';
-import { Bell, Mail, ChevronRight } from 'lucide-react-native';
+import { Mail, ChevronRight } from 'lucide-react-native';
 import NotificationsList from '../notifications/NotificationsList';
 import { PostDetailPane } from '../../screens/feed/PostDetailScreen';
 import SummaryModal, { measureOrigin, useSummaryPanel, type SummaryOrigin } from './SummaryModal';
 import { useGetBadgesQuery } from '../../api/apiService';
 import { useAppSelector } from '../../store/store';
-import { CONFIG, PILL_RADIUS, COLOR_BLACK, COLOR_WHITE } from '../../constants/config';
-import { usePalette } from 'gandini';
+import { CONFIG } from '../../constants/config';
+import { HeaderGlyph, usePalette } from 'gandini';
 import { withAlpha } from '../../theme/colors';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useBrandColor, contrastText } from '../../hooks/useBrandColor';
@@ -125,15 +125,8 @@ export default function NotificationsBell() {
         accessibilityRole="button"
         accessibilityLabel={`Notifications, ${count} unread`}
       >
-        {/* Flat, in the theme's ink — white on dark, near-black on light. */}
-        <Bell size={headerIcon(24)} color={p.ink} strokeWidth={2.2} />
-        {count > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>
-              {count > BADGE_MAX ? `${BADGE_MAX}+` : count}
-            </Text>
-          </View>
-        )}
+        {/* gandini's, as murray's header: a fine line, the count on its shoulder in Pro red. */}
+        <HeaderGlyph name="bell" count={count} scale={headerIcon(1)} />
       </TouchableOpacity>
 
       {up && (
@@ -226,28 +219,6 @@ const styles = StyleSheet.create({
     zIndex: 5,
     elevation: 9,
   },
-  // Bigger than the plain dot it replaces, because it now has to carry a
-  // number.
-  /**
-   * Tucked against the glyph rather than hung off the button's corner.
-   *
-   * The button is a 44pt touch target around a 22pt bell, so a badge pinned to
-   * the button's edge floated in the padding with a visible gap — it read as
-   * belonging to the row, not to the bell. These offsets bring it to the
-   * glyph's own top-right, and it shrinks to suit sitting that close.
-   */
-  badge: {
-    position: 'absolute', top: 2, right: 2,
-    minWidth: 19, height: 19, borderRadius: PILL_RADIUS,
-    paddingHorizontal: 4,
-    alignItems: 'center', justifyContent: 'center',
-    // White with black figures, flat — no shadow under it. Last child of the
-    // button, so it draws over the bell without an elevation of its own.
-    backgroundColor: COLOR_WHITE,
-    zIndex: 10,
-  },
-  badgeText: { fontSize: 10.5, fontFamily: FONT_INTER.extrabold, color: COLOR_BLACK },
-
   messagesRow: {
     flexDirection: 'row', alignItems: 'center', gap: 11,
     // The panel's top room above it, as the tabs have when they lead.

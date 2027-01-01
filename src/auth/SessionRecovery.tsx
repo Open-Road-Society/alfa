@@ -1,3 +1,4 @@
+import { COLOR_WHITE } from 'gandini';
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { Text } from '../theme/Text';
@@ -51,7 +52,7 @@ export default function SessionRecovery({
           activeOpacity={0.85}
         >
           {retrying
-            ? <ActivityIndicator color="#FFFFFF" size="small" />
+            ? <ActivityIndicator color={COLOR_WHITE} size="small" />
             : <Text style={styles.primaryLabel}>Try again</Text>}
         </TouchableOpacity>
 
@@ -74,7 +75,7 @@ const styles = StyleSheet.create({
     minWidth: 200, minHeight: 48, alignItems: 'center', justifyContent: 'center',
   },
   btnBusy:  { opacity: 0.7 },
-  primaryLabel: { color: '#FFFFFF', fontSize: 15, fontFamily: FONT_INTER.bold },
+  primaryLabel: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold },
   secondaryBtn: { marginTop: 16, paddingVertical: 10, paddingHorizontal: 16 },
   secondaryLabel: { fontSize: 14, fontFamily: FONT_INTER.semibold },
 });

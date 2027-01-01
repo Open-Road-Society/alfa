@@ -1,3 +1,4 @@
+import { COLOR_WHITE } from 'gandini';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Modal, FlatList, TouchableOpacity, StyleSheet, useWindowDimensions, type NativeSyntheticEvent, type NativeScrollEvent,
@@ -163,7 +164,7 @@ export default function Lightbox({ images, index, onClose }: {
         <View style={[styles.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
           <Text style={styles.count}>{images.length > 1 ? `${page + 1} / ${images.length}` : ''}</Text>
           <TouchableOpacity style={styles.close} onPress={onClose} hitSlop={10} accessibilityLabel="Close">
-            <X size={22} color="#FFFFFF" />
+            <X size={22} color={COLOR_WHITE} />
           </TouchableOpacity>
         </View>
       </GestureHandlerRootView>
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16,
   },
-  count: { color: '#FFFFFF', fontSize: 14, fontFamily: FONT_INTER.bold, fontVariant: ['tabular-nums'] },
+  count: { color: COLOR_WHITE, fontSize: 14, fontFamily: FONT_INTER.bold, fontVariant: ['tabular-nums'] },
   close: {
     width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center', justifyContent: 'center',

@@ -64,11 +64,9 @@ function useFullPost(post: Post | null): Post | null {
  * it, and its comments under it — the composer pinned to the foot where the
  * host can pin it (a summary panel), at the thread's end where it can't.
  */
-export function PostSummaryContent({ post, visible, pinComposer = true, fullText = false }: {
+export function PostSummaryContent({ post, visible, pinComposer = true }: {
   post: Post;
   visible: boolean;
-  /** The post's words in full, not clamped behind "more". */
-  fullText?: boolean;
   /**
    * Pin the composer to the panel's foot. Off in a sheet: a sheet opened over
    * a panel still sits in that panel's context, and the composer would be
@@ -78,7 +76,7 @@ export function PostSummaryContent({ post, visible, pinComposer = true, fullText
 }) {
   return (
     <View style={styles.body}>
-      <FeedItemCard post={post} isLiked={(post as any).isLiked} visible={visible} bare fullText={fullText} />
+      <FeedItemCard post={post} isLiked={(post as any).isLiked} visible={visible} bare fullText />
       <CommentsHeading count={(post as any).comment_count ?? 0} style={styles.heading} />
       <InlineComments
         documentId={post.internal_id}
@@ -116,7 +114,7 @@ export function PostSheet({ post, onClose }: { post: Post | null; onClose: () =>
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.sheetScroll, { paddingBottom: insets.bottom + 24 }]}
       >
-        {full ? <PostSummaryContent post={full} visible={!!post} pinComposer={false} fullText /> : null}
+        {full ? <PostSummaryContent post={full} visible={!!post} pinComposer={false} /> : null}
       </ScrollView>
     </SharedModal>
   );

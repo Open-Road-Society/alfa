@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
-import { usePalette } from 'gandini';
+import { COLOR_WHITE, usePalette } from 'gandini';
 import { withAlpha } from '../../theme/colors';
 import Svg, { Circle, ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { Text } from '../../theme/Text';
@@ -157,7 +157,7 @@ export default function Bullseye({ guess, price, sold = true, bleed = 0 }: {
           <SvgText
             x={c}
             y={STRIP_H + PRICE_GAP + PRICE_PILL_H / 2 + 4}
-            fill="#FFFFFF"
+            fill={COLOR_WHITE}
             fontSize={11.5}
             fontWeight="700"
             textAnchor="middle"

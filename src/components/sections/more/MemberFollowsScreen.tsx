@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
-import { FlatList, RefreshControl, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
+import RefreshControl from '../../ui/RefreshControl';
 import {
   useGetUserFollowingQuery, useGetUserFollowersQuery, useGetFollowStatusesQuery,
 } from '../../../api/apiService';
 import { useAppSelector } from '../../../store/store';
 import { useSummary } from '../../../providers/SummaryProvider';
-import { useColors } from '../../../hooks/useColors';
 import MemberRow from '../../members/MemberRow';
 import { userPreview } from '../../members/UserSummaryModal';
 import EmptyState from '../../ui/EmptyState';
@@ -29,7 +29,6 @@ const LIMIT = 100;
 function MemberFollowsScreen({ which, headerPad, onScroll, bottomPad }: SectionScreenProps & {
   which: 'following' | 'followers';
 }) {
-  const colors = useColors();
   const { openUser } = useSummary();
   const { userInfo } = useAppSelector((s) => s.auth);
   const args = { userId: userInfo?.user_id ?? '', limit: LIMIT };
@@ -70,7 +69,6 @@ function MemberFollowsScreen({ which, headerPad, onScroll, bottomPad }: SectionS
         <RefreshControl
           refreshing={false}
           onRefresh={() => { if (userInfo?.user_id) refetch(); }}
-          tintColor={colors.primaryAlt}
         />
       }
     />

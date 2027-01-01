@@ -797,7 +797,7 @@ export default function PhotographyScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Zoom in"
               >
-                <Plus size={18} color="#FFFFFF" strokeWidth={2.6} />
+                <Plus size={18} color={COLOR_WHITE} strokeWidth={2.6} />
               </TouchableOpacity>
               <View style={styles.zoomRule} />
               <TouchableOpacity
@@ -807,7 +807,7 @@ export default function PhotographyScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Zoom out"
               >
-                <Minus size={18} color="#FFFFFF" strokeWidth={2.6} />
+                <Minus size={18} color={COLOR_WHITE} strokeWidth={2.6} />
               </TouchableOpacity>
             </View>
           ) : null}

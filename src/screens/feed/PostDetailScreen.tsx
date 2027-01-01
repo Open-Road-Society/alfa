@@ -9,7 +9,7 @@ import { useGetPostQuery, useCreateCommentMutation } from '../../api/apiService'
 import { useCommentThread, type CommentRowItem } from '../../hooks/useCommentThread';
 import { useAppSelector } from '../../store/store';
 import CommentRow from '../../components/social/CommentRow';
-import Composer, { type ComposerHandle } from '../../components/social/Composer';
+import CommentBar from '../../components/social/CommentBar';
 import { useComposerPhotos } from '../../hooks/useComposerPhotos';
 import PostEditSheet from '../../components/social/PostEditSheet';
 import Spinner from '../../components/ui/Spinner';
@@ -111,7 +111,8 @@ export function PostDetailPane({ postId, edit = false, onDismissed: dismissed }:
   const [replyingTo, setReplyingTo] = useState<{ commentId: string; username: string } | null>(null);
   const photos = useComposerPhotos();
   // Tapping Reply on a comment opens the composer straight away.
-  const composerRef = useRef<ComposerHandle>(null);
+  /** Bumped by a Reply tap, to put the cursor in the comment box. */
+  const [focusKey, setFocusKey] = useState(0);
   // Whose summary is open, and the row it grew out of.
   const [userSummary, setUserSummary] = useState<{ userId: string; origin: SummaryOrigin | null } | null>(null);
   /**
@@ -272,7 +273,7 @@ export function PostDetailPane({ postId, edit = false, onDismissed: dismissed }:
               onReply={(commentId, username) => {
                 setReplyingTo({ commentId, username });
                 setCommentText(`@${username} `);
-                composerRef.current?.open();
+                setFocusKey((n) => n + 1);
               }}
             />
           )}
@@ -288,36 +289,18 @@ export function PostDetailPane({ postId, edit = false, onDismissed: dismissed }:
         {/* No fill and no rule of its own: it's the same surface as the
             comments it sits under, and the field's own border is what marks
             where you type. The pane clears the home indicator beneath it. */}
-        <Composer
-          ref={composerRef}
-          value={commentText}
-          onChangeText={setCommentText}
-          placeholder={replyingTo ? `Reply to @${replyingTo.username}...` : 'Write a comment...'}
-          photos={photos}
-          onSend={handleSubmitComment}
-          sending={submitting}
-          sendLabel="Post"
-          tone={{ surface: surfaceBg, field: surfaceBg, border: colors.border, text: colors.fg }}
-          barStyle={{ paddingHorizontal: 4, paddingTop: 4 }}
-          bottomInset={0}
-          // No photo of your own — it's plainly you writing; the photo button leads.
-          attachStart
-          banner={replyingTo ? (
-            <View style={[styles.replyBanner, { backgroundColor: surfaceBg, borderBottomColor: colors.border }]}>
-              <Text style={[styles.replyBannerText, { color: colors.grey }]}>
-                Replying to <Text style={{ fontWeight: '700', color: colors.fg }}>@{replyingTo.username}</Text>
-              </Text>
-              <TouchableOpacity
-                onPress={() => { setReplyingTo(null); setCommentText(''); }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Stop replying"
-              >
-                <X size={16} color={colors.grey} />
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        />
+        <View style={styles.composer}>
+          <CommentBar
+            value={commentText}
+            onChange={setCommentText}
+            placeholder={replyingTo ? `Reply to @${replyingTo.username}...` : 'Write a comment...'}
+            photos={photos}
+            onSend={handleSubmitComment}
+            sending={submitting}
+            focusKey={focusKey}
+            replyTo={replyingTo ? { username: replyingTo.username, onCancel: () => { setReplyingTo(null); setCommentText(''); } } : null}
+          />
+        </View>
 
         <PostEditSheet
           post={post}
@@ -379,6 +362,7 @@ const styles = StyleSheet.create({
   // (CommentRow's 12 margin + 6 padding).
   commentsTitle:   { fontSize: 17, fontFamily: FONT_INTER.bold, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 14 },
   noComments:      { textAlign: 'center', padding: 24, fontSize: 14, fontStyle: 'italic' },
+  composer:        { paddingHorizontal: 4, paddingVertical: 10 },
   replyBanner:     {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 14, paddingVertical: 7, borderBottomWidth: 1,

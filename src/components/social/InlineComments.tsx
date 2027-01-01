@@ -237,7 +237,7 @@ export default function InlineComments({
           },
         },
   };
-  const composerEl = <View style={styles.composer}><CommentComposer {...composerProps} /></View>;
+  const composerEl = <View style={styles.composer}><PinnedCommentComposer {...composerProps} /></View>;
 
   const pinned = pinComposer && !!panel;
 
@@ -301,6 +301,30 @@ export default function InlineComments({
       />
     </View>
   );
+}
+
+/**
+ * The composer for a panel's pinned foot, holding the words being typed itself.
+ *
+ * A pinned composer is handed up to the panel (setFooter) from a layout effect,
+ * so its props arrive one render late. With the text among them, the field drew
+ * once per letter with the text from before that letter, and React Native wrote
+ * that back into the native field, then the new text after it. On Android that
+ * dropped the keyboard's hold on the word in progress — corrections were added
+ * after the word instead of replacing it ("hayeshated") — and put the cursor
+ * back a letter mid-sentence, so words came out backwards. Kept here, the text
+ * is already right on the first render; the thread's copy is still what sends.
+ */
+function PinnedCommentComposer(props: CommentComposerProps) {
+  const { value, onChange } = props;
+  const [text, setText] = useState(value);
+  // The thread changed the words itself (cleared after a send): take those.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    setText(value);
+  }
+  return <CommentComposer {...props} value={text} onChange={(next) => { setText(next); onChange(next); }} />;
 }
 
 /**

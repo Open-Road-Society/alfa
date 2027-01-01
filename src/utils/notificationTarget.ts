@@ -83,8 +83,8 @@ export function notificationTarget(n: NotificationRef): NavTarget | null {
   /**
    * A new marketplace find (horacio's helpers/findAlertNotify): PRO › Finds,
    * and the find in a panel over it (FeedScreen, FindDetailModal).
-   * `pro_finds_new` is what the push was called before. FREE PRO for a member
-   * without Pro while that's open (FeedScreen does the swap).
+   * `pro_finds_new` is what the push was called before. A member
+   * without Pro gets Marketplace Finds instead (FeedScreen does the swap).
    *
    * The once-a-day digest of them: PRO › Finds with the "New finds" modal over
    * it, a row per find (FindDigestModal). The id is the digest's bell row; an

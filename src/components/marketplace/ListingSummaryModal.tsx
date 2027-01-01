@@ -19,7 +19,7 @@ import { userPreview } from '../members/UserSummaryModal';
 import Spinner from '../ui/Spinner';
 import LikeButton from '../social/LikeButton';
 import CommentRow from '../social/CommentRow';
-import Composer from '../social/Composer';
+import CommentBar from '../social/CommentBar';
 import { useComposerPhotos } from '../../hooks/useComposerPhotos';
 import UserByline from '../members/UserByline';
 import { useStartListingThread } from '../../screens/marketplace/useStartListingThread';
@@ -147,6 +147,7 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
     { label: 'Year', value: listing.year },
     { label: 'Make', value: listing.make },
     { label: 'Model', value: listing.model },
+    { label: 'Generation', value: listing.generation },
     { label: 'Trim', value: listing.trim },
     { label: 'Color', value: listing.color },
     {
@@ -428,19 +429,17 @@ export default function ListingSummaryModal({ listingId, origin, onClose }: {
             )}
 
             {/* The panel lifts itself clear of the keyboard, so the bar rides
-                up with it. Pulled out to the panel's own gutter, since the bar
-                carries a gutter of its own. */}
-            <Composer
-              value={commentText}
-              onChangeText={setCommentText}
-              placeholder="Ask a question…"
-              photos={attachments}
-              onSend={submitComment}
-              sending={posting}
-              sendLabel="Post"
-              tone={{ surface: p.sunk, field: p.sunk, border: colors.border, text: colors.fg }}
-              barStyle={styles.composer}
-            />
+                up with it. */}
+            <View style={styles.composer}>
+              <CommentBar
+                value={commentText}
+                onChange={setCommentText}
+                placeholder="Ask a question…"
+                photos={attachments}
+                onSend={submitComment}
+                sending={posting}
+              />
+            </View>
           </View>
         </View>
       )}
@@ -669,5 +668,5 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
   sheetFoot: { paddingHorizontal: 18, paddingTop: 10 },
 
-  composer:   { marginHorizontal: -12, marginTop: 4 },
+  composer:   { marginTop: 8 },
 });

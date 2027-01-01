@@ -1,13 +1,8 @@
 import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react-native';
-import { Radio, Checkbox, useLayout } from 'gandini';
-import { Text } from '../../theme/Text';
-import { useColors } from '../../hooks/useColors';
-import { useBrandColor } from '../../hooks/useBrandColor';
-import { FONT_INTER } from '../../theme/fonts';
+import { ScrollView, View, StyleSheet } from 'react-native';
+import { Button, Checkbox, FeedFilterRow, Radio, Text, useLayout } from 'gandini';
 import { PAGE_EDGE } from '../ui/headerMetrics';
-import SummaryModal, { SummaryTouchable, type SummaryOrigin } from '../ui/SummaryModal';
+import SharedModal from '../ui/SharedModal';
 import { FilterDivider, FilterLabel } from '../../filters/FilterSummaryRow';
 import {
   useFeedPreferences, FEED_SORTS, FEED_CONTENT,
@@ -16,8 +11,10 @@ import type { FeedContent, FeedSort } from '../../types/api';
 
 /**
  * The home feed's settings, folded into one line above the first card —
- * "Auto ⌄" (with what's shown, when not everything is), in grey with no box around it. Tapping it opens a summary with the feed's
- * order and a checklist of the kinds of row it carries.
+ * what it's showing at the left ("Recent activity", and the kinds, when not
+ * everything is), a filter mark at the right (gandini's FeedFilterRow). Tapping
+ * it slides up a pane with the feed's order and a checklist of the kinds of
+ * row it carries.
  *
  * Like the browse screens' filters (FilterSummaryRow), the panel works on a
  * draft: nothing changes until Apply, so trying an order doesn't refetch the
@@ -26,23 +23,21 @@ import type { FeedContent, FeedSort } from '../../types/api';
  */
 export default function FeedPrefsBanner() {
   const { isPhone } = useLayout();
-  const colors = useColors();
-  const brand = useBrandColor();
   const { feedSort, feedContent, setFeedPrefs } = useFeedPreferences();
 
-  // Undefined while closed; the rect it grows from while open.
-  const [origin, setOrigin] = useState<SummaryOrigin | null | undefined>(undefined);
+  const [visible, setVisible] = useState(false);
   const [draftSort, setDraftSort] = useState<FeedSort>(feedSort);
   const [draftContent, setDraftContent] = useState<FeedContent>(feedContent);
 
-  const open = (from: SummaryOrigin | null) => {
+  const open = () => {
     // Every open starts from what's applied; closing without Apply discards.
     setDraftSort(feedSort);
     setDraftContent(feedContent);
-    setOrigin(from);
+    setVisible(true);
   };
 
   const apply = () => {
+    setVisible(false);
     const changed = FEED_CONTENT.filter(({ key }) => draftContent[key] !== feedContent[key]);
     if (draftSort === feedSort && !changed.length) return;
     setFeedPrefs({
@@ -51,7 +46,7 @@ export default function FeedPrefsBanner() {
     });
   };
 
-  const sortLabel = FEED_SORTS.find((s) => s.key === feedSort)?.label ?? 'Auto';
+  const sortLabel = FEED_SORTS.find((s) => s.key === feedSort)?.label ?? FEED_SORTS[0].label;
   const on = FEED_CONTENT.filter(({ key }) => feedContent[key]);
   // Nothing to say when it's all on — the default isn't worth a word.
   const contentLabel = on.length === FEED_CONTENT.length ? ''
@@ -61,28 +56,21 @@ export default function FeedPrefsBanner() {
 
   return (
     <>
-      <SummaryTouchable
-        // Only as wide as what it says, at the right — on a tablet, over the right-hand column.
-        style={[styles.banner, !isPhone && styles.bannerTablet]}
-        onPress={open}
-        activeOpacity={0.8}
-        accessibilityLabel={`Feed settings: ${sortLabel}${contentLabel ? `, ${contentLabel}` : ''}`}
-      >
-        <SlidersHorizontal size={14} color={colors.grey} strokeWidth={2.4} />
-        <Text style={[styles.bannerText, { color: colors.grey }]} numberOfLines={1}>
-          {sortLabel}{contentLabel ? `   ${contentLabel}` : ''}
-        </Text>
-        <ChevronDown size={16} color={colors.grey} strokeWidth={2.4} />
-      </SummaryTouchable>
+      <View style={[styles.banner, !isPhone && styles.bannerTablet]}>
+        <FeedFilterRow
+          label={sortLabel}
+          detail={contentLabel || undefined}
+          onPress={open}
+          a11yLabel={`Feed settings: ${sortLabel}${contentLabel ? `, ${contentLabel}` : ''}`}
+        />
+      </View>
 
-      <SummaryModal
-        visible={origin !== undefined}
-        onClose={() => setOrigin(undefined)}
-        origin={origin}
-        actionLabel="Apply"
-        onAction={apply}
-      >
+      <SharedModal visible={visible} onClose={() => setVisible(false)} hideHeader fitContent>
+        {/* As tall as its choices; scrolls only where the screen is shorter than they are. */}
+        <ScrollView style={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
+          {/* Its own title, so it shares the choices' deeper margin. */}
+          <View style={styles.title}><Text role="display">Feed settings</Text></View>
           {FEED_SORTS.map((opt) => (
             <View key={opt.key} style={styles.row}>
               <Radio
@@ -90,12 +78,11 @@ export default function FeedPrefsBanner() {
                 onSelect={() => setDraftSort(opt.key)}
                 label={opt.label}
                 description={opt.description}
-                accent={brand}
               />
             </View>
           ))}
 
-          <FilterDivider />
+          <View style={styles.divider}><FilterDivider /></View>
 
           <FilterLabel>Show</FilterLabel>
           {/* Two columns: short labels, so a single file of them ran long. */}
@@ -106,32 +93,30 @@ export default function FeedPrefsBanner() {
                 checked={draftContent[opt.key]}
                 onChange={(checked) => setDraftContent((d) => ({ ...d, [opt.key]: checked }))}
                 label={opt.label}
-                accent={brand}
               />
             </View>
           ))}
           </View>
-          <FilterDivider last />
+          <View style={styles.apply}><Button label="Apply" onPress={apply} /></View>
         </View>
-      </SummaryModal>
+        </ScrollView>
+      </SharedModal>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  // No box: a tight line of grey over the feed, as wide as what it says and
-  // set to the right, at the non-post cards' inset.
-  banner: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    alignSelf: 'flex-end', maxWidth: '100%',
-    marginHorizontal: PAGE_EDGE, marginTop: 6,
-    paddingHorizontal: 4, paddingVertical: 0,
-  },
-  // Shrinks (and cuts off) only if it would run past the screen.
-  bannerText: { flexShrink: 1, fontSize: 13, fontFamily: FONT_INTER.semibold },
+  // The page's one left edge, as the cards under it. Drawn up into the gap
+  // the feed leaves under the header (FEED_TOP_GAP), close under the tabs.
+  banner: { marginHorizontal: PAGE_EDGE, marginTop: -10 },
   bannerTablet: { marginHorizontal: 32 },
 
-  body: { paddingTop: 14 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  // With each row's own 12, a 24 margin either side.
+  body: { paddingHorizontal: 12, paddingTop: 14, paddingBottom: 20 },
+  title: { paddingHorizontal: 12, paddingBottom: 14 },
+  divider: { marginHorizontal: 12, marginTop: 10, marginBottom: 4 },
+  apply: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12, paddingTop: 24 },
   // 44pt targets, like the filter chips.
   row: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 12, paddingVertical: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },

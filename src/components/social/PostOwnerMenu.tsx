@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { TouchableOpacity, Alert } from 'react-native';
-import { EllipsisVertical } from 'lucide-react-native';
+import { MenuDots } from 'gandini';
 import { useNavigation } from '@react-navigation/native';
 import { useDeletePostMutation } from '../../api/apiService';
-import { useColors } from '../../hooks/useColors';
 import PostEditSheet from './PostEditSheet';
 import type { Post } from '../../types/api';
 
@@ -24,7 +23,6 @@ interface Props {
 
 // "..." menu shown on the user's own posts — Edit / Delete via the native action sheet.
 export default function PostOwnerMenu({ postId, post, size = 18, color, onEdit, onDeleted }: Props) {
-  const colors = useColors();
   const nav = useNavigation<any>();
   const [deletePost] = useDeletePostMutation();
   const [editOpen, setEditOpen] = useState(false);
@@ -66,7 +64,7 @@ export default function PostOwnerMenu({ postId, post, size = 18, color, onEdit, 
   return (
     <>
       <TouchableOpacity onPress={openMenu} hitSlop={8}>
-        <EllipsisVertical size={size} color={color ?? colors.grey} />
+        <MenuDots size={size} color={color} />
       </TouchableOpacity>
       {post && editMounted && (
         <PostEditSheet post={post} visible={editOpen} onClose={() => setEditOpen(false)} />

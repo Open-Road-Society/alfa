@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { usePalette } from 'gandini';
 import {
-  View, StyleSheet, FlatList, RefreshControl, TouchableOpacity,
+  View, StyleSheet, FlatList, TouchableOpacity,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { ShoppingCart } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -177,7 +178,7 @@ export default function ShopScreen() {
           keyExtractor={(p) => p.handle}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={isFetching && !switching && !isLoading} onRefresh={onRefresh} tintColor={colors.primaryAlt} />}
+          refreshControl={<RefreshControl refreshing={isFetching && !switching && !isLoading} onRefresh={onRefresh} />}
           ListHeaderComponent={
             <View>
               <View style={styles.intro}>

@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, StyleSheet, FlatList, ScrollView, TouchableOpacity, RefreshControl,
+  View, StyleSheet, FlatList, ScrollView, TouchableOpacity,
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus } from 'lucide-react-native';
@@ -19,7 +20,6 @@ import { useScrollTopOnBack } from '../../hooks/useScrollTopOnBack';
 import SharedButton from '../../components/ui/SharedButton';
 import NewGroupSheet from '../../components/groups/NewGroupSheet';
 import { useHeaderScroll } from '../../hooks/useHeaderScroll';
-import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 import type { AppStackParamList } from '../../navigation/types';
 import type { Group } from '../../types/api';
@@ -146,7 +146,6 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
   const scrollRef = givenRef ?? ownRef;
   useScrollTopOnBack(scrollRef);
   const navigation = useNavigation<NavProp>();
-  const colors = useColors();
   const tabBarHeight = useBottomTabBarHeight();
   const { userInfo } = useAppSelector((s) => s.auth);
   const [search, setSearch] = useState('');
@@ -291,7 +290,7 @@ export function GroupsView({ headerPad, onScroll, scrollRef: givenRef }: {
           contentContainerStyle={[styles.list, { paddingTop: headerPad + MAIN_SCREEN_TOP_GAP, paddingBottom: tabBarHeight + 32 }]}
           onScroll={onScroll}
           scrollEventThrottle={16}
-          refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} tintColor={colors.primaryAlt} />}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={handleRefresh} />}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.3}
           showsVerticalScrollIndicator={false}

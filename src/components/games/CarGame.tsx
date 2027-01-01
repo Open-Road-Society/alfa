@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, Alert, RefreshControl, Linking, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Alert, Linking, TouchableOpacity } from 'react-native';
+import RefreshControl from '../ui/RefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useNavigation } from '@react-navigation/native';
@@ -446,7 +447,7 @@ export function GuessGame({
         scrollIndicatorInsets={{ top: topPad }}
         // Clear of the pinned button too, not just the keyboard.
         bottomOffset={KEYBOARD_GAP + footerH}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={p.ink} progressViewOffset={topPad} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={topPad} />}
       >
         {/* Right on top of the photo: the content's gap taken back. */}
         {above ? <View style={{ marginBottom: -16 }}>{above}</View> : null}

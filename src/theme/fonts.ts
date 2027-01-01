@@ -1,5 +1,6 @@
 /**
- * The face every ORS app is set in, by family name: Inter, for everything.
+ * The face every ORS app is set in, by family name: Inter, for everything but
+ * gandini's headings, tabs and fields (FONT_HEADING, below).
  *
  * Names only. The font files are the app's to load (alfa: constants/fonts'
  * FONT_FILES, via useFonts in App.tsx), because these components have no dependencies
@@ -18,4 +19,13 @@ export const FONT_INTER = {
   bold: 'Inter_700Bold',
   extrabold: 'Inter_800ExtraBold',
   black: 'Inter_900Black',
+} as const;
+
+/**
+ * gandini's HEADING_FONT, a family per weight — handed to gandini for its own
+ * headings, tabs and fields. The app's own text stays in Inter.
+ */
+export const FONT_HEADING = {
+  medium: 'Barlow_500Medium',
+  semibold: 'Barlow_600SemiBold',
 } as const;

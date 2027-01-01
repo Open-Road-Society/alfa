@@ -45,7 +45,7 @@ import { isPlottedRoute, type RouteCondition } from '../../types/api';
 import { colors as palette } from '../../constants/colors';
 import type { AppStackParamList } from '../../navigation/types';
 import { COMMON_RADIUS, PILL_RADIUS } from '../../constants/config';
-import { TextField, Switch } from 'gandini';
+import { COLOR_WHITE, TextField, Switch } from 'gandini';
 import { FONT_INTER } from '../../constants/fonts'
 
 type NavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -620,7 +620,7 @@ export default function RouteSaveScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Remove photo"
                 >
-                  <X size={14} color="#FFFFFF" strokeWidth={2.6} />
+                  <X size={14} color={COLOR_WHITE} strokeWidth={2.6} />
                 </TouchableOpacity>
               </View>
             ) : (

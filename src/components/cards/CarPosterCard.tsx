@@ -17,7 +17,7 @@ import CarDeleteOptionsModal from '../cars/CarDeleteOptionsModal';
 import UserByline from '../members/UserByline';
 import { useSummary } from '../../providers/SummaryProvider';
 import { carPreview } from '../../utils/carPreview';
-import TaskProgressPie from '../cars/TaskProgressPie';
+import { Pie } from 'gandini';
 import CarActivitySummaryModal, { type CarActivityTab } from '../cars/CarActivitySummaryModal';
 
 /** On the home feed, a car's card keeps to how it's been received: who follows it, what's been said, who likes it. */
@@ -379,7 +379,7 @@ export default function CarPosterCard({
                     <View style={[styles.circleBtn, styles.circleBtnPlain, styles.tasksBtn]}>
                       {/* A ticked box, so the pie reads as the to-do list. */}
                       <SquareCheck size={16} color={COLOR_WHITE} strokeWidth={2.2} />
-                      <TaskProgressPie completed={taskDone} total={taskTotal} size={18} color={COLOR_WHITE} />
+                      <Pie completed={taskDone} total={taskTotal} size={18} color={COLOR_WHITE} />
                       {taskCount > 0 && <Text style={styles.tasksBtnText}>{taskCount}</Text>}
                     </View>
                   </TouchableOpacity>

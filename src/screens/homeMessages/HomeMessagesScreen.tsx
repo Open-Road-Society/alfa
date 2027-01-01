@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePalette } from 'gandini';
-import { View, StyleSheet, FlatList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, StyleSheet, FlatList, Pressable, ActivityIndicator } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { useIsFocused, useRoute, type RouteProp } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Polygon } from 'react-native-svg';
@@ -75,7 +76,7 @@ export default function HomeMessagesScreen() {
                 onAction={isError ? refetch : undefined}
               />
         }
-        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} tintColor={p.ink} progressViewOffset={headerPad} />}
+        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} progressViewOffset={headerPad} />}
       />
       <HomeMessageViewer message={watching} onClose={() => setWatching(null)} />
     </View>

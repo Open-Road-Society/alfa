@@ -7,7 +7,7 @@ import { FONT_INTER } from '../../constants/fonts';
 import type { recordParts } from './useRecordCar';
 
 /**
- * "added a **maintenance record** for their **2017 Subaru Forester**" — the
+ * "added a **service record** for their **2017 Subaru Forester**" — the
  * kind of record in bold, the car in bold link blue, and a tap on the car
  * opens it.
  */

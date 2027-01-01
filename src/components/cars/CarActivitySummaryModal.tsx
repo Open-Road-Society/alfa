@@ -153,7 +153,7 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
         // ground of its own; the box follows the last comment, as on a post's panel.
         // The post panel's thread (PostReactionsSummaryModal): the box for
         // writing pinned to the panel's foot on its own surface.
-        return <InlineComments documentId={carId} entryType="garagecar" variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={pal.raised} />;
+        return <InlineComments documentId={carId} entryType="garagecar" variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={pal.postCard} />;
       case 'likes': {
         const ids = likerIds;
         if (likes.isLoading && !ids.length) return loading;
@@ -183,7 +183,7 @@ export default function CarActivitySummaryModal({ car, tab: openOn, origin, only
           with the list under it (`inset`); three or fewer fill the width, in
           from the edges as before. */}
       <View style={[styles.tabs, tabs.length > 3 && styles.tabsBleed]}>
-        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as CarActivityTab)} fill={tabs.length <= 3} inset={tabs.length > 3 ? TABS_INSET : undefined} />
+        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as CarActivityTab)} fill={tabs.length <= 3} boxed={tabs.length <= 3} inset={tabs.length > 3 ? TABS_INSET : undefined} />
       </View>
       <View style={[styles.body, tab === 'comments' && styles.commentsBody]}>{body()}</View>
     </SummaryModal>

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../../../theme/Text';
@@ -23,19 +23,17 @@ import {
   useGetProHomeQuery, useGetGroupQuery, useGetGroupPostsFeedInfiniteQuery, useGetGroupDiscussionFeedInfiniteQuery,
 } from '../../../api/apiService';
 import { useRefreshControl } from '../../../hooks/useRefreshControl';
+import { useStages } from '../../../hooks/useStages';
 import { useColors } from '../../../hooks/useColors';
 import { stripHtml } from '../../../utils/text';
 import { shortTimeAgo } from '../../../utils/shortTimeAgo';
 import { DISCUSSION_CATEGORIES } from '../../../constants/groupCategories';
-import {
-  COMMON_RADIUS,
-  GUTTER,
-} from '../../../constants/config';
+import { COMMON_RADIUS } from '../../../constants/config';
 import { FONT_INTER } from '../../../constants/fonts';
 import type { Post, Group, GroupDiscussionPost } from '../../../types/api';
 import type { SectionScreenProps } from '../types';
 import { useCardWidth } from '../../../hooks/useCardWidth';
-import { useLayout, usePalette } from 'gandini';
+import { ExpandText, useLayout, usePalette } from 'gandini';
 import { Lanes } from '../../ui/Lanes';
 import { PAGE_EDGE } from '../../ui/headerMetrics';
 
@@ -44,6 +42,8 @@ const GROUP_PREVIEW = 5;
 /** The garage row's cards — most of the screen, the next one peeking in. */
 const CAR_FRACTION = 0.72;
 const CAR_GAP = 10;
+/** A shelf's cards drawn first — what a screen shows, and the next. */
+const FIRST_CARDS = 3;
 /** A Pro Updates card's width while it loads — about PostStrip's. */
 const POST_SKELETON_FRACTION = 0.62;
 /**
@@ -67,13 +67,9 @@ const SHELF_TOP = 30;
  *
  * Everyone else's PRO tab is the sign-up page — see FeedScreen's ProPane.
  */
-export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPad, notice, footer }: SectionScreenProps & {
+export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPad }: SectionScreenProps & {
   /** FeedScreen's, so picking the tab again brings it back to the top. */
   scrollRef?: React.RefObject<ScrollView | null>;
-  /** Over everything — FREE PRO's "open to everyone in December" banner. */
-  notice?: React.ReactNode;
-  /** Under everything — FREE PRO's "what you get" and the way in. */
-  footer?: React.ReactNode;
 }) {
   const p = usePalette();
   const navigation = useNavigation<any>();
@@ -85,8 +81,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   const tabletLane = laneW || (width - LANE_GAP) / 2;
   const carW = isPhone ? carWidth : Math.round(tabletLane * CAR_FRACTION);
   const home = useGetProHomeQuery();
-  // Pro Drivers is Pro's alone — even in December's free Pro, a member without
-  // Pro sees Home without it (and the videos row on its own, as with no group).
+  // Pro Drivers is Pro's alone.
   const isPro = useIsPro();
   const group = isPro ? (home.data?.group ?? null) : null;
   const groupId = group?.internal_id ?? '';
@@ -96,7 +91,13 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   const fetchedGroup = useGetGroupQuery(groupId, { skip: !group || hasCard }).data;
   const cardGroup = (hasCard ? group : fetchedGroup) as Group | null | undefined;
   // First load only — a refetch keeps what's on screen.
-  const homeLoading = home.isLoading;
+  /**
+   * The page a piece at a time, top down: the group's card and videos, its
+   * latest, posts, cars, members, then the shelves' cards past the screen's
+   * edge. All at once, it held the screen for half a second on Android.
+   */
+  const stage = useStages(6, !home.isLoading);
+  const homeLoading = home.isLoading || stage < 1;
 
   // The group page's own feeds, so Home and the group share a cache.
   const postsFeed = useGetGroupPostsFeedInfiniteQuery({ groupId }, { skip: !group });
@@ -127,13 +128,17 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
   }, [postsFeed.data, discussionFeed.data]);
 
   const openGroup = () => { if (group) navigation.navigate('GroupDetail', { groupId: group.internal_id }); };
-  const openPost = (post: Post) => navigation.navigate('PostDetailModal', { postId: post.internal_id });
+  const openPost = useCallback((post: Post) => navigation.navigate('PostDetailModal', { postId: post.internal_id }), [navigation]);
   /** Which View all pane is open: Pro Member Updates' or Pro Member Cars'. */
   const [viewAll, setViewAll] = useState<'posts' | 'cars' | null>(null);
   const lastViewAll = useRef<'posts' | 'cars'>('posts');
   if (viewAll) lastViewAll.current = viewAll;
 
-  const cars = home.data?.cars ?? [];
+  const allCars = home.data?.cars;
+  const allPosts = home.data?.posts;
+  const edge = stage >= 6 ? undefined : FIRST_CARDS;
+  const cars = useMemo(() => (allCars ?? []).slice(0, edge), [allCars, edge]);
+  const posts = useMemo(() => (allPosts ?? []).slice(0, edge), [allPosts, edge]);
   const groupLoading = postsFeed.isLoading || discussionFeed.isLoading;
 
   /** The pieces of the page, so a tablet can deal them into two columns. */
@@ -155,26 +160,25 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
 
   /* The group's latest: grey stand-ins until they're in. */
   const groupSkeletonEl = group && groupLoading ? <SkeletonList count={2} ratio={2.4} style={styles.groupSkeleton} /> : null;
-  const groupItemsEl = group ? groupItems.map(({ kind, item }) => (kind === 'post' ? (
+  const groupItemsEl = useMemo(() => (groupId ? groupItems.map(({ kind, item }) => (kind === 'post' ? (
     // The home feed's card, as the group page's Posts tab shows it.
     <View key={`p-${item.internal_id}`} style={styles.feedCard}>
       <FeedItemCard
         post={item as Post}
         isLiked={(item as Post).isLiked}
         omitGroupId={groupId}
-        background={p.card}
         onPress={() => openPost(item as Post)}
       />
     </View>
   ) : (
     <DiscussionCard key={`d-${item.internal_id}`} item={item as GroupDiscussionPost} onPress={() => setDetail(item as GroupDiscussionPost)} />
-  ))) : null;
+  ))) : null), [groupId, groupItems, openPost]);
 
   /* 3. Pro members' latest posts. Hides itself when there are none. */
-  const postsEl = (
+  const postsEl = useMemo(() => (
     <PostStrip
       titleNode={<ProSectionTitle title="Pro Member Updates" />}
-      posts={home.data?.posts ?? []}
+      posts={posts}
       // The author's photo top-left on each card (a text post or a poll:
       // under its words), as on the video cards above; no name or time.
       avatarOnImage="right"
@@ -184,10 +188,10 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
       onViewAll={() => setViewAll('posts')}
       alwaysViewAll
     />
-  );
+  ), [posts, openPost]);
 
   /* 4. Pro members' latest garage cars. */
-  const carsEl = cars.length ? (
+  const carsEl = useMemo(() => (cars.length ? (
     <View style={styles.carsWrap}>
       <View style={[styles.shelfHead, styles.shelfHeading]}>
         <ProSectionTitle title="Pro Member Cars" />
@@ -227,7 +231,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
         <RowEndSpacer width={HEAD_PAD} />
       </ScrollView>
     </View>
-  ) : null;
+  ) : null), [cars, carW, p]);
 
   /* 5. Pro members: a search of them all, then the ones you don't follow yet. */
   const membersEl = <ProMembersRow members={home.data?.members ?? []} inset={HEAD_PAD} />;
@@ -242,7 +246,6 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
         scrollEventThrottle={16}
         refreshControl={refreshControl}
       >
-        {notice ? <View style={styles.notice}>{notice}</View> : null}
         {isPhone ? (
           <>
             {/* 1. Today's Daily Games. */}
@@ -252,7 +255,7 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
             {homeLoading ? <HomeSkeleton /> : null}
 
             {/* 2. The Pro-only group — only once the server has one. */}
-            {group ? (
+            {group && stage >= 1 ? (
               <View style={styles.section}>
                 {groupCardEl}
 
@@ -261,16 +264,16 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
                 <NewProVideosShelf />
 
                 {groupSkeletonEl}
-                {groupItemsEl}
+                {stage >= 2 ? groupItemsEl : null}
               </View>
             ) : null}
 
             {/* No Pro group: the videos row stands on its own here. */}
             {group ? null : <NewProVideosShelf />}
 
-            {postsEl}
-            {carsEl}
-            {membersEl}
+            {stage >= 3 ? postsEl : null}
+            {stage >= 4 ? carsEl : null}
+            {stage >= 5 ? membersEl : null}
           </>
         ) : (
           // Tablet: two columns — the games and the group's card and latest
@@ -280,11 +283,11 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
             <View>
               <DailyGamesCard statuses={[car, auction, hard]} />
               {homeLoading ? <HomeSkeleton part="group" /> : null}
-              {group ? (
+              {group && stage >= 1 ? (
                 <View style={styles.section}>
                   {groupCardEl}
                   {groupSkeletonEl}
-                  {groupItemsEl}
+                  {stage >= 2 ? groupItemsEl : null}
                 </View>
               ) : null}
             </View>
@@ -293,14 +296,13 @@ export default function ProHomeScreen({ scrollRef, headerPad, onScroll, bottomPa
             <View style={styles.shelvesLane} onLayout={(e) => setLaneW(e.nativeEvent.layout.width)}>
               {homeLoading ? <HomeSkeleton part="shelves" laneW={tabletLane} /> : null}
               <NewProVideosShelf />
-              {postsEl}
-              {carsEl}
-              {membersEl}
+              {stage >= 3 ? postsEl : null}
+              {stage >= 4 ? carsEl : null}
+              {stage >= 5 ? membersEl : null}
             </View>
           </Lanes>
         )}
 
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
 
       <GroupItemDetailModal
@@ -392,7 +394,7 @@ function DiscussionCard({ item, onPress }: { item: GroupDiscussionPost; onPress:
       activeOpacity={0.8}
     >
       <Text style={[styles.itemTitle, { color: c.fg }]} numberOfLines={2}>{item.title}</Text>
-      {item.body ? <Text style={[styles.itemBody, { color: c.muted }]} numberOfLines={2}>{stripHtml(item.body)}</Text> : null}
+      {item.body ? <View style={styles.itemBody}><ExpandText role="small" tone="muted" lines={2} text={stripHtml(item.body)} onPress={onPress} /></View> : null}
       <View style={styles.itemFoot}>
         <UserByline user={item.user} size={22} gap={7} nameStyle={styles.itemAuthorName} style={styles.itemAuthor}>
           {item.created_at ? <Text style={[styles.itemAuthorName, styles.itemWhen, { color: p.dim }]}>{shortTimeAgo(item.created_at)}</Text> : null}
@@ -404,9 +406,7 @@ function DiscussionCard({ item, onPress }: { item: GroupDiscussionPost; onPress:
 }
 
 const styles = StyleSheet.create({
-  notice: { paddingHorizontal: PAGE_EDGE, paddingTop: 10, paddingBottom: 6 },
   // ProPane's inset, so the page reads as it does on the PRO tab.
-  footer: { paddingHorizontal: GUTTER + 16, paddingTop: 36 },
   pressed: { opacity: 0.8 },
   // The headings the home sections share (CarsScreen's "All Member Cars", PostStrip's titles).
   heading: { fontSize: 17, fontFamily: FONT_INTER.bold },
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 12, gap: 5,
   },
   itemTitle: { fontSize: 15, fontFamily: FONT_INTER.bold },
-  itemBody: { width: '90%', fontSize: 12, lineHeight: 17 },
+  itemBody: { width: '90%' },
   itemFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 2 },
   itemAuthor: { flexShrink: 1 },
   itemAuthorName: { fontSize: 12, fontFamily: FONT_INTER.semibold },

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, RefreshControl, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from '../../components/ui/AppImage';
@@ -7,7 +8,7 @@ import { ArrowLeft, Plus } from 'lucide-react-native';
 import { useGetCarWithUserQuery } from '../../api/apiService';
 import CarTaskList, { taskTally, type CarTaskListHandle } from '../../components/cars/CarTaskList';
 import { CAR_LISTS, type CarListKind } from '../../components/cars/carListKinds';
-import TaskProgressPie from '../../components/cars/TaskProgressPie';
+import { Pie } from 'gandini';
 import { useAppDispatch } from '../../store/store';
 import { useColors } from '../../hooks/useColors';
 import { carHeroUrl } from '../../utils/image';
@@ -69,7 +70,7 @@ export default function CarTasksScreen({ route, navigation }: AppScreenProps<'Ca
         style={ss.fill}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.pro} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
         <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
           {/* Dedicated back control — returns to the car this list belongs to. */}
@@ -92,7 +93,7 @@ export default function CarTasksScreen({ route, navigation }: AppScreenProps<'Ca
           {/* How much is done, as a pie, rather than "x open · y completed". */}
           {total > 0 && (
             <View accessible accessibilityLabel={kind === 'part' ? `${done} of ${total} parts bought` : `${done} of ${total} tasks done`}>
-              <TaskProgressPie completed={done} total={total} size={30} color={colors.pro} solid />
+              <Pie completed={done} total={total} size={30} color={colors.pro} solid />
             </View>
           )}
           {/* A new task, on General — the form grows out of this. */}

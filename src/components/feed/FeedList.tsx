@@ -3,7 +3,8 @@ import { useScrollWindow, WindowGate, type ScrollWindow } from '../ui/ScrollWind
 import { FeedCardInsetContext } from './feedInset';
 import { useLayout } from 'gandini';
 import { likeStates } from '../../hooks/useLikeState';
-import { FlatList, RefreshControl, ActivityIndicator, View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import { FlatList, ActivityIndicator, View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import RefreshControl from '../ui/RefreshControl';
 import type { NativeScrollEvent, NativeSyntheticEvent, ViewToken } from 'react-native';
 import { GUTTER, FEED_CARD_GAP } from '../../constants/config';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -762,7 +763,7 @@ export default function FeedList({
     ) : row.kind === 'groupActivity' ? (
       <GroupRow item={row.item} onOpen={openGroupItem} inset={!lanes} />
     ) : row.kind === 'route' ? (
-      <View style={lanes ? styles.laneCard : styles.feedCardGutter}>
+      <View style={lanes ? undefined : styles.postGutter}>
         <MemoRouteCard route={row.route} />
       </View>
     ) : row.kind === 'proVideo' ? (
@@ -775,7 +776,7 @@ export default function FeedList({
         />
       </View>
     ) : row.kind === 'spot' ? (
-      <MemoPhotoSpotCard spot={row.spot} style={lanes ? styles.laneCard : styles.feedCardGutter} />
+      <MemoPhotoSpotCard spot={row.spot} style={lanes ? undefined : styles.postGutter} />
     ) : lanes ? (
       <LanePostRow
         post={row.post}
@@ -869,8 +870,6 @@ export default function FeedList({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={colors.primaryAlt}
-            colors={[colors.primaryAlt]}
             // Below the floating header, which is near-opaque: at the scroll
             // view's own top the spinner turned behind the header, unseen.
             progressViewOffset={paddingTop}
@@ -929,10 +928,8 @@ const styles = StyleSheet.create({
   // Side by side on a wide window, a gutter at each edge and between.
   lanes:         { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: FEED_LANE_INSET, gap: LANE_GAP },
   lane:          { flex: 1, minWidth: 0, gap: LANE_CARD_GAP },
-  // A route or spot in a column: its width, like the posts beside it.
+  // A PRO video in a column: its width, like the posts beside it.
   laneCard:      { marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },
-  // The non-post cards' wider inset; posts are full-bleed.
-  // Net of the route card's own 6 above and below: the same gap under it as
-  // the other cards, and a little less room above.
+  // A PRO video's: the page's edge, and the same gap under it as the other cards.
   feedCardGutter: { paddingHorizontal: PAGE_EDGE, marginTop: -4, marginBottom: FEED_CARD_GAP - 6 },
 });

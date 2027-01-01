@@ -104,14 +104,14 @@ export default function PostReactionsSummaryModal({ postId, entryType, like, tab
     >
       {/* In from the panel's edges, like the list under it. */}
       <View style={styles.tabs}>
-        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as PostReactionsTab)} fill />
+        <Tabs items={tabs} value={tab} onChange={(k) => setTab(k as PostReactionsTab)} fill boxed />
       </View>
       <View style={[styles.body, tab === 'comments' && styles.commentsBody]}>
         {tab === 'likes' ? likesBody() : (
           // No heading — the tab says "Comments" and how many — and no
           // ground of its own. The box for writing is pinned to the panel's
           // foot, so it sits at the bottom however few comments there are.
-          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={p.raised} />
+          <InlineComments documentId={postId} entryType={entryType} variant="panel" title="" backgroundColor="transparent" pinComposer pinnedBackground={p.postCard} />
         )}
       </View>
     </SummaryModal>

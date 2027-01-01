@@ -37,7 +37,7 @@ import GroupSettingsSheet from '../../components/groups/GroupSettingsSheet';
 import FollowButton from '../../components/social/FollowButton';
 import { useAppSelector } from '../../store/store';
 import UserByline from '../../components/members/UserByline';
-import { Tabs, SearchBar, TitleActions, useLayout, usePalette } from 'gandini';
+import { Grain, Tabs, SearchBar, TitleActions, useLayout, usePalette } from 'gandini';
 import GroupBuildSheets from '../../buildSheets/GroupBuildSheets';
 import AppHeader, { useHeaderPad, APP_HEADER_HEIGHT } from '../../components/ui/AppHeader';
 import { headerOffset, hideHeader, holdHeader, useHeaderScroll } from '../../hooks/useHeaderScroll';
@@ -573,6 +573,7 @@ export default function GroupDetailScreen() {
         style={[StyleSheet.absoluteFill, { backgroundColor: pal.name === 'light' ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.38)' }]}
         pointerEvents="none"
       />
+      <Grain />
       {/* Darkens the top so the floating app header reads over the image —
           lightens it, in white, on the light theme. */}
       <LinearGradient
@@ -697,9 +698,6 @@ export default function GroupDetailScreen() {
               post={d}
               isLiked={d.isLiked}
               omitGroupId={groupId}
-              // The page's ground is the feed card's own, so the card steps up
-              // to stand off it — as far as the listing cards do.
-              background={pal.card}
               onPress={() => (navigation as any).navigate('PostDetailModal', { postId: d.internal_id })}
             />
           </View>

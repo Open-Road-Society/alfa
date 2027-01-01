@@ -19,14 +19,15 @@ import {
  * A stable colour per content category, for the pills on record and post rows.
  *
  * Named entries cover the categories that actually turn up, so the common ones
- * read consistently — maintenance always green, restoration always amber. The
+ * read consistently — service always green, restoration always amber. The
  * hash fallback means a category added server-side still gets its own colour
  * rather than defaulting to grey, and gets the *same* one on every render.
  */
 const CATEGORY_COLORS: Record<string, string> = {
   mod:           COLOR_PRIMARY,
   restoration:   COLOR_TANGERINE,
-  maintenance:   COLOR_GREEN,
+  service:       COLOR_GREEN,
+  maintenance:   COLOR_GREEN, // Service's old name
   detailing:     COLOR_HUE_ORCHID,
   show:          COLOR_SOFT_GOLD,
   meets:         COLOR_HUE_SEAFOAM,

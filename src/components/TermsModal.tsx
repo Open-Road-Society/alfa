@@ -6,7 +6,7 @@ import { Text } from '../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { useColors } from '../theme/useColors';
-import { usePalette } from 'gandini';
+import { COLOR_WHITE, usePalette } from 'gandini';
 import { COMMON_RADIUS } from '../theme/radius';
 import { FONT_INTER } from '../theme/fonts'
 
@@ -146,5 +146,5 @@ const styles = StyleSheet.create({
   body:   { fontSize: 14, lineHeight: 22 },
   footer: { paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
   acceptBtn: { borderRadius: COMMON_RADIUS, paddingVertical: 14, alignItems: 'center' },
-  acceptBtnText: { color: '#FFFFFF', fontSize: 15, fontFamily: FONT_INTER.bold },
+  acceptBtnText: { color: COLOR_WHITE, fontSize: 15, fontFamily: FONT_INTER.bold },
 });

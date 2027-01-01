@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import RefreshControl from '../ui/RefreshControl';
 import CarGridItem from './CarGridItem';
 import { useLayout } from 'gandini';
 import CarSummaryModal from './CarSummaryModal';
@@ -98,7 +99,7 @@ export default function CarMosaic({ make, model, generation, header, footer, emp
         ref={scrollRef}
         contentContainerStyle={[styles.list, minContentHeight ? { minHeight: minContentHeight } : null]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={colors.primaryAlt} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
         onScroll={(e) => {
           const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
           if (layoutMeasurement.height + contentOffset.y >= contentSize.height - LOAD_MORE_PX) loadMore();

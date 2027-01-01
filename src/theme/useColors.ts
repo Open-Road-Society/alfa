@@ -1,6 +1,6 @@
 import { useOrsSelector } from '../store/createStore';
 import { useMemo } from 'react';
-import { useThemeName } from 'gandini';
+import { COLOR_WHITE, useThemeName } from 'gandini';
 import { colors, lightColors, perceivedBrightness, type ThemeColors } from './colors';
 
 /** Pro and admin members get the gold; everyone else the blue. */
@@ -32,6 +32,6 @@ export function useBrandColor(): string {
 }
 
 /** White or black, whichever reads on the brand colour. */
-export function useBrandTextColor(): '#FFFFFF' | '#000000' {
-  return perceivedBrightness(useBrandColor()) < 128 ? '#FFFFFF' : '#000000';
+export function useBrandTextColor(): string {
+  return perceivedBrightness(useBrandColor()) < 128 ? COLOR_WHITE : '#000000';
 }

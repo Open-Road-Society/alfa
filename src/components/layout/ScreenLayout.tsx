@@ -1,9 +1,9 @@
 import React from 'react';
-import { ScrollView, RefreshControl, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import RefreshControl from '../ui/RefreshControl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Spinner from '../ui/Spinner';
 import EmptyState from '../ui/EmptyState';
-import { colors } from '../../constants/colors';
 import { useColors } from '../../hooks/useColors';
 
 interface ScreenLayoutProps {
@@ -59,7 +59,6 @@ export default function ScreenLayout({
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                tintColor={colors.primaryAlt}
               />
             ) : undefined
           }

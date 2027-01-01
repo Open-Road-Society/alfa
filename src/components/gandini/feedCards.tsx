@@ -15,7 +15,7 @@ import { selectionHaptic } from '../../utils/haptics';
 import { CarFeedCard, carCardActions, ActionRail, configureGandini, carBadges, SPACE } from 'gandini';
 import type { CarFeedCardProps } from 'gandini';
 import { toPerson } from '../../utils/person';
-import { Text } from '../../theme/Text';
+import { Text, headingFor } from '../../theme/Text';
 import { Image } from '../ui/AppImage';
 import { carHeroUrl } from '../../utils/image';
 import { shortTimeAgo } from '../../utils/shortTimeAgo';
@@ -31,6 +31,7 @@ import {
   useGetLoggedInUserQuery, useToggleCarBookmarkMutation, useGetLikeUsersQuery,
 } from '../../api/apiService';
 import { useLikeState } from '../../hooks/useLikeState';
+import { useOpenMention } from '../../hooks/useOpenMention';
 import { usePeople } from '../social/LikerFaces';
 import CarActivitySummaryModal, { type CarActivityTab } from '../cars/CarActivitySummaryModal';
 import ReportButton from '../ui/ReportButton';
@@ -45,7 +46,7 @@ import PinchZoom from '../media/PinchZoom';
  */
 // useBottomInset: the phone's bar at the foot, for a pane's PaneScroll body.
 // haptic: the tick of a tab picked in gandini's Tabs — the same one alfa's own tab rows give.
-configureGandini({ Text, Image, Zoom: PinchZoom, useBottomInset: () => useSafeAreaInsets().bottom, haptic: selectionHaptic });
+configureGandini({ Text, headingFamily: headingFor, Image, Zoom: PinchZoom, useBottomInset: () => useSafeAreaInsets().bottom, haptic: selectionHaptic, useOpenMention });
 
 /** The car's activity panels a feed card opens: followers, comments, likes. */
 const FEED_ACTIVITY_TABS: CarActivityTab[] = ['followers', 'comments', 'likes'];

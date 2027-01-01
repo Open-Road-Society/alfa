@@ -229,7 +229,7 @@ function DayReactions({ player }: { player: SpotFeedToday['players'][number] }) 
         variant="panel"
         backgroundColor="transparent"
         pinComposer
-        pinnedBackground={p.raised}
+        pinnedBackground={p.postCard}
       />
       <LikersSheet entryId={id} visible={likers !== undefined} origin={likers} onClose={() => setLikers(undefined)} />
     </>

@@ -26,6 +26,8 @@ import type { CarsScreenProps } from '../../navigation/types';
 import { ss } from '../../styles/shared';
 import { FONT_INTER } from '../../constants/fonts';
 import { Tabs, StatCard, useLayout, usePalette } from 'gandini';
+import CarListings from '../../components/marketplace/CarListings';
+import { useIsPro } from '../../hooks/useBrandColor';
 import TaggedProVideosShelf from '../../components/videos/TaggedProVideosShelf';
 import { COLOR_BLACK, COLOR_GREEN, COLOR_WHITE, GUTTER, PILL_RADIUS } from '../../constants/config';
 
@@ -35,13 +37,13 @@ import { COLOR_BLACK, COLOR_GREEN, COLOR_WHITE, GUTTER, PILL_RADIUS } from '../.
  */
 export const PAGE_GUTTER = GUTTER + 8;
 
-type Tab = 'cars' | 'discussion' | 'resources' | 'groups' | 'videos';
+type Tab = 'cars' | 'discussion' | 'resources' | 'groups' | 'listings' | 'videos';
 
 /**
  * How many characters the last clamped line gives up for "… more" — the
  * link's width and a little, in the description's type.
  */
-const MORE_ROOM = 9;
+const MORE_ROOM = 14;
 /** The description's lines before "more". */
 const DESCRIPTION_LINES = 3;
 
@@ -213,6 +215,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
   }, [clamps, lines]);
 
   // Pro videos tagged with one of its cars — a tab only when there are some.
+  const isPro = useIsPro();
   const videoParams = { make: brand, model: modelHandle, ...(generationHandle ? { generation: generationHandle } : {}) };
   const { data: videosData } = useGetTaggedProVideosQuery(videoParams);
   const videoCount = videosData?.total ?? videosData?.entries?.length ?? 0;
@@ -222,6 +225,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
     { key: 'resources', label: 'Resources', count: resources?.entries?.length },
     { key: 'groups', label: 'Groups', count: groupsData?.entries?.length },
     // Pro's, in Pro red.
+    ...(isPro ? [{ key: 'listings' as Tab, label: 'Listings', red: true }] : []),
     ...(videoCount > 0 ? [{ key: 'videos' as Tab, label: 'Pro videos', count: videoCount, red: true }] : []),
   ];
 
@@ -332,7 +336,7 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
               {clamps && !expanded ? `${clamped}… ` : profile.description}
               {clamps ? (
                 <Text style={styles.more} onPress={() => setExpanded((v) => !v)} suppressHighlighting>
-                  {expanded ? ' less' : 'more'}
+                  {expanded ? ' see less' : 'see more'}
                 </Text>
               ) : null}
             </Text>
@@ -407,7 +411,9 @@ export function ModelDetailView({ params, navigation, onOpenBrand, headerPad = 0
         >
           {/* A plain View, which never grows — see CarMosaic. */}
           <View>{header}</View>
-          {tab === 'videos'
+          {tab === 'listings'
+            ? <CarListings make={brand} model={modelHandle} generation={generationHandle} title={title} gutter={PAGE_GUTTER} />
+            : tab === 'videos'
             ? <TaggedProVideosShelf params={videoParams} inset={PAGE_GUTTER} />
             : tab === 'groups'
             ? <CarGroupsRow make={brand} model={model} layout="list" />

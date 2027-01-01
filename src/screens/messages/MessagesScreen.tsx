@@ -4,6 +4,7 @@ import { usePalette } from 'gandini';
 import {
   View, StyleSheet, FlatList, TouchableOpacity, Alert,
 } from 'react-native';
+import RefreshControl from '../../components/ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -271,8 +272,7 @@ export default function MessagesScreen() {
         }
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
-        onRefresh={refetch}
-        refreshing={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refetch} />}
       />
 
       <TouchableOpacity

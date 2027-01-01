@@ -357,11 +357,12 @@ const CarTaskList = forwardRef<CarTaskListHandle, { carId: string; kind?: CarLis
       // Adding another keeps the form up — it clears itself for the next.
       if (!another) closeDialog();
       return true;
-    } catch {
+    } catch (err: any) {
       // Leave the dialog open with its text intact so nothing typed is lost.
       Alert.alert(
         editingTask ? `Could not save ${noun}` : `Could not add ${noun}`,
-        'Please try again.',
+        // Why, when the server said — a word it won't take, a limit reached.
+        err?.data?.error ?? 'Please try again.',
       );
       return false;
     }

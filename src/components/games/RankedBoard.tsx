@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react-native';
-import { View, FlatList, StyleSheet, RefreshControl, type NativeScrollEvent, type NativeSyntheticEvent, TouchableOpacity } from 'react-native';
+import { View, FlatList, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent, TouchableOpacity } from 'react-native';
+import RefreshControl from '../ui/RefreshControl';
 import { Text } from '../../theme/Text';
 import Avatar from '../ui/Avatar';
 import EmptyState from '../ui/EmptyState';
@@ -276,7 +277,7 @@ export default function RankedBoard({
       onScroll={onScroll}
       scrollEventThrottle={16}
       style={stale ? styles.stale : undefined}
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={styles.name.color} /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
     />
   );
 }
